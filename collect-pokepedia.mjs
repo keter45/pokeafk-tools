@@ -142,6 +142,7 @@ function normalizeMove(move, runtime, powerRule) {
     target,
     range: runtime?.range ?? null,
     ...(runtime?.radius !== undefined ? { radius: runtime.radius } : {}),
+    ...(runtime?.width > 1 ? { width: runtime.width } : {}),
     ...(runtime?.cast ? { cast: runtime.cast } : {}),
     ...(runtime?.offGcd ? { offGcd: true } : {}),
     ...(hits ? { hits } : {}),

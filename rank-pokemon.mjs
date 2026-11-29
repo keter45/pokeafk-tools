@@ -96,7 +96,7 @@ export function huntTargets(move) {
     case 'cone': extraTiles = Math.round(Math.PI * radius * radius / 4); break;   // a quarter disc in front
     case 'circle': case 'field': extraTiles = discTiles(radius) - 2; break;       // around the user, minus its tile and the target's
     case 'area': case 'leap': extraTiles = discTiles(radius) - 1; break;          // around the aimed tile
-    case 'beam': extraTiles = (move.range ?? 6) - 1; break;                       // everyone in the line
+    case 'beam': extraTiles = (move.range ?? 6) * (move.width ?? 1) - 1; break;   // everyone in the strip (Psychic: 3 wide)
     default: return 1;                                                            // melee, homing, projectile, dash, rampage
   }
   return 1 + (PACK_SIZE - 1) * clamp(0, 1, extraTiles / PACK_SPREAD_TILES);
@@ -109,6 +109,7 @@ export function escapeTiles(move) {
   const radius = Math.max(1, Math.round(move.radius ?? 1));
   if (move.target === 'area' || move.target === 'leap') return radius;
   if (move.target === 'cone' || move.target === 'circle' || move.target === 'field') return Math.max(1, Math.round(radius / 2));
+  if (move.target === 'beam') return Math.max(1, ((move.width ?? 1) - 1) / 2); // like an area of radius (width − 1) / 2
   return 1;
 }
 export function dodgeChance(move) {
@@ -153,7 +154,8 @@ const SEEDS = [11, 23, 37];
 const DUEL_SEEDS = [11, 23, 37, 41, 53, 67, 79, 97];
 
 const TYPES = ['normal', 'fire', 'water', 'electric', 'grass', 'ice', 'fighting', 'poison', 'ground', 'flying',
-  'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel'];
+  'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'];
+// Same chart as the game client (Gen 3 plus Fairy, patch of 2026-11-29).
 const CHART = {
   normal: { half: ['rock', 'steel'], zero: ['ghost'] },
   fire: { double: ['grass', 'ice', 'bug', 'steel'], half: ['fire', 'water', 'rock', 'dragon'] },
@@ -161,17 +163,18 @@ const CHART = {
   electric: { double: ['water', 'flying'], half: ['electric', 'grass', 'dragon'], zero: ['ground'] },
   grass: { double: ['water', 'ground', 'rock'], half: ['fire', 'grass', 'poison', 'flying', 'bug', 'dragon', 'steel'] },
   ice: { double: ['grass', 'ground', 'flying', 'dragon'], half: ['fire', 'water', 'ice', 'steel'] },
-  fighting: { double: ['normal', 'ice', 'rock', 'dark', 'steel'], half: ['poison', 'flying', 'psychic', 'bug'], zero: ['ghost'] },
-  poison: { double: ['grass'], half: ['poison', 'ground', 'rock', 'ghost'], zero: ['steel'] },
+  fighting: { double: ['normal', 'ice', 'rock', 'dark', 'steel'], half: ['poison', 'flying', 'psychic', 'bug', 'fairy'], zero: ['ghost'] },
+  poison: { double: ['grass', 'fairy'], half: ['poison', 'ground', 'rock', 'ghost'], zero: ['steel'] },
   ground: { double: ['fire', 'electric', 'poison', 'rock', 'steel'], half: ['grass', 'bug'], zero: ['flying'] },
   flying: { double: ['grass', 'fighting', 'bug'], half: ['electric', 'rock', 'steel'] },
   psychic: { double: ['fighting', 'poison'], half: ['psychic', 'steel'], zero: ['dark'] },
-  bug: { double: ['grass', 'psychic', 'dark'], half: ['fire', 'fighting', 'poison', 'flying', 'ghost', 'steel'] },
+  bug: { double: ['grass', 'psychic', 'dark'], half: ['fire', 'fighting', 'poison', 'flying', 'ghost', 'steel', 'fairy'] },
   rock: { double: ['fire', 'ice', 'flying', 'bug'], half: ['fighting', 'ground', 'steel'] },
   ghost: { double: ['psychic', 'ghost'], half: ['dark', 'steel'], zero: ['normal'] },
-  dragon: { double: ['dragon'], half: ['steel'] },
-  dark: { double: ['psychic', 'ghost'], half: ['fighting', 'dark', 'steel'] },
-  steel: { double: ['ice', 'rock'], half: ['fire', 'water', 'electric', 'steel'] },
+  dragon: { double: ['dragon'], half: ['steel'], zero: ['fairy'] },
+  dark: { double: ['psychic', 'ghost'], half: ['fighting', 'dark', 'steel', 'fairy'] },
+  steel: { double: ['ice', 'rock', 'fairy'], half: ['fire', 'water', 'electric', 'steel'] },
+  fairy: { double: ['fighting', 'dragon', 'dark'], half: ['fire', 'poison', 'steel'] },
 };
 function effectiveness(attack, defenders) {
   const row = CHART[attack];

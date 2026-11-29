@@ -1,6 +1,6 @@
 {
  "source": "https://pokeafk.io/pokepedia/",
- "catalogSha256": "5118e6c741c848c01afcf56a28086bc61de4d3810712cd9694bb5efe1659e382",
+ "catalogSha256": "7282ab9065934bee33f0d2e4165c26d9502a280a3749ecf1680ff7d75b89eb1b",
  "model": {
   "GCD": {
    "base": 1.2,
@@ -933,7 +933,7 @@
    "levelUp": 4,
    "machine": null,
    "description": "No meio do salto, quase nenhum golpe acerta o seu Pokémon. 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. Demora 1 s para sair.",
-   "huntTier": "C",
+   "huntTier": "D",
    "pvpTier": "D"
   },
   {
@@ -1119,7 +1119,7 @@
    "power": null,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 6,
+   "cooldown": 20,
    "cast": 0,
    "range": null,
    "radius": null,
@@ -1148,7 +1148,7 @@
    "power": null,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 6,
+   "cooldown": 12,
    "cast": 0,
    "range": null,
    "radius": null,
@@ -1171,7 +1171,7 @@
   {
    "key": "CHARM",
    "name": "Charm",
-   "type": "normal",
+   "type": "fairy",
    "category": "status",
    "shape": "homing",
    "power": null,
@@ -1351,7 +1351,7 @@
    "power": null,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 4,
+   "cooldown": 15,
    "cast": 0,
    "range": null,
    "radius": null,
@@ -1380,7 +1380,7 @@
    "power": null,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 4,
+   "cooldown": 20,
    "cast": 0,
    "range": null,
    "radius": null,
@@ -1691,6 +1691,64 @@
    "pvpTier": "A"
   },
   {
+   "key": "DARK_PULSE",
+   "name": "Dark Pulse",
+   "type": "dark",
+   "category": "special",
+   "shape": "beam",
+   "power": 80,
+   "hits": 1,
+   "accuracy": 100,
+   "cooldown": 4,
+   "cast": 0.4,
+   "range": 7,
+   "radius": null,
+   "reach": 7,
+   "huntTargets": 2,
+   "huntDamage": 1.5,
+   "escapeTiles": 1,
+   "pvpDodge": 0,
+   "powerPerSecond": 20,
+   "hunt": 30,
+   "pvp": 23,
+   "kind": "damage",
+   "effect": "EFFECT_FLINCH_HIT",
+   "levelUp": 5,
+   "machine": null,
+   "description": "20% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde.",
+   "huntTier": "B",
+   "pvpTier": "B"
+  },
+  {
+   "key": "DAZZLING_GLEAM",
+   "name": "Dazzling Gleam",
+   "type": "fairy",
+   "category": "special",
+   "shape": "circle",
+   "power": 80,
+   "hits": 1,
+   "accuracy": 100,
+   "cooldown": 6,
+   "cast": 0.4,
+   "range": null,
+   "radius": 3,
+   "reach": 3,
+   "huntTargets": 3,
+   "huntDamage": 2.25,
+   "escapeTiles": 2,
+   "pvpDodge": 0,
+   "powerPerSecond": 13.3,
+   "hunt": 30,
+   "pvp": 14.000000000000002,
+   "kind": "damage",
+   "effect": "EFFECT_HIT",
+   "levelUp": 5,
+   "machine": null,
+   "description": "",
+   "huntTier": "B",
+   "pvpTier": "C"
+  },
+  {
    "key": "DEFENSE_CURL",
    "name": "Defense Curl",
    "type": "normal",
@@ -1834,6 +1892,35 @@
    "description": "Trava por 6 s o último golpe que o alvo usou.",
    "huntTier": null,
    "pvpTier": null
+  },
+  {
+   "key": "DISARMING_VOICE",
+   "name": "Disarming Voice",
+   "type": "fairy",
+   "category": "special",
+   "shape": "cone",
+   "power": 40,
+   "hits": 1,
+   "accuracy": 100,
+   "cooldown": 4,
+   "cast": 0.3,
+   "range": 3,
+   "radius": 3,
+   "reach": 3,
+   "huntTargets": 2.17,
+   "huntDamage": 1.63,
+   "escapeTiles": 2,
+   "pvpDodge": 0,
+   "powerPerSecond": 10,
+   "hunt": 16.250000000000004,
+   "pvp": 10.5,
+   "kind": "damage",
+   "effect": "EFFECT_ALWAYS_HIT",
+   "levelUp": 15,
+   "machine": null,
+   "description": "",
+   "huntTier": "C",
+   "pvpTier": "C"
   },
   {
    "key": "DIVE",
@@ -2036,7 +2123,7 @@
    "machine": null,
    "description": "Acerta de 2 a 5 vezes seguidas.",
    "huntTier": "D",
-   "pvpTier": "C"
+   "pvpTier": "D"
   },
   {
    "key": "DRAGON_CLAW",
@@ -2153,6 +2240,35 @@
    "description": "30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha.",
    "huntTier": "A",
    "pvpTier": "B"
+  },
+  {
+   "key": "DRAINING_KISS",
+   "name": "Draining Kiss",
+   "type": "fairy",
+   "category": "special",
+   "shape": "melee",
+   "power": 50,
+   "hits": 1,
+   "accuracy": 100,
+   "cooldown": 4,
+   "cast": 0,
+   "range": 1,
+   "radius": null,
+   "reach": 1,
+   "huntTargets": 1,
+   "huntDamage": 1,
+   "escapeTiles": 1,
+   "pvpDodge": 0,
+   "powerPerSecond": 12.5,
+   "hunt": 12.5,
+   "pvp": 12.5,
+   "kind": "damage",
+   "effect": "EFFECT_ABSORB",
+   "levelUp": 6,
+   "machine": null,
+   "description": "Recupera metade do dano que causar.",
+   "huntTier": "C",
+   "pvpTier": "C"
   },
   {
    "key": "DREAM_EATER",
@@ -2416,6 +2532,35 @@
    "pvpTier": null
   },
   {
+   "key": "ENERGY_BALL",
+   "name": "Energy Ball",
+   "type": "grass",
+   "category": "special",
+   "shape": "homing",
+   "power": 90,
+   "hits": 1,
+   "accuracy": 100,
+   "cooldown": 4,
+   "cast": 0.2,
+   "range": 6,
+   "radius": null,
+   "reach": 6,
+   "huntTargets": 1,
+   "huntDamage": 1,
+   "escapeTiles": 1,
+   "pvpDodge": 0,
+   "powerPerSecond": 22.5,
+   "hunt": 22.5,
+   "pvp": 25.874999999999996,
+   "kind": "damage",
+   "effect": "EFFECT_SPECIAL_DEFENSE_DOWN_HIT",
+   "levelUp": 25,
+   "machine": null,
+   "description": "10% de chance de baixar a DEF. ESP. do alvo por 10 s.",
+   "huntTier": "B",
+   "pvpTier": "B"
+  },
+  {
    "key": "ERUPTION",
    "name": "Eruption",
    "type": "fire",
@@ -2559,6 +2704,35 @@
    "description": "",
    "huntTier": "B",
    "pvpTier": "A"
+  },
+  {
+   "key": "FAIRY_WIND",
+   "name": "Fairy Wind",
+   "type": "fairy",
+   "category": "special",
+   "shape": "cone",
+   "power": 40,
+   "hits": 1,
+   "accuracy": 100,
+   "cooldown": 2,
+   "cast": 0.3,
+   "range": 3,
+   "radius": 3,
+   "reach": 3,
+   "huntTargets": 2.17,
+   "huntDamage": 1.63,
+   "escapeTiles": 2,
+   "pvpDodge": 0,
+   "powerPerSecond": 20,
+   "hunt": 32.50000000000001,
+   "pvp": 21,
+   "kind": "damage",
+   "effect": "EFFECT_HIT",
+   "levelUp": 5,
+   "machine": null,
+   "description": "",
+   "huntTier": "A",
+   "pvpTier": "B"
   },
   {
    "key": "FAKE_OUT",
@@ -2946,7 +3120,7 @@
    "power": null,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 4,
+   "cooldown": 20,
    "cast": 0,
    "range": null,
    "radius": null,
@@ -3175,28 +3349,28 @@
    "type": "grass",
    "category": "special",
    "shape": "homing",
-   "power": 60,
+   "power": 75,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 8,
+   "cooldown": 5,
    "cast": 0.2,
-   "range": 5,
+   "range": 6,
    "radius": null,
-   "reach": 5,
+   "reach": 6,
    "huntTargets": 1,
    "huntDamage": 1,
    "escapeTiles": 1,
    "pvpDodge": 0,
-   "powerPerSecond": 7.5,
-   "hunt": 7.5,
-   "pvp": 8.625,
+   "powerPerSecond": 15,
+   "hunt": 15,
+   "pvp": 17.25,
    "kind": "damage",
    "effect": "EFFECT_ABSORB",
    "levelUp": 7,
    "machine": "TM",
    "description": "Recupera metade do dano que causar.",
-   "huntTier": "D",
-   "pvpTier": "D"
+   "huntTier": "C",
+   "pvpTier": "C"
   },
   {
    "key": "GLARE",
@@ -3580,18 +3754,18 @@
    "name": "Helping Hand",
    "type": "normal",
    "category": "status",
-   "shape": "self",
+   "shape": "field",
    "power": null,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 6,
+   "cooldown": 12,
    "cast": 0,
    "range": null,
-   "radius": null,
-   "reach": 1,
+   "radius": 4,
+   "reach": 4,
    "huntTargets": null,
    "huntDamage": null,
-   "escapeTiles": 1,
+   "escapeTiles": 2,
    "pvpDodge": 0,
    "powerPerSecond": null,
    "hunt": null,
@@ -4248,7 +4422,7 @@
    "type": "grass",
    "category": "physical",
    "shape": "melee",
-   "power": 70,
+   "power": 90,
    "hits": 1,
    "accuracy": 100,
    "cooldown": 2.7,
@@ -4260,16 +4434,45 @@
    "huntDamage": 1,
    "escapeTiles": 1,
    "pvpDodge": 0,
-   "powerPerSecond": 25.9,
-   "hunt": 25.925925925925924,
-   "pvp": 25.925925925925924,
+   "powerPerSecond": 33.3,
+   "hunt": 33.33333333333333,
+   "pvp": 33.33333333333333,
    "kind": "damage",
    "effect": "EFFECT_HIGH_CRITICAL",
    "levelUp": 2,
    "machine": null,
    "description": "Mais chance de acerto crítico.",
-   "huntTier": "B",
-   "pvpTier": "B"
+   "huntTier": "A",
+   "pvpTier": "A"
+  },
+  {
+   "key": "LEAF_STORM",
+   "name": "Leaf Storm",
+   "type": "grass",
+   "category": "special",
+   "shape": "cone",
+   "power": 130,
+   "hits": 1,
+   "accuracy": 90,
+   "cooldown": 12,
+   "cast": 0.5,
+   "range": 4,
+   "radius": 4,
+   "reach": 4,
+   "huntTargets": 3,
+   "huntDamage": 2.25,
+   "escapeTiles": 2,
+   "pvpDodge": 0,
+   "powerPerSecond": 9.8,
+   "hunt": 21.9375,
+   "pvp": 10.725000000000001,
+   "kind": "damage",
+   "effect": "EFFECT_OVERHEAT",
+   "levelUp": 10,
+   "machine": null,
+   "description": "Baixa muito o AT. ESP. do seu Pokémon por 10 s.",
+   "huntTier": "C",
+   "pvpTier": "C"
   },
   {
    "key": "LEECH_LIFE",
@@ -4386,6 +4589,35 @@
    "description": "30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha.",
    "huntTier": "C",
    "pvpTier": "C"
+  },
+  {
+   "key": "LIFE_DEW",
+   "name": "Life Dew",
+   "type": "water",
+   "category": "status",
+   "shape": "field",
+   "power": null,
+   "hits": 1,
+   "accuracy": 100,
+   "cooldown": 30,
+   "cast": 0.3,
+   "range": null,
+   "radius": 3,
+   "reach": 3,
+   "huntTargets": null,
+   "huntDamage": null,
+   "escapeTiles": 2,
+   "pvpDodge": 0,
+   "powerPerSecond": null,
+   "hunt": null,
+   "pvp": null,
+   "kind": "none",
+   "effect": "EFFECT_LIFE_DEW",
+   "levelUp": 5,
+   "machine": null,
+   "description": "Ainda não faz nada neste jogo: usá-lo só gasta a recarga.",
+   "huntTier": null,
+   "pvpTier": null
   },
   {
    "key": "LIGHT_SCREEN",
@@ -5200,9 +5432,38 @@
    "pvpTier": "C"
   },
   {
+   "key": "MOONBLAST",
+   "name": "Moonblast",
+   "type": "fairy",
+   "category": "special",
+   "shape": "projectile",
+   "power": 95,
+   "hits": 1,
+   "accuracy": 100,
+   "cooldown": 2.7,
+   "cast": 0.2,
+   "range": 7,
+   "radius": null,
+   "reach": 7,
+   "huntTargets": 1,
+   "huntDamage": 1,
+   "escapeTiles": 1,
+   "pvpDodge": 0,
+   "powerPerSecond": 35.2,
+   "hunt": 35.18518518518518,
+   "pvp": 40.462962962962955,
+   "kind": "damage",
+   "effect": "EFFECT_SPECIAL_ATTACK_DOWN_HIT",
+   "levelUp": 12,
+   "machine": null,
+   "description": "30% de chance de baixar o AT. ESP. do alvo por 10 s.",
+   "huntTier": "A",
+   "pvpTier": "S"
+  },
+  {
    "key": "MOONLIGHT",
    "name": "Moonlight",
-   "type": "normal",
+   "type": "fairy",
    "category": "status",
    "shape": "self",
    "power": null,
@@ -5580,30 +5841,30 @@
    "key": "PAIN_SPLIT",
    "name": "Pain Split",
    "type": "normal",
-   "category": "status",
+   "category": "physical",
    "shape": "homing",
-   "power": null,
+   "power": 60,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 6,
+   "cooldown": 20,
    "cast": 0.2,
    "range": 5,
    "radius": null,
    "reach": 5,
-   "huntTargets": null,
-   "huntDamage": null,
+   "huntTargets": 1,
+   "huntDamage": 1,
    "escapeTiles": 1,
    "pvpDodge": 0,
-   "powerPerSecond": null,
-   "hunt": null,
-   "pvp": null,
-   "kind": "none",
+   "powerPerSecond": 3,
+   "hunt": 3,
+   "pvp": 3.4499999999999997,
+   "kind": "damage",
    "effect": "EFFECT_PAIN_SPLIT",
    "levelUp": 1,
    "machine": null,
-   "description": "Ainda não faz nada neste jogo: usá-lo só gasta a recarga.",
-   "huntTier": null,
-   "pvpTier": null
+   "description": "",
+   "huntTier": "D",
+   "pvpTier": "D"
   },
   {
    "key": "PAY_DAY",
@@ -5667,30 +5928,30 @@
    "key": "PERISH_SONG",
    "name": "Perish Song",
    "type": "normal",
-   "category": "status",
+   "category": "special",
    "shape": "circle",
-   "power": null,
+   "power": 120,
    "hits": 1,
    "accuracy": 100,
    "cooldown": 30,
-   "cast": 0.4,
+   "cast": 1.5,
    "range": null,
    "radius": 4,
    "reach": 4,
-   "huntTargets": null,
-   "huntDamage": null,
+   "huntTargets": 3,
+   "huntDamage": 2.25,
    "escapeTiles": 2,
-   "pvpDodge": 0,
-   "powerPerSecond": null,
-   "hunt": null,
-   "pvp": null,
-   "kind": "none",
+   "pvpDodge": 0.7,
+   "powerPerSecond": 4,
+   "hunt": 9,
+   "pvp": 1.3200000000000003,
+   "kind": "damage",
    "effect": "EFFECT_PERISH_SONG",
    "levelUp": 9,
    "machine": null,
-   "description": "Ainda não faz nada neste jogo: usá-lo só gasta a recarga.",
-   "huntTier": null,
-   "pvpTier": null
+   "description": "Demora 1,5 s para sair.",
+   "huntTier": "D",
+   "pvpTier": "D"
   },
   {
    "key": "PETAL_DANCE",
@@ -5751,6 +6012,35 @@
    "pvpTier": "C"
   },
   {
+   "key": "PLAY_ROUGH",
+   "name": "Play Rough",
+   "type": "fairy",
+   "category": "physical",
+   "shape": "melee",
+   "power": 90,
+   "hits": 1,
+   "accuracy": 90,
+   "cooldown": 4,
+   "cast": 0,
+   "range": 1,
+   "radius": null,
+   "reach": 1,
+   "huntTargets": 1,
+   "huntDamage": 1,
+   "escapeTiles": 1,
+   "pvpDodge": 0,
+   "powerPerSecond": 20.3,
+   "hunt": 20.25,
+   "pvp": 20.25,
+   "kind": "damage",
+   "effect": "EFFECT_ATTACK_DOWN_HIT",
+   "levelUp": 21,
+   "machine": null,
+   "description": "10% de chance de baixar o ATAQUE do alvo por 10 s.",
+   "huntTier": "C",
+   "pvpTier": "B"
+  },
+  {
    "key": "POISON_FANG",
    "name": "Poison Fang",
    "type": "poison",
@@ -5777,7 +6067,7 @@
    "machine": null,
    "description": "30% de chance de envenenar gravemente o alvo por 10 s: perde cada vez mais vida.",
    "huntTier": "C",
-   "pvpTier": "C"
+   "pvpTier": "B"
   },
   {
    "key": "POISON_GAS",
@@ -5954,6 +6244,35 @@
    "pvpTier": "C"
   },
   {
+   "key": "POWER_WHIP",
+   "name": "Power Whip",
+   "type": "grass",
+   "category": "physical",
+   "shape": "melee",
+   "power": 120,
+   "hits": 1,
+   "accuracy": 85,
+   "cooldown": 4,
+   "cast": 0,
+   "range": 1,
+   "radius": null,
+   "reach": 1,
+   "huntTargets": 1,
+   "huntDamage": 1,
+   "escapeTiles": 1,
+   "pvpDodge": 0,
+   "powerPerSecond": 25.5,
+   "hunt": 25.5,
+   "pvp": 25.5,
+   "kind": "damage",
+   "effect": "EFFECT_HIT",
+   "levelUp": 7,
+   "machine": null,
+   "description": "",
+   "huntTier": "B",
+   "pvpTier": "B"
+  },
+  {
    "key": "PRESENT",
    "name": "Present",
    "type": "normal",
@@ -6083,19 +6402,19 @@
    "range": 7,
    "radius": null,
    "reach": 7,
-   "huntTargets": 2,
-   "huntDamage": 1.5,
+   "huntTargets": 3,
+   "huntDamage": 2.25,
    "escapeTiles": 1,
    "pvpDodge": 0,
    "powerPerSecond": 18,
-   "hunt": 27,
+   "hunt": 40.5,
    "pvp": 20.7,
    "kind": "damage",
    "effect": "EFFECT_SPECIAL_DEFENSE_DOWN_HIT",
    "levelUp": 32,
    "machine": "TM",
    "description": "10% de chance de baixar a DEF. ESP. do alvo por 10 s.",
-   "huntTier": "B",
+   "huntTier": "S",
    "pvpTier": "B"
   },
   {
@@ -6397,7 +6716,7 @@
    "power": null,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 12,
+   "cooldown": 20,
    "cast": 0,
    "range": null,
    "radius": null,
@@ -6567,23 +6886,23 @@
    "name": "Roar",
    "type": "normal",
    "category": "status",
-   "shape": "cone",
+   "shape": "homing",
    "power": null,
    "hits": 1,
    "accuracy": 100,
    "cooldown": 6,
    "cast": 0.9,
    "range": 3,
-   "radius": 3,
+   "radius": null,
    "reach": 3,
    "huntTargets": null,
    "huntDamage": null,
-   "escapeTiles": 2,
-   "pvpDodge": 0.33,
+   "escapeTiles": 1,
+   "pvpDodge": 0,
    "powerPerSecond": null,
    "hunt": null,
    "pvp": null,
-   "kind": "none",
+   "kind": "debuff",
    "effect": "EFFECT_ROAR",
    "levelUp": 19,
    "machine": null,
@@ -6745,7 +7064,7 @@
    "power": null,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 12,
+   "cooldown": 20,
    "cast": 0.2,
    "range": 5,
    "radius": null,
@@ -7056,6 +7375,35 @@
    "pvpTier": null
   },
   {
+   "key": "SEED_BOMB",
+   "name": "Seed Bomb",
+   "type": "grass",
+   "category": "physical",
+   "shape": "area",
+   "power": 80,
+   "hits": 1,
+   "accuracy": 100,
+   "cooldown": 4,
+   "cast": 0.6,
+   "range": 6,
+   "radius": 1,
+   "reach": 6,
+   "huntTargets": 1.67,
+   "huntDamage": 1.33,
+   "escapeTiles": 1,
+   "pvpDodge": 0.28,
+   "powerPerSecond": 20,
+   "hunt": 26.666666666666664,
+   "pvp": 16.560000000000002,
+   "kind": "damage",
+   "effect": "EFFECT_HIT",
+   "levelUp": 7,
+   "machine": null,
+   "description": "",
+   "huntTier": "B",
+   "pvpTier": "C"
+  },
+  {
    "key": "SEISMIC_TOSS",
    "name": "Seismic Toss",
    "type": "fighting",
@@ -7118,7 +7466,7 @@
    "name": "Shadow Ball",
    "type": "ghost",
    "category": "special",
-   "shape": "projectile",
+   "shape": "homing",
    "power": 80,
    "hits": 1,
    "accuracy": 100,
@@ -7629,7 +7977,7 @@
    "pvp": 12.42,
    "kind": "damage",
    "effect": "EFFECT_POISON_HIT",
-   "levelUp": 5,
+   "levelUp": 8,
    "machine": "TM",
    "description": "30% de chance de envenenar o alvo por 10 s: perde vida aos poucos.",
    "huntTier": "C",
@@ -7678,12 +8026,12 @@
    "range": 3,
    "radius": null,
    "reach": 3,
-   "huntTargets": 1.33,
-   "huntDamage": 1.17,
+   "huntTargets": 2.33,
+   "huntDamage": 1.75,
    "escapeTiles": 1,
    "pvpDodge": 0,
    "powerPerSecond": 4.7,
-   "hunt": 5.444444444444444,
+   "hunt": 8.166666666666666,
    "pvp": 4.9,
    "kind": "damage",
    "effect": "EFFECT_POISON_HIT",
@@ -7966,7 +8314,7 @@
    "cooldown": 20,
    "cast": 0.3,
    "range": 5,
-   "radius": 1,
+   "radius": 2,
    "reach": 1,
    "huntTargets": null,
    "huntDamage": null,
@@ -8537,7 +8885,7 @@
   {
    "key": "SWEET_KISS",
    "name": "Sweet Kiss",
-   "type": "normal",
+   "type": "fairy",
    "category": "status",
    "shape": "melee",
    "power": null,
@@ -8706,7 +9054,7 @@
    "machine": null,
    "description": "",
    "huntTier": "B",
-   "pvpTier": "B"
+   "pvpTier": "A"
   },
   {
    "key": "TAIL_GLOW",
@@ -9215,19 +9563,19 @@
    "range": 4,
    "radius": null,
    "reach": 4,
-   "huntTargets": 1.5,
-   "huntDamage": 1.25,
+   "huntTargets": 2.83,
+   "huntDamage": 2.13,
    "escapeTiles": 1,
    "pvpDodge": 0,
    "powerPerSecond": 13.3,
-   "hunt": 16.666666666666668,
+   "hunt": 28.333333333333336,
    "pvp": 14.666666666666668,
    "kind": "damage",
    "effect": "EFFECT_TRI_ATTACK",
    "levelUp": 6,
    "machine": null,
    "description": "Dispara três faixas paralelas até 4 passos à frente; cada inimigo é atingido uma vez. 20% de chance de queimar, congelar ou paralisar o alvo.",
-   "huntTier": "C",
+   "huntTier": "B",
    "pvpTier": "C"
   },
   {
@@ -9239,7 +9587,7 @@
    "power": null,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 12,
+   "cooldown": 20,
    "cast": 0.2,
    "range": 5,
    "radius": null,
@@ -9343,7 +9691,7 @@
    "levelUp": 9,
    "machine": "TM",
    "description": "Acerta até quem está no meio de um salto. 20% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde.",
-   "huntTier": "B",
+   "huntTier": "C",
    "pvpTier": "C"
   },
   {
@@ -9669,30 +10017,30 @@
    "key": "WHIRLWIND",
    "name": "Whirlwind",
    "type": "normal",
-   "category": "status",
+   "category": "physical",
    "shape": "cone",
-   "power": null,
+   "power": 30,
    "hits": 1,
    "accuracy": 100,
    "cooldown": 6,
    "cast": 0.9,
-   "range": 3,
-   "radius": 3,
-   "reach": 3,
-   "huntTargets": null,
-   "huntDamage": null,
-   "escapeTiles": 2,
-   "pvpDodge": 0.33,
-   "powerPerSecond": null,
-   "hunt": null,
-   "pvp": null,
-   "kind": "none",
+   "range": 6,
+   "radius": 6,
+   "reach": 6,
+   "huntTargets": 3,
+   "huntDamage": 2.25,
+   "escapeTiles": 3,
+   "pvpDodge": 0,
+   "powerPerSecond": 5,
+   "hunt": 11.25,
+   "pvp": 5.75,
+   "kind": "damage",
    "effect": "EFFECT_ROAR",
    "levelUp": 12,
    "machine": null,
    "description": "Não troca Pokémon: durante o combate, o próximo só entra após um desmaio",
-   "huntTier": null,
-   "pvpTier": null
+   "huntTier": "D",
+   "pvpTier": "D"
   },
   {
    "key": "WILL_O_WISP",
@@ -10598,7 +10946,7 @@
    "id": 35,
    "name": "Clefairy",
    "types": [
-    "normal"
+    "fairy"
    ],
    "base": {
     "hp": 70,
@@ -10618,7 +10966,7 @@
    "id": 36,
    "name": "Clefable",
    "types": [
-    "normal"
+    "fairy"
    ],
    "base": {
     "hp": 95,
@@ -10678,7 +11026,8 @@
    "id": 39,
    "name": "Jigglypuff",
    "types": [
-    "normal"
+    "normal",
+    "fairy"
    ],
    "base": {
     "hp": 115,
@@ -10698,7 +11047,8 @@
    "id": 40,
    "name": "Wigglytuff",
    "types": [
-    "normal"
+    "normal",
+    "fairy"
    ],
    "base": {
     "hp": 140,
@@ -12374,7 +12724,8 @@
    "id": 122,
    "name": "Mr. Mime",
    "types": [
-    "psychic"
+    "psychic",
+    "fairy"
    ],
    "base": {
     "hp": 40,
@@ -13416,7 +13767,7 @@
    "id": 173,
    "name": "Cleffa",
    "types": [
-    "normal"
+    "fairy"
    ],
    "base": {
     "hp": 50,
@@ -13436,7 +13787,8 @@
    "id": 174,
    "name": "Igglybuff",
    "types": [
-    "normal"
+    "normal",
+    "fairy"
    ],
    "base": {
     "hp": 90,
@@ -13456,7 +13808,7 @@
    "id": 175,
    "name": "Togepi",
    "types": [
-    "normal"
+    "fairy"
    ],
    "base": {
     "hp": 35,
@@ -13476,7 +13828,7 @@
    "id": 176,
    "name": "Togetic",
    "types": [
-    "normal",
+    "fairy",
     "flying"
    ],
    "base": {
@@ -13619,7 +13971,8 @@
    "id": 183,
    "name": "Marill",
    "types": [
-    "water"
+    "water",
+    "fairy"
    ],
    "base": {
     "hp": 70,
@@ -13639,7 +13992,8 @@
    "id": 184,
    "name": "Azumarill",
    "types": [
-    "water"
+    "water",
+    "fairy"
    ],
    "base": {
     "hp": 100,
@@ -14151,7 +14505,7 @@
    "id": 209,
    "name": "Snubbull",
    "types": [
-    "normal"
+    "fairy"
    ],
    "base": {
     "hp": 60,
@@ -14171,7 +14525,7 @@
    "id": 210,
    "name": "Granbull",
    "types": [
-    "normal"
+    "fairy"
    ],
    "base": {
     "hp": 90,
@@ -15608,7 +15962,8 @@
    "id": 280,
    "name": "Ralts",
    "types": [
-    "psychic"
+    "psychic",
+    "fairy"
    ],
    "base": {
     "hp": 28,
@@ -15628,7 +15983,8 @@
    "id": 281,
    "name": "Kirlia",
    "types": [
-    "psychic"
+    "psychic",
+    "fairy"
    ],
    "base": {
     "hp": 38,
@@ -15648,7 +16004,8 @@
    "id": 282,
    "name": "Gardevoir",
    "types": [
-    "psychic"
+    "psychic",
+    "fairy"
    ],
    "base": {
     "hp": 68,
@@ -15794,18 +16151,18 @@
     "normal"
    ],
    "base": {
-    "hp": 150,
-    "atk": 160,
+    "hp": 110,
+    "atk": 130,
     "def": 100,
     "spa": 95,
     "spd": 65,
-    "spe": 100
+    "spe": 70
    },
    "main": "physical",
    "mega": false,
    "evolves": false,
-   "total": 670,
-   "interval": 1.05
+   "total": 570,
+   "interval": 1.21
   },
   {
    "id": 290,
@@ -15974,7 +16331,8 @@
    "id": 298,
    "name": "Azurill",
    "types": [
-    "normal"
+    "normal",
+    "fairy"
    ],
    "base": {
     "hp": 50,
@@ -16075,7 +16433,8 @@
    "id": 303,
    "name": "Mawile",
    "types": [
-    "steel"
+    "steel",
+    "fairy"
    ],
    "base": {
     "hp": 50,
@@ -18253,7 +18612,8 @@
    "id": "282-mega",
    "name": "Mega Gardevoir",
    "types": [
-    "psychic"
+    "psychic",
+    "fairy"
    ],
    "base": {
     "hp": 68,
@@ -18294,7 +18654,8 @@
    "id": "303-mega",
    "name": "Mega Mawile",
    "types": [
-    "steel"
+    "steel",
+    "fairy"
    ],
    "base": {
     "hp": 50,
@@ -18418,7 +18779,7 @@
    "name": "Mega Altaria",
    "types": [
     "dragon",
-    "flying"
+    "fairy"
    ],
    "base": {
     "hp": 75,

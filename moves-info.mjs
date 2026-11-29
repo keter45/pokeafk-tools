@@ -201,7 +201,7 @@ export function areaTiles(move) {
     case 'cone': return 1 + Math.round(Math.PI * radius * radius / 4);
     case 'circle': case 'field': return discTiles(radius) - 1;
     case 'area': case 'leap': return discTiles(radius);
-    case 'beam': return move.range ?? 6;
+    case 'beam': return (move.range ?? 6) * (move.width ?? 1);
     default: return 1;
   }
 }

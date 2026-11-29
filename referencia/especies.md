@@ -97,8 +97,8 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 207 | Gligar | ground/flying | 65 | 75 | 105 | 35 | 65 | 85 | 430 | 1,12 s | — |
 | 208 | Steelix | steel/ground | 75 | 85 | 200 | 55 | 65 | 30 | 510 | 1,64 s | — |
 | 208-mega | Mega Steelix | steel/ground | 75 | 125 | 230 | 55 | 95 | 30 | 610 | 1,64 s | — |
-| 209 | Snubbull | normal | 60 | 80 | 50 | 40 | 40 | 30 | 300 | 1,64 s | sim |
-| 210 | Granbull | normal | 90 | 120 | 75 | 60 | 60 | 45 | 450 | 1,43 s | — |
+| 209 | Snubbull | fairy | 60 | 80 | 50 | 40 | 40 | 30 | 300 | 1,64 s | sim |
+| 210 | Granbull | fairy | 90 | 120 | 75 | 60 | 60 | 45 | 450 | 1,43 s | — |
 | 211 | Qwilfish | water/poison | 65 | 95 | 75 | 55 | 55 | 85 | 430 | 1,12 s | — |
 | 212 | Scizor | bug/steel | 70 | 130 | 100 | 55 | 80 | 65 | 500 | 1,25 s | — |
 | 212-mega | Mega Scizor | bug/steel | 70 | 150 | 140 | 65 | 100 | 75 | 600 | 1,18 s | — |
@@ -138,7 +138,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 286 | Breloom | grass/fighting | 60 | 130 | 80 | 60 | 60 | 70 | 460 | 1,21 s | — |
 | 287 | Slakoth | normal | 60 | 60 | 60 | 35 | 35 | 30 | 280 | 1,64 s | sim |
 | 288 | Vigoroth | normal | 80 | 80 | 80 | 55 | 55 | 90 | 440 | 1,1 s | sim |
-| 289 | Slaking | normal | 150 | 160 | 100 | 95 | 65 | 100 | 670 | 1,05 s | — |
+| 289 | Slaking | normal | 110 | 130 | 100 | 95 | 65 | 70 | 570 | 1,21 s | — |
 | 290 | Nincada | bug/ground | 31 | 45 | 90 | 30 | 30 | 40 | 266 | 1,49 s | sim |
 | 291 | Ninjask | bug/flying | 61 | 90 | 45 | 50 | 50 | 160 | 456 | 0,85 s | — |
 | 292 | Shedinja | bug/ghost | 1 | 90 | 45 | 30 | 30 | 40 | 236 | 1,49 s | — |
@@ -147,8 +147,8 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 300 | Skitty | normal | 50 | 45 | 45 | 35 | 35 | 50 | 260 | 1,38 s | sim |
 | 301 | Delcatty | normal | 70 | 65 | 65 | 55 | 55 | 70 | 380 | 1,21 s | — |
 | 302 | Sableye | dark/ghost | 50 | 75 | 75 | 65 | 65 | 50 | 380 | 1,38 s | — |
-| 303 | Mawile | steel | 50 | 85 | 85 | 55 | 55 | 50 | 380 | 1,38 s | — |
-| 303-mega | Mega Mawile | steel | 50 | 105 | 125 | 55 | 95 | 50 | 480 | 1,38 s | — |
+| 303 | Mawile | steel/fairy | 50 | 85 | 85 | 55 | 55 | 50 | 380 | 1,38 s | — |
+| 303-mega | Mega Mawile | steel/fairy | 50 | 105 | 125 | 55 | 95 | 50 | 480 | 1,38 s | — |
 | 304 | Aron | steel/rock | 50 | 70 | 100 | 40 | 40 | 30 | 330 | 1,64 s | sim |
 | 305 | Lairon | steel/rock | 60 | 90 | 140 | 50 | 50 | 40 | 430 | 1,49 s | sim |
 | 306 | Aggron | steel/rock | 70 | 110 | 180 | 60 | 60 | 50 | 530 | 1,38 s | — |
@@ -204,8 +204,8 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 11 | Metapod | bug | 50 | 20 | 55 | 25 | 25 | 30 | 205 | 1,64 s | sim |
 | 12 | Butterfree | bug/flying | 60 | 45 | 50 | 80 | 80 | 70 | 385 | 1,21 s | — |
 | 18-mega | Mega Pidgeot | normal/flying | 83 | 80 | 80 | 135 | 80 | 121 | 579 | 0,97 s | — |
-| 35 | Clefairy | normal | 70 | 45 | 48 | 60 | 65 | 35 | 323 | 1,56 s | sim |
-| 36 | Clefable | normal | 95 | 70 | 73 | 85 | 90 | 60 | 473 | 1,29 s | — |
+| 35 | Clefairy | fairy | 70 | 45 | 48 | 60 | 65 | 35 | 323 | 1,56 s | sim |
+| 36 | Clefable | fairy | 95 | 70 | 73 | 85 | 90 | 60 | 473 | 1,29 s | — |
 | 37 | Vulpix | fire | 38 | 41 | 40 | 50 | 65 | 65 | 299 | 1,25 s | sim |
 | 43 | Oddish | grass/poison | 45 | 50 | 55 | 75 | 65 | 30 | 320 | 1,64 s | sim |
 | 44 | Gloom | grass/poison | 60 | 65 | 70 | 85 | 75 | 40 | 395 | 1,49 s | sim |
@@ -236,7 +236,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 117 | Seadra | water | 55 | 65 | 95 | 95 | 45 | 85 | 440 | 1,12 s | sim |
 | 120 | Staryu | water | 30 | 45 | 55 | 70 | 55 | 85 | 340 | 1,12 s | sim |
 | 121 | Starmie | water/psychic | 60 | 75 | 85 | 100 | 85 | 115 | 520 | 0,99 s | — |
-| 122 | Mr. Mime | psychic | 40 | 45 | 65 | 100 | 120 | 90 | 460 | 1,1 s | — |
+| 122 | Mr. Mime | psychic/fairy | 40 | 45 | 65 | 100 | 120 | 90 | 460 | 1,1 s | — |
 | 124 | Jynx | ice/psychic | 65 | 50 | 35 | 115 | 95 | 95 | 455 | 1,07 s | — |
 | 129 | Magikarp | water | 20 | 10 | 55 | 15 | 20 | 80 | 200 | 1,15 s | sim |
 | 134 | Vaporeon | water | 130 | 65 | 60 | 110 | 95 | 65 | 525 | 1,25 s | — |
@@ -256,10 +256,10 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 166 | Ledian | bug/flying | 55 | 35 | 50 | 55 | 110 | 85 | 390 | 1,12 s | — |
 | 170 | Chinchou | water/electric | 75 | 38 | 38 | 56 | 56 | 67 | 330 | 1,23 s | sim |
 | 171 | Lanturn | water/electric | 125 | 58 | 58 | 76 | 76 | 67 | 460 | 1,23 s | — |
-| 173 | Cleffa | normal | 50 | 25 | 28 | 45 | 55 | 15 | 218 | 1,98 s | sim |
-| 174 | Igglybuff | normal | 90 | 30 | 15 | 40 | 20 | 15 | 210 | 1,98 s | sim |
-| 175 | Togepi | normal | 35 | 20 | 65 | 40 | 65 | 20 | 245 | 1,85 s | sim |
-| 176 | Togetic | normal/flying | 55 | 40 | 85 | 80 | 105 | 40 | 405 | 1,49 s | — |
+| 173 | Cleffa | fairy | 50 | 25 | 28 | 45 | 55 | 15 | 218 | 1,98 s | sim |
+| 174 | Igglybuff | normal/fairy | 90 | 30 | 15 | 40 | 20 | 15 | 210 | 1,98 s | sim |
+| 175 | Togepi | fairy | 35 | 20 | 65 | 40 | 65 | 20 | 245 | 1,85 s | sim |
+| 176 | Togetic | fairy/flying | 55 | 40 | 85 | 80 | 105 | 40 | 405 | 1,49 s | — |
 | 177 | Natu | psychic/flying | 40 | 50 | 45 | 70 | 45 | 70 | 320 | 1,21 s | sim |
 | 178 | Xatu | psychic/flying | 65 | 75 | 70 | 95 | 70 | 95 | 470 | 1,07 s | — |
 | 179 | Mareep | electric | 55 | 40 | 40 | 65 | 45 | 35 | 280 | 1,56 s | sim |
@@ -296,10 +296,10 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 272 | Ludicolo | water/grass | 80 | 70 | 70 | 90 | 100 | 70 | 480 | 1,21 s | — |
 | 278 | Wingull | water/flying | 40 | 30 | 30 | 55 | 30 | 85 | 270 | 1,12 s | sim |
 | 279 | Pelipper | water/flying | 60 | 50 | 100 | 85 | 70 | 65 | 430 | 1,25 s | — |
-| 280 | Ralts | psychic | 28 | 25 | 25 | 45 | 35 | 40 | 198 | 1,49 s | sim |
-| 281 | Kirlia | psychic | 38 | 35 | 35 | 65 | 55 | 50 | 278 | 1,38 s | sim |
-| 282 | Gardevoir | psychic | 68 | 65 | 65 | 125 | 115 | 80 | 518 | 1,15 s | — |
-| 282-mega | Mega Gardevoir | psychic | 68 | 85 | 65 | 165 | 135 | 100 | 618 | 1,05 s | — |
+| 280 | Ralts | psychic/fairy | 28 | 25 | 25 | 45 | 35 | 40 | 198 | 1,49 s | sim |
+| 281 | Kirlia | psychic/fairy | 38 | 35 | 35 | 65 | 55 | 50 | 278 | 1,38 s | sim |
+| 282 | Gardevoir | psychic/fairy | 68 | 65 | 65 | 125 | 115 | 80 | 518 | 1,15 s | — |
+| 282-mega | Mega Gardevoir | psychic/fairy | 68 | 85 | 65 | 165 | 135 | 100 | 618 | 1,05 s | — |
 | 283 | Surskit | bug/water | 40 | 30 | 32 | 50 | 52 | 65 | 269 | 1,25 s | sim |
 | 284 | Masquerain | bug/flying | 70 | 60 | 62 | 80 | 82 | 60 | 414 | 1,29 s | — |
 | 309 | Electrike | electric | 40 | 45 | 40 | 65 | 40 | 65 | 295 | 1,25 s | sim |
@@ -343,8 +343,8 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 31 | Nidoqueen | poison/ground | 90 | 82 | 87 | 75 | 85 | 76 | 495 | 1,17 s | — |
 | 34 | Nidoking | poison/ground | 81 | 92 | 77 | 85 | 75 | 85 | 495 | 1,12 s | — |
 | 38 | Ninetales | fire | 73 | 76 | 75 | 81 | 100 | 100 | 505 | 1,05 s | — |
-| 39 | Jigglypuff | normal | 115 | 45 | 20 | 45 | 25 | 20 | 270 | 1,85 s | sim |
-| 40 | Wigglytuff | normal | 140 | 70 | 45 | 75 | 50 | 45 | 425 | 1,43 s | — |
+| 39 | Jigglypuff | normal/fairy | 115 | 45 | 20 | 45 | 25 | 20 | 270 | 1,85 s | sim |
+| 40 | Wigglytuff | normal/fairy | 140 | 70 | 45 | 75 | 50 | 45 | 425 | 1,43 s | — |
 | 52 | Meowth | normal | 40 | 45 | 35 | 40 | 40 | 90 | 290 | 1,1 s | sim |
 | 53 | Persian | normal | 65 | 70 | 60 | 65 | 65 | 115 | 440 | 0,99 s | — |
 | 58 | Growlithe | fire | 55 | 70 | 45 | 70 | 50 | 60 | 350 | 1,29 s | sim |
@@ -373,8 +373,8 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 154 | Meganium | grass | 80 | 82 | 100 | 83 | 100 | 80 | 525 | 1,15 s | — |
 | 172 | Pichu | electric | 20 | 40 | 15 | 35 | 35 | 60 | 205 | 1,29 s | sim |
 | 182 | Bellossom | grass | 75 | 80 | 85 | 90 | 100 | 50 | 480 | 1,38 s | — |
-| 183 | Marill | water | 70 | 20 | 50 | 20 | 50 | 40 | 250 | 1,49 s | sim |
-| 184 | Azumarill | water | 100 | 50 | 80 | 50 | 80 | 50 | 410 | 1,38 s | — |
+| 183 | Marill | water/fairy | 70 | 20 | 50 | 20 | 50 | 40 | 250 | 1,49 s | sim |
+| 184 | Azumarill | water/fairy | 100 | 50 | 80 | 50 | 80 | 50 | 410 | 1,38 s | — |
 | 187 | Hoppip | grass/flying | 35 | 35 | 40 | 35 | 55 | 50 | 250 | 1,38 s | sim |
 | 188 | Skiploom | grass/flying | 55 | 45 | 50 | 45 | 65 | 80 | 340 | 1,15 s | sim |
 | 189 | Jumpluff | grass/flying | 75 | 55 | 70 | 55 | 85 | 110 | 450 | 1,01 s | — |
@@ -405,7 +405,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 293 | Whismur | normal | 64 | 51 | 23 | 51 | 23 | 28 | 240 | 1,68 s | sim |
 | 294 | Loudred | normal | 84 | 71 | 43 | 71 | 43 | 48 | 360 | 1,4 s | sim |
 | 295 | Exploud | normal | 104 | 91 | 63 | 91 | 63 | 68 | 480 | 1,23 s | — |
-| 298 | Azurill | normal | 50 | 20 | 40 | 20 | 40 | 20 | 190 | 1,85 s | sim |
+| 298 | Azurill | normal/fairy | 50 | 20 | 40 | 20 | 40 | 20 | 190 | 1,85 s | sim |
 | 299 | Nosepass | rock | 30 | 45 | 135 | 45 | 90 | 30 | 375 | 1,64 s | — |
 | 302-mega | Mega Sableye | dark/ghost | 50 | 85 | 125 | 85 | 115 | 20 | 480 | 1,85 s | — |
 | 307 | Meditite | fighting/psychic | 30 | 40 | 55 | 40 | 55 | 60 | 280 | 1,29 s | sim |
@@ -422,7 +422,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 332 | Cacturne | grass/dark | 70 | 115 | 60 | 115 | 60 | 55 | 475 | 1,33 s | — |
 | 333 | Swablu | normal/flying | 45 | 40 | 60 | 40 | 75 | 50 | 310 | 1,38 s | sim |
 | 334 | Altaria | dragon/flying | 75 | 70 | 90 | 70 | 105 | 80 | 490 | 1,15 s | — |
-| 334-mega | Mega Altaria | dragon/flying | 75 | 110 | 110 | 110 | 105 | 80 | 590 | 1,15 s | — |
+| 334-mega | Mega Altaria | dragon/fairy | 75 | 110 | 110 | 110 | 105 | 80 | 590 | 1,15 s | — |
 | 336 | Seviper | poison | 73 | 100 | 60 | 100 | 60 | 65 | 458 | 1,25 s | — |
 | 339 | Barboach | water/ground | 50 | 48 | 43 | 46 | 41 | 60 | 288 | 1,29 s | sim |
 | 340 | Whiscash | water/ground | 110 | 78 | 73 | 76 | 71 | 60 | 468 | 1,29 s | — |
