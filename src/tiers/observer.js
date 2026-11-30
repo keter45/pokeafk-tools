@@ -8,12 +8,38 @@ function syncAll() {
   syncMarket();
 }
 
+// O jogo redesenha a janela inteira (`modal.innerHTML`) a cada atualização, inclusive a cada
+// Pokémon derrotado na hunt em segundo plano, e devolve o scroll de `.mk-main` na mesma hora
+// (funções HAe/zAe de main-*.js, vistas em 2026-11-30), já sem o painel do script. Sem o painel a
+// lista fica mais curta, e perto do fim o navegador corta o scroll. Por isso: o observador
+// sincroniza na hora quando a lista foi trocada (antes de a tela ser pintada), a ancoragem de
+// scroll fica desligada em `.mk-main` (styles.js) e o scroll cortado volta ao último valor do jogador.
+let syncedMarketMain = null;
+let marketScroll = null;
+document.addEventListener('scroll', ({ target }) => {
+  if (target === syncedMarketMain && target.isConnected) {
+    marketScroll = { key: target.dataset.scrollKey, top: target.scrollTop };
+  }
+}, { capture: true, passive: true });
+
 function syncMarket() {
+  const main = document.querySelector('.mk > .mk-main');
+  const fresh = Boolean(main) && main !== syncedMarketMain;
+  const restored = fresh ? main.scrollTop : 0;
+  const clamped = fresh && restored >= main.scrollHeight - main.clientHeight - 1;
+  syncMarketView(main);
+  syncedMarketMain = main;
+  if (clamped && marketScroll?.key === main.dataset.scrollKey && marketScroll.top > restored) {
+    main.scrollTop = marketScroll.top;
+  }
+}
+
+function syncMarketView(main) {
   if (document.querySelector('.mk')) {
     ensureStyles();
     decorateTierBadges();
   }
-  const main = document.querySelector('.mk > .mk-main');
+  if (main) decorateMarketOffers(main);
   syncPriceComparison(main);
   syncPriceBook(main);
   const speciesTools = main?.querySelector(':scope > .mk-offer-tools');
@@ -79,7 +105,13 @@ const observer = new MutationObserver(records => {
     return changed.some(node => node.nodeType === Node.ELEMENT_NODE
       && (node.matches(WATCHED) || node.querySelector(WATCHED)));
   });
-  if (pending || !relevant) return;
+  if (!relevant) return;
+  // The game replaced the market window: put the panel back before the next paint.
+  if (syncedMarketMain && !syncedMarketMain.isConnected) {
+    syncAll();
+    return;
+  }
+  if (pending) return;
   pending = true;
   requestAnimationFrame(() => {
     pending = false;

@@ -227,6 +227,17 @@ function ensurePotStyles() {
     }
     .t5-pc .pcx-ivc.pafk-pot-iv { outline: 2px solid #1f9d55; outline-offset: 0; border-radius: 4px; }
     .t5-pc .pcx-ivc.pafk-pot-iv.is-low { outline-color: #d93025; }
+    .mk .pafk-pot-nat { color: #1d6b34 !important; font-weight: 900; }
+    .mk .pafk-pot-nat::before { content: "▲ "; }
+    .mk .pafk-pot-nat.is-down { color: #b3261e !important; }
+    .mk .pafk-pot-nat.is-down::before { content: "▼ "; }
+    .mk .mk-ivs > .pafk-pot-iv { outline: 2px solid #1f9d55; outline-offset: -1px; border-radius: 4px; }
+    .mk .mk-ivs > .pafk-pot-iv.is-low { outline-color: #d93025; }
+    .mk .pafk-pot-tag {
+      display: inline-block; flex: none; margin-left: 4px; padding: 0 4px; border: 1px solid #c79400;
+      border-radius: 4px; background: #ffd34d; color: #5a3b00; font-size: 9px; font-weight: 900;
+      line-height: 14px; letter-spacing: .03em; vertical-align: middle;
+    }
     .t5-pc-tools .pafk-pot {
       display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-basis: 100%;
       font-size: 12px; color: #152964;

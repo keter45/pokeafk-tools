@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.0.2
+// @version      2.0.3
 // @description  Ferramentas para o pokeAFK só de leitura: filtros e base de preços no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC e monitor de contas. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -1613,6 +1613,9 @@
       const style = document.createElement('style');
       style.textContent = `
         [data-pafk-filtered] { display: none !important; }
+        /* O jogo redesenha o mercado e devolve o scroll antes de o painel voltar; com a ancoragem
+           do navegador, pôr o painel de volta acima da lista empurrava a tela para baixo. */
+        .mk > .mk-main { overflow-anchor: none; }
         #pafk-market-filters {
           box-sizing: border-box;
           margin: 0 0 8px;
@@ -3425,6 +3428,17 @@
         }
         .t5-pc .pcx-ivc.pafk-pot-iv { outline: 2px solid #1f9d55; outline-offset: 0; border-radius: 4px; }
         .t5-pc .pcx-ivc.pafk-pot-iv.is-low { outline-color: #d93025; }
+        .mk .pafk-pot-nat { color: #1d6b34 !important; font-weight: 900; }
+        .mk .pafk-pot-nat::before { content: "▲ "; }
+        .mk .pafk-pot-nat.is-down { color: #b3261e !important; }
+        .mk .pafk-pot-nat.is-down::before { content: "▼ "; }
+        .mk .mk-ivs > .pafk-pot-iv { outline: 2px solid #1f9d55; outline-offset: -1px; border-radius: 4px; }
+        .mk .mk-ivs > .pafk-pot-iv.is-low { outline-color: #d93025; }
+        .mk .pafk-pot-tag {
+          display: inline-block; flex: none; margin-left: 4px; padding: 0 4px; border: 1px solid #c79400;
+          border-radius: 4px; background: #ffd34d; color: #5a3b00; font-size: 9px; font-weight: 900;
+          line-height: 14px; letter-spacing: .03em; vertical-align: middle;
+        }
         .t5-pc-tools .pafk-pot {
           display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-basis: 100%;
           font-size: 12px; color: #152964;
@@ -3461,6 +3475,64 @@
       for (const card of document.querySelectorAll(POT_CARD)) decoratePcCard(card, mode);
       const tools = pc.querySelector('[data-pc-zone="box"] .t5-pc-tools');
       if (tools) potToolbar(tools, mode);
+    }
+
+    // ==== src/market/offer-potential.js ====
+    // Pedido do usuário (2026-11-30): os anúncios do mercado ganham os mesmos destaques do PC.
+    // Os 3 IVs que contam para o potencial (ataque principal da build, HP e Velocidade) ficam com
+    // contorno verde (atinge o mínimo) ou vermelho; a natureza que aumenta o ataque principal fica
+    // verde com ▲ e a que reduz, vermelha com ▼; quem passa ganha a tag "POT" ao lado da classe de IV.
+    // Mesmas regras e mesma lista (PvE ou Comp) do PC (`potRules`, `readMode`). Só marca, não esconde.
+    // Cartões (`article.mk-offer`: tag em `.mk-oc-top`, natureza em `.mk-offer-who > small`) e linhas
+    // (`article.mk-lr`: tag em `.mk-lr-tags`, natureza em `.mk-lr-nature`).
+    const MARKET_POT_ATTR = 'data-pafk-pot';
+
+    function decorateMarketOffer(row, mode) {
+      const stamp = `${mode}:${potRules.main}-${potRules.hp}-${potRules.spe}-${potRules.tier}:`;
+      if (row.getAttribute(MARKET_POT_ATTR)?.startsWith(stamp)) return;
+      row.querySelectorAll('.pafk-pot-iv').forEach(cell => cell.classList.remove('pafk-pot-iv', 'is-low'));
+      row.querySelectorAll('.pafk-pot-tag').forEach(tag => tag.remove());
+      row.querySelectorAll('.pafk-pot-nat').forEach(cell => cell.classList.remove('pafk-pot-nat', 'is-down'));
+      if (!row.hasAttribute('data-pafk-title')) row.setAttribute('data-pafk-title', row.title);
+      row.title = row.getAttribute('data-pafk-title');
+
+      const sprite = potentialSprite(row.querySelector('img.mk-front'));
+      const dex = row.querySelector('[data-species]')?.dataset.species ?? sprite?.[1];
+      const tierCell = row.querySelector('.mk-tier');
+      const tier = Number(tierCell?.textContent.trim().match(/^Tier\s+([1-5])$/i)?.[1]);
+      const result = assessPotential({ profile: potentialProfile(dex, sprite, mode), ...readOffer(row), tier }, mode);
+      if (!result) {
+        row.setAttribute(MARKET_POT_ATTR, `${stamp}unknown`);
+        return;
+      }
+      row.setAttribute(MARKET_POT_ATTR, `${stamp}${result.ok ? 'yes' : 'no'}`);
+
+      const wanted = new Map(result.checks.map(check => [POT_IV_LABELS[check.stat], check]));
+      for (const cell of row.querySelector('.mk-ivs')?.children ?? []) {
+        const check = wanted.get(cell.querySelector('small')?.textContent.trim().toUpperCase());
+        if (check) cell.classList.add('pafk-pot-iv', ...(check.ok ? [] : ['is-low']));
+      }
+      const natureCell = row.querySelector('.mk-lr-nature, :scope > .mk-offer-who > small');
+      if (natureCell && result.natureFit) {
+        natureCell.classList.add('pafk-pot-nat');
+        natureCell.classList.toggle('is-down', result.natureFit === 'down');
+      }
+      row.title = [row.getAttribute('data-pafk-title'), potTitle(result, mode)].filter(Boolean).join(' · ');
+      if (!result.ok || !tierCell) return;
+      const tag = document.createElement('span');
+      tag.className = 'pafk-pot-tag';
+      tag.dataset.pafk = '';
+      tag.textContent = 'POT';
+      tag.setAttribute('aria-label', 'Tem potencial');
+      tierCell.after(tag);
+    }
+
+    function decorateMarketOffers(main) {
+      const rows = main.querySelectorAll(OFFER_ROW);
+      if (!rows.length) return;
+      ensurePotStyles();
+      const mode = readMode();
+      for (const row of rows) decorateMarketOffer(row, mode);
     }
 
     // ==== src/market/search.js ====
@@ -3708,12 +3780,38 @@
       syncMarket();
     }
 
+    // O jogo redesenha a janela inteira (`modal.innerHTML`) a cada atualização, inclusive a cada
+    // Pokémon derrotado na hunt em segundo plano, e devolve o scroll de `.mk-main` na mesma hora
+    // (funções HAe/zAe de main-*.js, vistas em 2026-11-30), já sem o painel do script. Sem o painel a
+    // lista fica mais curta, e perto do fim o navegador corta o scroll. Por isso: o observador
+    // sincroniza na hora quando a lista foi trocada (antes de a tela ser pintada), a ancoragem de
+    // scroll fica desligada em `.mk-main` (styles.js) e o scroll cortado volta ao último valor do jogador.
+    let syncedMarketMain = null;
+    let marketScroll = null;
+    document.addEventListener('scroll', ({ target }) => {
+      if (target === syncedMarketMain && target.isConnected) {
+        marketScroll = { key: target.dataset.scrollKey, top: target.scrollTop };
+      }
+    }, { capture: true, passive: true });
+
     function syncMarket() {
+      const main = document.querySelector('.mk > .mk-main');
+      const fresh = Boolean(main) && main !== syncedMarketMain;
+      const restored = fresh ? main.scrollTop : 0;
+      const clamped = fresh && restored >= main.scrollHeight - main.clientHeight - 1;
+      syncMarketView(main);
+      syncedMarketMain = main;
+      if (clamped && marketScroll?.key === main.dataset.scrollKey && marketScroll.top > restored) {
+        main.scrollTop = marketScroll.top;
+      }
+    }
+
+    function syncMarketView(main) {
       if (document.querySelector('.mk')) {
         ensureStyles();
         decorateTierBadges();
       }
-      const main = document.querySelector('.mk > .mk-main');
+      if (main) decorateMarketOffers(main);
       syncPriceComparison(main);
       syncPriceBook(main);
       const speciesTools = main?.querySelector(':scope > .mk-offer-tools');
@@ -3779,7 +3877,13 @@
         return changed.some(node => node.nodeType === Node.ELEMENT_NODE
           && (node.matches(WATCHED) || node.querySelector(WATCHED)));
       });
-      if (pending || !relevant) return;
+      if (!relevant) return;
+      // The game replaced the market window: put the panel back before the next paint.
+      if (syncedMarketMain && !syncedMarketMain.isConnected) {
+        syncAll();
+        return;
+      }
+      if (pending) return;
       pending = true;
       requestAnimationFrame(() => {
         pending = false;
