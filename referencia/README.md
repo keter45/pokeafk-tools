@@ -4,10 +4,14 @@ Dados do jogo e regras do ranking, já categorizados, para atualizar a tier list
 
 | Arquivo | O que tem | Como atualizar |
 |---|---|---|
+| [`regras.md`](regras.md) | As regras da tier list e do moveset, passo a passo (dados, golpes, PvE, PvP, desvio, escolha do moveset, natureza, IVs, tiers, atualização automática). | À mão |
 | [`mecanicas.md`](mecanicas.md) | Regras de combate, com a fonte de cada uma (código, texto do jogo, usuário ou estimativa) e onde achar no cliente. | À mão |
 | [`golpes.md`](golpes.md) | Golpes por forma: tipo, categoria, poder, precisão, recarga, preparo, alcance, raio, alvos na caça, desvio no PvP, poder por segundo, notas de Caça e PvP, origem (nível, HM, TM) e a descrição do jogo. | `node build-reference.mjs` |
 | [`especies.md`](especies.md) | Espécies e Megas por ataque principal (físico, especial, misto), com atributos base e intervalo entre golpes. | `node build-reference.mjs` |
 | [`constantes.md`](constantes.md) | Constantes do modelo (`MODEL` em `rank-pokemon.mjs`). | `node build-reference.mjs` |
+| [`desvio.md`](desvio.md) | Golpes que marcam o chão: preparo, viagem, aviso, passos para sair, chance de desvio no PvP e em quantos movesets PvP aparecem. | `node build-reference.mjs` |
+| [`tiers.json`](tiers.json) | Tier, nota, moveset, naturezas e IVs de cada perfil (lista sem TMs), para comparar antes e depois de um patch. | `node build-reference.mjs` |
+| [`patches/`](patches/) | Relatório de cada atualização: o que o jogo mudou, o que precisa de revisão e quais tiers e movesets mudaram. | `node atualizar-tierlist.mjs` |
 | [`dados.json`](dados.json) | Os mesmos dados de golpes e espécies em JSON, para scripts. | `node build-reference.mjs` |
 
-Os arquivos gerados vêm de `pokepedia-data.json`; rode `node collect-pokepedia.mjs` antes se o jogo mudou.
+Os arquivos gerados vêm de `pokepedia-data.json`. Para atualizar depois de um patch do jogo, rode `node atualizar-tierlist.mjs` (coleta, compara, recalcula e escreve o relatório em `patches/`).

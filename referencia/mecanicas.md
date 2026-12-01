@@ -9,7 +9,7 @@ Cada item diz de onde veio:
 - **[usuário]**: premissa ou decisão do usuário.
 - **[estimativa]**: número nosso, sem medição; ajuste em `rank-pokemon.mjs` se o jogo mostrar outra coisa.
 
-Última revisão: 2026-11-23 (cliente baixado em 2026-11-22).
+Última revisão: 2026-12-01 (cliente baixado em 2026-11-29). As regras do ranking passo a passo estão em `regras.md`.
 
 ## Onde procurar no cliente
 
@@ -47,7 +47,9 @@ Formas (campo `target` do catálogo): `cone`, `circle` (em volta do usuário), `
 - **Caça** [jogo + usuário]: o guia "Faixas das caças" fala em esquiva de 30%, 40% e 50% nas faixas 4–6 (`combat.dodge`). Premissa do usuário: selvagens não desviam; o PvE ignora isso.
 - **Treinadores** [jogo]: líderes desviam ou usam Protect contra um golpe que veem chegando, com chance de 10% no 1º ginásio até 38% no 8º, 50% na Elite e 60% no Campeão (`arena.dodge`); chefes de missão 10%; os outros treinadores não desviam.
 - **PvP** [jogo + estimativa]: a Ranqueada é automática, "com a mesma inteligência dos dois lados"; duelos amistosos podem ser AUTO ou MANUAL. O código do servidor não está no cliente, então a esquiva do PvP é estimada:
-  - nossos golpes: `clamp(0; 0,7; (preparo − 0,25 s − (passos para sair − 1) × 0,267 s) × 1,4)`. Passos para sair: o raio numa área centrada no alvo (`area`, `leap`), metade do raio num cone, círculo ou campo (o alvo pode estar em qualquer ponto), 1 nos outros. Assim área grande (Earthquake, Eruption, cones de 4) quase não é desviada, e golpe pequeno com preparo longo (Thunder, Fire Blast, SolarBeam) é.
+  - nossos golpes: `clamp(0; 0,7; (aviso − 0,4 s − (passos para sair − 1) × 0,267 s) × 1,4)`. Passos para sair: o raio numa área centrada no alvo (`area`, `leap`), metade do raio num cone, círculo ou campo (o alvo pode estar em qualquer ponto), 1 nos outros. Assim área grande (Earthquake, Eruption, cones de 4) quase não é desviada, e golpe pequeno com preparo longo (Thunder, Fire Blast, SolarBeam) é. O mínimo subiu de 0,25 s para 0,4 s em 2026-11-28 (lutas gravadas).
+  - **aviso** [código, 2026-12-01]: preparo + duração dos acertos + atraso do impacto (`impactDelayMs`: Future Sight 1,5 s) + viagem. A marca no chão dura `cast + distância ÷ speed` nos golpes em área com velocidade (Fire Blast 7, Sludge 5 quadrados/s; função `oT` em `main-*.js`) e nos que atravessam (`pierce`: Wing Attack, Low Kick, Megahorn a 16, Night Shade a 5; função `rT`). Outros projéteis e investidas caem no fim do preparo. A distância no PvP é estimada em 3 quadrados (`PVP_DISTANCE`).
+  - **quem pode desviar** [código]: cada golpe da tabela de combate tem `dodge` (verdadeiro em projétil, feixe, investida, cone, círculo, área, salto e armadilha; falso em corpo a corpo, segue o alvo, fúria, campo e próprio). O modelo usa essa marca.
   - o oponente de referência: 25% (`INCOMING_DODGE`) dos golpes dele erram, menos enquanto o nosso Pokémon prepara um golpe ou dorme;
   - os dois lados: esquiva ×2 com estágio de Velocidade positivo e ×0,6 paralisado (passo de 133 ou 445 ms contra 267 ms).
 

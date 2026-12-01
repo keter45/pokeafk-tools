@@ -56,6 +56,9 @@ const STEP_SECONDS = { normal: 0.267, boosted: 0.133, paralyzed: 0.445 };
 // Its extra miss chance is KITE_MAX × clamp((reach − 2) / 3): 2 tiles or less (melee, the game's
 // manual.meleeReach) gives nothing, 5 tiles or more give the whole bonus. Estimated, not measured.
 const KITE_MAX = 0.15;
+// Typical distance to the target in a duel, in tiles: how far a travelling move (Fire Blast, Megahorn)
+// flies before it lands. Estimated, not measured.
+const PVP_DISTANCE = 3;
 // Main attack stat: damage moves follow the higher of Atk and Sp. Atk (base stats); within 15% the
 // Pokémon is mixed and both count. Fixed-damage moves (Night Shade, Seismic Toss) always count.
 const MAIN_STAT_RATIO = 1.15;
@@ -112,10 +115,20 @@ export function escapeTiles(move) {
   if (move.target === 'beam') return Math.max(1, ((move.width ?? 1) - 1) / 2); // like an area of radius (width − 1) / 2
   return 1;
 }
+// Seconds between the warning on the ground and the hit (client code, 2026-12-01): the cast, plus the
+// travel of an area move with a speed (Fire Blast 7 tiles/s, Sludge 5) or of a piercing one (Wing
+// Attack, Megahorn: 16 tiles/s) up to the target, plus a delayed impact (Future Sight, 1.5 s). The
+// travel uses the PvP distance (PVP_DISTANCE, capped by the move's range).
+export function warningSeconds(move) {
+  const travels = move.speed > 0 && (move.target === 'area' || move.pierce);
+  const travel = travels ? Math.min(move.range ?? PVP_DISTANCE, PVP_DISTANCE) / move.speed : 0;
+  return (move.cast ?? 0) + (move.hitSpan ?? 0) + (move.impactDelay ?? 0) + travel;
+}
 export function dodgeChance(move) {
-  if (!TELEGRAPH_SHAPES.has(move.target)) return 0;
-  const cast = (move.cast ?? 0) + (move.hitSpan ?? 0);
-  return clamp(0, DODGE_MAX, (cast - DODGE_MIN_CAST - (escapeTiles(move) - 1) * STEP_SECONDS.normal) * DODGE_PER_SECOND);
+  // The game flags each move as dodgeable or not; older snapshots fall back to the shape.
+  const dodgeable = typeof move.dodge === 'boolean' ? move.dodge : TELEGRAPH_SHAPES.has(move.target);
+  if (!dodgeable || move.target === 'melee' || move.target === 'homing') return 0;
+  return clamp(0, DODGE_MAX, (warningSeconds(move) - DODGE_MIN_CAST - (escapeTiles(move) - 1) * STEP_SECONDS.normal) * DODGE_PER_SECOND);
 }
 // How far the move reaches from the user, in tiles (melee and self moves: 1).
 export function moveReach(move) {
@@ -1075,7 +1088,7 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
 // Model constants, listed in referencia/ by build-reference.mjs.
 export const MODEL = {
   GCD, RECHARGE_SECONDS, AREA_FACTOR, PACK_SIZE, PACK_SPREAD_TILES,
-  DODGE_MIN_CAST, DODGE_PER_SECOND, DODGE_MAX, INCOMING_DODGE, STEP_SECONDS, KITE_MAX,
+  DODGE_MIN_CAST, DODGE_PER_SECOND, DODGE_MAX, INCOMING_DODGE, STEP_SECONDS, KITE_MAX, PVP_DISTANCE,
   MAIN_STAT_RATIO, PVP_DUEL_WEIGHT, WILD_ATTACK_SECONDS, HM_MIN_GAIN, NEW_TYPE_BONUS,
   PVE_SECONDS, DUEL_SECONDS, OPPONENT_POWER, tierShares,
 };

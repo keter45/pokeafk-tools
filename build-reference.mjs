@@ -4,6 +4,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import {
   MODEL, areaMultiplier, battleStats, dodgeChance, escapeTiles, gcdFor, huntTargets, mainStat, moveReach,
+  buildGuide, warningSeconds,
 } from './rank-pokemon.mjs';
 import { describeMove, moveMetrics, moveTiers } from './moves-info.mjs';
 
@@ -143,7 +144,51 @@ const constantes = [
   '',
 ];
 
+// Tiers and movesets of the original list (the one the userscript uses), so a patch or a model change
+// shows up as a diff of referencia/tiers.json (atualizar-tierlist.mjs compares before and after).
+const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
+const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [] });
+const pickBuild = build => ({ tier: build.tier, score: build.score, moves: build.moves, natures: build.natures, priority: build.priority });
+const tiers = Object.fromEntries(Object.values(guide.profiles).map(profile => [profile.id, {
+  name: profile.name, pve: pickBuild(profile.pve), pvp: pickBuild(profile.pvp),
+}]));
+
+// Review of the PvP dodge: every damage move the target can step out of, by how long the warning
+// stays on the ground, and how many recommended PvP movesets use it.
+const usedInPvp = new Map();
+for (const entry of Object.values(tiers)) for (const name of entry.pvp.moves) usedInPvp.set(name, (usedInPvp.get(name) ?? 0) + 1);
+const rawMove = new Map([...moves.values()].map(({ move }) => [move.key, move]));
+const dodgeRows = moveRows.filter(row => row.kind === 'damage' && rawMove.get(row.key)?.dodge !== false
+  && !['melee', 'homing', 'rampage', 'self', 'field', 'borrow', 'trap'].includes(row.shape))
+  .map(row => {
+    const move = rawMove.get(row.key);
+    const warning = warningSeconds(move);
+    return { ...row, warning, travel: warning - (move.cast ?? 0) - (move.hitSpan ?? 0) - (move.impactDelay ?? 0), used: usedInPvp.get(row.name) ?? 0 };
+  })
+  .sort((a, b) => b.pvpDodge - a.pvpDodge || b.warning - a.warning || a.name.localeCompare(b.name, 'en'));
+const desvio = [
+  '# Desvio no PvP: golpes que marcam o chão',
+  '',
+  'Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.md` ("Desvio").',
+  '',
+  `- **Aviso** = preparo + viagem + atraso do impacto: quanto tempo a marca fica no chão antes do golpe cair. A viagem só conta nos golpes em área com velocidade (Fire Blast, Sludge) e nos que atravessam (Wing Attack, Megahorn, Night Shade), até ${MODEL.PVP_DISTANCE} quadrados.`,
+  `- **Passos** para sair da marca; cada passo extra custa ${fmt(MODEL.STEP_SECONDS.normal, 3)} s.`,
+  `- **Desvio** = clamp(0; ${fmt(MODEL.DODGE_MAX)}; (aviso − ${fmt(MODEL.DODGE_MIN_CAST)} s − (passos − 1) × ${fmt(MODEL.STEP_SECONDS.normal, 3)} s) × ${fmt(MODEL.DODGE_PER_SECOND)}). Com aviso de até ${fmt(MODEL.DODGE_MIN_CAST)} s ninguém desvia reagindo.`,
+  '- **Movesets PvP**: em quantos movesets recomendados do Competitivo (lista sem TMs) o golpe aparece.',
+  '- Corpo a corpo, "segue o alvo", fúria e campo nunca são desviados e não aparecem aqui.',
+  '',
+  '| Golpe | Forma | Poder | Preparo | Viagem | Aviso | Passos | Desvio | PvP | Movesets PvP |',
+  '|---|---|---:|---:|---:|---:|---:|---:|:-:|---:|',
+  ...dodgeRows.map(row => `| ${row.name} | ${SHAPES[row.shape]?.split(' (')[0] ?? row.shape} | ${fmt(row.power, 0)}${row.hits > 1 ? `×${fmt(row.hits)}` : ''} `
+    + `| ${fmt(row.cast, 2)} s | ${row.travel > 0.001 ? fmt(row.travel, 2) + ' s' : '—'} | ${fmt(row.warning, 2)} s | ${row.escapeTiles} `
+    + `| ${pct(row.pvpDodge)} | ${row.pvpTier ?? '—'} | ${row.used || '—'} |`),
+  '',
+];
+
 await mkdir(root, { recursive: true });
+await writeFile(new URL('desvio.md', root), desvio.join('\n'), 'utf8');
+await writeFile(new URL('tiers.json', root), '{\n' + Object.entries(tiers)
+  .map(([id, entry]) => `  ${JSON.stringify(id)}: ${JSON.stringify(entry)}`).join(',\n') + '\n}\n', 'utf8');
 await writeFile(new URL('golpes.md', root), golpes.join('\n'), 'utf8');
 await writeFile(new URL('especies.md', root), especies.join('\n'), 'utf8');
 await writeFile(new URL('constantes.md', root), constantes.join('\n'), 'utf8');

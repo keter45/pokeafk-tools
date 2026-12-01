@@ -1,0 +1,234 @@
+// Compares two snapshots of the game catalog (pokepedia-data.json) and two tier tables
+// (referencia/tiers.json) and describes the balance patch in Markdown, in pt-BR.
+// Used by atualizar-tierlist.mjs; also runnable by hand:
+//   node patch-diff.mjs antes.json depois.json [tiers-antes.json tiers-depois.json]
+
+import { readFile } from 'node:fs/promises';
+
+// What the ranking already reads or deliberately ignores, reviewed by hand on 2026-12-01. A patch that
+// brings anything outside these lists may change the fights in a way the model does not see yet: the
+// report flags it and the automatic update does not publish until someone reviews the model.
+export const KNOWN_SCHEMA = {
+  // length (= range of dashes and beams), multi (homing hits), pattern (cone shape), impactWall: read
+  // by the game, ignored by the model on purpose (see referencia/regras.md).
+  combatFields: ['cast', 'cd', 'dodge', 'effect', 'hits', 'impactDelayMs', 'impactWall', 'key', 'length', 'multi',
+    'offGcd', 'pattern', 'pierce', 'power', 'radius', 'range', 'shape', 'span', 'speed', 'width'],
+  shapes: ['area', 'beam', 'borrow', 'circle', 'cone', 'dash', 'field', 'homing', 'leap', 'melee', 'projectile',
+    'rampage', 'self', 'trap'],
+  // Kinds the model simulates or knowingly skips (disable, encore, endure, imprison, root, sub, taunt,
+  // torment, trap: no effect on the simulated fights).
+  effectKinds: ['attract', 'aura', 'brn', 'conf', 'disable', 'encore', 'endure', 'flinch', 'frz', 'imprison', 'par',
+    'psn', 'root', 'seed', 'shield', 'slp', 'stage', 'sub', 'taunt', 'torment', 'tox', 'trap', 'weather'],
+  effectFields: ['chance', 'delayMs', 'kind', 'ms', 'on', 'oneOf', 'stages', 'variant'],
+};
+
+const SCHEMA_LABEL = {
+  combatFields: 'campo novo na tabela de combate dos golpes',
+  shapes: 'forma de golpe nova',
+  effectKinds: 'tipo de efeito novo',
+  effectFields: 'campo novo nos efeitos',
+};
+
+// Move fields worth reporting, with labels.
+const MOVE_FIELDS = {
+  type: 'tipo', category: 'categoria', power: 'poder', powerMode: 'regra de poder', accuracy: 'precisão',
+  cooldown: 'recarga', cast: 'preparo', target: 'forma', range: 'alcance', radius: 'raio', width: 'largura',
+  speed: 'velocidade', pierce: 'atravessa', impactDelay: 'atraso do impacto', dodge: 'dá para desviar',
+  hits: 'acertos', hitSpan: 'duração dos acertos', offGcd: 'fora do intervalo', effect: 'efeito (Gen 3)',
+  effectChance: 'chance do efeito', effects: 'efeitos', implemented: 'implementado',
+};
+const STAT_LABEL = { hp: 'PS', atk: 'Atq', def: 'Def', spa: 'Atq. Esp.', spd: 'Def. Esp.', spe: 'Vel' };
+
+const show = value => (value === undefined || value === null ? '—'
+  : typeof value === 'object' ? '`' + JSON.stringify(value) + '`' : String(value));
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+function allMoves(snapshot) {
+  // Species copies first (the learnsets), then HM/TM copies of moves no species learns by level.
+  const moves = new Map();
+  const add = ({ level, ...move }) => { if (!moves.has(move.key)) moves.set(move.key, move); };
+  for (const species of snapshot.species ?? []) for (const move of species.moves ?? []) add(move);
+  for (const machine of [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])]) add(machine.move);
+  return moves;
+}
+
+// Fields the older collector did not record at all are new in the collector, not in the game.
+function collectedFields(moves) {
+  const fields = new Set();
+  for (const move of moves.values()) for (const key of Object.keys(move)) fields.add(key);
+  return fields;
+}
+
+export function schemaWarnings(schema) {
+  if (!schema) return ['O catálogo não trouxe o inventário de campos (`schema`); rode `collect-pokepedia.mjs` atualizado.'];
+  const warnings = [];
+  for (const [group, known] of Object.entries(KNOWN_SCHEMA)) {
+    for (const value of schema[group] ?? []) {
+      if (!known.includes(value)) warnings.push(`${SCHEMA_LABEL[group]}: \`${value}\``);
+    }
+  }
+  return warnings;
+}
+
+export function diffCatalog(before, after) {
+  const lines = [];
+  const section = (title, rows) => { if (rows.length) lines.push(`### ${title}`, '', ...rows, ''); };
+
+  // Species.
+  const speciesBefore = new Map((before.species ?? []).map(entry => [entry.id, entry]));
+  const speciesAfter = new Map((after.species ?? []).map(entry => [entry.id, entry]));
+  section('Espécies novas', [...speciesAfter.values()].filter(entry => !speciesBefore.has(entry.id))
+    .map(entry => `- #${entry.id} ${entry.name} (${entry.types.join('/')}), ${entry.moves.length} golpes por nível`));
+  section('Espécies removidas', [...speciesBefore.values()].filter(entry => !speciesAfter.has(entry.id))
+    .map(entry => `- #${entry.id} ${entry.name}`));
+  const speciesRows = [];
+  for (const [id, now] of speciesAfter) {
+    const old = speciesBefore.get(id);
+    if (!old) continue;
+    const changes = [];
+    if (!same(old.types, now.types)) changes.push(`tipos ${old.types.join('/')} → ${now.types.join('/')}`);
+    const stats = Object.keys(STAT_LABEL).filter(stat => old.stats?.[stat] !== now.stats?.[stat])
+      .map(stat => `${STAT_LABEL[stat]} ${old.stats?.[stat]} → ${now.stats?.[stat]}`);
+    if (stats.length) changes.push(stats.join(', '));
+    if (!same(old.evolutions, now.evolutions)) changes.push(`evoluções ${show(old.evolutions)} → ${show(now.evolutions)}`);
+    if (old.catchTier !== now.catchTier) changes.push(`Tier de captura ${show(old.catchTier)} → ${show(now.catchTier)}`);
+    const levelOf = entry => new Map(entry.moves.map(move => [move.name, move.level]));
+    const oldLevels = levelOf(old);
+    const newLevels = levelOf(now);
+    const learned = [...newLevels].filter(([name]) => !oldLevels.has(name)).map(([name, level]) => `${name} (Nv. ${level})`);
+    const forgotten = [...oldLevels.keys()].filter(name => !newLevels.has(name));
+    const moved = [...newLevels].filter(([name, level]) => oldLevels.has(name) && oldLevels.get(name) !== level)
+      .map(([name, level]) => `${name} Nv. ${oldLevels.get(name)} → ${level}`);
+    if (learned.length) changes.push('aprende ' + learned.join(', '));
+    if (forgotten.length) changes.push('não aprende mais ' + forgotten.join(', '));
+    if (moved.length) changes.push(moved.join(', '));
+    if (changes.length) speciesRows.push(`- #${id} ${now.name}: ${changes.join('; ')}`);
+  }
+  section('Espécies alteradas', speciesRows);
+
+  // Mega forms.
+  const megaBefore = new Map((before.megaForms ?? []).map(entry => [entry.id, entry]));
+  const megaRows = [];
+  for (const form of after.megaForms ?? []) {
+    const old = megaBefore.get(form.id);
+    if (!old) { megaRows.push(`- nova: ${form.name} (${form.types.join('/')})`); continue; }
+    const stats = Object.keys(STAT_LABEL).filter(stat => old.stats?.[stat] !== form.stats?.[stat])
+      .map(stat => `${STAT_LABEL[stat]} ${old.stats?.[stat]} → ${form.stats?.[stat]}`);
+    if (!same(old.types, form.types)) stats.unshift(`tipos ${old.types.join('/')} → ${form.types.join('/')}`);
+    if (stats.length) megaRows.push(`- ${form.name}: ${stats.join(', ')}`);
+  }
+  for (const id of megaBefore.keys()) if (!(after.megaForms ?? []).some(form => form.id === id)) megaRows.push(`- removida: ${megaBefore.get(id).name}`);
+  section('Megas', megaRows);
+
+  // Moves.
+  const movesBefore = allMoves(before);
+  const movesAfter = allMoves(after);
+  const known = collectedFields(movesBefore);
+  section('Golpes novos', [...movesAfter.values()].filter(move => !movesBefore.has(move.key)).map(move =>
+    `- ${move.name} (${move.type}, ${move.category}, poder ${show(move.power)}, forma ${show(move.target)}, `
+    + `recarga ${show(move.cooldown)} s, preparo ${show(move.cast ?? 0)} s, alcance ${show(move.range)}${move.radius ? `, raio ${move.radius}` : ''})`));
+  section('Golpes removidos', [...movesBefore.values()].filter(move => !movesAfter.has(move.key)).map(move => `- ${move.name}`));
+  const moveRows = [];
+  for (const [key, now] of movesAfter) {
+    const old = movesBefore.get(key);
+    if (!old) continue;
+    const changes = Object.entries(MOVE_FIELDS)
+      .filter(([field]) => known.has(field) || !(field in now))
+      .filter(([field]) => !same(old[field], now[field]))
+      .map(([field, label]) => `${label} ${show(old[field])} → ${show(now[field])}`);
+    if (changes.length) moveRows.push(`- ${now.name}: ${changes.join('; ')}`);
+  }
+  section('Golpes alterados', moveRows.sort());
+  const notes = [];
+  const newFields = [...collectedFields(movesAfter)].filter(field => !known.has(field));
+  if (newFields.length) notes.push(`Campos que o coletor passou a gravar agora (sem comparação): ${newFields.map(field => '`' + field + '`').join(', ')}.`, '');
+
+  // HMs and TMs.
+  const machineRows = [];
+  for (const kind of ['hms', 'tms']) {
+    const label = kind === 'hms' ? 'HM' : 'TM';
+    const old = new Map((before[kind] ?? []).map(entry => [entry.item, entry]));
+    for (const entry of after[kind] ?? []) {
+      const previous = old.get(entry.item);
+      if (!previous) machineRows.push(`- ${label} nova: ${entry.move.name} (${entry.dex.length} espécies)`);
+      else if (previous.move.key !== entry.move.key) machineRows.push(`- ${entry.item}: ${previous.move.name} → ${entry.move.name}`);
+      else if (!same(previous.dex, entry.dex)) {
+        const added = entry.dex.filter(dex => !previous.dex.includes(dex)).length;
+        const removed = previous.dex.filter(dex => !entry.dex.includes(dex)).length;
+        machineRows.push(`- ${label} ${entry.move.name}: ${added ? `+${added}` : ''}${added && removed ? ' / ' : ''}${removed ? `−${removed}` : ''} espécies compatíveis`);
+      }
+      if (previous && previous.price !== entry.price) machineRows.push(`- ${label} ${entry.move.name}: preço ${show(previous.price)} → ${show(entry.price)}`);
+    }
+    for (const [item, entry] of old) if (!(after[kind] ?? []).some(next => next.item === item)) machineRows.push(`- ${label} removida: ${entry.move.name}`);
+  }
+  section('HMs e TMs', machineRows);
+
+  // Hunts, capture and shiny.
+  const huntsBefore = new Map((before.hunts ?? []).map(hunt => [hunt.id, hunt]));
+  const huntsAfter = new Map((after.hunts ?? []).map(hunt => [hunt.id, hunt]));
+  const addedHunts = [...huntsAfter.keys()].filter(id => !huntsBefore.has(id));
+  const removedHunts = [...huntsBefore.keys()].filter(id => !huntsAfter.has(id));
+  const changedHunts = [...huntsAfter.keys()].filter(id => huntsBefore.has(id) && !same(huntsBefore.get(id), huntsAfter.get(id)));
+  const huntRows = [];
+  if (addedHunts.length) huntRows.push(`- ${addedHunts.length} novas: ${addedHunts.slice(0, 12).map(id => huntsAfter.get(id).name ?? id).join(', ')}${addedHunts.length > 12 ? '…' : ''}`);
+  if (removedHunts.length) huntRows.push(`- ${removedHunts.length} removidas`);
+  if (changedHunts.length) huntRows.push(`- ${changedHunts.length} alteradas (selvagens, níveis ou insígnias)`);
+  for (const key of ['capture', 'shiny']) {
+    const fields = [...new Set([...Object.keys(before[key] ?? {}), ...Object.keys(after[key] ?? {})])]
+      .filter(field => !same(before[key]?.[field], after[key]?.[field]));
+    if (fields.length) huntRows.push(`- regras de ${key === 'capture' ? 'captura' : 'shiny'} mudaram: ${fields.map(field => '`' + field + '`').join(', ')}`);
+  }
+  section('Hunts e captura', huntRows);
+
+  return { lines, notes };
+}
+
+const TIER_ORDER = ['S', 'A', 'B', 'C', 'D'];
+export function diffTiers(before, after) {
+  const rows = { pve: [], pvp: [] };
+  const moveRows = { pve: [], pvp: [] };
+  for (const [id, now] of Object.entries(after)) {
+    const old = before?.[id];
+    for (const mode of ['pve', 'pvp']) {
+      if (!old) { rows[mode].push({ name: now.name, text: `nova: ${now[mode].tier} (${now[mode].score})`, rank: -1 }); continue; }
+      const a = old[mode];
+      const b = now[mode];
+      if (a.tier !== b.tier) {
+        const up = TIER_ORDER.indexOf(b.tier) < TIER_ORDER.indexOf(a.tier);
+        rows[mode].push({ name: now.name, text: `${a.tier} → ${b.tier} ${up ? '▲' : '▼'} (${a.score} → ${b.score})`, rank: TIER_ORDER.indexOf(b.tier) });
+      }
+      if (!same(a.moves, b.moves)) {
+        const gone = a.moves.filter(move => !b.moves.includes(move));
+        const added = b.moves.filter(move => !a.moves.includes(move));
+        if (gone.length || added.length) moveRows[mode].push(`- ${now.name}: ${gone.map(move => '−' + move).concat(added.map(move => '+' + move)).join(', ')}`);
+      }
+    }
+  }
+  for (const id of Object.keys(before ?? {})) if (!after[id]) for (const mode of ['pve', 'pvp']) rows[mode].push({ name: before[id].name, text: 'saiu da lista', rank: 9 });
+  const lines = [];
+  const label = { pve: 'PvE (caça)', pvp: 'Competitivo (PvP)' };
+  for (const mode of ['pve', 'pvp']) {
+    const sorted = rows[mode].sort((x, y) => x.rank - y.rank || x.name.localeCompare(y.name, 'en'));
+    lines.push(`### ${label[mode]}: ${sorted.length} mudanças de tier`, '');
+    lines.push(...(sorted.length ? sorted.map(row => `- ${row.name}: ${row.text}`) : ['- nenhuma']), '');
+    if (moveRows[mode].length) lines.push(`<details><summary>Moveset mudou em ${moveRows[mode].length} perfis</summary>`, '', ...moveRows[mode].sort(), '', '</details>', '');
+  }
+  return { lines, count: rows.pve.length + rows.pvp.length + moveRows.pve.length + moveRows.pvp.length };
+}
+
+if (/[\\/]patch-diff\.mjs$/.test(process.argv[1] ?? '')) {
+  const [before, after, tiersBefore, tiersAfter] = process.argv.slice(2);
+  if (!before || !after) {
+    console.error('Uso: node patch-diff.mjs antes.json depois.json [tiers-antes.json tiers-depois.json]');
+    process.exit(1);
+  }
+  const read = async file => JSON.parse(await readFile(file, 'utf8'));
+  const a = await read(before);
+  const b = await read(after);
+  const { lines, notes } = diffCatalog(a, b);
+  const out = [...lines, ...notes];
+  const warnings = schemaWarnings(b.schema);
+  if (warnings.length) out.push('### Precisa de revisão', '', ...warnings.map(text => '- ' + text), '');
+  if (tiersBefore && tiersAfter) out.push(...diffTiers(await read(tiersBefore), await read(tiersAfter)).lines);
+  console.log(out.join('\n') || 'Nada mudou.');
+}

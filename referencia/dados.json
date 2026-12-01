@@ -1,6 +1,6 @@
 {
  "source": "https://pokeafk.io/pokepedia/",
- "catalogSha256": "7282ab9065934bee33f0d2e4165c26d9502a280a3749ecf1680ff7d75b89eb1b",
+ "catalogSha256": "008e41d4e7db6f348339cd5b05c951c875ca5b595f8b596dec5904afc29a2786",
  "model": {
   "GCD": {
    "base": 1.2,
@@ -21,6 +21,7 @@
    "paralyzed": 0.445
   },
   "KITE_MAX": 0.15,
+  "PVP_DISTANCE": 3,
   "MAIN_STAT_RATIO": 1.15,
   "PVP_DUEL_WEIGHT": 0.8,
   "WILD_ATTACK_SECONDS": 1.2,
@@ -2123,7 +2124,7 @@
    "machine": null,
    "description": "Acerta de 2 a 5 vezes seguidas.",
    "huntTier": "D",
-   "pvpTier": "D"
+   "pvpTier": "C"
   },
   {
    "key": "DRAGON_CLAW",
@@ -2867,10 +2868,10 @@
    "huntTargets": 3,
    "huntDamage": 2.25,
    "escapeTiles": 2,
-   "pvpDodge": 0.19,
+   "pvpDodge": 0.7,
    "powerPerSecond": 8.5,
    "hunt": 19.125,
-   "pvp": 7.954895,
+   "pvp": 2.9325,
    "kind": "damage",
    "effect": "EFFECT_BURN_HIT",
    "levelUp": 7,
@@ -3331,7 +3332,7 @@
    "huntTargets": 1.67,
    "huntDamage": 1.33,
    "escapeTiles": 1,
-   "pvpDodge": 0,
+   "pvpDodge": 0.7,
    "powerPerSecond": null,
    "hunt": null,
    "pvp": null,
@@ -4723,10 +4724,10 @@
    "huntTargets": 1,
    "huntDamage": 1,
    "escapeTiles": 1,
-   "pvpDodge": 0,
+   "pvpDodge": 0.12,
    "powerPerSecond": 20,
    "hunt": 20,
-   "pvp": 21,
+   "pvp": 18.427500000000002,
    "kind": "damage",
    "effect": "EFFECT_LOW_KICK",
    "levelUp": 6,
@@ -5042,10 +5043,10 @@
    "huntTargets": 1,
    "huntDamage": 1,
    "escapeTiles": 1,
-   "pvpDodge": 0.14,
+   "pvpDodge": 0.4,
    "powerPerSecond": 17,
    "hunt": 17,
-   "pvp": 16.082,
+   "pvp": 11.173250000000001,
    "kind": "damage",
    "effect": "EFFECT_HIT",
    "levelUp": 3,
@@ -5709,7 +5710,7 @@
    "huntTargets": null,
    "huntDamage": null,
    "escapeTiles": 1,
-   "pvpDodge": 0,
+   "pvpDodge": 0.56,
    "powerPerSecond": null,
    "hunt": null,
    "pvp": null,
@@ -7942,17 +7943,17 @@
    "huntTargets": 1.67,
    "huntDamage": 1.33,
    "escapeTiles": 1,
-   "pvpDodge": 0.28,
+   "pvpDodge": 0.7,
    "powerPerSecond": 21.7,
    "hunt": 28.88888888888889,
-   "pvp": 17.94,
+   "pvp": 7.4750000000000005,
    "kind": "damage",
    "effect": "EFFECT_POISON_HIT",
    "levelUp": 6,
    "machine": null,
    "description": "Lança uma bola de lodo até 6 passos, que explode a 1 passo ao redor do impacto; paredes bloqueiam a bola e a explosão. 30% de chance de envenenar o alvo por 10 s: perde vida aos poucos.",
    "huntTier": "B",
-   "pvpTier": "C"
+   "pvpTier": "D"
   },
   {
    "key": "SLUDGE_BOMB",
@@ -9373,7 +9374,7 @@
    "machine": "TM",
    "description": "10% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha.",
    "huntTier": "S",
-   "pvpTier": "B"
+   "pvpTier": "A"
   },
   {
    "key": "THUNDER_PUNCH",
@@ -10088,17 +10089,17 @@
    "huntTargets": 1,
    "huntDamage": 1,
    "escapeTiles": 1,
-   "pvpDodge": 0,
+   "pvpDodge": 0.12,
    "powerPerSecond": 26.1,
    "hunt": 26.086956521739133,
-   "pvp": 28.695652173913047,
+   "pvp": 25.1804347826087,
    "kind": "damage",
    "effect": "EFFECT_HIT",
    "levelUp": 17,
    "machine": null,
    "description": "Avança num rasante até 4 passos, atingindo os inimigos no caminho e terminando num espaço livre.",
    "huntTier": "B",
-   "pvpTier": "A"
+   "pvpTier": "B"
   },
   {
    "key": "WISH",

@@ -1,0 +1,77 @@
+# Atualiza a tier list com a Poképédia (patches de balanceamento: golpes, espécies, atributos).
+# Roda todo dia e pelo botão "Run workflow" (Actions → Atualizar tier list).
+# Sem nada para revisar, publica na main (GitHub Pages e @updateURL do userscript).
+# Se o jogo trouxe algo que o modelo não conhece, abre um pull request com o relatório.
+name: Atualizar tier list
+
+on:
+  schedule:
+    - cron: '17 9 * * *' # 06:17 em Brasília
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: Recalcular mesmo se o catálogo do jogo não mudou
+        type: boolean
+        default: false
+      revisar:
+        description: Abrir pull request em vez de publicar direto
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  pages: write
+
+concurrency:
+  group: atualizar-tierlist
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Coletar, comparar e recalcular
+        id: run
+        env:
+          FORCAR: ${{ inputs.forcar && '--forcar' || '' }}
+        run: node atualizar-tierlist.mjs $FORCAR
+
+      - name: Publicar na main
+        if: steps.run.outputs.changed == 'true' && steps.run.outputs.review != 'true' && inputs.revisar != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.run.outputs.version }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m "Tier list atualizada com a Poképédia (v$VERSION)"
+          git push
+          # Pede um build do GitHub Pages (pushes do GITHUB_TOKEN podem não disparar sozinhos).
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || true
+
+      - name: Abrir pull request para revisão
+        if: steps.run.outputs.changed == 'true' && (steps.run.outputs.review == 'true' || inputs.revisar == true)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.run.outputs.version }}
+          REPORT: ${{ steps.run.outputs.report }}
+        run: |
+          branch="atualizacao/$(date -u +%Y%m%d-%H%M)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add -A
+          git commit -m "Tier list: patch do jogo para revisar (v$VERSION)"
+          git push -u origin "$branch"
+          if [ -n "$REPORT" ]; then body="$REPORT"; else body=/dev/null; fi
+          gh pr create --base main --head "$branch" \
+            --title "Tier list: patch do jogo para revisar (v$VERSION)" --body-file "$body"

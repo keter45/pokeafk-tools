@@ -11,6 +11,10 @@ import { describeMove, moveMetrics, moveTiers } from './moves-info.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('./pokepedia-data.json', import.meta.url), 'utf8'));
 const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
+// Last balance update (atualizar-tierlist.mjs), shown in the footer with the update button.
+const lastUpdate = await readFile(new URL('./referencia/patches/ultima.json', import.meta.url), 'utf8')
+  .then(JSON.parse).catch(() => null);
+const REPO = 'https://github.com/keter45/pokeafk-tools';
 const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: snapshot.hms ?? [] });
 const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive,
   machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true });
@@ -204,6 +208,10 @@ const html = `<!doctype html>
   [hidden] { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   footer { color: var(--muted); font-size: 12px; padding: 4px 16px 24px; max-width: 1400px; margin: 0 auto; }
+  footer a { color: var(--accent); }
+  .update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; color: var(--ink); }
+  .update .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 12px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; }
+  .update .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   @media (max-width: 760px) {
     .mvt thead { display: none; }
     .mvt, .mvt tbody, .mvt tr, .mvt td { display: block; }
@@ -287,7 +295,12 @@ const html = `<!doctype html>
   <div class="dlg-head"><h2 id="move-title"></h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
   <div class="dlg-body" id="move-body"></div>
 </dialog>
-<footer>Gerado em ${data.generated} com dados da Poképédia e referências da Smogon (Gen 3). Sem TMs (lista original): golpes por nível da linha evolutiva e HMs da Loja de Celadon (em azul). Com TMs (lista à parte): também as TMs compatíveis (em verde). Uma HM ou TM só entra no moveset quando ganha mais de 3% do melhor golpe gratuito. Regras e dados do modelo na pasta referencia/ do repositório. Clique no nome de um Pokémon para abrir a página dele na Poképédia e num golpe para ver a descrição.</footer>
+<footer>
+  <div class="update">
+    <span>Dados do jogo: <code>${snapshot.assets?.[0]?.split('/').pop() ?? '?'}</code>, recalculado em ${data.generated}.${lastUpdate ? ` Última atualização de balanceamento: <a href="${REPO}/blob/main/${lastUpdate.report}">${lastUpdate.date}</a> (${lastUpdate.tierChanges} mudanças de tier ou moveset).` : ''} Regras: <a href="${REPO}/blob/main/referencia/regras.md">como a lista é feita</a>.</span>
+    <a class="btn" href="${REPO}/actions/workflows/atualizar-tierlist.yml" title="Abre o GitHub Actions: Run workflow baixa a Poképédia, compara com a versão atual e recalcula a lista. Só quem mantém o repositório pode rodar; a lista também se atualiza sozinha todo dia." target="_blank" rel="noopener">↻ Atualizar com a Poképédia</a>
+  </div>
+  Gerado em ${data.generated} com dados da Poképédia e referências da Smogon (Gen 3). Sem TMs (lista original): golpes por nível da linha evolutiva e HMs da Loja de Celadon (em azul). Com TMs (lista à parte): também as TMs compatíveis (em verde). Uma HM ou TM só entra no moveset quando ganha mais de 3% do melhor golpe gratuito. Regras e dados do modelo na pasta referencia/ do repositório. Clique no nome de um Pokémon para abrir a página dele na Poképédia e num golpe para ver a descrição.</footer>
 <script>
 const DATA = ${JSON.stringify(data)};
 const TYPE_COLORS = { normal: '#9a9a6e', fighting: '#c63129', flying: '#8e78e8', poison: '#a542a5', ground: '#d4ad4c', rock: '#a8922e', bug: '#93a51a', ghost: '#735a9c', steel: '#8f8fb3', fire: '#ef7a28', water: '#4f7fee', grass: '#5fb53c', electric: '#e7b800', psychic: '#f0507f', ice: '#5fc4c4', dragon: '#6a35f0', dark: '#6b5444', fairy: '#d474ad' };

@@ -1,0 +1,120 @@
+# Regras da tier list e do moveset
+
+Como a tier list e os movesets recomendados são calculados, passo a passo. Escrito à mão; o código fica em `rank-pokemon.mjs` e os números atuais das constantes em `constantes.md` (gerado). A origem de cada mecânica (código do jogo, texto do jogo, usuário ou estimativa) está em `mecanicas.md`.
+
+Última revisão: 2026-12-01.
+
+## 1. De onde vêm os dados
+
+| Dado | Fonte | Script |
+|---|---|---|
+| Espécies, atributos, tipos, evoluções, golpes por nível | catálogo da Poképédia (`selectStyle-*.js`) | `collect-pokepedia.mjs` |
+| Golpes: poder, precisão, recarga, preparo, forma, alcance, raio, largura, velocidade, desvio, efeitos | tabela de combate do mesmo catálogo | `collect-pokepedia.mjs` |
+| HMs e TMs (e quem é compatível), Megas, hunts, captura | catálogo e configuração (`socialLinks-*.js`) | `collect-pokepedia.mjs` |
+| Tiers e sets da Gen 3 (Smogon, Pokémon Showdown) | data.pkmn.cc | `collect-competitive.mjs` |
+
+Nada é digitado à mão: um patch do jogo muda o catálogo e `atualizar-tierlist.mjs` refaz tudo (veja a seção 9).
+
+## 2. Quais golpes cada Pokémon pode usar
+
+- Golpes por nível da **linha evolutiva inteira** (o jogo deixa relembrar golpes das pré-evoluções).
+- **HMs** da Loja de Celadon (Cut, Rock Smash, Strength, Surf, Waterfall, Fly, Dive), só para espécies compatíveis. TMs entram só na lista "Com TMs" da página.
+- Ficam de fora: golpes que o jogo marca como não implementados, golpes de poder variável ou que sacrificam o usuário (Explosion, Memento, OHKO, Counter…), e golpes de status sem efeito simulado (Hail, Taunt, Encore…).
+- **Ataque principal:** os golpes de dano seguem o maior entre Atq e Atq. Esp. base. Com menos de 15% de diferença (`MAIN_STAT_RATIO`), o Pokémon é misto e usa os dois. Dano fixo (Night Shade, Seismic Toss) vale sempre.
+- Pré-evoluções usam a evolução final como referência. Megas e lendários têm categoria própria e não entram no cálculo dos percentis.
+
+## 3. Atributos usados
+
+Nível 100, IV 31 em tudo, sem EV, natureza neutra para escolher o moveset (a natureza é escolhida depois). Dano pela fórmula da Gen 3 × 0,6 (`combat.dmgScale` do jogo), com mesmo tipo (×1,5), tabela de tipos do jogo (com Fada) e estágios de −6 a +6 que duram 10 s.
+
+## 4. Tempo de cada golpe
+
+- **Intervalo do Pokémon** (pela Velocidade): `clamp(0,7 s; 2,0 s; 1,2 s × √((1,75 × nível + 5) / Velocidade))`; paralisia ×1,5.
+- **Espera real** de um golpe = o maior entre o intervalo, a recarga do golpe e o preparo, mais o travamento (Hyper Beam e parecidos: 1,5 s).
+- **Em batalha** (duelo), curas têm recarga de 30 s (Rest 45 s), golpes de sono 20 s, no máximo 4 curas.
+
+## 5. PvE (caça): dano por segundo em área
+
+- Simulação de 60 s contra um selvagem, média de 3 sementes. O AUTO usa o golpe pronto de maior poder × mesmo tipo × precisão; reforços (Swords Dance…) uma vez e de novo quando acabam.
+- **Selvagens não desviam** (premissa do usuário): o preparo só ocupa tempo.
+- **Área:** o bando tem 3 Pokémon (`PACK_SIZE`) espalhados por ~12 quadrados. Alvos esperados = 1 + 2 × min(1, quadrados extras ÷ 12). Com 2 ou mais alvos cada um leva 75%. Resultado: cone 4 e Earthquake = 225% do dano de um alvo; Psychic (feixe 7 × 3) = 225%; Thunderbolt = 163%; projétil e corpo a corpo = 100%.
+- **Nota PvE** = dano por segundo ÷ o maior entre as espécies normais × 100.
+
+## 6. Competitivo (PvP): ganhar sozinho, com desvio
+
+- **Duelo de referência:** 1 contra 1, até 180 s, contra um atacante físico (corpo a corpo) e um especial (à distância), de tipo neutro, PS 95, ataque principal 110, defesas e Velocidade 90, golpes de poder 70, média de 8 sementes por oponente. Nota do duelo: 50 + 50 × vida que sobrou se venceu; 50 × vida tirada do oponente se perdeu; no empate por tempo, 50 + 25 × (vida tirada − vida perdida).
+- **Nota PvP** = 80% duelo + 20% referência da Gen 3 (`PVP_DUEL_WEIGHT`): tier da Smogon × quanto do set competitivo a espécie aprende. Tiers corrigidos para quem depende de habilidade, que o jogo não tem (Slaking, Medicham, Azumarill, Wobbuffet, Dugtrio, Shedinja).
+- Não há troca de Pokémon no meio da luta: quem só enfraquece o oponente para outro bater rende pouco.
+
+### Desvio (o que decide se o golpe acerta)
+
+O jogo marca no chão onde o golpe vai cair. O alvo que vê a marca a tempo sai dela. Cada golpe tem a marca `dodge` do próprio jogo:
+
+- **Nunca desviados:** corpo a corpo, "segue o alvo" (Shadow Ball, Swift, Shock Wave…), fúria (Thrash, Outrage) e campo. São os golpes confiáveis no PvP.
+- **Desviáveis:** projétil, feixe, investida, cone, círculo, área, salto.
+
+**Aviso** = quanto tempo a marca fica no chão antes do golpe cair:
+
+```
+aviso = preparo + duração dos acertos + atraso do impacto + viagem
+viagem = min(alcance, 3 quadrados) ÷ velocidade   (só área com velocidade e golpes que atravessam)
+```
+
+- **Viagem** [código, `oT` e `rT` em `main-*.js`, lido em 2026-12-01]: Fire Blast é uma bola de fogo a 7 quadrados/s, Sludge a 5; Wing Attack, Low Kick e Megahorn atravessam a 16 quadrados/s; Night Shade atravessa a 5. A distância de 3 quadrados (`PVP_DISTANCE`) é estimativa.
+- **Atraso do impacto** [código]: Future Sight cai 1,5 s depois do preparo.
+
+**Chance de desviar:**
+
+```
+passos = quadrados para sair da marca (1; o raio numa área no alvo; metade do raio num cone, círculo ou campo; (largura − 1) ÷ 2 num feixe largo)
+desvio = clamp(0; 70%; (aviso − 0,4 s − (passos − 1) × 0,267 s) × 1,4)
+```
+
+- Com aviso de até 0,4 s (`DODGE_MIN_CAST`) ninguém desvia reagindo: só avisos de 450 ms ou mais na tela deram para desviar nas lutas gravadas (2026-11-27). Thunderbolt, Ice Beam, Psychic (0,4 s) = 0%.
+- Cada passo extra para sair de uma área grande custa 0,267 s: Earthquake e os cones de 4 quase nunca são desviados.
+- Velocidade de movimento: com estágio de Velocidade positivo (Agility, Dragon Dance) o passo leva metade do tempo (desvio ×2); paralisado, ×0,6.
+- A tabela de todos os golpes desviáveis, com preparo, viagem, aviso e desvio, está em `desvio.md` (gerado).
+
+### Outros efeitos no duelo
+
+- O oponente de referência também é desviado: 25% dos golpes dele erram (`INCOMING_DODGE`), **menos enquanto o nosso Pokémon prepara um golpe ou dorme** (parado não desvia). Preparo longo é ruim duas vezes.
+- **Alcance:** atacar de longe afasta o oponente físico; chance extra de ele errar de 15% × clamp((alcance − 2) ÷ 3) (estimativa).
+- O AUTO do duelo já escolhe o golpe pesando o desvio: poder × precisão × (1 − desvio).
+
+## 7. Como o moveset é escolhido
+
+Para cada espécie e cada lista (PvE e PvP), separadamente:
+
+1. **Candidatos de dano:** os 6 melhores pelo dano por segundo isolado (no PvP já multiplicado por 1 − desvio), os 2 de maior poder e, no PvP, o melhor de cada um dos 3 primeiros tipos (cobertura).
+2. **Combinações:** todas as combinações de 4 (ou menos) candidatos de dano são simuladas.
+3. **Hill climb:** a partir das 3 melhores, troca qualquer vaga por qualquer candidato (dano ou status: o melhor reforço próprio, a melhor redução no oponente, cura, sono, clima…) enquanto melhorar mais de 0,5%. No PvE só entram reforços de Atq, Atq. Esp. e Velocidade e clima de sol ou chuva.
+4. **HM só se valer a compra:** uma HM sai se um golpe por nível ou a vaga vazia perder no máximo 3% (`HM_MIN_GAIN`).
+5. **Vagas de reserva:** golpes que a simulação nunca usou (o AUTO preferiu outro) dão lugar a golpes de dano por nível, pelo dano real com o atributo do próprio Pokémon, com bônus de 25% para tipo ainda não coberto. Reserva nunca sugere HM.
+
+## 8. Natureza, IVs e tier
+
+- **IVs prioritários:** o atributo de ataque que carrega pelo menos 23% do dano vem primeiro; depois os atributos que, com +10%, mais melhoram o resultado (pelo menos 30% do maior ganho). Até 4.
+- **Natureza:** as 3 melhores entre as que não reduzem um atributo de ataque que carrega 23% do dano, testadas nos 3 melhores movesets.
+- **Tier por percentil** entre as espécies normais: S = 8% melhores, A até 25%, B até 50%, C até 80%, D o resto. Megas e lendários recebem a letra pelos mesmos cortes, mas não mudam os cortes.
+
+## 9. Atualização automática (patches de balanceamento)
+
+`node atualizar-tierlist.mjs` faz tudo:
+
+1. Baixa o catálogo atual da Poképédia (`collect-pokepedia.mjs`). Se o arquivo do catálogo é o mesmo, para aqui.
+2. Compara com o anterior (`patch-diff.mjs`): espécies, atributos, golpes aprendidos, golpes novos e alterados (poder, recarga, preparo, forma, alcance, velocidade, desvio, efeitos), HMs, TMs, Megas, hunts e regras de captura.
+3. Confere se o jogo trouxe algo que o modelo ainda não conhece: campo novo na tabela de combate, forma nova de golpe, tipo de efeito novo (lista em `KNOWN_SCHEMA`). Se trouxe, o relatório pede revisão.
+4. Recalcula tudo (`build-data`, `build-reference`, `build-tierlist-page`, `build-userscript`), sobe a versão do userscript se os dados mudaram e confere a sintaxe.
+5. Compara as tiers e os movesets antes e depois (`referencia/tiers.json`).
+6. Escreve o relatório em `referencia/patches/AAAA-MM-DD.md`.
+
+No GitHub, o workflow **Atualizar tier list** (`.github/workflows/atualizar-tierlist.yml`) roda isso todo dia e pelo botão "Run workflow". Sem nada para revisar, publica sozinho (commit na `main`, o GitHub Pages e o `@updateURL` pegam a versão nova). Com algo para revisar, abre um pull request com o relatório.
+
+**O que a atualização automática não faz:** golpes novos com uma mecânica nova (forma ou efeito que o modelo não simula) entram com o que o modelo já sabe, e o relatório avisa. Mudança no tipo de luta (ex.: troca de Pokémon no PvP, habilidades) precisa de mudança no modelo.
+
+## 10. O que o modelo ignora de propósito
+
+- `length` (comprimento de feixes e investidas; igual ao alcance), `multi` (golpes que seguem o alvo com vários projéteis), `pattern` (formato de cone em cruz ou meia-lua), `impactWall` (Sludge para na parede).
+- Esquiva dos selvagens nas faixas 4–6 da caça (premissa do usuário: não desviam).
+- Efeitos `disable`, `encore`, `endure`, `imprison`, `root`, `sub`, `taunt`, `torment`, `trap`: não mudam o duelo simulado.
+- Life Dew (cura de aliados), tipo `crystal` do jogo, bônus de IV 100 e do Tier 1 de IV (o modelo já supõe IV 31).

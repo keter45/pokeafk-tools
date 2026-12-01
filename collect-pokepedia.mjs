@@ -144,6 +144,15 @@ function normalizeMove(move, runtime, powerRule) {
     ...(runtime?.radius !== undefined ? { radius: runtime.radius } : {}),
     ...(runtime?.width > 1 ? { width: runtime.width } : {}),
     ...(runtime?.cast ? { cast: runtime.cast } : {}),
+    // Travel speed in tiles per second. For an area move (Fire Blast, Sludge) and a piercing one
+    // (Wing Attack, Megahorn) the game shows the warning for cast + distance ÷ speed (oT and rT in
+    // main-*.js); other dashes and projectiles do not add it.
+    ...(runtime?.speed ? { speed: runtime.speed } : {}),
+    ...(runtime?.pierce ? { pierce: true } : {}),
+    // Future Sight: the hit lands this long after the cast.
+    ...(runtime?.impactDelayMs ? { impactDelay: runtime.impactDelayMs / 1000 } : {}),
+    // The game's own flag: can the target step out of this move? (melee, homing, field: no)
+    ...(typeof runtime?.dodge === 'boolean' ? { dodge: runtime.dodge } : {}),
     ...(runtime?.offGcd ? { offGcd: true } : {}),
     ...(hits ? { hits } : {}),
     ...(runtime?.span && hits ? { hitSpan: runtime.span } : {}),
@@ -277,11 +286,24 @@ export function collectCatalog(catalog, assetUrl, config) {
   const tms = machines('tm');
   if (!hms.length || !tms.length) throw new Error('Tabelas de TM e HM não encontradas no catálogo.');
 
+  // Inventory of what the game's combat table uses. atualizar-tierlist.mjs compares it with what the
+  // ranking knows, so a patch that adds a field, a shape or an effect kind is flagged for review.
+  const sorted = values => [...new Set(values)].filter(value => value !== undefined && value !== null).sort();
+  const combat = Object.values(runtime);
+  const schema = {
+    combatFields: sorted(combat.flatMap(Object.keys)),
+    shapes: sorted(combat.map(move => move.shape)),
+    effectKinds: sorted(combat.flatMap(move => (move.effect ?? []).map(effect => effect.kind))),
+    effectFields: sorted(combat.flatMap(move => (move.effect ?? []).flatMap(Object.keys))),
+    moveEffects: sorted(Object.values(moves).map(move => move.effect)),
+  };
+
   const { capture, hunts, shiny } = collectConfig(config);
   return {
     sourceUrl: WIKI,
     assets: [assetUrl],
     sha256: createHash('sha256').update(catalog).digest('hex'),
+    schema,
     ...(capture ? { capture } : {}),
     ...(shiny ? { shiny } : {}),
     species,
