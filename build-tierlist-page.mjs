@@ -28,7 +28,7 @@ const entries = Object.values(guide.profiles).map(profile => {
   const dex = profile.baseId ?? profile.id;
   const key = byId.get(dex)?.key ?? String(dex);
   const mode = build => ({
-    tier: build.tier, score: build.score, role: build.role, moves: build.moves,
+    tier: build.tier, score: build.score, role: build.role, moves: build.moves, machine: build.machine ?? [],
     natures: build.natures, priority: build.priority, note: build.note,
     ...(build.smogon ? { gen3: build.smogon.tier, covered: build.smogon.covered, slots: build.smogon.slots } : {}),
   });
@@ -488,7 +488,8 @@ function card(entry) {
   role.firstChild.textContent = (ROLES[build.role] || build.role) + (state.mode === 'pvp' && build.gen3 ? ' · Gen 3 ' + build.gen3 + (build.slots ? ' ' + build.covered + '/' + build.slots : '') : '');
   const moves = document.createElement('div'); moves.className = 'moves';
   for (const name of build.moves) {
-    const machine = HM.has(name) ? 'hm' : state.moves === 'tm' && TM.has(name) ? 'tm' : '';
+    // Only moves this species gets from a machine (Victreebel learns Razor Leaf by level: no TM tag).
+    const machine = !(build.machine || []).includes(name) ? '' : HM.has(name) ? 'hm' : TM.has(name) ? 'tm' : '';
     moves.append(moveButton(name, machine));
   }
   const meta = document.createElement('div'); meta.className = 'meta';

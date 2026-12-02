@@ -341,6 +341,9 @@ function makeFighter(stats, moves, types) {
     stats, maxHp: stats.hp, hp: stats.hp, types, moves,
     ready: moves.map(() => 0), stages: {}, major: null, conf: 0, attract: 0, flinch: 0, shield: 0,
     reflect: 0, lightScreen: 0, seeded: 0, sleepImmune: 0, freezeImmune: 0, heals: 0, lock: 0, airborne: 0,
+    // When each boost move's own effect ends (move key → time). The AUTO casts a boost again only after
+    // that, even if another move lowered the stat meanwhile (Leaf Storm after Growth): boosts do not stack.
+    boosted: {},
   };
 }
 function stage(fighter, stat, now) {
@@ -350,6 +353,17 @@ function stage(fighter, stat, now) {
 function addStage(fighter, stat, amount, now) {
   const current = stage(fighter, stat, now);
   fighter.stages[stat] = { value: clamp(-6, 6, current + amount), until: now + STAGE_SECONDS };
+}
+// A status move that raises the user's own stats (Growth, Swords Dance, Calm Mind…).
+function isBoost(move) {
+  return move.kind === 'status' && move.effects.some(effect => effect.kind === 'stage' && effect.on === 'self'
+    && Object.values(effect.stages ?? {}).some(amount => amount > 0));
+}
+function boostActive(fighter, move, now) {
+  return (fighter.boosted[move.key] ?? 0) > now;
+}
+function markBoost(fighter, move, now) {
+  if (isBoost(move)) fighter.boosted[move.key] = now + STAGE_SECONDS;
 }
 function majorActive(fighter, now) {
   return fighter.major && fighter.major.until > now ? fighter.major : null;
@@ -449,6 +463,7 @@ function huntRun(stats, moves, types, random) {
       if (value > best) { best = value; choice = index; }
     });
     const buff = moves.findIndex((move, index) => move.kind === 'status' && user.ready[index] <= now
+      && !boostActive(user, move, now)
       && move.effects.some(effect => (effect.kind === 'stage' && effect.on === 'self'
         && Object.entries(effect.stages ?? {}).some(([stat, amount]) => amount > 0
           && (usedStats.has(stat) || stat === 'spe')
@@ -478,6 +493,7 @@ function huntRun(stats, moves, types, random) {
       byCategory[move.category] += damage;
     }
     for (const effect of move.effects) if (effect.on === 'self') applyEffect(effect, user, dummy, now, random, 'pve');
+    markBoost(user, move, now);
     if (move.selfConfusion) user.conf = Math.max(user.conf, now + move.cast + move.selfConfusion);
     // Hyper Beam: "Depois de acertar, o seu Pokémon fica 1,5 s sem agir" (only when it hits).
     now += (move.offGcd ? 0.2 : Math.max(gcd, move.cast)) + (move.lock ?? 0) * move.accuracy;
@@ -577,7 +593,7 @@ function duel(stats, moves, types, opponent, seed) {
               const current = stage(user, stat, now);
               const useful = stat === 'spe' || stat === 'eva' || attacking.has(stat)
                 || (stat === 'def' && opponent.category === 'physical') || (stat === 'spd' && opponent.category === 'special');
-              if (useful && current <= 0) score = Math.max(score, 20);
+              if (useful && current <= 0 && !boostActive(user, move, now)) score = Math.max(score, 20);
             }
             if (effect.on === 'foe' && amount < 0 && relevantFoeStat[stat]
               && (stat !== 'atk' || opponent.category === 'physical') && (stat !== 'spa' || opponent.category === 'special')) {
@@ -656,6 +672,7 @@ function duel(stats, moves, types, opponent, seed) {
       if (effect.on === 'foe' && foe.shield > now) continue;
       applyEffect(effect, user, foe, now, random, 'pvp');
     }
+    markBoost(user, move, now);
   }
 
   function foeAct() {
@@ -990,6 +1007,10 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
 
   const pve = recommend('pve', species.stats, moves, types);
   const pvp = recommend('pvp', species.stats, moves, types);
+  // Moves that come only from an HM or a TM for this species (a level-up move with the same name is not one).
+  const machineNames = new Set(moves.filter(move => move.machine).map(move => move.name));
+  pve.machine = pve.moves.filter(name => machineNames.has(name));
+  pvp.machine = pvp.moves.filter(name => machineNames.has(name));
   return {
     id: species.id, name: species.name, types: species.types, stats: species.stats,
     // keepPools: every move the species can use (keys), for build-reference.mjs.

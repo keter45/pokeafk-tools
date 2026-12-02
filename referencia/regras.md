@@ -35,7 +35,7 @@ Nível 100, IV 31 em tudo, sem EV, natureza neutra para escolher o moveset (a na
 
 ## 5. PvE (caça): dano por segundo em área
 
-- Simulação de 60 s contra um selvagem, média de 3 sementes. O AUTO usa o golpe pronto de maior poder × mesmo tipo × precisão; reforços (Swords Dance…) uma vez e de novo quando acabam.
+- Simulação de 60 s contra um selvagem, média de 3 sementes. O AUTO usa o golpe pronto de maior poder × mesmo tipo × precisão; reforços (Swords Dance…) uma vez e de novo só quando o efeito **daquele golpe** acaba (10 s), mesmo que outro golpe tenha baixado o atributo antes (Leaf Storm depois do Growth). Reforços não acumulam.
 - **Selvagens não desviam** (premissa do usuário): o preparo só ocupa tempo.
 - **Área:** o bando tem 3 Pokémon (`PACK_SIZE`) espalhados por ~12 quadrados. Alvos esperados = 1 + 2 × min(1, quadrados extras ÷ 12). Com 2 ou mais alvos cada um leva 75%. Resultado: cone 4 e Earthquake = 225% do dano de um alvo; Psychic (feixe 7 × 3) = 225%; Thunderbolt = 163%; projétil e corpo a corpo = 100%.
 - **Nota PvE** = dano por segundo ÷ o maior entre as espécies normais × 100.
