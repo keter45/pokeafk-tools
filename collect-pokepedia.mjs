@@ -341,7 +341,14 @@ async function fetchCatalog() {
   const source = await fetchText(assetUrl);
   const configModule = source.match(/from"\.\/(socialLinks-[\w-]+\.js)"/)?.[1];
   if (!configModule) throw new Error('Módulo de configuração do jogo não encontrado.');
-  return { catalog: source, assetUrl, config: await fetchText(new URL(configModule, ASSET_PREFIX)) };
+  // Since 2026-12-02 the game splits the catalog: species, moves and the combat table live in a module
+  // the catalog imports (moveshapes-*.js). The tables are searched in the catalog plus every module it
+  // imports (the config apart), so a table that moves between modules is still found.
+  const imported = [...new Set([...source.matchAll(/from"\.\/([\w-]+\.js)"/g)].map(match => match[1]))]
+    .filter(name => name !== configModule);
+  const parts = [source];
+  for (const name of imported) parts.push(await fetchText(new URL(name, ASSET_PREFIX)));
+  return { catalog: parts.join('\n;\n'), assetUrl, config: await fetchText(new URL(configModule, ASSET_PREFIX)) };
 }
 
 function serializeDataset({ species, megaForms, hms, tms, hunts, ...metadata }) {
