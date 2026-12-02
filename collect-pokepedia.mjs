@@ -201,6 +201,12 @@ function collectConfig(config) {
   const shinyMult = readNumber(config.match(/\boutland\s*:\s*\{\s*shinyMult\s*:\s*([\d.e+\-/]+)/)?.[1]);
   const killsPerHour = readNumber(config.match(/\bkillsPerHour\s*:\s*([\d.e+\-/]+)/)?.[1]);
   if (!shinyOdds || !shinyMult || !killsPerHour) throw new Error('Chance de shiny ou ritmo da caça não encontrados na configuração do jogo.');
+  // What each ball adds to the capture spend ("Sorte acumulada"): {"poke-ball":5,…,"ultra-ball":130}.
+  // The AFK Ball "Vale 2 Ultra Balls nas capturas não lendárias" (item text).
+  const ballTable = config.match(/\{"poke-ball":(\d+),"great-ball":(\d+),"net-ball":(\d+),"ultra-ball":(\d+)/);
+  if (!ballTable) throw new Error('Valores das bolas não encontrados na configuração do jogo.');
+  const [poke, great, net, ultra] = ballTable.slice(1).map(Number);
+  const balls = { poke, great, net, ultra, afk: 2 * ultra };
   return {
     shiny: { odds: shinyOdds, outlandMult: shinyMult, killsPerHour },
     // The ball chance also needs the regional floors (regionFloor), fixed prices (speciesCatch), the
@@ -210,6 +216,7 @@ function collectConfig(config) {
       caughtRegionLevel, caughtStageLevel, maxLevel,
       regionFloor: capture.regionFloor, speciesCatch: capture.speciesCatch, certainAt: capture.certainAt,
       profitSchedule: capture.profitSchedule, shiny: capture.shiny, shinyCatch: capture.shinyCatch, ivCatch: capture.ivCatch,
+      balls,
     },
     hunts,
   };
