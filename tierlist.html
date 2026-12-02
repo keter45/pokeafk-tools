@@ -13,9 +13,9 @@
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      /* Neutral dark theme from #333 (user's choice, 2026-12-02): the move and type colors carry the hue. */
-      --bg: #333333; --panel: #3b3b3b; --ink: #f2f2f2; --muted: #b8b8b8; --line: #505050; --accent: #7fb0ff;
-      --card: #444444; --hm-bg: #34415a; --hm-ink: #c3d6ff; --tm-bg: #2f4a39; --tm-ink: #b4e8c2;
+      /* Bluish graphite (user's choice, 2026-12-02): near-black so the move and type colors carry the hue. */
+      --bg: #1a1d23; --panel: #22262e; --ink: #eef1f6; --muted: #a3abb9; --line: #3a404c; --accent: #7fb0ff;
+      --card: #2a2f38; --hm-bg: #2c3a55; --hm-ink: #c3d6ff; --tm-bg: #24402f; --tm-ink: #b4e8c2;
       --S: #d9605f; --A: #d08a4c; --B: #c9a945; --C: #6fa257; --D: #4f7fbf;
       color-scheme: dark;
     }
@@ -83,14 +83,15 @@
   .tag { border-radius: 4px; padding: 0 6px; font-size: 10px; font-weight: 800; background: #ece6fb; color: #4d2d93; }
   .moves { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; font-size: 12px; }
   /* Each move on the color of its type (--mt), with white or dark text, whichever reads better (--mi). */
-  .mv { font: inherit; font-weight: 700; color: var(--mi, currentColor); text-align: left; border: 0; cursor: pointer; min-width: 0; padding: 2px 6px; border-radius: 5px; background: var(--mt, color-mix(in srgb, var(--line) 55%, transparent)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mv.light-ink { text-shadow: 0 1px 0 rgb(0 0 0 / .35); }
+  .mv { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font: inherit; font-weight: 700; color: var(--mi, currentColor); text-align: left; border: 0; cursor: pointer; min-width: 0; padding: 2px 6px; border-radius: 5px; background: var(--mt, color-mix(in srgb, var(--line) 55%, transparent)); white-space: nowrap; }
+  .mv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .mv.light-ink .mv-name { text-shadow: 0 1px 0 rgb(0 0 0 / .35); }
   .mv:hover { filter: brightness(1.12); }
   .mv:focus-visible, .sort:focus-visible, .x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  /* HM and TM keep the type color and get a small label. */
-  .mv.hm::after, .mv.tm::after { font-size: 9px; font-weight: 800; opacity: .85; }
-  .mv.hm::after { content: " HM"; }
-  .mv.tm::after { content: " TM"; }
+  /* HM (blue) and TM (green) chips on top of the type color; the light ring separates them from any type. */
+  .mv-tag { flex: none; margin-left: auto; padding: 0 4px; border-radius: 3px; font-size: 9px; font-weight: 800; line-height: 14px; letter-spacing: .02em; color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / .75); }
+  .mv-tag.hm { background: #1746a2; }
+  .mv-tag.tm { background: #15703a; }
   .tablewrap { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow-x: auto; }
   table.mvt { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   .mvt th, .mvt td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
@@ -145,7 +146,10 @@
   footer { color: var(--muted); font-size: 12px; line-height: 1.5; padding: 4px 16px 24px; max-width: 1400px; margin: 0 auto; }
   footer > p { margin: 0; max-width: 900px; }
   footer a { color: var(--accent); }
-  .warn { grid-column: 1 / -1; margin: 6px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--A); color: #3a2200; font-size: 12px; font-weight: 600; text-wrap: pretty; }
+  .warn { grid-column: 1 / -1; margin: 4px 0 0; font-size: 12px; }
+  .warn summary { width: max-content; max-width: 100%; padding: 1px 8px; border-radius: 6px; background: var(--A); color: #3a2200; font-weight: 700; cursor: pointer; }
+  .warn summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .warn p { margin: 4px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--A); color: #3a2200; font-weight: 600; text-wrap: pretty; }
   .update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; color: var(--ink); }
   .update .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 12px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; }
   .update .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -356,7 +360,13 @@ function moveTip(name, extraClass, info) {
 }
 function moveButton(name, extraClass) {
   const button = document.createElement('button');
-  button.type = 'button'; button.className = 'mv' + (extraClass ? ' ' + extraClass : ''); button.dataset.move = name; button.textContent = name;
+  button.type = 'button'; button.className = 'mv' + (extraClass ? ' ' + extraClass : ''); button.dataset.move = name;
+  const label = document.createElement('span'); label.className = 'mv-name'; label.textContent = name;
+  button.append(label);
+  if (extraClass === 'hm' || extraClass === 'tm') {
+    const tag = document.createElement('span'); tag.className = 'mv-tag ' + extraClass; tag.textContent = extraClass.toUpperCase();
+    button.append(tag);
+  }
   const info = MOVES.get(name);
   if (info && TYPE_COLORS[info.type]) {
     button.style.setProperty('--mt', TYPE_COLORS[info.type]);
@@ -494,9 +504,12 @@ function card(entry) {
   meta.children[0].textContent = nature || '—';
   meta.children[1].textContent = (build.priority || []).map(stat => STATS[stat] || stat).join(' → ') || '—';
   link.append(pic, top, tags, role, moves, meta);
+  // The warning (Belly Drum costs HP) stays folded until the reader opens it.
   if (build.warn && build.warn.length) {
-    const warn = document.createElement('p'); warn.className = 'warn';
-    warn.textContent = '⚠ ' + build.warn.join(' ');
+    const warn = document.createElement('details'); warn.className = 'warn';
+    const summary = document.createElement('summary'); summary.textContent = '⚠ Ver aviso sobre este moveset';
+    const text = document.createElement('p'); text.textContent = build.warn.join(' ');
+    warn.append(summary, text);
     link.append(warn);
   }
   return link;
