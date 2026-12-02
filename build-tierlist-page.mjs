@@ -6,7 +6,7 @@
 // (moves-info.mjs); clicking a move anywhere on the page opens its details.
 import { readFile, writeFile } from 'node:fs/promises';
 import { buildGuide } from './rank-pokemon.mjs';
-import { buildFarms, REGION_NAMES, SHINY_PER_HOUR } from './farms.mjs';
+import { buildFarms, captureMargin, REGION_NAMES, SHINY_PER_HOUR } from './farms.mjs';
 import { describeMove, moveMetrics, moveTiers } from './moves-info.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('./pokepedia-data.json', import.meta.url), 'utf8'));
@@ -46,7 +46,10 @@ const farms = buildFarms(snapshot, guide).map(line => ({
   ...line,
   sprite: `https://pokeafk.io/assets/mon/front/${line.dex}.png`,
   wiki: `https://pokeafk.io/pokepedia/pokemon/${byId.get(line.dex)?.key ?? line.dex}`,
-  hunts: line.hunts.map(({ perHour, odds, ...hunt }) => ({ ...hunt, hours: Math.round(hunt.hours * 10) / 10 })),
+  hunts: line.hunts.map(({ perHour, ...hunt }) => ({
+    ...hunt, hours: Math.round(hunt.hours * 10) / 10,
+    catchHours: Number.isFinite(hunt.catchHours) ? Math.round(hunt.catchHours) : null,
+  })),
 }));
 // Every move of the game once: level-up (how many species learn it), HM or TM.
 const moveSources = new Map();
@@ -146,12 +149,10 @@ const html = `<!doctype html>
   select, input[type="search"] { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 36px; }
   input[type="search"] { width: 220px; }
   .types { max-width: 1400px; margin: 0 auto; padding: 10px 16px 12px; display: flex; flex-wrap: wrap; gap: 6px; }
-  /* Off: tinted chip with readable ink and the type color as a dot. On: filled with the type color. */
-  .chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid color-mix(in srgb, var(--t) 45%, transparent); border-radius: 999px; padding: 2px 9px 2px 7px; font: inherit; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--ink); background: color-mix(in srgb, var(--t) 12%, var(--panel)); cursor: pointer; }
-  .chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--t); }
-  .chip:hover { background: color-mix(in srgb, var(--t) 24%, var(--panel)); }
+  /* Off: chip tinted with the type color, readable ink (no dot: user, 2026-12-02). On: deepened type fill. */
+  .chip { display: inline-flex; align-items: center; border: 1px solid color-mix(in srgb, var(--t) 60%, transparent); border-radius: 999px; padding: 2px 9px; font: inherit; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--ink); background: color-mix(in srgb, var(--t) 20%, var(--panel)); cursor: pointer; }
+  .chip:hover { background: color-mix(in srgb, var(--t) 32%, var(--panel)); }
   .chip[aria-pressed="true"] { color: var(--fill-ink); background: color-mix(in srgb, var(--t) var(--fill), var(--deep)); border-color: var(--t); }
-  .chip[aria-pressed="true"]::before { background: #fff; }
   .clear { font: inherit; font-size: 12px; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 2px 6px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   main { max-width: 1400px; margin: 0 auto; padding: 16px; }
   .help { color: var(--muted); margin: 0 0 14px; max-width: 900px; }
@@ -373,7 +374,7 @@ const HELP = {
   pve: 'Dano por segundo numa caça de 60 s, como o AUTO joga: golpe pronto mais forte, recargas e preparo, área pelo tamanho (quantos do bando de 3 cada forma alcança, 75% em cada) e reforços renovados quando acabam. Os golpes de dano seguem o ataque principal do Pokémon (Atq ou Atq. Esp.; com menos de 15% de diferença, os dois). Nota 100 = espécie normal com mais dano.',
   pvp: 'Duelos 1 contra 1 de até 180 s, sem troca, contra atacantes físico e especial de referência (80%): o Pokémon precisa ganhar sozinho. Golpe com preparo longo é desviado com mais facilidade, área grande quase não, e corpo a corpo e golpes que seguem o alvo sempre acertam. Atacar de longe afasta o atacante corpo a corpo, estágio de Velocidade (Agility, Dragon Dance) dobra a velocidade do passo e a esquiva, e quem prepara um golpe não desvia. Os golpes seguem o ataque principal. Somada a isso, a referência competitiva da Gen 3 ajustada ao que a espécie aprende (20%).',
   moves: 'Todos os golpes do jogo (por nível, HM e TM), com a descrição do próprio jogo: clique num golpe. Caça = poder por segundo × área (quantos do bando de 3 a forma alcança, 75% em cada). PvP = poder por segundo × chance de não ser desviado × alcance (de longe, o atacante corpo a corpo não chega). Poder por segundo = poder × acertos × precisão ÷ o maior entre 1,2 s, recarga e preparo. Nota 100 = o melhor golpe; as letras usam os cortes das espécies (S = 8% melhores). Não contam atributos nem mesmo tipo: servem para comparar golpes. Dano fixo e poder variável ficam sem nota.',
-  farm: 'Para caçar shiny: cada linha evolutiva cuja evolução final é tier S ou A (PvE ou Competitivo), com as hunts de todas as regiões onde aparece algum Pokémon da linha. A fileira mostra a melhor tier entre as evoluções. As hunts ficam separadas por região; fechado, o cartão mostra a melhor de cada região. Em cada região, primeiro vêm as hunts com maior taxa de captura do shiny (menor preço de captura do shiny, pela tabela do jogo; os primeiros estágios são os mais baratos), depois as com mais shinies por hora e as de nível mais baixo. O nível recomendado é o da própria hunt, no jogo. Horas por shiny: aparecem cerca de ${String(SHINY_PER_HOUR).replace('.', ',')} shinies por hora numa hunt (de qualquer espécie, estimativa do jogador); a espécie recebe a fatia dela na hunt, então 1 ÷ (${String(SHINY_PER_HOUR).replace('.', ',')} × fatia).',
+  farm: 'Para caçar shiny: cada linha evolutiva cuja evolução final é tier S ou A (PvE ou Competitivo), com as hunts de todas as regiões onde aparece algum Pokémon da linha. A fileira mostra a melhor tier entre as evoluções. As hunts ficam separadas por região; fechado, o cartão mostra a melhor de cada região. O número em destaque é o tempo médio até capturar o shiny, e as hunts vêm da mais rápida para a mais lenta. Shinies: aparecem cerca de ${String(SHINY_PER_HOUR).replace('.', ',')} shinies por hora numa hunt (de qualquer espécie, estimativa do jogador); a espécie recebe a fatia dela na hunt, e em Outland a chance dobra. Nightmare fica de fora: lá a captura dá um Pokémon que não é shiny. Captura com AFK Ball (vale 2 Ultra Balls, ₽${snapshot.capture?.balls?.afk ?? 260} na Sorte acumulada) e VIP: cada selvagem derrotado aceita uma bola só, e em média a captura gasta o preço do shiny dividido por ${String(1 + captureMargin(snapshot.capture?.profitSchedule)).replace('.', ',')} (o shiny tem preço fixo pela tabela do jogo, ₽65 mil a ₽130 mil). AFK Balls = preço ÷ ${String(1 + captureMargin(snapshot.capture?.profitSchedule)).replace('.', ',')} ÷ ${snapshot.capture?.balls?.afk ?? 260}, uma por shiny encontrado; tempo até capturar = AFK Balls × horas por shiny. Sem VIP não há Sorte acumulada e leva cerca do dobro. Boosts de shiny não entram. O nível recomendado é o da própria hunt, no jogo.',
 };
 // One line above the list; the full explanation (HELP) opens below it.
 const HELP_LEAD = {
@@ -697,8 +698,10 @@ function huntItem(hunt) {
   const place = document.createElement('b');
   place.textContent = hunt.name + ' · ' + huntName(hunt);
   const rate = document.createElement('span'); rate.className = 'rate';
-  rate.textContent = hunt.shinyPrice ? '₽' + money.format(hunt.shinyPrice) : '';
-  rate.title = 'Preço de captura do shiny (tabela do jogo): quanto menor, maior a chance de cada bola';
+  // Hours until the shiny is caught with AFK Balls (one per shiny met), the main number.
+  rate.textContent = hunt.catchHours ? '~' + number.format(hunt.catchHours) + ' h' : '';
+  rate.title = 'Tempo médio até capturar o shiny com AFK Ball e VIP: ' + (hunt.afk ? '~' + hunt.afk + ' AFK Balls (uma por shiny encontrado)' : '')
+    + (hunt.catchHours >= 48 ? ', cerca de ' + number.format(Math.round(hunt.catchHours / 24 * 10) / 10) + ' dias de caça' : '');
   const meta = document.createElement('small');
   const levels = hunt.levels[0] === hunt.levels[1] ? hunt.levels[0] : hunt.levels[0] + '–' + hunt.levels[1];
   // Recommended level of the hunt (the game's recLv): the level to farm there.
@@ -708,7 +711,8 @@ function huntItem(hunt) {
   meta.append(rec, ' · selvagens Nv. ' + levels
     + (hunt.badge ? ' · ' + hunt.badge + (hunt.badge === 1 ? ' insígnia' : ' insígnias') : '')
     + (hunt.share < 100 ? ' · ' + hunt.share + '% ' + (hunt.on === 'land' || hunt.on === 'surf' ? 'da hunt' : 'da pesca') : '')
-    + ' · ~' + number.format(hunt.hours) + ' h por shiny');
+    + ' · 1 shiny a cada ~' + number.format(hunt.hours) + ' h'
+    + (hunt.afk ? ' · ~' + hunt.afk + ' AFK Balls (₽' + money.format(hunt.shinyPrice) + ')' : ''));
   item.title = hunt.name + ' em ' + huntName(hunt) + ' (' + REGIONS[hunt.region] + ')';
   item.append(place, rate, meta);
   return item;
