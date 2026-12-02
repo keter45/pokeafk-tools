@@ -29,7 +29,7 @@ const entries = Object.values(guide.profiles).map(profile => {
   const key = byId.get(dex)?.key ?? String(dex);
   const mode = build => ({
     tier: build.tier, score: build.score, role: build.role, moves: build.moves, machine: build.machine ?? [],
-    natures: build.natures, priority: build.priority, note: build.note,
+    natures: build.natures, priority: build.priority, note: build.note, ...(build.warn ? { warn: build.warn } : {}),
     ...(build.smogon ? { gen3: build.smogon.tier, covered: build.smogon.covered, slots: build.smogon.slots } : {}),
   });
   return {
@@ -209,6 +209,7 @@ const html = `<!doctype html>
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   footer { color: var(--muted); font-size: 12px; padding: 4px 16px 24px; max-width: 1400px; margin: 0 auto; }
   footer a { color: var(--accent); }
+  .warn { grid-column: 1 / -1; margin: 6px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--A); color: #3a2200; font-size: 12px; font-weight: 600; text-wrap: pretty; }
   .update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; color: var(--ink); }
   .update .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 12px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; }
   .update .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -498,6 +499,11 @@ function card(entry) {
   meta.children[0].textContent = nature || '—';
   meta.children[1].textContent = (build.priority || []).map(stat => STATS[stat] || stat).join(' → ') || '—';
   link.append(pic, top, tags, role, moves, meta);
+  if (build.warn && build.warn.length) {
+    const warn = document.createElement('p'); warn.className = 'warn';
+    warn.textContent = '⚠ ' + build.warn.join(' ');
+    link.append(warn);
+  }
   return link;
 }
 

@@ -255,6 +255,35 @@ function rng(seed) {
   };
 }
 
+// Moves that change in the user's weather (game text, describeMove): Thunder "Na chuva, nunca erra e
+// sai em 0,3 s" (combat.thunderRainMs); SolarBeam "no sol, sai na hora"; Weather Ball "No clima, vira
+// ÁGUA, FOGO, PEDRA ou GELO, com poder 100" (only sun and rain are simulated).
+const RAIN_THUNDER_CAST = 0.3;
+function weatherVariants(move, types) {
+  const key = moveKey(move);
+  if (key === 'THUNDER') {
+    const rain = { ...move, cast: RAIN_THUNDER_CAST };
+    return { weather: { rain: { cast: RAIN_THUNDER_CAST, accuracy: 1, dodge: dodgeChance(rain) } } };
+  }
+  if (key === 'SOLAR_BEAM') return { weather: { sun: { cast: 0, dodge: dodgeChance({ ...move, cast: 0 }) } } };
+  if (key === 'WEATHER_BALL') {
+    const ball = type => ({ type, power: 100, stab: types.has(type) ? 1.5 : 1 });
+    return { weather: { rain: ball('water'), sun: ball('fire') } };
+  }
+  return {};
+}
+// The move as it works now, in the user's weather.
+function underWeather(move, fighter, now) {
+  const weather = fighter.weather && fighter.weather.until > now ? fighter.weather.variant : null;
+  const change = weather && move.weather?.[weather];
+  return change ? { ...move, ...change } : move;
+}
+// A weather the user would profit from: a move of the boosted type or one that changes in it.
+function helpsInWeather(moves, variant) {
+  return moves.some(other => other.kind === 'damage'
+    && (weatherMult({ weather: { variant, until: Infinity } }, other.type, 0) > 1 || Boolean(other.weather?.[variant])));
+}
+
 // Turns raw Poképédia move data into what the simulators need, or null when the move cannot be modelled.
 function classify(move, types, rules = {}) {
   if (!move?.name || move.implemented === false || move.manualOnly || EXCLUDED_EFFECTS.has(move.effect)) return null;
@@ -292,6 +321,7 @@ function classify(move, types, rules = {}) {
       recoil: move.effect === 'EFFECT_DOUBLE_EDGE' ? 1 / 3 : move.effect === 'EFFECT_RECOIL' ? 1 / 4 : 0,
       // Jump Kick, Hi Jump Kick: "Se errar, o seu Pokémon perde 1/8 da vida".
       crash: move.effect === 'EFFECT_RECOIL_IF_MISS' ? 1 / 8 : 0,
+      ...weatherVariants(move, types),
       drain: move.effect === 'EFFECT_ABSORB' ? 0.5 : move.effect === 'EFFECT_DREAM_EATER' ? 0.5 : 0,
       needsSleep: move.effect === 'EFFECT_DREAM_EATER',
       ...(rules.focusPunchFails && move.effect === 'EFFECT_FOCUS_PUNCH'
@@ -457,8 +487,9 @@ function huntRun(stats, moves, types, random) {
     const gcd = gcdFor(user.stats.spe * stageMult(stage(user, 'spe', now)));
     let choice = -1;
     let best = -1;
-    moves.forEach((move, index) => {
-      if (move.kind !== 'damage' || user.ready[index] > now) return;
+    moves.forEach((base, index) => {
+      if (base.kind !== 'damage' || user.ready[index] > now) return;
+      const move = underWeather(base, user, now);
       const value = move.power * move.stab * move.accuracy * weatherMult(user, move.type, now);
       if (value > best) { best = value; choice = index; }
     });
@@ -469,7 +500,7 @@ function huntRun(stats, moves, types, random) {
           && (usedStats.has(stat) || stat === 'spe')
           && stage(user, stat, now) <= 0))
         || (effect.kind === 'weather' && !(user.weather?.until > now)
-          && moves.some(other => other.kind === 'damage' && weatherMult({ weather: { variant: effect.variant, until: Infinity } }, other.type, 0) > 1))));
+          && helpsInWeather(moves, effect.variant))));
     // A boost that wore off is cast again before the next attack.
     const pick = buff >= 0 ? buff : choice;
     if (pick < 0) {
@@ -477,7 +508,7 @@ function huntRun(stats, moves, types, random) {
       now = Number.isFinite(next) && next > now ? next : now + 0.1;
       continue;
     }
-    const move = moves[pick];
+    const move = underWeather(moves[pick], user, now);
     uses[pick]++;
     user.ready[pick] = now + Math.max(gcd, move.cooldown);
     // Confused: each move has a 33% chance to fail and hit the Pokémon itself (game rule). The
@@ -568,7 +599,7 @@ function duel(stats, moves, types, opponent, seed) {
     const attacking = new Set(moves.filter(move => move.kind === 'damage').map(move => move.category === 'physical' ? 'atk' : 'spa'));
     const relevantFoeStat = { atk: true, spa: true, def: attacking.has('atk'), spd: attacking.has('spa'), spe: true, acc: true };
     const want = index => {
-      const move = moves[index];
+      const move = underWeather(moves[index], user, now);
       if (move.kind === 'heal') return user.hp < user.maxHp * 0.5 && user.heals < BATTLE_HEALS ? 100 : -1;
       if (move.kind === 'damage') {
         if (move.needsSleep && !sleeping(foe, now)) return -1;
@@ -586,7 +617,7 @@ function duel(stats, moves, types, opponent, seed) {
         if (effect.kind === 'aura' && ((effect.variant === 'reflect' && user.reflect <= now && opponent.category === 'physical')
           || (effect.variant === 'lightScreen' && user.lightScreen <= now && opponent.category === 'special'))) score = Math.max(score, 35);
         if (effect.kind === 'weather' && !(user.weather?.until > now)
-          && moves.some(other => other.kind === 'damage' && weatherMult({ weather: { variant: effect.variant, until: Infinity } }, other.type, 0) > 1)) score = Math.max(score, 25);
+          && helpsInWeather(moves, effect.variant)) score = Math.max(score, 25);
         if (effect.kind === 'stage') {
           for (const [stat, amount] of Object.entries(effect.stages ?? {})) {
             if (effect.on === 'self' && amount > 0) {
@@ -616,7 +647,7 @@ function duel(stats, moves, types, opponent, seed) {
       userNext = pending.length ? Math.min(...pending) : now + 0.5;
       return;
     }
-    const move = moves[pick];
+    const move = underWeather(moves[pick], user, now);
     uses[pick]++;
     user.ready[pick] = now + Math.max(gcd, move.battleCooldown);
     userNext = now + (move.offGcd ? 0 : Math.max(gcd, move.cast)) + (move.lock ?? 0);
@@ -748,9 +779,9 @@ function simulatePvp(stats, moves, types) {
 const SIMULATORS = { pve: simulatePve, pvp: simulatePvp };
 
 // A strong move with a cost: confusion after a rampage, recharge, recoil, HP lost on a miss, a stat
-// drop on the user, a long cast or Focus Punch. The loadout search also tries the set without it.
+// drop on the user, a long cast, Focus Punch or an HP cost (Belly Drum). The loadout search also tries the set without it.
 function hasDrawback(move) {
-  return Boolean(move.selfConfusion || move.lock || move.recoil || move.crash || move.focus
+  return Boolean(move.selfConfusion || move.lock || move.recoil || move.crash || move.focus || move.hpCost
     || (move.cast ?? 0) >= 1
     || move.effects?.some(effect => effect.kind === 'stage' && effect.on === 'self'
       && Object.values(effect.stages ?? {}).some(amount => amount < 0)));
@@ -1011,6 +1042,14 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
   const machineNames = new Set(moves.filter(move => move.machine).map(move => move.name));
   pve.machine = pve.moves.filter(name => machineNames.has(name));
   pvp.machine = pvp.moves.filter(name => machineNames.has(name));
+  // Warnings shown with the moveset (decisão do usuário, 2026-12-02): Belly Drum stays in the hunt list,
+  // but the hunt does not simulate HP, and each use costs half of it.
+  for (const [mode, build] of [['pve', pve], ['pvp', pvp]]) {
+    const warn = moves.filter(move => move.hpCost && build.moves.includes(move.name)).map(move => mode === 'pve'
+      ? `${move.name} gasta ${Math.round(move.hpCost * 100)}% da vida a cada uso (recarga de ${move.cooldown} s; o Ataque fica no máximo por ${STAGE_SECONDS} s). Na caça, conte com poções a cada uso.`
+      : `${move.name} gasta ${Math.round(move.hpCost * 100)}% da vida a cada uso; na luta, só rende com a vida acima da metade.`);
+    if (warn.length) build.warn = warn;
+  }
   return {
     id: species.id, name: species.name, types: species.types, stats: species.stats,
     // keepPools: every move the species can use (keys), for build-reference.mjs.
@@ -1162,6 +1201,9 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
     tierThresholds, species, profiles, missingProfiles,
   };
 }
+
+// Simulators for auditar-tierlist.mjs (looks for moves that add far more together than alone).
+export const INTERNALS = { simulatePve, simulatePvp, classify, typeKey };
 
 // Model constants, listed in referencia/ by build-reference.mjs.
 export const MODEL = {

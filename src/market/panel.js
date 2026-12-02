@@ -63,6 +63,7 @@ function createPanel(update) {
         <p>Natureza principal <strong data-best-nature></strong><span data-alt-natures></span></p>
         <p>IVs prioritários <strong data-build-priority></strong></p>
         <p>Golpes recomendados <strong data-best-moves></strong></p>
+        <p data-build-warn hidden></p>
         <details>
           <summary>Stats base e detalhes da nota</summary>
           <p><strong>Stats base</strong> <span data-base-stats></span></p>

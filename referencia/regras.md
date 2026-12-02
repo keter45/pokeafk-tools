@@ -97,6 +97,10 @@ Regras do jogo (texto dos golpes e do guia "O combate"), simuladas nas duas list
 
 Golpe que falha antes de sair (paralisia, atração, confusão) só gasta o intervalo do Pokémon, não o preparo.
 
+**Clima** (texto do jogo): no clima do próprio Pokémon, Thunder na chuva nunca erra e sai em 0,3 s (quase nunca desviado); SolarBeam no sol sai na hora; Weather Ball vira Água (chuva) ou Fogo (sol) com poder 100. Sol e chuva também multiplicam Fogo e Água por 1,5 (o oposto por 0,5). Granizo e areia não são simulados.
+
+**Belly Drum:** leva o Ataque ao máximo por 10 s e custa metade da vida. No duelo a vida conta (não usa com metade ou menos); na caça o modelo não simula a vida do Pokémon, então o custo não entra na nota. Decisão do usuário: o Belly Drum fica no moveset da caça, com um aviso de que pede poções a cada uso (recarga de 30 s).
+
 **Vale a pena?** Depende do Pokémon. A busca do moveset (seção 7, passo 5) testa o conjunto sem cada golpe com contrapartida e fica com o melhor. O preço de cada golpe em cada Pokémon (com e sem ele, e o substituto) está em `contrapartidas.md`.
 
 ## 7. Como o moveset é escolhido

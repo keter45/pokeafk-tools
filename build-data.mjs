@@ -34,7 +34,7 @@ function formatTable(table) {
 }
 
 // Keep only what the userscript reads; the notes already carry the DPS, duel and Smogon details.
-const EMBEDDED = ['tier', 'score', 'role', 'priority', 'natures', 'moves', 'note'];
+const EMBEDDED = ['tier', 'score', 'role', 'priority', 'natures', 'moves', 'note', 'warn'];
 for (const profile of Object.values(guide.profiles)) {
   delete profile.unmeasured;
   for (const mode of ['pve', 'pvp']) {

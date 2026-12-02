@@ -1,0 +1,72 @@
+// Looks for anomalies in the tier list, like the Victreebel one (2026-12-02: Growth + Leaf Storm let the
+// Attack stack up to +6 and it scored 100). Run after a patch or a model change:
+//   node auditar-tierlist.mjs [tm]
+// It prints suspects to review by hand; many are real (Swords Dance doubles the damage, a stage-raising
+// attack like Metal Claw stacks in the game). What to look for: a move that adds far more with the others
+// than alone, a weak species in S or A, a Mega below its base form.
+import { readFile } from 'node:fs/promises';
+import { INTERNALS, battleStats, buildGuide } from './rank-pokemon.mjs';
+
+const { simulatePve, classify, typeKey } = INTERNALS;
+const withTm = process.argv[2] === 'tm';
+const snapshot = JSON.parse(await readFile(new URL('./pokepedia-data.json', import.meta.url), 'utf8'));
+const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
+const machines = withTm ? [...snapshot.hms, ...snapshot.tms] : snapshot.hms;
+const rules = { focusPunchFails: withTm };
+const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines, ...rules });
+const byName = new Map();
+for (const species of snapshot.species) for (const move of species.moves) byName.set(move.name, move);
+for (const machine of machines) byName.set(machine.move.name, machine.move);
+const forms = new Map([...snapshot.species, ...snapshot.megaForms].map(species => [String(species.id), species]));
+const total = stats => Object.values(stats).reduce((sum, value) => sum + value, 0);
+const pct = value => `${Math.round(value * 100)}%`;
+
+console.log(`Auditoria da lista ${withTm ? 'com TMs' : 'sem TMs'}.\n`);
+
+// 1. Synergy (PvE only): the result without each move, and that move alone. The duel score is win or
+// lose (not additive), so leaving out the main attack always looks like 100% there.
+const synergy = [];
+for (const profile of Object.values(guide.profiles)) {
+  const species = forms.get(String(profile.id));
+  const types = new Set(species.types.map(typeKey));
+  const stats = battleStats(species.stats);
+  for (const mode of ['pve']) {
+    const simulate = simulatePve;
+    const moves = profile[mode].moves.map(name => classify(byName.get(name), types, rules)).filter(Boolean);
+    const full = simulate(stats, moves, [...types]).value;
+    if (!full) continue;
+    for (const move of moves) {
+      const without = simulate(stats, moves.filter(other => other !== move), [...types]).value;
+      const alone = simulate(stats, [move], [...types]).value;
+      const extra = (full - without - alone) / full;
+      if ((move.kind !== 'damage' && (full - without) / full > 0.4) || (move.kind === 'damage' && extra > 0.25)) {
+        synergy.push({ text: `${profile.name}: ${move.name} soma ${pct((full - without) / full)} do resultado, sozinho ${pct(alone / full)}`, score: (full - without) / full });
+      }
+    }
+  }
+}
+synergy.sort((a, b) => b.score - a.score);
+console.log(`Caça: golpes que valem muito mais junto com os outros (${synergy.length}; confira os do topo):`);
+for (const row of synergy.slice(0, 30)) console.log('- ' + row.text);
+
+// 2. Weak species high up.
+console.log('\nEspécies com total de atributos abaixo de 430 em S ou A:');
+for (const profile of Object.values(guide.profiles)) {
+  const species = forms.get(String(profile.id));
+  for (const mode of ['pve', 'pvp']) {
+    if (['S', 'A'].includes(profile[mode].tier) && total(species.stats) < 430) {
+      console.log(`- ${profile.name} (${mode === 'pve' ? 'PvE' : 'PvP'}): ${profile[mode].tier} ${profile[mode].score}, total ${total(species.stats)}, ${profile[mode].moves.join(' / ')}`);
+    }
+  }
+}
+
+// 3. Megas below their base form (fine only when the Mega loses Speed or attacks with the other stat).
+console.log('\nMegas abaixo da forma base:');
+for (const mega of snapshot.megaForms) {
+  const a = guide.profiles[mega.id];
+  const b = guide.profiles[mega.baseId];
+  if (!a || !b) continue;
+  for (const mode of ['pve', 'pvp']) {
+    if (a[mode].score < b[mode].score) console.log(`- ${mega.name} (${mode === 'pve' ? 'PvE' : 'PvP'}): ${a[mode].score} < ${b[mode].score}; Vel ${forms.get(String(mega.baseId)).stats.spe} → ${mega.stats.spe}`);
+  }
+}

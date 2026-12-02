@@ -199,6 +199,9 @@ function updateRecommendation(dex) {
       ? ` · Alternativas ${alternatives.map(natureWithEffect).join(', ')}` : '';
     section.querySelector('[data-build-priority]').textContent = priorityText(build) || '—';
     section.querySelector('[data-best-moves]').textContent = build.moves?.join(', ') || '—';
+    const warn = section.querySelector('[data-build-warn]');
+    warn.hidden = !build.warn?.length;
+    warn.textContent = build.warn?.length ? '⚠ ' + build.warn.join(' ') : '';
     section.querySelector('[data-base-stats]').textContent = STATS.map(([stat, label]) =>
       `${label} ${profile.stats[stat] ?? '—'}`).join(' · ');
     section.querySelector('[data-build-note]').textContent = build.note ?? '';

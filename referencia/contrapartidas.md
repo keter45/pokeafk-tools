@@ -38,7 +38,7 @@ Dá 3 golpes em 2,4 s (cada um num inimigo colado, ao acaso, na caça) e fica pr
 | Vileplume | PvP | 74,8 | 66,4 | 8,4 pts | Energy Ball |
 | Bellossom | PvE | 124,3 | 116,4 | 6% | Magical Leaf |
 | Bellossom | PvP | 75,9 | 65,6 | 10,3 pts | Moonblast, Sleep Powder, Magical Leaf |
-| Sunflora | PvE | 171,6 | 160,7 | 6% | Energy Ball, Giga Drain |
+| Sunflora | PvE | 167 | 160,7 | 4% | Energy Ball |
 | Sunflora | PvP | 64,2 | 52,8 | 11,4 pts | Giga Drain, Growth, Synthesis |
 | Roselia | PvE | 155,9 | 125,6 | 19% | Energy Ball, Giga Drain |
 | Roselia | PvP | 64,3 | 46 | 18,3 pts | Energy Ball, Magical Leaf, Growth |
@@ -211,7 +211,6 @@ Overheat, Leaf Storm e Psycho Boost baixam o Atq. Esp. do próprio Pokémon em 2
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
 | Meganium | PvE | 128,2 | 123 | 4% | Energy Ball, Cut |
-| Sunflora | PvE | 171,6 | 171,6 | 0% | Energy Ball |
 | Sunflora | PvP | 64,2 | 64,2 | 0 pts | Giga Drain |
 
 Aprendem e não usam (8): Celebi, Exeggutor, Mega Sceptile, Mega Venusaur, Sceptile, Tropius, Venusaur, Victreebel.
@@ -284,7 +283,7 @@ Aprendem e não usam (1): Mega Altaria.
 | Meganium | PvE | 128,2 | 112,1 | 13% | Energy Ball |
 | Bellossom | PvE | 124,3 | 107,1 | 14% | Magical Leaf |
 | Bellossom | PvP | 75,9 | 75,9 | 0 pts | Moonblast |
-| Sunflora | PvE | 171,6 | 148,4 | 14% | Mega Drain |
+| Sunflora | PvE | 167 | 148,4 | 11% | Mega Drain, Leaf Storm |
 | Sunflora | PvP | 64,2 | 64,2 | 0 pts | Giga Drain |
 | Tropius | PvE | 141,2 | 117,4 | 17% | Leaf Storm |
 | Mega Venusaur | PvE | 213,1 | 129,4 | 39% | Leaf Storm |

@@ -434,6 +434,7 @@ function installStyles() {
     .pafk-sheet .pafk-sheet-col p { margin: 0 0 4px; text-wrap: pretty; }
     .pafk-sheet .pafk-sheet-col p > span { color: #465982; }
     .pafk-sheet .pafk-sheet-sum { color: #465982; font-variant-numeric: tabular-nums; }
+    .pafk-sheet .pafk-sheet-warn, #pafk-market-filters [data-build-warn] { margin: 6px 0 0 !important; padding: 6px 8px; border-radius: 6px; background: #fff1dc; border: 1px solid #f0b866; color: #6b3d00; font-size: 12px; font-weight: 700; }
     .pafk-sheet .pafk-sheet-note { margin-top: 6px !important; font-size: 12px; color: #465982; }
     #pafk-market-filters .pafk-fill-hint { padding: 6px 0 0; color: #465982; }
     #pafk-tier-dialog .pafk-tier-pagination {

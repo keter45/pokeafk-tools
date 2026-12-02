@@ -91,7 +91,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Jump Kick | Investida | 70 | 0,3 s | — | 0,3 s | 1 | — | S | 1 |
 | Muddy Water | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | C | — |
 | Pin Missile | Cone | 14×3 | 0,3 s | — | 0,3 s | 3 | — | C | — |
-| Powder Snow | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | C | 3 |
+| Powder Snow | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | C | 2 |
 | Razor Leaf | Cone | 55 | 0,3 s | — | 0,3 s | 2 | — | B | 2 |
 | Rolling Kick | Cone | 60 | 0,3 s | — | 0,3 s | 1 | — | C | 1 |
 | Rollout | Investida | 30 | 0,3 s | — | 0,3 s | 1 | — | C | — |

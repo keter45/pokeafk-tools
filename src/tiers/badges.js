@@ -136,7 +136,14 @@ function sheetColumn(profile, mode, known) {
   const note = document.createElement('p');
   note.className = 'pafk-sheet-note';
   note.textContent = build.note ?? '';
-  column.append(head, list, summary, nature, ivs, note);
+  column.append(head, list, summary, nature, ivs);
+  if (build.warn?.length) {
+    const warn = document.createElement('p');
+    warn.className = 'pafk-sheet-warn';
+    warn.textContent = '⚠ ' + build.warn.join(' ');
+    column.append(warn);
+  }
+  column.append(note);
   return column;
 }
 
