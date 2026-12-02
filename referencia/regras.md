@@ -87,7 +87,7 @@ Regras do jogo (texto dos golpes e do guia "O combate"), simuladas nas duas list
 
 | Contrapartida | Golpes | Regra do jogo | Como o modelo conta |
 |---|---|---|---|
-| Fúria e confusão | Thrash, Outrage, Petal Dance | 3 golpes em 2,4 s; no fim, confuso por 4 s: cada golpe tem 33% de chance de falhar e acertar o próprio Pokémon | preso 2,4 s; confusão a partir do fim; cada falha gasta um intervalo (~18–20% do dano por segundo quando a fúria é repetida); no PvP, também o dano em si mesmo e 2,4 s sem desviar |
+| Fúria e confusão | Thrash, Outrage, Petal Dance | 3 golpes em 2,4 s; no fim, confuso por 4 s: cada golpe tem 33% de chance de falhar e acertar o próprio Pokémon | preso 2,4 s; confusão a partir do fim; cada falha gasta o intervalo normal entre golpes, o GCD (confirmado pelo usuário; ~18–20% do dano por segundo quando a fúria é repetida); no PvP, também o dano em si mesmo e 2,4 s sem desviar |
 | Recarga | Hyper Beam | depois de acertar, 1,5 s sem agir | só trava quando acerta; parado, sem desviar |
 | Recuo | Take Down, Submission (1/4), Double-Edge (1/3) | perde parte do dano causado | no duelo, perde vida; na caça não muda o dano (custa poções) |
 | Erro custa vida | Jump Kick, Hi Jump Kick | se errar, perde 1/8 da vida | no duelo, erro por precisão ou desvio custa 1/8 |
