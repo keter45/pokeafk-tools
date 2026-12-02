@@ -112,7 +112,7 @@ Para cada espécie e cada lista (PvE e PvP), separadamente:
 3. **Hill climb:** a partir das 3 melhores, troca qualquer vaga por qualquer candidato (dano ou status: o melhor reforço próprio, a melhor redução no oponente, cura, sono, clima…) enquanto melhorar mais de 0,5%. No PvE só entram reforços de Atq, Atq. Esp. e Velocidade e clima de sol ou chuva.
 4. **HM só se valer a compra:** uma HM sai se um golpe por nível ou a vaga vazia perder no máximo 3% (`HM_MIN_GAIN`).
 5. **Contrapartida:** se o resultado tem um golpe com contrapartida (seção 6b), a busca é refeita sem ele (até 2 golpes) e fica o melhor dos dois. Assim um golpe mais fraco, mas sem custo, entra quando rende mais.
-6. **Vagas de reserva:** golpes que a simulação nunca usou (o AUTO preferiu outro) dão lugar a golpes de dano por nível, pelo dano real com o atributo do próprio Pokémon, com bônus de 25% para tipo ainda não coberto. Reserva nunca sugere HM.
+6. **Vagas de reserva:** golpes que a simulação nunca usou (o AUTO preferiu outro) e vagas sobrando podem receber golpes de dano por nível, na ordem do dano real com o atributo do próprio Pokémon (bônus de 25% para tipo ainda não coberto; nunca HM). Cada troca é **simulada** e só fica se o resultado não cair: o AUTO usa qualquer golpe pronto mais forte, então um golpe a mais pode atrapalhar (Superpower baixando o Ataque), e no duelo um golpe pouco usado ainda dá cobertura de tipos. Sem reserva que sirva, a vaga fica livre e o moveset avisa. A nota é a do moveset mostrado.
 
 ## 8. Natureza, IVs e tier
 

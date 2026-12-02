@@ -26,7 +26,7 @@ Dá 3 golpes em 2,4 s (cada um num inimigo colado, ao acaso, na caça) e fica pr
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
 | Dragonite | PvE | 177,7 | 116,5 | 34% | Strength, Agility |
-| Dragonite | PvP | 100 | 75,3 | 24,7 pts | Thunder Wave, Agility |
+| Dragonite | PvP | 100 | 75,3 | 24,7 pts | Wing Attack, Thunder Wave, Agility |
 | Rayquaza | PvE | 287 | 238,2 | 17% | Surf, Strength |
 | Rayquaza | PvP | 100 | 85,8 | 14,2 pts | Dragon Dance, Crunch, Rest, Waterfall |
 
@@ -34,10 +34,10 @@ Dá 3 golpes em 2,4 s (cada um num inimigo colado, ao acaso, na caça) e fica pr
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Vileplume | PvE | 116,9 | 90,5 | 23% | Mega Drain |
+| Vileplume | PvE | 116,9 | 90,5 | 23% | Acid |
 | Vileplume | PvP | 74,8 | 66,4 | 8,4 pts | Energy Ball |
 | Bellossom | PvE | 124,3 | 116,4 | 6% | Magical Leaf |
-| Bellossom | PvP | 75,9 | 65,6 | 10,3 pts | Moonblast, Sleep Powder, Magical Leaf |
+| Bellossom | PvP | 75,9 | 65,6 | 10,3 pts | Sleep Powder, Magical Leaf |
 | Sunflora | PvE | 167 | 160,7 | 4% | Energy Ball |
 | Sunflora | PvP | 64,2 | 52,8 | 11,4 pts | Giga Drain, Growth, Synthesis |
 | Roselia | PvE | 155,9 | 125,6 | 19% | Energy Ball, Giga Drain |
@@ -49,19 +49,19 @@ Dá 3 golpes em 2,4 s (cada um num inimigo colado, ao acaso, na caça) e fica pr
 |---|---|---:|---:|---:|---|
 | Nidoking | PvE | 112,2 | 104,2 | 7% | Strength |
 | Nidoking | PvP | 49,1 | 48,7 | 0,4 pts | Leer, Strength, Surf |
-| Primeape | PvE | 119,7 | 110,2 | 8% | Strength |
-| Primeape | PvP | 75,4 | 48,3 | 27,1 pts | Karate Chop, Strength |
-| Marowak | PvE | 84,8 | 79,3 | 6% | Bone Club, Bone Rush |
-| Tauros | PvE | 160,8 | 133,4 | 17% | Pursuit |
+| Primeape | PvE | 119,7 | 110,2 | 8% | Karate Chop, Strength |
+| Primeape | PvP | 75,4 | 48,3 | 27,1 pts | Strength |
+| Marowak | PvE | 84,8 | 79,3 | 6% | Bone Club, Double-Edge |
+| Tauros | PvE | 162,4 | 133,4 | 18% | Pursuit |
 | Tauros | PvP | 73,9 | 64,8 | 9,1 pts | Scary Face, Strength, Tail Whip |
 | Gyarados | PvE | 161 | 156,1 | 3% | Waterfall, Strength |
 | Ursaring | PvE | 194,5 | 114,7 | 41% | Scratch, Strength |
 | Ursaring | PvP | 91,3 | 76,5 | 14,8 pts | Rest |
-| Tyranitar | PvP | 79,9 | 76,7 | 3,2 pts | Scary Face, Earthquake |
-| Spinda | PvE | 104,2 | 82,6 | 21% | Dizzy Punch |
-| Spinda | PvP | 41,3 | 27,1 | 14,2 pts | Strength, Teeter Dance |
+| Tyranitar | PvP | 79,9 | 76,7 | 3,2 pts | Crunch, Scary Face, Rock Slide |
+| Spinda | PvE | 104,2 | 82,6 | 21% | Double-Edge |
+| Spinda | PvP | 41,3 | 27,1 | 14,2 pts | Double-Edge, Strength, Teeter Dance |
 | Mega Gyarados | PvP | 93,9 | 87,8 | 6,1 pts | Dragon Dance, Dive |
-| Mega Tyranitar | PvP | 85,8 | 84,9 | 0,9 pts | Bite |
+| Mega Tyranitar | PvP | 86,1 | 84,9 | 1,2 pts | Crunch, Rock Slide |
 
 ## Recarga: 1,5 s sem agir
 
@@ -75,12 +75,11 @@ Depois de acertar, fica 1,5 s sem agir (no PvP, parado e sem desviar). Se errar 
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Octillery | PvP | 57,8 | 57,6 | 0,2 pts | Ice Beam |
 | Claydol | PvE | 86,3 | 73,5 | 15% | Rock Tomb |
 | Regice | PvE | 78,1 | 62,9 | 19% | — |
-| Rayquaza | PvP | 100 | 100 | 0 pts | Crunch |
+| Rayquaza | PvP | 100 | 100 | 0 pts | AncientPower |
 
-Aprendem e não usam (2): Exploud, Registeel.
+Aprendem e não usam (3): Exploud, Octillery, Registeel.
 
 ## Recuo: perde vida ao acertar
 
@@ -96,34 +95,29 @@ Perde 1/4 (Take Down, Submission) ou 1/3 (Double-Edge) do dano causado. Não mud
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Wigglytuff | PvE | 110,9 | 104,7 | 6% | Disarming Voice |
-| Golem | PvE | 145,3 | 122,9 | 15% | Tackle |
-| Marowak | PvE | 84,8 | 84,8 | 0% | Bone Rush |
+| Wigglytuff | PvE | 110,9 | 104,7 | 6% | — |
+| Golem | PvE | 145,3 | 122,9 | 15% | Rock Throw |
 | Sudowoodo | PvE | 82,3 | 68,3 | 17% | Strength |
 | Sudowoodo | PvP | 32,4 | 30,8 | 1,6 pts | Strength, Rock Throw |
-| Forretress | PvE | 69,6 | 48,4 | 30% | Rapid Spin |
-| Forretress | PvP | 38,7 | 35,5 | 3,2 pts | Tackle |
-| Steelix | PvE | 75,3 | 62,7 | 17% | Rock Throw |
-| Steelix | PvP | 63,4 | 63,4 | 0 pts | Slam |
-| Donphan | PvE | 149,1 | 129,2 | 13% | Fury Attack |
+| Forretress | PvE | 69,6 | 48,4 | 30% | Tackle |
+| Forretress | PvP | 38,7 | 35,5 | 3,2 pts | — |
+| Steelix | PvE | 75,3 | 62,7 | 17% | Crunch |
+| Donphan | PvE | 149,1 | 129,2 | 13% | Horn Attack, Fury Attack |
 | Delcatty | PvE | 88,2 | 60,6 | 31% | Faint Attack |
 | Delcatty | PvP | 33,8 | 33,4 | 0,4 pts | Covet, Play Rough |
-| Aggron | PvE | 113,5 | 107,3 | 5% | Headbutt |
+| Aggron | PvE | 113,5 | 107,3 | 5% | Tackle |
 | Volbeat | PvE | 70,8 | 56,8 | 20% | — |
-| Camerupt | PvE | 192,5 | 177,6 | 8% | Take Down |
-| Spinda | PvE | 104,2 | 103,7 | 0% | Dizzy Punch |
-| Spinda | PvP | 41,3 | 41,3 | 0 pts | Uproar |
+| Camerupt | PvE | 192,5 | 177,6 | 8% | Rock Slide |
 | Relicanth | PvE | 92 | 70,8 | 23% | Take Down, Tackle |
 | Relicanth | PvP | 54,3 | 49 | 5,3 pts | Rest, Harden |
-| Salamence | PvE | 160,7 | 147,8 | 8% | Headbutt |
+| Salamence | PvE | 170,4 | 147,8 | 13% | Headbutt |
 | Jirachi | PvE | 149 | 105,8 | 29% | — |
 | Jirachi | PvP | 83 | 79,4 | 3,6 pts | Swift, Cosmic Power |
-| Mega Steelix | PvE | 104,2 | 86,7 | 17% | Rock Throw |
-| Mega Steelix | PvP | 80,9 | 80,9 | 0 pts | Slam |
-| Mega Aggron | PvE | 139,9 | 132,2 | 6% | Headbutt |
+| Mega Steelix | PvE | 104,2 | 86,7 | 17% | Crunch |
+| Mega Aggron | PvE | 139,9 | 132,2 | 6% | Tackle |
 | Mega Salamence | PvE | 187 | 166,7 | 11% | Headbutt |
 
-Aprendem e não usam (1): Azumarill.
+Aprendem e não usam (3): Azumarill, Marowak, Spinda.
 
 ### Submission
 
@@ -139,36 +133,32 @@ Aprendem e não usam (2): Mega Pinsir, Pinsir.
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Rapidash | PvE | 115,6 | 109 | 6% | Fury Attack |
-| Tauros | PvE | 160,8 | 160,8 | 0% | Pursuit |
+| Rapidash | PvE | 115,6 | 109 | 6% | Bounce |
+| Tauros | PvE | 162,4 | 160,8 | 1% | Pursuit |
 | Tauros | PvP | 73,9 | 73,9 | 0 pts | Tackle |
 | Flareon | PvE | 84,3 | 75,7 | 10% | — |
 | Aerodactyl | PvE | 113,9 | 111,9 | 2% | Strength, Fly |
-| Umbreon | PvE | 77,5 | 77,5 | 0% | Pursuit |
-| Forretress | PvE | 69,6 | 59,5 | 15% | Rapid Spin |
-| Forretress | PvP | 38,7 | 36,6 | 2,1 pts | Rock Smash, Tackle |
+| Forretress | PvE | 69,6 | 59,5 | 15% | Tackle |
+| Forretress | PvP | 38,7 | 36,6 | 2,1 pts | Rock Smash |
 | Dunsparce | PvE | 57,9 | 40,4 | 30% | — |
-| Dunsparce | PvP | 41 | 39 | 2 pts | Pursuit |
-| Granbull | PvE | 92,3 | 92,3 | 0% | Bite |
-| Qwilfish | PvE | 99,2 | 70 | 29% | Tackle |
+| Dunsparce | PvP | 41 | 39 | 2 pts | — |
+| Granbull | PvE | 92,3 | 92,3 | 0% | Tackle |
+| Qwilfish | PvE | 99,2 | 70 | 29% | Tackle, Poison Sting |
 | Qwilfish | PvP | 43,7 | 41,9 | 1,8 pts | Poison Sting, Minimize |
 | Heracross | PvE | 134,1 | 131,7 | 2% | Horn Attack |
 | Heracross | PvP | 61,1 | 59,6 | 1,5 pts | Megahorn |
 | Piloswine | PvE | 65,4 | 53,2 | 19% | Tackle |
-| Donphan | PvE | 149,1 | 143,1 | 4% | Fury Attack |
+| Donphan | PvE | 149,1 | 143,1 | 4% | Horn Attack, Growl |
 | Stantler | PvE | 129,2 | 107,1 | 17% | — |
 | Stantler | PvP | 47,7 | 38,9 | 8,8 pts | Tackle, Calm Mind |
 | Mightyena | PvE | 118,8 | 117,3 | 1% | Play Rough |
-| Aggron | PvE | 113,5 | 113,5 | 0% | Headbutt |
 | Relicanth | PvP | 54,3 | 53,4 | 0,9 pts | Dive |
 | Mega Aerodactyl | PvE | 148,6 | 147,1 | 1% | Strength |
 | Mega Swampert | PvE | 201,3 | 199,6 | 1% | Strength |
-| Mega Aggron | PvE | 139,9 | 139,9 | 0% | Headbutt |
 | Mega Sharpedo | PvE | 173,4 | 169,6 | 2% | Skull Bash |
 | Mega Altaria | PvE | 158,4 | 145 | 8% | Disarming Voice |
-| Mega Metagross | PvE | 230,7 | 230,7 | 0% | Pursuit |
 
-Aprendem e não usam (9): Altaria, Arcanine, Camerupt, Dewgong, Mega Heracross, Metagross, Rhydon, Sharpedo, Swampert.
+Aprendem e não usam (13): Aggron, Altaria, Arcanine, Camerupt, Dewgong, Mega Aggron, Mega Heracross, Mega Metagross, Metagross, Rhydon, Sharpedo, Swampert, Umbreon.
 
 ## Erro custa vida
 
@@ -211,9 +201,8 @@ Overheat, Leaf Storm e Psycho Boost baixam o Atq. Esp. do próprio Pokémon em 2
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
 | Meganium | PvE | 128,2 | 123 | 4% | Energy Ball, Cut |
-| Sunflora | PvP | 64,2 | 64,2 | 0 pts | Giga Drain |
 
-Aprendem e não usam (8): Celebi, Exeggutor, Mega Sceptile, Mega Venusaur, Sceptile, Tropius, Venusaur, Victreebel.
+Aprendem e não usam (9): Celebi, Exeggutor, Mega Sceptile, Mega Venusaur, Sceptile, Sunflora, Tropius, Venusaur, Victreebel.
 
 ### Psycho Boost
 
@@ -221,11 +210,7 @@ Aprendem e não usam (1): Deoxys.
 
 ### Superpower
 
-| Pokémon | Lista | Com | Sem | Vale | Substituto |
-|---|---|---:|---:|---:|---|
-| Regirock | PvE | 70,4 | 70,4 | 0% | — |
-| Regirock | PvP | 57 | 59,5 | -2,5 pts | Iron Defense |
-| Registeel | PvE | 72,6 | 72,6 | 0% | Hyper Beam |
+Aprendem e não usam (2): Regirock, Registeel.
 
 ## Preparo longo (1 s ou mais)
 
@@ -278,15 +263,14 @@ Aprendem e não usam (1): Mega Altaria.
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Venusaur | PvE | 179,8 | 109,2 | 39% | Leaf Storm |
+| Venusaur | PvE | 179,8 | 109,2 | 39% | — |
 | Exeggutor | PvE | 147,9 | 98,8 | 33% | Leaf Storm |
 | Meganium | PvE | 128,2 | 112,1 | 13% | Energy Ball |
-| Bellossom | PvE | 124,3 | 107,1 | 14% | Magical Leaf |
-| Bellossom | PvP | 75,9 | 75,9 | 0 pts | Moonblast |
-| Sunflora | PvE | 167 | 148,4 | 11% | Mega Drain, Leaf Storm |
-| Sunflora | PvP | 64,2 | 64,2 | 0 pts | Giga Drain |
+| Bellossom | PvE | 124,3 | 107,1 | 14% | Acid |
+| Sunflora | PvE | 167 | 148,4 | 11% | Sunny Day, Mega Drain |
+| Sunflora | PvP | 64,2 | 64,2 | 0 pts | Absorb |
 | Tropius | PvE | 141,2 | 117,4 | 17% | Leaf Storm |
-| Mega Venusaur | PvE | 213,1 | 129,4 | 39% | Leaf Storm |
+| Mega Venusaur | PvE | 213,1 | 129,4 | 39% | — |
 
 ## Salto: preparo de 1 s, mas intocável
 
@@ -303,19 +287,18 @@ Demora 1 s, mas "no meio do salto, quase nenhum golpe acerta o seu Pokémon". No
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Rapidash | PvE | 115,6 | 115,6 | 0% | Fury Attack |
 | Rapidash | PvP | 47 | 40,9 | 6,1 pts | Tackle, Agility |
 
 ### Dig
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Dugtrio | PvE | 117,3 | 102,5 | 13% | Sand Tomb |
-| Dugtrio | PvP | 32,4 | 32,3 | 0,1 pts | Scratch |
+| Dugtrio | PvE | 117,3 | 102,5 | 13% | Scratch, Sand-Attack |
+| Dugtrio | PvP | 32,4 | 32,3 | 0,1 pts | — |
 | Ninjask | PvE | 155,3 | 148,3 | 5% | Cut |
 | Ninjask | PvP | 39,4 | 32,6 | 6,8 pts | Metal Claw, Harden |
-| Shedinja | PvE | 52,9 | 45 | 15% | False Swipe |
-| Shedinja | PvP | 8,6 | 7,7 | 0,9 pts | Scratch |
+| Shedinja | PvE | 52,9 | 45 | 15% | Leech Life |
+| Shedinja | PvP | 8,6 | 7,7 | 0,9 pts | False Swipe, Leech Life |
 | Flygon | PvE | 99,8 | 89,6 | 10% | Fly |
 | Flygon | PvP | 63,7 | 55,7 | 8 pts | Sand-Attack, Bite |
 
@@ -332,7 +315,7 @@ Demora 1 s, mas "no meio do salto, quase nenhum golpe acerta o seu Pokémon". No
 | Feraligatr | PvE | 94,5 | 87,1 | 8% | Scratch |
 | Quagsire | PvE | 108 | 107,9 | 0% | Strength |
 | Quagsire | PvP | 57,9 | 51,8 | 6,1 pts | Tail Whip |
-| Qwilfish | PvE | 99,2 | 69,8 | 30% | Tackle |
+| Qwilfish | PvE | 99,2 | 69,8 | 30% | Tackle, Poison Sting |
 | Qwilfish | PvP | 43,7 | 42 | 1,7 pts | Poison Sting, Minimize |
 | Swampert | PvE | 150,8 | 148 | 2% | Take Down |
 | Whiscash | PvE | 164,3 | 158,3 | 4% | Water Gun |
@@ -346,17 +329,19 @@ Aprendem e não usam (19): Azumarill, Blastoise, Crawdaunt, Dewgong, Dragonite, 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
 | Farfetch'd | PvP | 36,1 | 31,4 | 4,7 pts | Peck |
-| Crobat | PvE | 99,3 | 90,5 | 9% | Astonish |
-| Murkrow | PvE | 83,3 | 74,4 | 11% | Astonish |
+| Dragonite | PvP | 100 | 92,1 | 7,9 pts | Leer, Wing Attack |
+| Crobat | PvE | 99,3 | 90,5 | 9% | Leech Life |
+| Murkrow | PvE | 83,3 | 74,4 | 11% | Peck |
+| Murkrow | PvP | 26,9 | 23,9 | 3 pts | Peck, Night Shade |
 | Delibird | PvE | 13,4 | 0 | 100% | Present |
 | Delibird | PvP | 2,3 | 0 | 2,3 pts | Present |
-| Skarmory | PvE | 81,4 | 73,4 | 10% | Fury Attack |
+| Skarmory | PvE | 81,4 | 73,4 | 10% | — |
 | Ho-Oh | PvE | 99,3 | 87,4 | 12% | Sunny Day |
 | Ho-Oh | PvP | 85,6 | 80,7 | 4,9 pts | Whirlwind |
-| Salamence | PvE | 160,7 | 160,7 | 0% | Headbutt |
+| Salamence | PvE | 170,4 | 160,7 | 6% | Headbutt |
 | Rayquaza | PvE | 287 | 286,8 | 0% | AncientPower |
-| Rayquaza | PvP | 100 | 100 | 0 pts | Crunch |
+| Rayquaza | PvP | 100 | 100 | 0 pts | AncientPower, Crunch |
 | Mega Aerodactyl | PvE | 148,6 | 141,3 | 5% | Agility |
-| Mega Salamence | PvE | 187 | 180 | 4% | Headbutt |
+| Mega Salamence | PvE | 187 | 180 | 4% | — |
 
-Aprendem e não usam (14): Aerodactyl, Altaria, Articuno, Dodrio, Dragonite, Fearow, Flygon, Lugia, Mega Altaria, Mega Charizard X, Mew, Pidgeot, Swellow, Tropius.
+Aprendem e não usam (13): Aerodactyl, Altaria, Articuno, Dodrio, Fearow, Flygon, Lugia, Mega Altaria, Mega Charizard X, Mew, Pidgeot, Swellow, Tropius.

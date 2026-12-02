@@ -899,25 +899,41 @@ const HM_MIN_GAIN = 0.03;
 // Backups are ranked by the damage they would deal with this Pokémon's own attack stat (a physical
 // move on a special attacker ranks low), and a type not covered yet only earns a 25% bonus.
 const NEW_TYPE_BONUS = 1.25;
-function fillSlots(mode, best, pool, stats) {
-  const chosen = best.moves.filter((move, index) => (best.uses?.[index] ?? 1) > 0);
-  const covered = new Set(chosen.filter(move => move.kind === 'damage').map(move => move.type));
+function fillSlots(mode, best, pool, stats, types) {
+  const simulate = SIMULATORS[mode];
   const worth = move => (move.fixed
     ? move.fixed * move.hits * 0.6 * 100 / LEVEL
     : move.power * move.stab * move.hits * stats[move.category === 'physical' ? 'atk' : 'spa'] / 100) * move.accuracy;
   // HMs cost money and are single use, so a backup slot never suggests one; an HM only shows up
   // when the simulation actually used it.
-  const backups = pool.filter(move => move.kind === 'damage' && !chosen.includes(move) && !move.machine
+  const backups = pool.filter(move => move.kind === 'damage' && !best.moves.includes(move) && !move.machine
     && (mode === 'pvp' || (!move.fixed && !move.superFang && !move.needsSleep)));
-  while (chosen.length < 4) {
-    const remaining = backups.filter(move => !chosen.includes(move));
-    if (!remaining.length) break;
+  // A backup is not harmless: the AUTO uses any ready move that hits harder, so a fourth move can take
+  // over the rotation (Superpower lowering Regirock's Attack), and in the duel an unused move still adds
+  // type coverage. Each swap or extra move is simulated and kept only when the result does not drop
+  // (auditoria de 2026-12-02: the shown moveset must earn the score). Otherwise the slot stays as it was
+  // or empty.
+  let current = [...best.moves];
+  let value = best.value;
+  const slots = [
+    ...best.moves.map((move, index) => ((best.uses?.[index] ?? 1) > 0 ? -1 : index)).filter(index => index >= 0),
+    ...Array.from({ length: Math.max(0, 4 - best.moves.length) }, () => null),
+  ];
+  for (const slot of slots) {
+    const covered = new Set(current.filter((move, index) => index !== slot && move.kind === 'damage').map(move => move.type));
     const score = move => worth(move) * (covered.has(move.type) ? 1 : NEW_TYPE_BONUS);
-    const next = remaining.reduce((top, move) => (score(move) > score(top) ? move : top));
-    chosen.push(next);
-    covered.add(next.type);
+    const ranked = backups.filter(move => !current.includes(move)).sort((a, b) => score(b) - score(a)).slice(0, 5);
+    for (const move of ranked) {
+      const trial = slot === null ? [...current, move] : current.map((other, index) => (index === slot ? move : other));
+      const result = simulate(stats, trial, types).value;
+      if (result >= value * 0.995) {
+        current = trial;
+        value = Math.max(value, result);
+        break;
+      }
+    }
   }
-  return chosen.map(move => move.name);
+  return { moves: current.map(move => move.name), value };
 }
 
 function recommend(mode, base, pool, types) {
@@ -948,13 +964,15 @@ function recommend(mode, base, pool, types) {
     return { ...nature, value };
   }).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'en'));
   const natures = natureScores.slice(0, 3).map(nature => nature.name);
+  // The shown moveset (backups included) and its own result: the score must match what is shown.
+  const filled = fillSlots(mode, best, pool, neutral, types);
 
   const share = physical + special > 0 ? Math.max(physical, special) / (physical + special) : 0;
   const hasStatus = best.moves.some(move => move.kind !== 'damage');
   const role = physical + special === 0 ? 'support'
     : share >= 0.77 ? (physical >= special ? 'physical' : 'special') : 'mixed';
   return {
-    value: best.value, role, priority, natures, moves: fillSlots(mode, best, pool, neutral),
+    value: filled.value, role, priority, natures, moves: filled.moves,
     status: hasStatus, share, physicalShare: physical / Math.max(1, physical + special),
   };
 }
@@ -1048,6 +1066,11 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
     const warn = moves.filter(move => move.hpCost && build.moves.includes(move.name)).map(move => mode === 'pve'
       ? `${move.name} gasta ${Math.round(move.hpCost * 100)}% da vida a cada uso (recarga de ${move.cooldown} s; o Ataque fica no máximo por ${STAGE_SECONDS} s). Na caça, conte com poções a cada uso.`
       : `${move.name} gasta ${Math.round(move.hpCost * 100)}% da vida a cada uso; na luta, só rende com a vida acima da metade.`);
+    // Fewer than 4 moves: every other move it can use makes the AUTO do worse (fillSlots).
+    if (build.moves.length < 4 && moves.length > build.moves.length) {
+      const count = build.moves.length === 1 ? '1 golpe' : `${build.moves.length} golpes`;
+      warn.push(`Só ${count}: os outros golpes de dano testados fazem o AUTO render menos, porque ele passa a usá-los e atrasa os melhores.`);
+    }
     if (warn.length) build.warn = warn;
   }
   return {

@@ -108,36 +108,63 @@ const html = `<!doctype html>
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0f1625; --panel: #172238; --ink: #e5ecfa; --muted: #9fb0d0; --line: #2b3a57; --accent: #6ea2ff;
-      --card: #1b2840; --hm-bg: #1f3358; --hm-ink: #b7cfff; --tm-bg: #1c3a2a; --tm-ink: #a9e2b8;
+      /* Neutral dark theme from #333 (user's choice, 2026-12-02): the move and type colors carry the hue. */
+      --bg: #333333; --panel: #3b3b3b; --ink: #f2f2f2; --muted: #b8b8b8; --line: #505050; --accent: #7fb0ff;
+      --card: #444444; --hm-bg: #34415a; --hm-ink: #c3d6ff; --tm-bg: #2f4a39; --tm-ink: #b4e8c2;
       --S: #d9605f; --A: #d08a4c; --B: #c9a945; --C: #6fa257; --D: #4f7fbf;
       color-scheme: dark;
     }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  /* Only the title and the four lists stay on screen; filters and types scroll with the page. */
   header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .bar { max-width: 1400px; margin: 0 auto; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
-  h1 { margin: 0; font-size: 18px; font-weight: 800; margin-right: auto; }
+  header .bar { padding-bottom: 10px; }
+  .tools { background: var(--panel); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1400px; margin: 0 auto; padding: 10px 16px 0; display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
+  h1 { margin: 0; font-size: 20px; font-weight: 800; margin-right: auto; }
   h1 small { font-weight: 500; color: var(--muted); font-size: 12px; margin-left: 6px; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .seg button { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; padding: 8px 12px; cursor: pointer; min-height: 36px; }
-  .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .seg button { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; padding: 8px 12px; cursor: pointer; min-height: 36px; white-space: nowrap; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button:hover { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+  .seg button:focus-visible, .chip:focus-visible, .clear:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* The four lists are the page's navigation: the only filled accent in the header. */
+  .tabs button { padding: 9px 14px; font-size: 15px; }
+  .tabs button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  /* Filters and the "Sem TMs / Com TMs" switch: tinted, so they do not compete with the lists. */
+  .filters .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--accent); }
+  .filters { padding-top: 10px; }
+  .filters input[type="search"] { margin-left: auto; }
   select, input[type="search"] { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 36px; }
-  input[type="search"] { width: 200px; }
-  .types { max-width: 1400px; margin: 0 auto; padding: 0 16px 12px; display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { border: 0; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 11px; font-weight: 800; text-transform: uppercase; color: #fff; background: var(--t); cursor: pointer; opacity: .45; }
-  .chip[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--t); }
+  input[type="search"] { width: 220px; }
+  .types { max-width: 1400px; margin: 0 auto; padding: 10px 16px 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  /* Off: tinted chip with readable ink and the type color as a dot. On: filled with the type color. */
+  .chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid color-mix(in srgb, var(--t) 45%, transparent); border-radius: 999px; padding: 2px 9px 2px 7px; font: inherit; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--ink); background: color-mix(in srgb, var(--t) 12%, var(--panel)); cursor: pointer; }
+  .chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--t); }
+  .chip:hover { background: color-mix(in srgb, var(--t) 24%, var(--panel)); }
+  .chip[aria-pressed="true"] { color: #fff; background: var(--t); border-color: var(--t); text-shadow: 0 1px 0 rgb(0 0 0 / .35); }
+  .chip[aria-pressed="true"]::before { background: #fff; }
+  .clear { font: inherit; font-size: 12px; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 2px 6px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   main { max-width: 1400px; margin: 0 auto; padding: 16px; }
   .help { color: var(--muted); margin: 0 0 14px; max-width: 900px; }
-  .row { display: grid; grid-template-columns: 84px 1fr; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); margin-bottom: 12px; }
-  .label { background: var(--tier); color: #1b1b1b; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px; }
+  .help p { margin: 0; }
+  .help #help-lead { color: var(--ink); font-weight: 600; }
+  .help details { margin-top: 4px; }
+  .help summary { cursor: pointer; color: var(--accent); font-weight: 700; width: max-content; max-width: 100%; }
+  .help summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .help details p { margin-top: 6px; }
+  /* overflow: clip (not hidden) keeps the rounded corners without breaking the sticky tier letter. */
+  .row { display: grid; grid-template-columns: 84px 1fr; border: 1px solid var(--line); border-radius: 12px; overflow: clip; background: var(--panel); margin-bottom: 12px; }
+  .label { background: var(--tier); color: #1b1b1b; padding: 14px 8px; }
+  /* The tier letter follows the reader down a long row, below the sticky header. */
+  .label-in { position: sticky; top: calc(var(--head-h, 0px) + 14px); display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .label b { font-size: 34px; line-height: 1; font-weight: 900; }
   .label span { font-size: 11px; font-weight: 700; opacity: .8; text-align: center; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; padding: 10px; align-content: start; }
   .empty { padding: 18px; color: var(--muted); }
-  .card { display: grid; grid-template-columns: 68px 1fr; gap: 4px 10px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; text-decoration: none; min-width: 0; }
-  a.card:hover, a.card:focus-visible, article.card:hover { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+  /* align-content: start keeps the card's rows packed when a taller neighbour stretches it. */
+  .card { display: grid; grid-template-columns: 68px 1fr; gap: 4px 10px; align-content: start; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; text-decoration: none; min-width: 0; }
   .sprite { grid-row: span 3; width: 68px; height: 68px; image-rendering: pixelated; object-fit: contain; align-self: start; }
   .sprite img { display: block; width: 68px; height: 68px; image-rendering: pixelated; object-fit: contain; }
   a.name { color: inherit; text-decoration: none; }
@@ -147,15 +174,18 @@ const html = `<!doctype html>
   .dex { color: var(--muted); font-size: 11px; }
   .score { margin-left: auto; font-weight: 800; font-variant-numeric: tabular-nums; }
   .tags { display: flex; flex-wrap: wrap; gap: 4px; }
-  .type { border-radius: 4px; padding: 0 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: #fff; background: var(--t); }
+  .type { border-radius: 4px; padding: 0 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: #fff; background: var(--t); text-shadow: 0 1px 0 rgb(0 0 0 / .35); }
   .tag { border-radius: 4px; padding: 0 6px; font-size: 10px; font-weight: 800; background: #ece6fb; color: #4d2d93; }
   .moves { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; font-size: 12px; }
-  .mv { font: inherit; color: inherit; text-align: left; border: 0; cursor: pointer; min-width: 0; padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, var(--line) 55%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mv:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+  /* Each move on the color of its type (--mt), with white or dark text, whichever reads better (--mi). */
+  .mv { font: inherit; font-weight: 700; color: var(--mi, currentColor); text-align: left; border: 0; cursor: pointer; min-width: 0; padding: 2px 6px; border-radius: 5px; background: var(--mt, color-mix(in srgb, var(--line) 55%, transparent)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mv.light-ink { text-shadow: 0 1px 0 rgb(0 0 0 / .35); }
+  .mv:hover { filter: brightness(1.12); }
   .mv:focus-visible, .sort:focus-visible, .x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .mv.hm { background: var(--hm-bg); color: var(--hm-ink); font-weight: 700; }
-  .mv.tm { background: var(--tm-bg); color: var(--tm-ink); font-weight: 700; }
-  .mv.tm::after { content: " TM"; font-size: 9px; font-weight: 800; opacity: .75; }
+  /* HM and TM keep the type color and get a small label. */
+  .mv.hm::after, .mv.tm::after { font-size: 9px; font-weight: 800; opacity: .85; }
+  .mv.hm::after { content: " HM"; }
+  .mv.tm::after { content: " TM"; }
   .tablewrap { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow-x: auto; }
   table.mvt { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   .mvt th, .mvt td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
@@ -198,7 +228,7 @@ const html = `<!doctype html>
   .farm .sprite img { width: 56px; height: 56px; }
   .hunts { grid-column: 1 / -1; display: grid; gap: 3px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 12px; }
   .hunts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 3px 6px; border-radius: 5px; background: color-mix(in srgb, var(--line) 45%, transparent); }
-  .hunts li:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .hunts li:first-child { background: color-mix(in srgb, var(--accent) 16%, transparent); }
   .hunts b { font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hunts .rate { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
   .hunts small { grid-column: 1 / -1; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -207,7 +237,8 @@ const html = `<!doctype html>
   .more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   [hidden] { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  footer { color: var(--muted); font-size: 12px; padding: 4px 16px 24px; max-width: 1400px; margin: 0 auto; }
+  footer { color: var(--muted); font-size: 12px; line-height: 1.5; padding: 4px 16px 24px; max-width: 1400px; margin: 0 auto; }
+  footer > p { margin: 0; max-width: 900px; }
   footer a { color: var(--accent); }
   .warn { grid-column: 1 / -1; margin: 6px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--A); color: #3a2200; font-size: 12px; font-weight: 600; text-wrap: pretty; }
   .update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; color: var(--ink); }
@@ -224,10 +255,21 @@ const html = `<!doctype html>
   }
   @media (max-width: 600px) {
     header { position: static; }
+    .bar { padding-top: 10px; }
+    h1 { width: 100%; }
+    /* The four lists in a 2×2 grid: all visible, none wrapped. */
+    .tabs { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
+    .tabs button { padding: 8px 10px; font-size: 14px; background: var(--panel); }
+    .tabs button + button { border-left: 0; }
+    .filters input[type="search"] { width: 100%; margin-left: 0; }
+    .types { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 10px;
+      mask-image: linear-gradient(to right, #000 88%, transparent); }
+    .chip, .clear { flex: none; }
     .row { grid-template-columns: 1fr; }
-    .label { flex-direction: row; gap: 10px; justify-content: flex-start; padding: 6px 12px; }
+    /* On a phone the tier bar sticks to the top of the screen while its cards scroll. */
+    .label { position: sticky; top: 0; z-index: 2; padding: 6px 12px; }
+    .label-in { position: static; flex-direction: row; align-items: baseline; gap: 10px; }
     .label b { font-size: 24px; }
-    input[type="search"] { width: 100%; }
   }
 </style>
 </head>
@@ -235,12 +277,16 @@ const html = `<!doctype html>
 <header>
   <div class="bar">
     <h1>Tier list pokeAFK <small id="count"></small></h1>
-    <div class="seg" role="group" aria-label="Lista">
+    <div class="seg tabs" role="group" aria-label="Lista">
       <button type="button" data-mode="pve" aria-pressed="true">PvE (caça)</button>
       <button type="button" data-mode="pvp" aria-pressed="false">Competitivo</button>
       <button type="button" data-mode="farm" aria-pressed="false">Farms de shiny</button>
       <button type="button" data-mode="moves" aria-pressed="false">Golpes</button>
     </div>
+  </div>
+</header>
+<div class="tools">
+  <div class="bar filters">
     <div class="seg" role="group" aria-label="Golpes considerados" id="moveset">
       <button type="button" data-moves="base" aria-pressed="true" title="Lista original: golpes por nível e HMs da Loja de Celadon">Sem TMs</button>
       <button type="button" data-moves="tm" aria-pressed="false" title="Lista à parte: também conta as TMs">Com TMs</button>
@@ -286,10 +332,13 @@ const html = `<!doctype html>
     <input type="search" id="search" placeholder="Buscar Pokémon" aria-label="Buscar">
   </div>
   <div class="types" id="types" aria-label="Filtrar por tipo"></div>
-</header>
+</div>
 <main>
   <p class="notice" id="notice" hidden>Lista à parte, com as TMs: os movesets também contam as TMs que cada espécie aprende (em verde), que só saem ao acaso da TM Box. Notas e tiers são calculados só entre as builds com TMs; o selo "sem TMs" mostra a tier da lista original quando ela muda.</p>
-  <p class="help" id="help"></p>
+  <div class="help">
+    <p id="help-lead"></p>
+    <details id="help-more"><summary></summary><p id="help"></p></details>
+  </div>
   <div id="rows"></div>
 </main>
 <dialog id="move-dialog" aria-labelledby="move-title">
@@ -301,7 +350,7 @@ const html = `<!doctype html>
     <span>Dados do jogo: <code>${snapshot.assets?.[0]?.split('/').pop() ?? '?'}</code>, recalculado em ${data.generated}.${lastUpdate ? ` Última atualização de balanceamento: <a href="${REPO}/blob/main/${lastUpdate.report}">${lastUpdate.date}</a> (${lastUpdate.tierChanges} mudanças de tier ou moveset).` : ''} Regras: <a href="${REPO}/blob/main/referencia/regras.md">como a lista é feita</a>.</span>
     <a class="btn" href="${REPO}/actions/workflows/atualizar-tierlist.yml" title="Abre o GitHub Actions: Run workflow baixa a Poképédia, compara com a versão atual e recalcula a lista. Só quem mantém o repositório pode rodar; a lista também se atualiza sozinha todo dia." target="_blank" rel="noopener">↻ Atualizar com a Poképédia</a>
   </div>
-  Gerado em ${data.generated} com dados da Poképédia e referências da Smogon (Gen 3). Sem TMs (lista original): golpes por nível da linha evolutiva e HMs da Loja de Celadon (em azul). Com TMs (lista à parte): também as TMs compatíveis (em verde). Uma HM ou TM só entra no moveset quando ganha mais de 3% do melhor golpe gratuito. Regras e dados do modelo na pasta referencia/ do repositório. Clique no nome de um Pokémon para abrir a página dele na Poképédia e num golpe para ver a descrição.</footer>
+  <p>Gerado em ${data.generated} com dados da Poképédia e referências da Smogon (Gen 3). Sem TMs (lista original): golpes por nível da linha evolutiva e HMs da Loja de Celadon (em azul). Com TMs (lista à parte): também as TMs compatíveis (em verde). Uma HM ou TM só entra no moveset quando ganha mais de 3% do melhor golpe gratuito. Regras e dados do modelo na pasta referencia/ do repositório. Clique no nome de um Pokémon para abrir a página dele na Poképédia e num golpe para ver a descrição.</p></footer>
 <script>
 const DATA = ${JSON.stringify(data)};
 const TYPE_COLORS = { normal: '#9a9a6e', fighting: '#c63129', flying: '#8e78e8', poison: '#a542a5', ground: '#d4ad4c', rock: '#a8922e', bug: '#93a51a', ghost: '#735a9c', steel: '#8f8fb3', fire: '#ef7a28', water: '#4f7fee', grass: '#5fb53c', electric: '#e7b800', psychic: '#f0507f', ice: '#5fc4c4', dragon: '#6a35f0', dark: '#6b5444', fairy: '#d474ad' };
@@ -314,6 +363,14 @@ const HELP = {
   moves: 'Todos os golpes do jogo (por nível, HM e TM), com a descrição do próprio jogo: clique num golpe. Caça = poder por segundo × área (quantos do bando de 3 a forma alcança, 75% em cada). PvP = poder por segundo × chance de não ser desviado × alcance (de longe, o atacante corpo a corpo não chega). Poder por segundo = poder × acertos × precisão ÷ o maior entre 1,2 s, recarga e preparo. Nota 100 = o melhor golpe; as letras usam os cortes das espécies (S = 8% melhores). Não contam atributos nem mesmo tipo: servem para comparar golpes. Dano fixo e poder variável ficam sem nota.',
   farm: 'Para caçar shiny: cada linha evolutiva cuja evolução final é tier S ou A (PvE ou Competitivo), com as hunts de todas as regiões onde aparece algum Pokémon da linha. A fileira mostra a melhor tier entre as evoluções. Primeiro vêm as hunts com maior taxa de captura do shiny (menor preço de captura do shiny, pela tabela do jogo; os primeiros estágios são os mais baratos), depois as com mais shinies por hora e as de nível mais baixo. Todo selvagem tem 1 chance em 2.000 de ser shiny; em Outland, 1 em 1.000; em Nightmare todos são shiny. Horas por shiny supõem 270 selvagens por hora, a estimativa do MAPA, sem boosts.',
 };
+// One line above the list; the full explanation (HELP) opens below it.
+const HELP_LEAD = {
+  pve: 'Dano por segundo numa caça de 60 s, como o AUTO joga. Nota 100 = espécie normal com mais dano.',
+  pvp: 'Duelos 1 contra 1 de até 180 s, sem troca: o Pokémon precisa ganhar sozinho.',
+  moves: 'Todos os golpes do jogo, com a descrição do próprio jogo: clique num golpe para ver os detalhes.',
+  farm: 'Onde caçar o shiny de cada linha evolutiva que chega a tier S ou A, das hunts mais baratas de capturar para as mais caras.',
+};
+const HELP_MORE = { pve: 'Como a nota é calculada', pvp: 'Como a nota é calculada', moves: 'Como as notas dos golpes são calculadas', farm: 'Como a lista é montada' };
 const PVP_NAME = { pve: 'PvE', pvp: 'Comp' };
 const ON = { land: '', surf: 'Surf', old: 'Vara velha', good: 'Vara boa', super: 'Super vara' };
 const REGIONS = ${JSON.stringify(REGION_NAMES)};
@@ -372,11 +429,36 @@ function tierBadge(tier, value, label) {
   span.append(chip, number.format(value));
   return span;
 }
+// Text color for a type background: white or near-black, whichever has more contrast (WCAG luminance).
+const INK = {};
+for (const [type, hex] of Object.entries(TYPE_COLORS)) {
+  const value = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [value >> 16, (value >> 8) & 255, value & 255].map(channel => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  INK[type] = 1.05 / (lum + 0.05) >= (lum + 0.05) / 0.0611 ? '#fff' : '#1b1b1b';
+}
+// Tooltip: type, category, base power and, for status moves, what it does (buff, debuff...).
+function moveTip(name, extraClass, info) {
+  if (!info) return name + ' Clique para ver os detalhes.';
+  const facts = [TYPE_NAMES[info.type] || info.type, CATEGORIES[info.category] || info.category];
+  if (info.category === 'status') facts.push(KINDS[info.kind] || info.kind);
+  else facts.push('poder ' + damageText(info));
+  return name + (extraClass ? ' (' + extraClass.toUpperCase() + ')' : '') + '\\n' + facts.join(' · ')
+    + (info.desc ? '\\n' + info.desc : '') + '\\nClique para ver os detalhes.';
+}
 function moveButton(name, extraClass) {
   const button = document.createElement('button');
   button.type = 'button'; button.className = 'mv' + (extraClass ? ' ' + extraClass : ''); button.dataset.move = name; button.textContent = name;
   const info = MOVES.get(name);
-  button.title = name + (extraClass ? ' (' + extraClass.toUpperCase() + ')' : '') + (info && info.desc ? ': ' + info.desc : '') + ' Clique para ver os detalhes.';
+  if (info && TYPE_COLORS[info.type]) {
+    button.style.setProperty('--mt', TYPE_COLORS[info.type]);
+    button.style.setProperty('--mi', INK[info.type]);
+    if (INK[info.type] === '#fff') button.classList.add('light-ink');
+  }
+  button.title = moveTip(name, extraClass, info);
   return button;
 }
 
@@ -450,6 +532,13 @@ for (const [type, color] of Object.entries(TYPE_COLORS)) {
   });
   typesBox.append(chip);
 }
+const clearTypes = document.createElement('button');
+clearTypes.type = 'button'; clearTypes.className = 'clear'; clearTypes.textContent = 'Limpar tipos'; clearTypes.hidden = true;
+clearTypes.addEventListener('click', () => { state.types.clear(); render(); });
+typesBox.append(clearTypes);
+// Height of the sticky header, so the tier letter sticks just below it.
+const header = document.querySelector('header');
+new ResizeObserver(() => document.documentElement.style.setProperty('--head-h', header.offsetHeight + 'px')).observe(header);
 const key = text => text.normalize('NFD').replace(/\\p{Diacritic}/gu, '').toLowerCase();
 
 function card(entry) {
@@ -469,6 +558,7 @@ function card(entry) {
   top.querySelector('.name').title = 'Abrir ' + entry.name + ' na Poképédia';
   top.querySelector('.dex').textContent = '#' + String(entry.dex).padStart(3, '0');
   top.querySelector('.score').textContent = number.format(build.score);
+  top.querySelector('.score').title = 'Nota ' + number.format(build.score) + ' (100 = a melhor espécie normal)';
   const tags = document.createElement('div'); tags.className = 'tags';
   for (const type of entry.types) {
     const t = document.createElement('span'); t.className = 'type'; t.style.setProperty('--t', TYPE_COLORS[type] || '#888');
@@ -684,9 +774,9 @@ function renderFarms() {
   document.getElementById('rows').replaceChildren(...['S', 'A'].map(tier => {
     const row = document.createElement('section'); row.className = 'row'; row.setAttribute('aria-label', 'Evolução tier ' + tier);
     const label = document.createElement('div'); label.className = 'label'; label.style.setProperty('--tier', 'var(--' + tier + ')');
-    label.innerHTML = '<b></b><span></span>';
-    label.firstChild.textContent = tier;
-    label.lastChild.textContent = 'evolui para ' + tier;
+    label.innerHTML = '<div class="label-in"><b></b><span></span></div>';
+    label.querySelector('b').textContent = tier;
+    label.querySelector('span').textContent = 'evolui para ' + tier;
     const cards = document.createElement('div'); cards.className = 'cards';
     const members = lines.filter(([line]) => line.best === tier);
     if (members.length) cards.append(...members.map(([line, hunts]) => farmCard(line, hunts)));
@@ -699,9 +789,12 @@ function renderFarms() {
 function render() {
   for (const button of document.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
   for (const button of document.querySelectorAll('[data-moves]')) button.setAttribute('aria-pressed', String(button.dataset.moves === state.moves));
-  for (const chip of typesBox.children) chip.setAttribute('aria-pressed', String(state.types.has(chip.dataset.type)));
+  for (const chip of typesBox.querySelectorAll('.chip')) chip.setAttribute('aria-pressed', String(state.types.has(chip.dataset.type)));
+  clearTypes.hidden = !state.types.size;
   document.getElementById('category').value = state.category;
   document.getElementById('role').value = state.role;
+  document.getElementById('help-lead').textContent = HELP_LEAD[state.mode];
+  document.querySelector('#help-more summary').textContent = HELP_MORE[state.mode];
   document.getElementById('help').textContent = HELP[state.mode];
   const farm = state.mode === 'farm';
   const movesTab = state.mode === 'moves';
@@ -741,9 +834,9 @@ function render() {
   rows.replaceChildren(...['S', 'A', 'B', 'C', 'D'].map(tier => {
     const row = document.createElement('section'); row.className = 'row'; row.setAttribute('aria-label', 'Tier ' + tier);
     const label = document.createElement('div'); label.className = 'label'; label.style.setProperty('--tier', 'var(--' + tier + ')');
-    label.innerHTML = '<b></b><span></span>';
-    label.firstChild.textContent = tier;
-    label.lastChild.textContent = tier === 'D' ? 'abaixo de ' + number.format(thresholds.C) : 'nota ' + number.format(thresholds[tier]) + '+';
+    label.innerHTML = '<div class="label-in"><b></b><span></span></div>';
+    label.querySelector('b').textContent = tier;
+    label.querySelector('span').textContent = tier === 'D' ? 'abaixo de ' + number.format(thresholds.C) : 'nota ' + number.format(thresholds[tier]) + '+';
     const cards = document.createElement('div'); cards.className = 'cards';
     const members = list.filter(entry => buildOf(entry).tier === tier);
     if (members.length) cards.append(...members.map(card));

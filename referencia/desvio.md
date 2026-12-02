@@ -13,14 +13,14 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Future Sight | Área no ponto mirado | 80 | 0,3 s | — | 1,8 s | 1 | 70% | — | — |
 | Perish Song | Círculo em volta do usuário | 120 | 1,5 s | — | 1,5 s | 2 | 70% | D | 1 |
 | Sky Attack | Investida | 140 | 1,5 s | — | 1,5 s | 1 | 70% | D | — |
-| SolarBeam | Feixe | 120 | 1,5 s | — | 1,5 s | 1 | 70% | D | 2 |
+| SolarBeam | Feixe | 120 | 1,5 s | — | 1,5 s | 1 | 70% | D | 1 |
 | Fire Blast | Área no ponto mirado | 120 | 0,8 s | 0,43 s | 1,23 s | 2 | 70% | D | — |
 | Razor Wind | Cone | 80 | 1,2 s | — | 1,2 s | 2 | 70% | D | — |
-| Sludge | Área no ponto mirado | 65 | 0,6 s | 0,6 s | 1,2 s | 1 | 70% | D | 1 |
+| Sludge | Área no ponto mirado | 65 | 0,6 s | 0,6 s | 1,2 s | 1 | 70% | D | — |
 | Bounce | Salto | 85 | 1 s | — | 1 s | 1 | 70% | D | 1 |
 | Dig | Salto | 60 | 1 s | — | 1 s | 1 | 70% | D | 4 |
 | Dive | Salto | 60 | 1 s | — | 1 s | 1 | 70% | D | 4 |
-| Fly | Salto | 70 | 1 s | — | 1 s | 1 | 70% | D | 4 |
+| Fly | Salto | 70 | 1 s | — | 1 s | 1 | 70% | D | 6 |
 | Skull Bash | Investida | 100 | 1 s | — | 1 s | 1 | 70% | C | — |
 | Egg Bomb | Área no ponto mirado | 100 | 0,8 s | — | 0,8 s | 1 | 56% | D | — |
 | Fissure | Feixe | — | 0,8 s | — | 0,8 s | 1 | 56% | — | — |
@@ -28,31 +28,31 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Thunder | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 1 | 56% | D | 7 |
 | Explosion | Círculo em volta do usuário | 250 | 1 s | — | 1 s | 2 | 47% | — | — |
 | Selfdestruct | Círculo em volta do usuário | 200 | 1 s | — | 1 s | 2 | 47% | — | — |
-| Megahorn | Investida | 120 | 0,5 s | 0,19 s | 0,69 s | 1 | 40% | C | 1 |
+| Megahorn | Investida | 120 | 0,5 s | 0,19 s | 0,69 s | 1 | 40% | C | — |
 | Aeroblast | Feixe | 100 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
 | Fire Spin | Área no ponto mirado | 15 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
-| Hydro Pump | Feixe | 120 | 0,6 s | — | 0,6 s | 1 | 28% | D | 9 |
-| Hyper Beam | Feixe | 150 | 0,6 s | — | 0,6 s | 1 | 28% | C | 2 |
+| Hydro Pump | Feixe | 120 | 0,6 s | — | 0,6 s | 1 | 28% | D | 8 |
+| Hyper Beam | Feixe | 150 | 0,6 s | — | 0,6 s | 1 | 28% | C | 1 |
 | Present | Área no ponto mirado | — | 0,6 s | — | 0,6 s | 1 | 28% | — | — |
-| Rock Slide | Área no ponto mirado | 75 | 0,6 s | — | 0,6 s | 1 | 28% | D | 5 |
+| Rock Slide | Área no ponto mirado | 75 | 0,6 s | — | 0,6 s | 1 | 28% | D | 3 |
 | Rock Tomb | Área no ponto mirado | 50 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
 | Sand Tomb | Área no ponto mirado | 15 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
 | Seed Bomb | Área no ponto mirado | 80 | 0,6 s | — | 0,6 s | 1 | 28% | C | 1 |
 | Sludge Bomb | Área no ponto mirado | 90 | 0,6 s | — | 0,6 s | 1 | 28% | C | 4 |
-| Water Pulse | Área no ponto mirado | 60 | 0,6 s | — | 0,6 s | 1 | 28% | C | 3 |
+| Water Pulse | Área no ponto mirado | 60 | 0,6 s | — | 0,6 s | 1 | 28% | C | 4 |
 | Whirlpool | Área no ponto mirado | 15 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
 | Blizzard | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | — |
 | Psycho Boost | Área no ponto mirado | 140 | 0,8 s | — | 0,8 s | 2 | 19% | C | — |
-| Double-Edge | Investida | 120 | 0,5 s | — | 0,5 s | 1 | 14% | S | 8 |
+| Double-Edge | Investida | 120 | 0,5 s | — | 0,5 s | 1 | 14% | S | 5 |
 | Low Kick | Investida | 60 | 0,3 s | 0,19 s | 0,49 s | 1 | 12% | B | 3 |
-| Wing Attack | Investida | 60 | 0,3 s | 0,19 s | 0,49 s | 1 | 12% | B | 5 |
+| Wing Attack | Investida | 60 | 0,3 s | 0,19 s | 0,49 s | 1 | 12% | B | 4 |
 | Whirlwind | Cone | 30 | 0,9 s | — | 0,9 s | 3 | — | D | — |
-| Earthquake | Círculo em volta do usuário | 100 | 0,6 s | — | 0,6 s | 2 | — | C | 10 |
+| Earthquake | Círculo em volta do usuário | 100 | 0,6 s | — | 0,6 s | 2 | — | C | 12 |
 | Eruption | Círculo em volta do usuário | — | 0,6 s | — | 0,6 s | 2 | — | — | — |
 | Water Spout | Círculo em volta do usuário | — | 0,6 s | — | 0,6 s | 2 | — | — | — |
-| Cross Chop | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | D | 1 |
+| Cross Chop | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | D | — |
 | Heat Wave | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | C | 1 |
-| Leaf Storm | Cone | 130 | 0,5 s | — | 0,5 s | 2 | — | C | 1 |
+| Leaf Storm | Cone | 130 | 0,5 s | — | 0,5 s | 2 | — | C | — |
 | Overheat | Cone | 140 | 0,5 s | — | 0,5 s | 2 | — | C | — |
 | Aurora Beam | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 3 |
 | Bide | Círculo em volta do usuário | 60 | 0,4 s | — | 0,4 s | 1 | — | — | — |
@@ -60,14 +60,14 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Comet Punch | Feixe | 18×3 | 0,4 s | — | 0,4 s | 1 | — | C | — |
 | Dark Pulse | Feixe | 80 | 0,4 s | — | 0,4 s | 1 | — | B | — |
 | Dazzling Gleam | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 2 |
-| Dragon Rage | Feixe | — | 0,4 s | — | 0,4 s | 1 | — | — | 1 |
-| Ice Beam | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | C | 5 |
+| Dragon Rage | Feixe | — | 0,4 s | — | 0,4 s | 1 | — | — | 2 |
+| Ice Beam | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | C | 6 |
 | Magnitude | Círculo em volta do usuário | — | 0,4 s | — | 0,4 s | 2 | — | — | — |
 | Psybeam | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 11 |
 | Psychic | Feixe | 90 | 0,4 s | — | 0,4 s | 1 | — | B | 20 |
 | Rapid Spin | Círculo em volta do usuário | 20 | 0,4 s | — | 0,4 s | 1 | — | C | — |
 | Signal Beam | Feixe | 75 | 0,4 s | — | 0,4 s | 1 | — | B | — |
-| Smog | Feixe | 20 | 0,4 s | — | 0,4 s | 1 | — | D | 2 |
+| Smog | Feixe | 20 | 0,4 s | — | 0,4 s | 1 | — | D | 3 |
 | Spark | Círculo em volta do usuário | 65 | 0,4 s | — | 0,4 s | 1 | — | B | — |
 | Stomp | Círculo em volta do usuário | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 5 |
 | Thunderbolt | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | A | 1 |
@@ -112,12 +112,12 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Hidden Power | Projétil | — | 0,2 s | — | 0,2 s | 1 | — | — | 1 |
 | Luster Purge | Projétil | 70 | 0,2 s | — | 0,2 s | 1 | — | C | 1 |
 | Mist Ball | Projétil | 70 | 0,2 s | — | 0,2 s | 1 | — | C | — |
-| Moonblast | Projétil | 95 | 0,2 s | — | 0,2 s | 1 | — | S | 8 |
+| Moonblast | Projétil | 95 | 0,2 s | — | 0,2 s | 1 | — | S | 9 |
 | Mud Shot | Projétil | 55 | 0,2 s | — | 0,2 s | 1 | — | B | — |
 | Mud-Slap | Projétil | 20 | 0,2 s | — | 0,2 s | 1 | — | D | 1 |
 | Octazooka | Projétil | 65 | 0,2 s | — | 0,2 s | 1 | — | C | — |
 | Pay Day | Projétil | 40 | 0,2 s | — | 0,2 s | 1 | — | B | — |
-| Poison Sting | Projétil | 15 | 0,2 s | — | 0,2 s | 1 | — | C | 3 |
+| Poison Sting | Projétil | 15 | 0,2 s | — | 0,2 s | 1 | — | C | 4 |
 | Rock Blast | Projétil | 25×3 | 0,2 s | — | 0,2 s | 1 | — | C | 3 |
 | Rock Throw | Projétil | 50 | 0,2 s | — | 0,2 s | 1 | — | B | 3 |
 | Sacred Fire | Projétil | 100 | 0,2 s | — | 0,2 s | 1 | — | C | 1 |
@@ -128,6 +128,6 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Twineedle | Projétil | 25×2 | 0,2 s | — | 0,2 s | 1 | — | A | 2 |
 | Weather Ball | Projétil | 50 | 0,2 s | — | 0,2 s | 1 | — | C | 1 |
 | Zap Cannon | Projétil | 100 | 0,2 s | — | 0,2 s | 1 | — | D | 2 |
-| ExtremeSpeed | Investida | 80 | 0 s | — | 0 s | 1 | — | C | 1 |
+| ExtremeSpeed | Investida | 80 | 0 s | — | 0 s | 1 | — | C | 2 |
 | Mach Punch | Investida | 40 | 0 s | — | 0 s | 1 | — | A | 1 |
 | Quick Attack | Investida | 40 | 0 s | — | 0 s | 1 | — | A | 12 |

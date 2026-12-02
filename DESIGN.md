@@ -1,0 +1,25 @@
+# Design da página `tierlist.html`
+
+Regras visuais da página gerada por `build-tierlist-page.mjs`. Mude no gerador, nunca no HTML.
+
+## Para quem e para quê
+
+Jogadores do pokeAFK procurando onde uma espécie fica, qual moveset, natureza e IVs usar, e onde caçar o shiny. A tarefa principal é achar um Pokémon (busca, tipo, perfil) e ler o cartão dele; a secundária é abrir um golpe.
+
+## Referências (consultadas em 2026-12-02)
+
+- **PvPoke, rankings** (pvpoke.com/rankings): uma única caixa de filtros no alto, nota em destaque à direita de cada linha, moves numa linha. Transferido: a nota como número forte no canto do cartão e os filtros agrupados num bloco só. Não transferido: a linha colorida pelo tipo (aqui a cor da linha é a tier, decisão do usuário).
+- **PatternFly** (já usado na aba Golpes): barra de filtros, tabela ordenável, cartões abaixo de 760 px.
+
+## Regras
+
+- **Identidade:** cores de tier fixas (S vermelho, A laranja, B amarelo, C verde, D azul), sprites `pixelated`, cores dos tipos do jogo, fonte do sistema. O tema escuro é cinza neutro a partir de `#333` (pedido do usuário, 2026-12-02; antes azul-marinho): a cor fica com os tipos e as tiers. O tema claro continua azulado.
+- **Golpes na cor do tipo** (pedido do usuário, 2026-12-02): cada botão `.mv` tem o fundo do tipo do golpe (`--mt`) e texto branco ou quase preto, o que tiver mais contraste pela luminância (`INK`). HM e TM mantêm a cor do tipo e ganham o rótulo "HM"/"TM" (antes eram fundo azul e verde). A dica (`title`) mostra tipo, categoria (Físico, Especial, Status), poder base (`damageText`) ou, nos de status, o efeito (`KINDS`: Reforço, Enfraquece o alvo…), e a descrição do jogo.
+- **Uma só cor cheia no cabeçalho:** só a lista aberta (PvE, Competitivo, Farms, Golpes) fica preenchida com `--accent`. "Sem TMs / Com TMs" e os outros filtros ficam em tom claro do acento, para não competir com a navegação.
+- **Só a navegação fica fixa:** o título e as quatro listas ficam presos no alto; filtros e tipos rolam com a página (os 18 tipos ocupam duas linhas a 1280 px).
+- **Letra da tier sempre visível:** dentro de uma fileira longa, a letra fica presa logo abaixo do cabeçalho (`--head-h`, medido por `ResizeObserver`); no celular a faixa da tier inteira fica presa no topo. A fileira usa `overflow: clip`, porque `hidden` quebra o `sticky`.
+- **Chips de tipo:** desligado = fundo com 12% da cor do tipo, texto na cor do texto e um ponto na cor do tipo (antes, 45% de opacidade parecia desabilitado e o texto branco ficava ilegível); ligado = cheio. "Limpar tipos" aparece quando algum está ligado.
+- **Explicação em duas camadas:** uma frase curta (`HELP_LEAD`) acima da lista e o texto completo (`HELP`) num `<details>` ("Como a nota é calculada").
+- **Cartões:** `align-content: start`, para um cartão esticado pelo vizinho mais alto não espalhar as linhas (antes os selos de tipo ficavam altos e o "→ evolução" das Farms flutuava). Cartão não é link: sem realce de hover no cartão inteiro; os links são o nome e o sprite.
+- **Celular (≤ 600 px):** as quatro listas numa grade 2×2, os tipos numa linha que rola de lado, cabeçalho não fixo.
+- Sem faixas coloridas num lado só de cartões e linhas (a melhor hunt das Farms tem fundo levemente tingido).

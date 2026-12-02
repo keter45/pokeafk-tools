@@ -7,7 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { INTERNALS, battleStats, buildGuide } from './rank-pokemon.mjs';
 
-const { simulatePve, classify, typeKey } = INTERNALS;
+const { simulatePve, simulatePvp, classify, typeKey } = INTERNALS;
 const withTm = process.argv[2] === 'tm';
 const snapshot = JSON.parse(await readFile(new URL('./pokepedia-data.json', import.meta.url), 'utf8'));
 const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
@@ -49,7 +49,27 @@ synergy.sort((a, b) => b.score - a.score);
 console.log(`Caça: golpes que valem muito mais junto com os outros (${synergy.length}; confira os do topo):`);
 for (const row of synergy.slice(0, 30)) console.log('- ' + row.text);
 
-// 2. Weak species high up.
+// 2. The shown moveset must earn the score: simulate it and compare (Marowak, 2026-12-02: coverage
+// moves the duel credited were swapped for backups, so the shown set scored 46.8 against 70.2).
+const mismatch = [];
+for (const profile of Object.values(guide.profiles)) {
+  if (profile.unmeasured) continue;
+  const species = forms.get(String(profile.id));
+  const types = new Set(species.types.map(typeKey));
+  const stats = battleStats(species.stats);
+  for (const [mode, simulate, field] of [['pve', simulatePve, 'dps'], ['pvp', simulatePvp, 'duel']]) {
+    const moves = profile[mode].moves.map(name => classify(byName.get(name), types, rules)).filter(Boolean);
+    const shown = simulate(stats, moves, [...types]).value;
+    const scored = profile[mode][field];
+    if (scored && Math.abs(shown - scored) / scored > 0.05) mismatch.push({ text: `${profile.name} (${mode === 'pve' ? 'PvE' : 'PvP'}): nota de ${scored.toFixed(1)}, o moveset mostrado dá ${shown.toFixed(1)} (${profile[mode].moves.join(' / ')})`, gap: Math.abs(shown - scored) / scored });
+  }
+}
+mismatch.sort((a, b) => b.gap - a.gap);
+console.log(`
+Moveset mostrado que não dá a nota (diferença acima de 5%: ${mismatch.length}):`);
+for (const row of mismatch.slice(0, 30)) console.log('- ' + row.text);
+
+// 3. Weak species high up.
 console.log('\nEspécies com total de atributos abaixo de 430 em S ou A:');
 for (const profile of Object.values(guide.profiles)) {
   const species = forms.get(String(profile.id));
@@ -60,7 +80,7 @@ for (const profile of Object.values(guide.profiles)) {
   }
 }
 
-// 3. Megas below their base form (fine only when the Mega loses Speed or attacks with the other stat).
+// 4. Megas below their base form (fine only when the Mega loses Speed or attacks with the other stat).
 console.log('\nMegas abaixo da forma base:');
 for (const mega of snapshot.megaForms) {
   const a = guide.profiles[mega.id];
