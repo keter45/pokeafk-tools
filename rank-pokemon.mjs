@@ -1296,7 +1296,7 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
 }
 
 // Simulators for auditar-tierlist.mjs (looks for moves that add far more together than alone).
-export const INTERNALS = { simulatePve, simulatePvp, classify, typeKey };
+export const INTERNALS = { simulatePve, simulatePvp, classify, typeKey, CHART };
 
 // Model constants, listed in referencia/ by build-reference.mjs.
 export const MODEL = {

@@ -8,6 +8,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { buildGuide } from './rank-pokemon.mjs';
 import { buildFarms, captureMargin, REGION_NAMES, SHINY_PER_HOUR } from './farms.mjs';
 import { describeMove, moveMetrics, moveTiers } from './moves-info.mjs';
+import { buildHuntData } from './hunt-data.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('./pokepedia-data.json', import.meta.url), 'utf8'));
 const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
@@ -15,6 +16,10 @@ const competitive = JSON.parse(await readFile(new URL('./competitive-data.json',
 const lastUpdate = await readFile(new URL('./referencia/patches/ultima.json', import.meta.url), 'utf8')
   .then(JSON.parse).catch(() => null);
 const REPO = 'https://github.com/keter45/pokeafk-tools';
+// Hunt suggestion tab: the game's hunt estimate (hunt-sim.mjs) runs in the page, on the user's Pokémon.
+const huntData = buildHuntData(snapshot);
+const huntSim = (await readFile(new URL('./hunt-sim.mjs', import.meta.url), 'utf8')).replace(/^export /gm, '');
+if (/[`]|\$\{/.test(huntSim)) throw new Error('hunt-sim.mjs não pode ter crase nem ${: vai dentro de uma template string.');
 const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null });
 const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, hunts: snapshot.hunts ?? null,
   machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true });
@@ -254,6 +259,20 @@ const html = `<!doctype html>
   .warn summary { width: max-content; max-width: 100%; padding: 1px 8px; border-radius: 6px; background: var(--A); color: #3a2200; font-weight: 700; cursor: pointer; }
   .warn summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .warn p { margin: 4px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--A); color: #3a2200; font-weight: 600; text-wrap: pretty; }
+  .hunt-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; align-items: end; margin: 0 0 14px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .hunt-form .hf { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+  .hunt-form .hf input, .hunt-form .hf select { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 36px; width: 100%; }
+  .hunt-form .check { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 14px; }
+  .hunt-form .check input { width: auto; min-height: 0; }
+  .hunt-form fieldset { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .hunt-form .ivs { grid-template-columns: repeat(6, minmax(60px, 1fr)); }
+  .hunt-form .moves-pick { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .hunt-form legend { padding: 0 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .hunt-summary p { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .hunt-summary .hunt-gain { color: var(--ink); font-weight: 700; }
+  .hunt-table tr.risky td { color: var(--muted); }
+  .hunt-table td:nth-child(n+2):nth-child(-n+7) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (max-width: 600px) { .hunt-form .ivs { grid-template-columns: repeat(3, 1fr); } }
   .update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; color: var(--ink); }
   .update .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 12px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; }
   .update .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -295,6 +314,7 @@ const html = `<!doctype html>
       <button type="button" data-mode="pvp" aria-pressed="false">Competitivo</button>
       <button type="button" data-mode="farm" aria-pressed="false">Farms de shiny</button>
       <button type="button" data-mode="moves" aria-pressed="false">Golpes</button>
+      <button type="button" data-mode="hunt" aria-pressed="false">Sugestão de hunt</button>
     </div>
   </div>
 </header>
@@ -383,7 +403,9 @@ const HELP_LEAD = {
   moves: 'Todos os golpes do jogo, com a descrição do próprio jogo: clique num golpe para ver os detalhes.',
   farm: 'Onde caçar o shiny de cada linha evolutiva que chega a tier S ou A, por região, com o nível recomendado de cada hunt e o tempo até capturar com AFK Ball.',
 };
-const HELP_MORE = { pve: 'Como a nota é calculada', pvp: 'Como a nota é calculada', moves: 'Como as notas dos golpes são calculadas', farm: 'Como a lista é montada' };
+const HELP_MORE = { pve: 'Como a nota é calculada', pvp: 'Como a nota é calculada', moves: 'Como as notas dos golpes são calculadas', farm: 'Como a lista é montada', hunt: 'Como a simulação funciona' };
+HELP.hunt = 'Simula o seu Pokémon (espécie, nível, natureza, IVs, shiny e golpes) contra todas as hunts, com as mesmas contas da aba Caças do jogo (Mecânicas): atributos no nível, intervalo entre golpes pela Velocidade e pelo nível, dano da Gen 3 × 0,6 com mesmo tipo, vantagem de tipo e sorteio médio, o golpe mais forte usado sempre que a recarga deixa e os outros no tempo que sobra; área contra o bando (até 6 selvagens, pelo nível da hunt); tempo por abate = 1,4 s + 1,2 × vida ÷ dano por segundo, no mínimo 1,8 s (2,6 s com bando); XP por abate = XP base do selvagem × nível ÷ 7 × 0,25; dano recebido = golpes dos selvagens × tamanho do bando. Shiny multiplica os atributos por 1,5; IVs perto de 31 em tudo dão até +5%. O jogo só sugere hunts com selvagens 20 níveis abaixo do seu Pokémon (1 sem bando), até 14 s por abate e até 25% da vida por abate: "Jogo" marca as que ele mostraria. Ainda não entram: loot e ₽ por hora, custo das poções, os ajustes de vida e defesa de algumas hunts. O bônus de XP é o que você tem ativo (VIP, boosts); o nível do treinador acima do Pokémon dá +10% a cada 10 níveis, até +200%.';
+HELP_LEAD.hunt = 'Informe o seu Pokémon e veja todas as hunts com XP por hora, tempo por abate e dano recebido, pelas contas do próprio jogo.';
 const PVP_NAME = { pve: 'PvE', pvp: 'Comp' };
 const ON = { land: '', surf: 'Surf', old: 'Vara velha', good: 'Vara boa', super: 'Super vara' };
 const REGIONS = ${JSON.stringify(REGION_NAMES)};
@@ -819,6 +841,175 @@ function renderFarms() {
   }));
 }
 
+// ---------- Sugestão de hunt: the user's Pokémon against every hunt (hunt-sim.mjs) ----------
+const HUNT = ${JSON.stringify(huntData)};
+${huntSim}
+const HUNT_IVS = [['hp', 'HP'], ['atk', 'Atq'], ['def', 'Def'], ['spa', 'At. E'], ['spd', 'Df. E'], ['spe', 'Vel']];
+const huntSpecies = Object.values(HUNT.species).sort((a, b) => a.id - b.id);
+const huntByName = new Map(huntSpecies.map(species => [key(species.name), species]));
+const huntParent = new Map();
+for (const species of huntSpecies) for (const into of species.evolutions) if (!huntParent.has(into)) huntParent.set(into, species.id);
+const huntMoveByName = new Map(Object.entries(HUNT.moves).map(([moveKey, move]) => [move.name, moveKey]));
+let huntForm = { species: 'Tyranitar', level: 100, nature: 3, ivs: [31, 31, 31, 31, 31, 31], shiny: false, moves: [], trainer: 100, bonus: 0, above: 8, sort: 'xp', shown: 30 };
+try { Object.assign(huntForm, JSON.parse(localStorage.getItem('pafk-hunt') || '{}')); } catch {}
+const saveHunt = () => { try { localStorage.setItem('pafk-hunt', JSON.stringify(huntForm)); } catch {} };
+const short = value => (value >= 1e6 ? number.format(Math.round(value / 1e5) / 10) + ' mi' : value >= 1e3 ? number.format(Math.round(value / 100) / 10) + ' mil' : number.format(Math.round(value)));
+
+// Moves the Pokémon can use: level-up moves of its line up to its level, and compatible HMs and TMs.
+function huntLearnable(dex, level) {
+  const out = new Map();
+  for (let at = dex, seen = new Set(); at && !seen.has(at); seen.add(at), at = huntParent.get(at)) {
+    for (const [learnedAt, moveKey] of (HUNT.species[at] || { learn: [] }).learn) if (learnedAt <= level && !out.has(moveKey)) out.set(moveKey, 'Nv. ' + learnedAt);
+  }
+  for (const [moveKey, machine] of Object.entries(HUNT.machines)) if (machine.dex.includes(dex) && !out.has(moveKey)) out.set(moveKey, machine.kind);
+  return [...out].filter(([moveKey]) => HUNT.moves[moveKey]).sort((a, b) => HUNT.moves[a[0]].name.localeCompare(HUNT.moves[b[0]].name));
+}
+// Starting moves: the recommended PvE moveset when the species has one, else its strongest attacks.
+function huntDefaultMoves(species, level) {
+  const usable = new Set(huntLearnable(species.id, level).map(([moveKey]) => moveKey));
+  const entry = DATA.entries.find(item => Number(item.id) === species.id);
+  const recommended = entry ? entry.pve.moves.map(name => huntMoveByName.get(name)).filter(moveKey => moveKey && usable.has(moveKey)) : [];
+  if (recommended.length) return recommended.slice(0, 4);
+  return [...usable].filter(moveKey => HUNT.moves[moveKey].power)
+    .sort((a, b) => HUNT.moves[b].power * (species.types.includes(HUNT.moves[b].type) ? 1.5 : 1) - HUNT.moves[a].power * (species.types.includes(HUNT.moves[a].type) ? 1.5 : 1))
+    .slice(0, 4);
+}
+
+function huntFormElement() {
+  const form = document.createElement('form');
+  form.id = 'hunt-form'; form.className = 'hunt-form';
+  form.addEventListener('submit', event => event.preventDefault());
+  const field = (label, control) => { const wrap = document.createElement('label'); wrap.className = 'hf'; const span = document.createElement('span'); span.textContent = label; wrap.append(span, control); return wrap; };
+  const input = (type, value, attrs) => { const element = document.createElement('input'); element.type = type; element.value = value; for (const name in attrs || {}) element.setAttribute(name, attrs[name]); return element; };
+  const list = document.createElement('datalist'); list.id = 'hunt-species';
+  for (const species of huntSpecies) { const option = document.createElement('option'); option.value = species.name; list.append(option); }
+  const speciesInput = input('text', huntForm.species, { list: 'hunt-species', autocomplete: 'off', name: 'species' });
+  const level = input('number', huntForm.level, { min: 1, max: 300, name: 'level' });
+  const nature = document.createElement('select'); nature.name = 'nature';
+  NATURES.forEach((name, index) => {
+    const up = ['atk', 'def', 'spe', 'spa', 'spd'][Math.floor(index / 5)], down = ['atk', 'def', 'spe', 'spa', 'spd'][index % 5];
+    nature.append(new Option(up === down ? name + ' (neutra)' : name + ' (+' + STATS[up] + ' −' + STATS[down] + ')', String(index)));
+  });
+  nature.value = String(huntForm.nature);
+  const shiny = input('checkbox', '', { name: 'shiny' }); shiny.checked = !!huntForm.shiny;
+  const shinyLabel = document.createElement('label'); shinyLabel.className = 'hf check'; shinyLabel.append(shiny, ' Shiny (atributos ×' + String(HUNT.config.shinyStats).replace('.', ',') + ')');
+  const ivBox = document.createElement('fieldset'); ivBox.className = 'hf ivs';
+  const legend = document.createElement('legend'); legend.textContent = 'IVs'; ivBox.append(legend);
+  HUNT_IVS.forEach(([stat, label], index) => { ivBox.append(field(label, input('number', huntForm.ivs[index], { min: 0, max: 31, name: 'iv' + index }))); });
+  const moveBox = document.createElement('fieldset'); moveBox.className = 'hf moves-pick';
+  const moveLegend = document.createElement('legend'); moveLegend.textContent = 'Golpes'; moveBox.append(moveLegend);
+  for (let slot = 0; slot < 4; slot++) { const select = document.createElement('select'); select.name = 'move' + slot; moveBox.append(select); }
+  const trainer = input('number', huntForm.trainer, { min: 1, max: 300, name: 'trainer' });
+  const bonus = input('number', huntForm.bonus, { min: 0, max: 1000, name: 'bonus' });
+  const above = input('number', huntForm.above, { min: 0, max: 300, name: 'above' });
+  const sort = document.createElement('select'); sort.name = 'sort';
+  for (const [value, label] of [['xp', 'Mais XP por hora'], ['safe', 'Menos dano'], ['fast', 'Abate mais rápido']]) sort.append(new Option(label, value));
+  sort.value = huntForm.sort;
+  form.append(list, field('Pokémon', speciesInput), field('Nível', level), field('Natureza', nature), shinyLabel, ivBox, moveBox,
+    field('Nível do treinador', trainer), field('Bônus de XP (%)', bonus), field('Até quantos níveis acima', above), field('Ordenar por', sort));
+  const result = document.createElement('div'); result.id = 'hunt-result';
+  const wrap = document.createElement('div'); wrap.append(form, result);
+  form.addEventListener('input', event => readHuntForm(form, event.target.name === 'species' || event.target.name === 'level'));
+  form.addEventListener('change', event => readHuntForm(form, event.target.name === 'species' || event.target.name === 'level'));
+  fillHuntMoves(form, false);
+  return wrap;
+}
+// Move selects for the chosen species; reset to the defaults when the species changes.
+function fillHuntMoves(form, reset) {
+  const species = huntByName.get(key(huntForm.species));
+  const selects = [...form.querySelectorAll('select[name^="move"]')];
+  if (!species) { for (const select of selects) select.replaceChildren(new Option('—', '')); return; }
+  const options = huntLearnable(species.id, huntForm.level);
+  if (reset || !huntForm.moves.length || huntForm.movesFor !== species.id) { huntForm.moves = huntDefaultMoves(species, huntForm.level); huntForm.movesFor = species.id; }
+  selects.forEach((select, slot) => {
+    select.replaceChildren(new Option('— vazio —', ''), ...options.map(([moveKey, origin]) => {
+      const move = HUNT.moves[moveKey];
+      return new Option(move.name + ' · ' + (TYPE_NAMES[move.type] || move.type) + (move.power ? ' ' + move.power : '') + ' · ' + origin, moveKey);
+    }));
+    select.value = huntForm.moves[slot] || '';
+  });
+}
+function readHuntForm(form, speciesChanged) {
+  const value = name => form.elements[name].value;
+  const before = huntForm.species;
+  huntForm.species = value('species');
+  huntForm.level = Math.max(1, Math.min(300, Number(value('level')) || 1));
+  huntForm.nature = Number(value('nature'));
+  huntForm.shiny = form.elements.shiny.checked;
+  huntForm.ivs = HUNT_IVS.map((_, index) => Math.max(0, Math.min(31, Number(value('iv' + index)) || 0)));
+  huntForm.trainer = Math.max(1, Number(value('trainer')) || 1);
+  huntForm.bonus = Math.max(0, Number(value('bonus')) || 0);
+  huntForm.above = Math.max(0, Number(value('above')) || 0);
+  huntForm.sort = value('sort');
+  if (speciesChanged) fillHuntMoves(form, huntForm.species !== before);
+  else huntForm.moves = [0, 1, 2, 3].map(slot => value('move' + slot)).filter(Boolean);
+  huntForm.shown = 30;
+  saveHunt();
+  renderHuntResult();
+}
+
+function renderHuntResult() {
+  const box = document.getElementById('hunt-result');
+  if (!box) return;
+  const species = huntByName.get(key(huntForm.species));
+  if (!species) { box.innerHTML = '<p class="empty">Escolha um Pokémon da lista.</p>'; return; }
+  if (!huntForm.moves.length) { box.innerHTML = '<p class="empty">Escolha pelo menos um golpe.</p>'; return; }
+  const mon = makeMon(HUNT, { dex: species.id, level: huntForm.level, nature: huntForm.nature, ivs: huntForm.ivs, shiny: huntForm.shiny,
+    moves: huntForm.moves, trainerLevel: huntForm.trainer, xpBonus: 1 + huntForm.bonus / 100 });
+  let rows = rankHunts(HUNT, mon, { maxAbove: huntForm.above });
+  if (state.region) rows = rows.filter(row => row.hunt.region === state.region);
+  if (huntForm.sort === 'safe') rows.sort((a, b) => a.hurt - b.hurt || b.xpHour - a.xpHour);
+  if (huntForm.sort === 'fast') rows.sort((a, b) => a.perKill - b.perKill || b.xpHour - a.xpHour);
+  const best = rows[0];
+  const gameBest = rows.filter(row => row.gameWouldShow).sort((a, b) => b.xpHour - a.xpHour)[0];
+  const summary = document.createElement('div'); summary.className = 'hunt-summary';
+  const stats = document.createElement('p');
+  stats.textContent = species.name + ' Nv. ' + mon.lv + (huntForm.shiny ? ' shiny' : '') + ': ' + HUNT_IVS.map(([stat, label]) => label + ' ' + mon.stats[stat]).join(' · ')
+    + ' · intervalo ' + number.format(gcdMs(HUNT.config, mon.stats.spe, mon.lv) / 1000) + ' s';
+  summary.append(stats);
+  if (best && gameBest && best !== gameBest && huntForm.sort === 'xp') {
+    const gain = document.createElement('p'); gain.className = 'hunt-gain';
+    gain.textContent = 'Melhor que a sugestão do jogo: ' + best.hunt.name + ' dá ~' + short(best.xpHour) + ' XP/h, '
+      + number.format(Math.round((best.xpHour / gameBest.xpHour - 1) * 100)) + '% a mais que ' + gameBest.hunt.name + ' (~' + short(gameBest.xpHour) + '), a melhor entre as que o jogo mostraria.';
+    summary.append(gain);
+  }
+  const table = document.createElement('table'); table.className = 'mvt hunt-table';
+  table.innerHTML = '<thead><tr><th>Hunt</th><th>Nv. rec.</th><th>Bando</th><th>Por abate</th><th>Abates/h</th><th>XP/h</th><th>Dano por abate</th><th>Melhor golpe</th><th>Jogo</th></tr></thead>';
+  const body = document.createElement('tbody');
+  for (const row of rows.slice(0, huntForm.shown)) {
+    const line = document.createElement('tr');
+    const cells = [
+      [row.hunt.name + ' · ' + (REGIONS[row.hunt.region] || row.hunt.region), 'Hunt'],
+      [String(displayLevel(row.hunt.region, row.hunt.recLv)) + (row.gap > 0 ? ' (+' + row.gap + ')' : ''), 'Nv. rec.'],
+      [String(row.pack), 'Bando'],
+      [number.format(Math.round(row.perKill * 10) / 10) + ' s', 'Por abate'],
+      ['~' + short(row.killsHour), 'Abates/h'],
+      ['~' + short(row.xpHour), 'XP/h'],
+      [Number.isFinite(row.hurt) ? number.format(Math.round(row.hurt * 1000) / 10) + '% da vida' : '—', 'Dano por abate'],
+      [row.move || '—', 'Melhor golpe'],
+      [row.gameWouldShow ? 'sugere' : '—', 'Jogo'],
+    ];
+    for (const [text, label] of cells) { const cell = document.createElement('td'); cell.textContent = text; cell.dataset.label = label; line.append(cell); }
+    if (row.hurt > ESTIMATE.maxHurt) line.className = 'risky';
+    line.title = 'Selvagens até o Nv. ' + row.maxWild + '; dano dos golpes do Pokémon contra eles: ' + number.format(Math.round(row.offense * 100) / 100) + '× (com mesmo tipo)';
+    body.append(line);
+  }
+  table.append(body);
+  box.replaceChildren(summary, table);
+  if (rows.length > huntForm.shown) {
+    const more = document.createElement('button'); more.type = 'button'; more.className = 'more';
+    more.textContent = 'Mostrar mais ' + Math.min(30, rows.length - huntForm.shown) + ' de ' + (rows.length - huntForm.shown);
+    more.addEventListener('click', () => { huntForm.shown += 30; renderHuntResult(); });
+    box.append(more);
+  }
+  document.getElementById('count').textContent = rows.length + ' hunts';
+}
+function renderHunt() {
+  const rows = document.getElementById('rows');
+  if (!document.getElementById('hunt-form')) rows.replaceChildren(huntFormElement());
+  renderHuntResult();
+}
+
 function render() {
   for (const button of document.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
   for (const button of document.querySelectorAll('[data-moves]')) button.setAttribute('aria-pressed', String(button.dataset.moves === state.moves));
@@ -831,12 +1022,15 @@ function render() {
   document.getElementById('help').textContent = HELP[state.mode];
   const farm = state.mode === 'farm';
   const movesTab = state.mode === 'moves';
-  document.getElementById('category').hidden = farm || movesTab;
-  document.getElementById('role').hidden = farm || movesTab;
-  document.getElementById('moveset').hidden = farm || movesTab;
-  document.getElementById('notice').hidden = farm || movesTab || state.moves !== 'tm';
+  const huntTab = state.mode === 'hunt';
+  document.getElementById('types').hidden = huntTab;
+  document.getElementById('search').hidden = huntTab;
+  document.getElementById('category').hidden = farm || movesTab || huntTab;
+  document.getElementById('role').hidden = farm || movesTab || huntTab;
+  document.getElementById('moveset').hidden = farm || movesTab || huntTab;
+  document.getElementById('notice').hidden = farm || movesTab || huntTab || state.moves !== 'tm';
   for (const id of ['mvsort', 'mvkind', 'mvorigin']) document.getElementById(id).hidden = !movesTab;
-  document.getElementById('region').hidden = !farm;
+  document.getElementById('region').hidden = !farm && !huntTab;
   document.getElementById('region').value = state.region;
   document.getElementById('mvsort').value = MOVE_COLUMNS.some(column => column.key === state.mvSort) && state.mvSort !== 'cooldown' && state.mvSort !== 'cast' && state.mvSort !== 'dodge' ? state.mvSort : '';
   document.getElementById('mvkind').value = state.mvKind;
@@ -844,6 +1038,11 @@ function render() {
   document.getElementById('search').placeholder = farm ? 'Buscar Pokémon ou lugar' : movesTab ? 'Buscar golpe ou efeito' : 'Buscar Pokémon';
   if (movesTab) {
     renderMoves();
+    save();
+    return;
+  }
+  if (huntTab) {
+    renderHunt();
     save();
     return;
   }

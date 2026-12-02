@@ -1,0 +1,50 @@
+// Data for the hunt suggestion (hunt-sim.mjs), from pokepedia-data.json. Used by
+// build-tierlist-page.mjs (embedded in the page) and by tests in Node.
+import { INTERNALS } from './rank-pokemon.mjs';
+
+const lower = value => String(value ?? '').toLowerCase();
+
+export function buildHuntData(snapshot) {
+  const moves = {};
+  const addMove = move => {
+    if (!move?.key || moves[move.key]) return;
+    moves[move.key] = {
+      name: move.name, type: lower(move.type), category: move.category,
+      ...(move.power > 0 ? { power: move.power } : {}),
+      ...(move.accuracy ? { accuracy: move.accuracy } : {}),
+      ...(move.alwaysHits ? { alwaysHits: true } : {}),
+      cd: move.cooldown ?? 0, ...(move.cast ? { cast: move.cast } : {}), shape: move.target ?? '',
+      ...(move.dodge ? { dodge: true } : {}), ...(move.effect ? { effect: move.effect } : {}),
+    };
+  };
+  const species = {};
+  for (const row of snapshot.species) {
+    const learn = [...(row.moves ?? [])].filter(move => move.key)
+      .sort((a, b) => (a.level ?? 0) - (b.level ?? 0)).map(move => { addMove(move); return [move.level ?? 1, move.key]; });
+    species[row.id] = {
+      id: row.id, name: row.name, key: row.key, types: row.types.map(lower), base: row.stats,
+      expYield: row.expYield ?? 0, learn, evolutions: row.evolutions ?? [],
+    };
+  }
+  const machines = {};
+  for (const [kind, list] of [['HM', snapshot.hms ?? []], ['TM', snapshot.tms ?? []]]) {
+    for (const machine of list) {
+      addMove(machine.move);
+      machines[machine.move.key] = { kind, dex: machine.dex };
+    }
+  }
+  const hunts = (snapshot.hunts ?? []).map(hunt => ({
+    id: hunt.id, region: hunt.region, name: hunt.name, recLv: hunt.recLv, main: hunt.main, badge: hunt.badge ?? 0,
+    slots: hunt.slots.filter(slot => !slot.fm).map(slot => ({ dex: slot.dex, lv: slot.lv, w: slot.w, on: slot.on })),
+  }));
+  const hunting = snapshot.hunting ?? {};
+  return {
+    species, moves, machines, hunts, chart: INTERNALS.CHART,
+    config: {
+      gcd: { base: 1200, min: 700, max: 2000 }, dmgScale: 0.6, areaFactor: 0.75, dodgeSoften: 0.5, packFrom: 4,
+      shinyStats: hunting.shinyStats ?? 1.5, koExpMult: hunting.koExpMult ?? 0.25,
+      koExpCut: hunting.koExpCut ?? {}, koExpFloor: hunting.koExpFloor ?? {}, veteran: hunting.veteran ?? null,
+    },
+    overrides: {},
+  };
+}

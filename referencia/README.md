@@ -13,6 +13,7 @@ Dados do jogo e regras do ranking, já categorizados, para atualizar a tier list
 | [`contrapartidas.md`](contrapartidas.md) | Golpes com contrapartida (fúria e confusão, recarga, recuo, erro que custa vida, queda de atributo, preparo longo, salto): o custo pelo jogo e quanto cada Pokémon perde sem o golpe. | `node build-reference.mjs` |
 | [`tiers.json`](tiers.json), [`tiers-tm.json`](tiers-tm.json) | Tier, nota, moveset, naturezas e IVs de cada perfil (lista sem TMs e lista com TMs), para comparar antes e depois de um patch. | `node build-reference.mjs` |
 | [`patches/`](patches/) | Relatório de cada atualização: o que o jogo mudou, o que precisa de revisão e quais tiers e movesets mudaram. | `node atualizar-tierlist.mjs` |
+| [`caca-do-jogo.md`](caca-do-jogo.md) | Como a aba Caças do jogo calcula XP/h, ₽/h, tempo por abate e dano, por que ela deixa hunts melhores de fora, e o que a Sugestão de hunt da página faz. | À mão |
 | [`dados.json`](dados.json) | Os mesmos dados de golpes e espécies em JSON, para scripts. | `node build-reference.mjs` |
 
 Os arquivos gerados vêm de `pokepedia-data.json`. Para atualizar depois de um patch do jogo, rode `node atualizar-tierlist.mjs` (coleta, compara, recalcula e escreve o relatório em `patches/`).

@@ -205,10 +205,18 @@ function collectConfig(config) {
   // The AFK Ball "Vale 2 Ultra Balls nas capturas não lendárias" (item text).
   const ballTable = config.match(/\{"poke-ball":(\d+),"great-ball":(\d+),"net-ball":(\d+),"ultra-ball":(\d+)/);
   if (!ballTable) throw new Error('Valores das bolas não encontrados na configuração do jogo.');
+  // Hunt suggestion (hunt-sim.mjs): shiny stat multiplier, XP per knockout and the hunt pace numbers.
+  const shinyStats = readNumber(config.match(/\bshinyStats\s*:\s*([\d.e+\-/]+)/)?.[1]);
+  const koExpMult = readNumber(config.match(/\bkoExpMult\s*:\s*([\d.e+\-/]+)/)?.[1]);
+  const { root: koExpCut } = readTable(config, /\bkoExpCut\s*:\s*(?=\{)/, 'corte de XP');
+  const { root: koExpFloor } = readTable(config, /\bkoExpFloor\s*:\s*(?=\{)/, 'piso de XP');
+  const { root: veteran } = readTable(config, /\bveteran\s*:\s*(?=\{)/, 'bônus de treinador');
+  if (!shinyStats || !koExpMult) throw new Error('Atributos do shiny ou XP por abate não encontrados na configuração do jogo.');
   const [poke, great, net, ultra] = ballTable.slice(1).map(Number);
   const balls = { poke, great, net, ultra, afk: 2 * ultra };
   return {
     shiny: { odds: shinyOdds, outlandMult: shinyMult, killsPerHour },
+    hunting: { shinyStats, koExpMult, koExpCut, koExpFloor, veteran },
     // The ball chance also needs the regional floors (regionFloor), fixed prices (speciesCatch), the
     // guaranteed multiple (certainAt) and the margin schedule (profitSchedule); see the "Captura" guide.
     capture: {
@@ -243,6 +251,8 @@ export function collectCatalog(catalog, assetUrl, config) {
       name: entry.name,
       types: entry.types,
       stats: normalizeStats(entry.base, entry.name),
+      // XP a wild one gives when knocked out (Gen 3 yield; hunt suggestion, hunt-sim.mjs).
+      ...(Number.isFinite(entry.expYield) ? { expYield: entry.expYield } : {}),
       evolutions: [...new Set(entry.evolutions.map(evolution => evolution.into))],
       ...(catchTierOf.has(entry.id) ? { catchTier: catchTierOf.get(entry.id) } : {}),
       moves: [...levels].map(([moveId, level]) => {
@@ -305,7 +315,7 @@ export function collectCatalog(catalog, assetUrl, config) {
     moveEffects: sorted(Object.values(moves).map(move => move.effect)),
   };
 
-  const { capture, hunts, shiny } = collectConfig(config);
+  const { capture, hunts, shiny, hunting } = collectConfig(config);
   return {
     sourceUrl: WIKI,
     assets: [assetUrl],
@@ -313,6 +323,7 @@ export function collectCatalog(catalog, assetUrl, config) {
     schema,
     ...(capture ? { capture } : {}),
     ...(shiny ? { shiny } : {}),
+    ...(hunting ? { hunting } : {}),
     species,
     megaForms,
     hms,
