@@ -62,6 +62,7 @@ function createPanel(update) {
       <div data-build hidden>
         <p>Natureza principal <strong data-best-nature></strong><span data-alt-natures></span></p>
         <p>IVs prioritários <strong data-build-priority></strong></p>
+        <p data-build-hunt hidden>Caçar contra <strong></strong></p>
         <p>Golpes recomendados <strong data-best-moves></strong></p>
         <p data-build-warn hidden></p>
         <details>

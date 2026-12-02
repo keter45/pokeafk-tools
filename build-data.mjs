@@ -19,7 +19,8 @@ if (!Array.isArray(rows) || rows.length === 0) {
 // competitive-data.json comes from collect-competitive.mjs (Smogon/Showdown Gen 3 references).
 const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
 // HMs are sold at the Celadon Store, so they count; TMs only come from the random TM Box and do not.
-const guide = buildGuide(rows, { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [] });
+// hunts: the PvE simulates each Pokémon against the wild ones it hits hardest (huntTargetsFrom).
+const guide = buildGuide(rows, { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null });
 const profiles = Object.values(guide.profiles);
 if (profiles.length === 0
   || Object.values(guide.species).some(species => species.finals.some(id => !guide.profiles[id]))) {
@@ -34,13 +35,15 @@ function formatTable(table) {
 }
 
 // Keep only what the userscript reads; the notes already carry the DPS, duel and Smogon details.
-const EMBEDDED = ['tier', 'score', 'role', 'priority', 'natures', 'moves', 'note', 'warn'];
+const EMBEDDED = ['tier', 'score', 'role', 'priority', 'natures', 'moves', 'note', 'warn', 'targets'];
 for (const profile of Object.values(guide.profiles)) {
   delete profile.unmeasured;
   for (const mode of ['pve', 'pvp']) {
     const build = profile[mode];
     const smogon = build.smogon;
     profile[mode] = Object.fromEntries(EMBEDDED.map(field => [field, build[field]]));
+    // The userscript shows the target types and one hunt of each (huntTargetsText).
+    if (build.targets) profile[mode].targets = build.targets.map(target => ({ types: target.types, hunts: target.hunts.slice(0, 1).map(({ name, recLv }) => ({ name, recLv })) }));
     if (smogon) {
       profile[mode].smogon = { tier: smogon.tier, ...(smogon.slots ? { covered: smogon.covered, slots: smogon.slots } : {}) };
     }

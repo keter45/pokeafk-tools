@@ -38,7 +38,9 @@ Nível 100, IV 31 em tudo, sem EV, natureza neutra para escolher o moveset (a na
 - Simulação de 60 s contra um selvagem, média de 3 sementes. O AUTO usa o golpe pronto de maior poder × mesmo tipo × precisão; reforços (Swords Dance…) uma vez e de novo só quando o efeito **daquele golpe** acaba (10 s), mesmo que outro golpe tenha baixado o atributo antes (Leaf Storm depois do Growth). Reforços não acumulam.
 - **Selvagens não desviam** (premissa do usuário): o preparo só ocupa tempo.
 - **Área:** o bando tem 3 Pokémon (`PACK_SIZE`) espalhados por ~12 quadrados. Alvos esperados = 1 + 2 × min(1, quadrados extras ÷ 12). Com 2 ou mais alvos cada um leva 75%. Resultado: cone 4 e Earthquake = 225% do dano de um alvo; Psychic (feixe 7 × 3) = 225%; Thunderbolt = 163%; projétil e corpo a corpo = 100%.
-- **Nota PvE** = dano por segundo ÷ o maior entre as espécies normais × 100.
+- **Onde caçar** (pedido do usuário, 2026-12-02): cada Pokémon caça onde é forte. Os alvos possíveis são os tipos dos selvagens principais das hunts (82 combinações, `huntTargetsFrom`). Para cada alvo: os **2 melhores golpes** contra ele (por segundo, com mesmo tipo, área, precisão, atributo e vantagem de tipo; recarga e intervalo impedem repetir um golpe só) ÷ √(quanto os tipos do alvo batem nele). Ficam os 3 melhores alvos.
+- **Vantagem de tipo na caça:** a simulação é contra o melhor desses alvos, com a tabela de tipos no dano, e o AUTO escolhe o golpe pela estimativa contra o alvo, já com a vantagem de tipo (suposição: o guia não diz). Assim a busca do moveset decide sozinha entre um golpe mais fraco do tipo certo e um mais forte neutro, e também se uma vaga livre rende mais (o AUTO usa qualquer golpe pronto, e um golpe fraco pode atrasar o melhor).
+- **Nota PvE** = média do dano por segundo nos 3 melhores alvos ÷ o maior entre as espécies normais × 100. A página, a ficha e o mercado mostram "Caçar contra" com esses tipos e uma hunt de cada (a de nível recomendado mais baixo).
 
 ## 6. Competitivo (PvP): ganhar sozinho, com desvio
 

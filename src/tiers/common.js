@@ -125,3 +125,14 @@ function dexFromAsset(url) {
 }
 
 // MAPA window: hunt list rows and the card of the selected hunt (the map itself is a canvas).
+
+// PvE: the hunts a build is best at (profile.pve.targets, from rank-pokemon.mjs favorableTargets).
+const HUNT_TYPE_NAMES = { normal: 'Normal', fighting: 'Lutador', flying: 'Voador', poison: 'Venenoso', ground: 'Terrestre', rock: 'Pedra', bug: 'Inseto', ghost: 'Fantasma', steel: 'Aço', fire: 'Fogo', water: 'Água', grass: 'Planta', electric: 'Elétrico', psychic: 'Psíquico', ice: 'Gelo', dragon: 'Dragão', dark: 'Sombrio', fairy: 'Fada' };
+function huntTargetsText(build) {
+  if (!build?.targets?.length) return '';
+  const types = build.targets.map(target => target.types.map(type => HUNT_TYPE_NAMES[type] ?? type).join('/')).join(', ');
+  // One example hunt per target type (the lowest recommended level).
+  const hunts = build.targets.filter(target => target.hunts.length)
+    .map(target => target.hunts[0].name + ' (Nv. ' + target.hunts[0].recLv + ')').join('; ');
+  return types + (hunts ? ' · ex.: ' + hunts : '');
+}

@@ -198,6 +198,10 @@ function updateRecommendation(dex) {
     section.querySelector('[data-alt-natures]').textContent = alternatives.length
       ? ` · Alternativas ${alternatives.map(natureWithEffect).join(', ')}` : '';
     section.querySelector('[data-build-priority]').textContent = priorityText(build) || '—';
+    const huntLine = section.querySelector('[data-build-hunt]');
+    const huntText = huntTargetsText(build);
+    huntLine.hidden = !huntText;
+    huntLine.querySelector('strong').textContent = huntText;
     section.querySelector('[data-best-moves]').textContent = build.moves?.join(', ') || '—';
     const warn = section.querySelector('[data-build-warn]');
     warn.hidden = !build.warn?.length;

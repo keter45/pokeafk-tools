@@ -15,8 +15,8 @@ const competitive = JSON.parse(await readFile(new URL('./competitive-data.json',
 const lastUpdate = await readFile(new URL('./referencia/patches/ultima.json', import.meta.url), 'utf8')
   .then(JSON.parse).catch(() => null);
 const REPO = 'https://github.com/keter45/pokeafk-tools';
-const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: snapshot.hms ?? [] });
-const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive,
+const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null });
+const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, hunts: snapshot.hunts ?? null,
   machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true });
 
 const LEGENDARY = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386]);
@@ -28,7 +28,7 @@ const entries = Object.values(guide.profiles).map(profile => {
   const dex = profile.baseId ?? profile.id;
   const key = byId.get(dex)?.key ?? String(dex);
   const mode = build => ({
-    tier: build.tier, score: build.score, role: build.role, moves: build.moves, machine: build.machine ?? [],
+    tier: build.tier, score: build.score, role: build.role, moves: build.moves, machine: build.machine ?? [], ...(build.targets ? { targets: build.targets } : {}),
     natures: build.natures, priority: build.priority, note: build.note, ...(build.warn ? { warn: build.warn } : {}),
     ...(build.smogon ? { gen3: build.smogon.tier, covered: build.smogon.covered, slots: build.smogon.slots } : {}),
   });
@@ -371,7 +371,7 @@ const TYPE_NAMES = { normal: 'Normal', fighting: 'Lutador', flying: 'Voador', po
 const ROLES = { physical: 'Físico', special: 'Especial', mixed: 'Misto', support: 'Suporte' };
 const STATS = { hp: 'HP', atk: 'Atq', def: 'Def', spa: 'Atq. Esp.', spd: 'Def. Esp.', spe: 'Vel' };
 const HELP = {
-  pve: 'Dano por segundo numa caça de 60 s, como o AUTO joga: golpe pronto mais forte, recargas e preparo, área pelo tamanho (quantos do bando de 3 cada forma alcança, 75% em cada) e reforços renovados quando acabam. Os golpes de dano seguem o ataque principal do Pokémon (Atq ou Atq. Esp.; com menos de 15% de diferença, os dois). Nota 100 = espécie normal com mais dano.',
+  pve: 'Dano por segundo numa caça de 60 s, como o AUTO joga: golpe pronto mais forte, recargas e preparo, área pelo tamanho (quantos do bando de 3 cada forma alcança, 75% em cada) e reforços renovados quando acabam. Os golpes de dano seguem o ataque principal do Pokémon (Atq ou Atq. Esp.; com menos de 15% de diferença, os dois). Cada Pokémon caça onde é forte: entre os tipos dos selvagens principais das hunts, os 3 em que os seus 2 melhores golpes batem mais (recarga e intervalo impedem repetir um golpe só) e que menos batem nele. O moveset é escolhido contra o melhor desses alvos, com a vantagem de tipo, e a nota é a média do dano nos 3. Nota 100 = espécie normal com mais dano.',
   pvp: 'Duelos 1 contra 1 de até 180 s, sem troca, contra atacantes físico e especial de referência (80%): o Pokémon precisa ganhar sozinho. Golpe com preparo longo é desviado com mais facilidade, área grande quase não, e corpo a corpo e golpes que seguem o alvo sempre acertam. Atacar de longe afasta o atacante corpo a corpo, estágio de Velocidade (Agility, Dragon Dance) dobra a velocidade do passo e a esquiva, e quem prepara um golpe não desvia. Os golpes seguem o ataque principal. Somada a isso, a referência competitiva da Gen 3 ajustada ao que a espécie aprende (20%).',
   moves: 'Todos os golpes do jogo (por nível, HM e TM), com a descrição do próprio jogo: clique num golpe. Caça = poder por segundo × área (quantos do bando de 3 a forma alcança, 75% em cada). PvP = poder por segundo × chance de não ser desviado × alcance (de longe, o atacante corpo a corpo não chega). Poder por segundo = poder × acertos × precisão ÷ o maior entre 1,2 s, recarga e preparo. Nota 100 = o melhor golpe; as letras usam os cortes das espécies (S = 8% melhores). Não contam atributos nem mesmo tipo: servem para comparar golpes. Dano fixo e poder variável ficam sem nota.',
   farm: 'Para caçar shiny: cada linha evolutiva cuja evolução final é tier S ou A (PvE ou Competitivo), com as hunts de todas as regiões onde aparece algum Pokémon da linha. A fileira mostra a melhor tier entre as evoluções. As hunts ficam separadas por região; fechado, o cartão mostra a melhor de cada região. O número em destaque é o tempo médio até capturar o shiny, e as hunts vêm da mais rápida para a mais lenta. Shinies: aparecem cerca de ${String(SHINY_PER_HOUR).replace('.', ',')} shinies por hora numa hunt (de qualquer espécie, estimativa do jogador); a espécie recebe a fatia dela na hunt, e em Outland a chance dobra. Nightmare fica de fora: lá a captura dá um Pokémon que não é shiny. Captura com AFK Ball (vale 2 Ultra Balls, ₽${snapshot.capture?.balls?.afk ?? 260} na Sorte acumulada) e VIP: cada selvagem derrotado aceita uma bola só, e em média a captura gasta o preço do shiny dividido por ${String(1 + captureMargin(snapshot.capture?.profitSchedule)).replace('.', ',')} (o shiny tem preço fixo pela tabela do jogo, ₽65 mil a ₽130 mil). AFK Balls = preço ÷ ${String(1 + captureMargin(snapshot.capture?.profitSchedule)).replace('.', ',')} ÷ ${snapshot.capture?.balls?.afk ?? 260}, uma por shiny encontrado; tempo até capturar = AFK Balls × horas por shiny. Sem VIP não há Sorte acumulada e leva cerca do dobro. Boosts de shiny não entram. O nível recomendado é o da própria hunt, no jogo.',
@@ -592,7 +592,19 @@ function card(entry) {
   const [nature] = build.natures || [];
   meta.children[0].textContent = nature || '—';
   meta.children[1].textContent = (build.priority || []).map(stat => STATS[stat] || stat).join(' → ') || '—';
+  // PvE: the hunts it is best at (the score averages these targets).
+  const hunt = document.createElement('div'); hunt.className = 'meta';
+  if (state.mode === 'pve' && build.targets && build.targets.length) {
+    const typesText = target => target.types.map(type => TYPE_NAMES[type] || type).join('/');
+    hunt.innerHTML = 'Caçar contra <b></b>';
+    hunt.firstElementChild.textContent = build.targets.map(typesText).join(', ');
+    // One example hunt per target type (the lowest recommended level).
+    const examples = build.targets.filter(target => target.hunts.length).map(target => target.hunts[0].name + ' (Nv. ' + target.hunts[0].recLv + ')');
+    if (examples.length) hunt.append(' · ex.: ' + examples.join('; '));
+    hunt.title = build.targets.map(target => typesText(target) + ': recebe ' + String(target.incoming).replace('.', ',') + '× do dano deles; ' + target.hunts.map(h => h.name).join('; ')).join(' | ');
+  }
   link.append(pic, top, tags, role, moves, meta);
+  if (hunt.childNodes.length) link.append(hunt);
   // The warning (Belly Drum costs HP) stays folded until the reader opens it.
   if (build.warn && build.warn.length) {
     const warn = document.createElement('details'); warn.className = 'warn';

@@ -456,6 +456,8 @@ function hitDamage(move, user, foe, now, coverage = 1, cap = 6) {
   const defense = foe.stats[physical ? 'def' : 'spd'] * stageMult(stage(foe, physical ? 'def' : 'spd', now));
   let damage = (Math.floor((2 * LEVEL) / 5 + 2) * move.power * attack / defense) / 50 + 2;
   damage *= move.stab * weatherMult(user, move.type, now) * coverage * 0.6;
+  // Type effectiveness against a typed target (the hunt's wild ones; the duel opponents are neutral).
+  if (foe.types.length) damage *= effectiveness(move.type, foe.types);
   if (physical && majorActive(user, now)?.kind === 'brn') damage *= STATUS.brn.physMult;
   if ((physical && foe.reflect > now) || (!physical && foe.lightScreen > now)) damage *= 0.5;
   return damage * move.hits;
@@ -464,8 +466,8 @@ function hitDamage(move, user, foe, now, coverage = 1, cap = 6) {
 // Hunting: continuous damage against packs. Follows the game's AUTO choice (strongest ready move by
 // power × STAB × accuracy) and keeps self buffs and weather up when no damage move is ready.
 // Chance effects (Metal Claw's 10% Attack boost, AncientPower) are rolled, so the result is averaged.
-function simulatePve(stats, moves, types) {
-  const runs = SEEDS.map(seed => huntRun(stats, moves, types, rng(seed)));
+function simulatePve(stats, moves, types, target = []) {
+  const runs = SEEDS.map(seed => huntRun(stats, moves, types, rng(seed), target));
   const byCategory = { physical: 0, special: 0 };
   const uses = moves.map(() => 0);
   for (const run of runs) {
@@ -476,9 +478,10 @@ function simulatePve(stats, moves, types) {
   return { value: runs.reduce((sum, run) => sum + run.value, 0) / runs.length, byCategory, uses };
 }
 
-function huntRun(stats, moves, types, random) {
+function huntRun(stats, moves, types, random, target = []) {
   const user = makeFighter(stats, moves, types);
-  const dummy = makeFighter({ hp: Infinity, atk: 1, def: 100, spa: 1, spd: 100, spe: 1 }, [], []);
+  // The wild one being hit, with the types of the hunt chosen for this Pokémon (favorableTarget).
+  const dummy = makeFighter({ hp: Infinity, atk: 1, def: 100, spa: 1, spd: 100, spe: 1 }, [], target);
   const usedStats = new Set(moves.filter(move => move.kind === 'damage').map(move => move.category === 'physical' ? 'atk' : 'spa'));
   let now = 0;
   let total = 0;
@@ -492,7 +495,9 @@ function huntRun(stats, moves, types, random) {
     moves.forEach((base, index) => {
       if (base.kind !== 'damage' || user.ready[index] > now) return;
       const move = underWeather(base, user, now);
-      const value = move.power * move.stab * move.accuracy * weatherMult(user, move.type, now);
+      // The AUTO's estimate against the current target, type effectiveness included (assumption).
+      const value = move.power * move.stab * move.accuracy * weatherMult(user, move.type, now)
+        * (target.length ? effectiveness(move.type, target) : 1);
       if (value > best) { best = value; choice = index; }
     });
     const buff = moves.findIndex((move, index) => move.kind === 'status' && user.ready[index] <= now
@@ -792,16 +797,17 @@ function hasDrawback(move) {
 // Picks up to four moves: best damage sets first, then swaps in status moves while they help.
 // Then, for each move with a drawback in the result, searches again without it: a weaker move that
 // does not stop the Pokémon from acting may win (pedido do usuário, 2026-12-02).
-function bestLoadout(mode, stats, pool, types, tryWithout = 2) {
+function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
   const simulate = SIMULATORS[mode];
   const damage = pool.filter(move => move.kind === 'damage' && (mode === 'pvp' || (!move.fixed && !move.superFang && !move.needsSleep)));
   const gcd = gcdFor(stats.spe);
-  const standalone = move => (move.fixed ?? move.power) * move.stab * move.accuracy * move.hits
+  const versus = move => (mode === 'pve' && target.length && !move.fixed ? effectiveness(move.type, target) : 1);
+  const standalone = move => (move.fixed ?? move.power) * move.stab * move.accuracy * move.hits * versus(move)
     * (mode === 'pve' ? move.pveMult : 1 - move.dodge) * (move.land ?? 1)
     * (move.fixed ? 1 : stats[move.category === 'physical' ? 'atk' : 'spa'] / 100)
     / Math.max(gcd, move.cast, mode === 'pve' ? move.cooldown : move.battleCooldown);
   const ranked = [...damage].sort((a, b) => standalone(b) - standalone(a));
-  const byPower = [...damage].sort((a, b) => b.power * b.stab - a.power * a.stab);
+  const byPower = [...damage].sort((a, b) => b.power * b.stab * versus(b) - a.power * a.stab * versus(a));
   const typeBest = new Map();
   for (const move of ranked) if (!typeBest.has(move.type)) typeBest.set(move.type, move);
   const damageCandidates = [...new Set([...ranked.slice(0, 6), ...byPower.slice(0, 2),
@@ -824,7 +830,7 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2) {
   const cache = new Map();
   const evaluate = moves => {
     const id = moves.map(move => move.key).sort().join('|');
-    if (!cache.has(id)) cache.set(id, { moves, ...simulate(stats, moves, types) });
+    if (!cache.has(id)) cache.set(id, { moves, ...simulate(stats, moves, types, target) });
     return cache.get(id);
   };
 
@@ -852,6 +858,16 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2) {
         for (const slot of slots) {
           const moves = [...current.moves];
           moves[slot] = candidate;
+          if (!moves.some(move => move.kind === 'damage')) continue;
+          const result = evaluate(moves);
+          if (result.value > (improved?.value ?? current.value * 1.005)) improved = result;
+        }
+      }
+      // Leaving a slot empty: the AUTO greedily uses any ready move, so a weaker one can delay the best
+      // (Mega Salamence's Dragon Claw holding back a 4× Aerial Ace). A free slot can beat any filler.
+      if (current.moves.length > 1) {
+        for (let slot = 0; slot < current.moves.length; slot++) {
+          const moves = current.moves.filter((_, index) => index !== slot);
           if (!moves.some(move => move.kind === 'damage')) continue;
           const result = evaluate(moves);
           if (result.value > (improved?.value ?? current.value * 1.005)) improved = result;
@@ -885,7 +901,7 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2) {
   let alternatives = [...cache.values()].sort((a, b) => b.value - a.value).slice(0, 3);
   if (tryWithout > 0) {
     for (const move of best.moves.filter(hasDrawback)) {
-      const other = bestLoadout(mode, stats, pool.filter(entry => entry !== move), types, tryWithout - 1);
+      const other = bestLoadout(mode, stats, pool.filter(entry => entry !== move), types, tryWithout - 1, target);
       if (other.best.value > best.value) {
         best = other.best;
         alternatives = [...new Set([...other.alternatives, ...alternatives])].sort((a, b) => b.value - a.value).slice(0, 3);
@@ -901,11 +917,12 @@ const HM_MIN_GAIN = 0.03;
 // Backups are ranked by the damage they would deal with this Pokémon's own attack stat (a physical
 // move on a special attacker ranks low), and a type not covered yet only earns a 25% bonus.
 const NEW_TYPE_BONUS = 1.25;
-function fillSlots(mode, best, pool, stats, types) {
+function fillSlots(mode, best, pool, stats, types, target = []) {
   const simulate = SIMULATORS[mode];
   const worth = move => (move.fixed
     ? move.fixed * move.hits * 0.6 * 100 / LEVEL
-    : move.power * move.stab * move.hits * stats[move.category === 'physical' ? 'atk' : 'spa'] / 100) * move.accuracy;
+    : move.power * move.stab * move.hits * stats[move.category === 'physical' ? 'atk' : 'spa'] / 100) * move.accuracy
+    * (mode === 'pve' && target.length && !move.fixed ? effectiveness(move.type, target) : 1);
   // HMs cost money and are single use, so a backup slot never suggests one; an HM only shows up
   // when the simulation actually used it.
   const backups = pool.filter(move => move.kind === 'damage' && !best.moves.includes(move) && !move.machine
@@ -927,7 +944,7 @@ function fillSlots(mode, best, pool, stats, types) {
     const ranked = backups.filter(move => !current.includes(move)).sort((a, b) => score(b) - score(a)).slice(0, 5);
     for (const move of ranked) {
       const trial = slot === null ? [...current, move] : current.map((other, index) => (index === slot ? move : other));
-      const result = simulate(stats, trial, types).value;
+      const result = simulate(stats, trial, types, target).value;
       if (result >= value * 0.995) {
         current = trial;
         value = Math.max(value, result);
@@ -938,9 +955,47 @@ function fillSlots(mode, best, pool, stats, types) {
   return { moves: current.map(move => move.name), value };
 }
 
-function recommend(mode, base, pool, types) {
+// The wild targets the hunts offer: the types of each hunt's main species, with the hunts that have it.
+export function huntTargetsFrom(rows, hunts) {
+  const byId = new Map(rows.map(row => [row.id, row]));
+  const groups = new Map();
+  for (const hunt of hunts) {
+    const main = byId.get(hunt.main);
+    if (!main) continue;
+    const types = main.types.map(typeKey).sort();
+    const key = types.join('/');
+    const group = groups.get(key) ?? { types, hunts: [] };
+    group.hunts.push({ name: hunt.name, region: hunt.region, recLv: hunt.recLv });
+    groups.set(key, group);
+  }
+  for (const group of groups.values()) group.hunts.sort((a, b) => a.recLv - b.recLv || a.name.localeCompare(b.name));
+  return [...groups.values()];
+}
+// Best hunt target: the two best moves against it (per second, with STAB, area, accuracy and the
+// attack stat), divided by the square root of how hard its own types hit this Pokémon.
+function favorableTargets(moves, ownTypes, stats, targets) {
+  if (!targets?.length) return [];
+  const damage = moves.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang && !move.needsSleep);
+  if (!damage.length) return [];
+  const ranked = [];
+  for (const target of targets) {
+    const values = damage.map(move => move.power * move.stab * move.accuracy * move.hits * move.pveMult
+      * effectiveness(move.type, target.types) * stats[move.category === 'physical' ? 'atk' : 'spa']
+      / Math.max(GCD.base, move.cooldown, move.cast)).sort((a, b) => b - a);
+    const offense = (values[0] ?? 0) + (values[1] ?? 0);
+    const incoming = target.types.reduce((sum, type) => sum + effectiveness(type, ownTypes), 0) / target.types.length;
+    const score = offense / Math.sqrt(Math.max(0.25, incoming));
+    ranked.push({ ...target, score, incoming });
+  }
+  return ranked.sort((a, b) => b.score - a.score || b.hunts.length - a.hunts.length);
+}
+// The PvE score averages the TARGET_COUNT best targets, so one rare hunt (a 4× weakness) does not
+// decide it alone.
+const TARGET_COUNT = 3;
+
+function recommend(mode, base, pool, types, target = []) {
   const neutral = battleStats(base);
-  const { best, alternatives } = bestLoadout(mode, neutral, pool, types);
+  const { best, alternatives } = bestLoadout(mode, neutral, pool, types, 2, target);
   const simulate = SIMULATORS[mode];
   const physical = best.byCategory.physical ?? 0;
   const special = best.byCategory.special ?? 0;
@@ -952,7 +1007,7 @@ function recommend(mode, base, pool, types) {
   // Sensitivity: which stats move the result the most (+10% each, like a nature).
   const gains = STATS.map(stat => {
     const boosted = { ...neutral, [stat]: Math.floor(neutral[stat] * 1.1) };
-    return [stat, simulate(boosted, best.moves, types).value - best.value];
+    return [stat, simulate(boosted, best.moves, types, target).value - best.value];
   }).sort((a, b) => b[1] - a[1]);
   const topGain = gains[0][1];
   const sensitive = topGain > 0
@@ -962,12 +1017,12 @@ function recommend(mode, base, pool, types) {
 
   const natureScores = NATURES.filter(nature => nature.up !== nature.down && !offense.includes(nature.down)).map(nature => {
     const stats = battleStats(base, nature);
-    const value = Math.max(...alternatives.map(entry => simulate(stats, entry.moves, types).value));
+    const value = Math.max(...alternatives.map(entry => simulate(stats, entry.moves, types, target).value));
     return { ...nature, value };
   }).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'en'));
   const natures = natureScores.slice(0, 3).map(nature => nature.name);
   // The shown moveset (backups included) and its own result: the score must match what is shown.
-  const filled = fillSlots(mode, best, pool, neutral, types);
+  const filled = fillSlots(mode, best, pool, neutral, types, target);
 
   const share = physical + special > 0 ? Math.max(physical, special) / (physical + special) : 0;
   const hasStatus = best.moves.some(move => move.kind !== 'damage');
@@ -1056,7 +1111,20 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
     };
   }
 
-  const pve = recommend('pve', species.stats, moves, types);
+  // PvE: the Pokémon hunts where it is strong (pedido do usuário, 2026-12-02): the wild ones it hits
+  // hardest with its two best moves (cooldown and GCD keep one move from filling every turn) and that
+  // hit it the least. The hunt is simulated against that target, so the moveset weighs a weaker move
+  // of the right type against a stronger neutral one.
+  const targets = favorableTargets(moves, types, battleStats(species.stats), rules.huntTargets).slice(0, TARGET_COUNT);
+  const pve = recommend('pve', species.stats, moves, types, targets[0]?.types ?? []);
+  if (targets.length) {
+    // The moveset is chosen against the best target; the score is its average over the best targets.
+    const shown = pve.moves.map(name => moves.find(move => move.name === name)).filter(Boolean);
+    pve.value = targets.reduce((sum, target) => sum + simulatePve(battleStats(species.stats), shown, types, target.types).value, 0) / targets.length;
+    pve.targets = targets.map(target => ({
+      types: target.types, incoming: Math.round(target.incoming * 100) / 100, hunts: target.hunts.slice(0, 3),
+    }));
+  }
   const pvp = recommend('pvp', species.stats, moves, types);
   // Moves that come only from an HM or a TM for this species (a level-up move with the same name is not one).
   const machineNames = new Set(moves.filter(move => move.machine).map(move => move.name));
@@ -1152,8 +1220,8 @@ function finishScores(profiles) {
 // focusPunchFails: Focus Punch fails when hit during its concentration (used by the TM list).
 // exclude: move keys left out of every pool; only: profile ids to build (both used to price a move:
 // the same Pokémon with and without it, see build-reference.mjs). With only, tiers are not meaningful.
-export function buildGuide(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false, exclude = null, only = null, keepPools = false } = {}) {
-  const rules = { focusPunchFails, keepPools };
+export function buildGuide(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false, exclude = null, only = null, keepPools = false, hunts = null } = {}) {
+  const rules = { focusPunchFails, keepPools, huntTargets: hunts ? huntTargetsFrom(rows, hunts) : null };
   const machineMoves = dex => machines.filter(entry => entry.dex.includes(Number(dex)))
     .map(entry => ({ ...entry.move, level: 0, machine: true }));
   const poolFor = (dex, byIdMap, predecessorMap) => {

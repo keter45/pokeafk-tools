@@ -133,10 +133,15 @@ function sheetColumn(profile, mode, known) {
   const ivs = document.createElement('p');
   ivs.innerHTML = '<span>IVs prioritários</span> <b></b>';
   ivs.querySelector('b').textContent = priorityText(build) || '—';
+  const huntText = huntTargetsText(build);
+  const hunt = document.createElement('p');
+  hunt.innerHTML = '<span>Caçar contra</span> <b></b>';
+  hunt.querySelector('b').textContent = huntText;
+  hunt.hidden = !huntText;
   const note = document.createElement('p');
   note.className = 'pafk-sheet-note';
   note.textContent = build.note ?? '';
-  column.append(head, list, summary, nature, ivs);
+  column.append(head, list, summary, nature, ivs, hunt);
   if (build.warn?.length) {
     const warn = document.createElement('p');
     warn.className = 'pafk-sheet-warn';

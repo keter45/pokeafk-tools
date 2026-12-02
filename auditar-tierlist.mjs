@@ -13,7 +13,7 @@ const snapshot = JSON.parse(await readFile(new URL('./pokepedia-data.json', impo
 const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
 const machines = withTm ? [...snapshot.hms, ...snapshot.tms] : snapshot.hms;
 const rules = { focusPunchFails: withTm };
-const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines, ...rules });
+const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines, ...rules, hunts: snapshot.hunts ?? null });
 const byName = new Map();
 for (const species of snapshot.species) for (const move of species.moves) byName.set(move.name, move);
 for (const machine of machines) byName.set(machine.move.name, machine.move);
@@ -33,11 +33,12 @@ for (const profile of Object.values(guide.profiles)) {
   for (const mode of ['pve']) {
     const simulate = simulatePve;
     const moves = profile[mode].moves.map(name => classify(byName.get(name), types, rules)).filter(Boolean);
-    const full = simulate(stats, moves, [...types]).value;
+    const target = profile.pve.targets?.[0]?.types ?? [];
+    const full = simulate(stats, moves, [...types], target).value;
     if (!full) continue;
     for (const move of moves) {
-      const without = simulate(stats, moves.filter(other => other !== move), [...types]).value;
-      const alone = simulate(stats, [move], [...types]).value;
+      const without = simulate(stats, moves.filter(other => other !== move), [...types], target).value;
+      const alone = simulate(stats, [move], [...types], target).value;
       const extra = (full - without - alone) / full;
       if ((move.kind !== 'damage' && (full - without) / full > 0.4) || (move.kind === 'damage' && extra > 0.25)) {
         synergy.push({ text: `${profile.name}: ${move.name} soma ${pct((full - without) / full)} do resultado, sozinho ${pct(alone / full)}`, score: (full - without) / full });
@@ -59,7 +60,9 @@ for (const profile of Object.values(guide.profiles)) {
   const stats = battleStats(species.stats);
   for (const [mode, simulate, field] of [['pve', simulatePve, 'dps'], ['pvp', simulatePvp, 'duel']]) {
     const moves = profile[mode].moves.map(name => classify(byName.get(name), types, rules)).filter(Boolean);
-    const shown = simulate(stats, moves, [...types]).value;
+    // PvE: the score is the average over the best hunt targets (huntTargetsFrom).
+    const targets = mode === 'pve' && profile.pve.targets?.length ? profile.pve.targets.map(target => target.types) : [[]];
+    const shown = targets.reduce((sum, target) => sum + simulate(stats, moves, [...types], target).value, 0) / targets.length;
     const scored = profile[mode][field];
     if (scored && Math.abs(shown - scored) / scored > 0.05) mismatch.push({ text: `${profile.name} (${mode === 'pve' ? 'PvE' : 'PvP'}): nota de ${scored.toFixed(1)}, o moveset mostrado dá ${shown.toFixed(1)} (${profile[mode].moves.join(' / ')})`, gap: Math.abs(shown - scored) / scored });
   }
