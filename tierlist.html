@@ -9,6 +9,9 @@
     --bg: #eef3fb; --panel: #ffffff; --ink: #152964; --muted: #4c5d84; --line: #d4e0f2; --accent: #1958b8;
     --card: #f8fbff; --hm-bg: #e9f1ff; --hm-ink: #1d4f9c; --tm-bg: #e6f6ea; --tm-ink: #1f6b35;
     --S: #ff8a8a; --A: #ffbf7f; --B: #ffdf7f; --C: #bfe8a0; --D: #9fc6f5;
+    /* Type fills (moves, type badges, active type chips): the game's type color mixed with --deep,
+       so every fill takes the same light ink with contrast ≥ 4.5 (electric and ice are the limit). */
+    --deep: #1b2440; --fill: 50%; --fill-ink: #f4f6fa;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
@@ -17,8 +20,12 @@
       --bg: #1a1d23; --panel: #22262e; --ink: #eef1f6; --muted: #a3abb9; --line: #3a404c; --accent: #7fb0ff;
       --card: #2a2f38; --hm-bg: #2c3a55; --hm-ink: #c3d6ff; --tm-bg: #24402f; --tm-ink: #b4e8c2;
       --S: #d9605f; --A: #d08a4c; --B: #c9a945; --C: #6fa257; --D: #4f7fbf;
+      --deep: #1a1d23; --fill: 52%;
       color-scheme: dark;
     }
+    /* The tier band is the largest block of color on the page: deepened in the dark theme, light ink. */
+    :root .label { background: color-mix(in srgb, var(--tier) 66%, var(--deep)); color: #fff; }
+    :root .label span { opacity: .9; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -48,7 +55,7 @@
   .chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid color-mix(in srgb, var(--t) 45%, transparent); border-radius: 999px; padding: 2px 9px 2px 7px; font: inherit; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--ink); background: color-mix(in srgb, var(--t) 12%, var(--panel)); cursor: pointer; }
   .chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--t); }
   .chip:hover { background: color-mix(in srgb, var(--t) 24%, var(--panel)); }
-  .chip[aria-pressed="true"] { color: #fff; background: var(--t); border-color: var(--t); text-shadow: 0 1px 0 rgb(0 0 0 / .35); }
+  .chip[aria-pressed="true"] { color: var(--fill-ink); background: color-mix(in srgb, var(--t) var(--fill), var(--deep)); border-color: var(--t); }
   .chip[aria-pressed="true"]::before { background: #fff; }
   .clear { font: inherit; font-size: 12px; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 2px 6px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   main { max-width: 1400px; margin: 0 auto; padding: 16px; }
@@ -79,17 +86,16 @@
   .dex { color: var(--muted); font-size: 11px; }
   .score { margin-left: auto; font-weight: 800; font-variant-numeric: tabular-nums; }
   .tags { display: flex; flex-wrap: wrap; gap: 4px; }
-  .type { border-radius: 4px; padding: 0 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: #fff; background: var(--t); text-shadow: 0 1px 0 rgb(0 0 0 / .35); }
+  .type { border-radius: 4px; padding: 0 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--fill-ink); background: color-mix(in srgb, var(--t) var(--fill), var(--deep)); }
   .tag { border-radius: 4px; padding: 0 6px; font-size: 10px; font-weight: 800; background: #ece6fb; color: #4d2d93; }
   .moves { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; font-size: 12px; }
-  /* Each move on the color of its type (--mt), with white or dark text, whichever reads better (--mi). */
-  .mv { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font: inherit; font-weight: 700; color: var(--mi, currentColor); text-align: left; border: 0; cursor: pointer; min-width: 0; padding: 2px 6px; border-radius: 5px; background: var(--mt, color-mix(in srgb, var(--line) 55%, transparent)); white-space: nowrap; }
+  /* Each move on the deepened color of its type (--mt), always with the same light ink. */
+  .mv { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font: inherit; font-weight: 700; color: var(--fill-ink); text-align: left; border: 0; cursor: pointer; min-width: 0; padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, var(--mt, var(--muted)) var(--fill), var(--deep)); white-space: nowrap; }
   .mv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .mv.light-ink .mv-name { text-shadow: 0 1px 0 rgb(0 0 0 / .35); }
-  .mv:hover { filter: brightness(1.12); }
+  .mv:hover { background: color-mix(in srgb, var(--mt, var(--muted)) calc(var(--fill) + 12%), var(--deep)); }
   .mv:focus-visible, .sort:focus-visible, .x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   /* HM (blue) and TM (green) chips on top of the type color; the light ring separates them from any type. */
-  .mv-tag { flex: none; margin-left: auto; padding: 0 4px; border-radius: 3px; font-size: 9px; font-weight: 800; line-height: 14px; letter-spacing: .02em; color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / .75); }
+  .mv-tag { flex: none; margin-left: auto; padding: 0 4px; border-radius: 3px; font-size: 9px; font-weight: 800; line-height: 14px; letter-spacing: .02em; color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / .5); }
   .mv-tag.hm { background: #1746a2; }
   .mv-tag.tm { background: #15703a; }
   .tablewrap { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow-x: auto; }
@@ -340,17 +346,6 @@ function tierBadge(tier, value, label) {
   span.append(chip, number.format(value));
   return span;
 }
-// Text color for a type background: white or near-black, whichever has more contrast (WCAG luminance).
-const INK = {};
-for (const [type, hex] of Object.entries(TYPE_COLORS)) {
-  const value = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [value >> 16, (value >> 8) & 255, value & 255].map(channel => {
-    const c = channel / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  INK[type] = 1.05 / (lum + 0.05) >= (lum + 0.05) / 0.0611 ? '#fff' : '#1b1b1b';
-}
 // Tooltip: type, category, base power and, for status moves, what it does (buff, debuff...).
 function moveTip(name, extraClass, info) {
   if (!info) return name + ' Clique para ver os detalhes.';
@@ -370,11 +365,7 @@ function moveButton(name, extraClass) {
     button.append(tag);
   }
   const info = MOVES.get(name);
-  if (info && TYPE_COLORS[info.type]) {
-    button.style.setProperty('--mt', TYPE_COLORS[info.type]);
-    button.style.setProperty('--mi', INK[info.type]);
-    if (INK[info.type] === '#fff') button.classList.add('light-ink');
-  }
+  if (info && TYPE_COLORS[info.type]) button.style.setProperty('--mt', TYPE_COLORS[info.type]);
   button.title = moveTip(name, extraClass, info);
   return button;
 }
