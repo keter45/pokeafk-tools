@@ -260,12 +260,19 @@ function classify(move, types, rules = {}) {
   if (!move?.name || move.implemented === false || move.manualOnly || EXCLUDED_EFFECTS.has(move.effect)) return null;
   const key = moveKey(move);
   const accuracy = move.alwaysHits || !move.accuracy ? 1 : clamp(0, 1, move.accuracy / 100);
+  const effects = (move.effects ?? []).filter(effect => effect && effect.kind);
+  // Thrash, Outrage, Petal Dance: "No fim, o Pokémon fica confuso" (4 s, game text). The confusion
+  // starts when the rampage ends, so it is kept apart and applied after the cast (see confuseAfter).
+  const selfConfusion = effects.find(effect => effect.kind === 'conf' && effect.on === 'self');
   const base = {
     key, name: move.name, type: typeKey(move.type), category: move.category, accuracy,
     cooldown: Math.max(0.1, move.cooldown ?? 0), battleCooldown: BATTLE_COOLDOWN[key] ?? Math.max(0.1, move.cooldown ?? 0),
     offGcd: Boolean(move.offGcd), machine: Boolean(move.machine), cast: (move.cast ?? 0) + (move.hitSpan ?? 0),
-    effects: (move.effects ?? []).filter(effect => effect && effect.kind),
+    effects: effects.filter(effect => effect !== selfConfusion),
     dodge: dodgeChance(move), reach: moveReach(move),
+    ...(selfConfusion ? { selfConfusion: (selfConfusion.ms ?? 4000) / 1000 } : {}),
+    // Dig, Fly, Dive, Bounce: "No meio do salto, quase nenhum golpe acerta o seu Pokémon".
+    ...(move.target === 'leap' ? { airborne: true } : {}),
   };
   if (move.category === 'physical' || move.category === 'special') {
     const fixed = FIXED_DAMAGE[move.effect];
@@ -283,6 +290,8 @@ function classify(move, types, rules = {}) {
       pveMult: areaMultiplier(huntTargets(move)),
       lock: move.effect === 'EFFECT_RECHARGE' ? RECHARGE_SECONDS : 0,
       recoil: move.effect === 'EFFECT_DOUBLE_EDGE' ? 1 / 3 : move.effect === 'EFFECT_RECOIL' ? 1 / 4 : 0,
+      // Jump Kick, Hi Jump Kick: "Se errar, o seu Pokémon perde 1/8 da vida".
+      crash: move.effect === 'EFFECT_RECOIL_IF_MISS' ? 1 / 8 : 0,
       drain: move.effect === 'EFFECT_ABSORB' ? 0.5 : move.effect === 'EFFECT_DREAM_EATER' ? 0.5 : 0,
       needsSleep: move.effect === 'EFFECT_DREAM_EATER',
       ...(rules.focusPunchFails && move.effect === 'EFFECT_FOCUS_PUNCH'
@@ -331,7 +340,7 @@ function makeFighter(stats, moves, types) {
   return {
     stats, maxHp: stats.hp, hp: stats.hp, types, moves,
     ready: moves.map(() => 0), stages: {}, major: null, conf: 0, attract: 0, flinch: 0, shield: 0,
-    reflect: 0, lightScreen: 0, seeded: 0, sleepImmune: 0, freezeImmune: 0, heals: 0, lock: 0,
+    reflect: 0, lightScreen: 0, seeded: 0, sleepImmune: 0, freezeImmune: 0, heals: 0, lock: 0, airborne: 0,
   };
 }
 function stage(fighter, stat, now) {
@@ -429,6 +438,7 @@ function huntRun(stats, moves, types, random) {
   let total = 0;
   const byCategory = { physical: 0, special: 0 };
   const uses = moves.map(() => 0);
+  let failures = 0;
   while (now < PVE_SECONDS) {
     const gcd = gcdFor(user.stats.spe * stageMult(stage(user, 'spe', now)));
     let choice = -1;
@@ -455,21 +465,24 @@ function huntRun(stats, moves, types, random) {
     const move = moves[pick];
     uses[pick]++;
     user.ready[pick] = now + Math.max(gcd, move.cooldown);
+    // Confused: each move has a 33% chance to fail and hit the Pokémon itself (game rule). The
+    // turn is lost; the AUTO tries again after the interval.
+    if (user.conf > now && random() < STATUS.conf.selfHit) {
+      failures++;
+      now += move.offGcd ? 0.2 : gcd;
+      continue;
+    }
     if (move.kind === 'damage') {
       const damage = hitDamage(move, user, dummy, now) * move.accuracy * move.pveMult * (move.land ?? 1);
       total += damage;
       byCategory[move.category] += damage;
-      for (const effect of move.effects) if (effect.on === 'self') applyEffect(effect, user, dummy, now, random, 'pve');
-      if (move.effects.some(effect => effect.kind === 'conf' && effect.on === 'self')) {
-        // Rampage moves leave the user confused: a third of the next actions fail.
-        total -= damage * 0.15;
-      }
-    } else {
-      for (const effect of move.effects) if (effect.on === 'self') applyEffect(effect, user, dummy, now, random, 'pve');
     }
-    now += (move.offGcd ? 0.2 : Math.max(gcd, move.cast)) + (move.lock ?? 0);
+    for (const effect of move.effects) if (effect.on === 'self') applyEffect(effect, user, dummy, now, random, 'pve');
+    if (move.selfConfusion) user.conf = Math.max(user.conf, now + move.cast + move.selfConfusion);
+    // Hyper Beam: "Depois de acertar, o seu Pokémon fica 1,5 s sem agir" (only when it hits).
+    now += (move.offGcd ? 0.2 : Math.max(gcd, move.cast)) + (move.lock ?? 0) * move.accuracy;
   }
-  return { value: total / PVE_SECONDS, byCategory, uses };
+  return { value: total / PVE_SECONDS, byCategory, uses, failures };
 }
 
 function coverageFactor(moves) {
@@ -600,19 +613,35 @@ function duel(stats, moves, types, opponent, seed) {
       if (move.restSleep) user.major = { kind: 'slp', until: now + move.restSleep, ticks: 0 };
       return;
     }
+    // A move that fails before going off (paralysis, attraction, confusion) only costs the interval,
+    // not the cast or the rampage.
+    const lost = () => {
+      userNext = now + (move.offGcd ? 0.05 : gcd);
+      castUntil = now;
+    };
     const failed = (paralyzed && random() < STATUS.par.fail) || (user.attract > now && random() < STATUS.attract.fail);
-    if (failed) return;
+    if (failed) { lost(); return; }
     // Focus Punch: an opponent action during the concentration breaks it.
     if (move.focus && foeNext < castUntil && !sleeping(foe, now)) return;
     if (move.hpCost) user.hp -= user.maxHp * move.hpCost;
     if (user.conf > now && random() < STATUS.conf.selfHit) {
       user.hp -= hitDamage({ ...move, category: 'physical', power: 40, stab: 1, hits: 1, fixed: null, superFang: false, type: '' }, user, user, now);
+      lost();
       return;
     }
+    // Dig, Fly, Dive, Bounce: out of reach during the jump.
+    if (move.airborne) user.airborne = now + move.cast;
+    // Rampage: confused for 4 s after the last hit.
+    if (move.selfConfusion) user.conf = Math.max(user.conf, now + move.cast + move.selfConfusion);
     if (move.kind === 'damage') lastReach = move.reach;
     const dodged = clamp(0, 1, move.dodge * walk(foe, now));
     const hits = random() < move.accuracy * accuracyMult(stage(user, 'acc', now) - stage(foe, 'eva', now)) * (1 - dodged);
-    if (!hits) return;
+    if (!hits) {
+      // Hyper Beam only locks the user after a hit; Jump Kick and Hi Jump Kick cost 1/8 of the HP on a miss.
+      if (move.lock) { userNext -= move.lock; castUntil -= move.lock; }
+      if (move.crash) user.hp -= user.maxHp * move.crash;
+      return;
+    }
     if (move.kind === 'damage') {
       const damage = foe.shield > now ? 0 : hitDamage(move, user, foe, now, coverage);
       damageFoe(damage, move.category);
@@ -647,7 +676,7 @@ function duel(stats, moves, types, opponent, seed) {
       if (random() < clamp(0, 1, INCOMING_DODGE * walk(user, now))) return;
       if (opponent.category === 'physical' && random() < KITE_MAX * clamp(0, 1, (lastReach - 2) / 3)) return;
     }
-    if (user.shield > now) return;
+    if (user.shield > now || user.airborne > now) return;
     user.hp -= hitDamage(move, foe, user, now, incoming);
   }
 
@@ -701,8 +730,19 @@ function simulatePvp(stats, moves, types) {
 
 const SIMULATORS = { pve: simulatePve, pvp: simulatePvp };
 
+// A strong move with a cost: confusion after a rampage, recharge, recoil, HP lost on a miss, a stat
+// drop on the user, a long cast or Focus Punch. The loadout search also tries the set without it.
+function hasDrawback(move) {
+  return Boolean(move.selfConfusion || move.lock || move.recoil || move.crash || move.focus
+    || (move.cast ?? 0) >= 1
+    || move.effects?.some(effect => effect.kind === 'stage' && effect.on === 'self'
+      && Object.values(effect.stages ?? {}).some(amount => amount < 0)));
+}
+
 // Picks up to four moves: best damage sets first, then swaps in status moves while they help.
-function bestLoadout(mode, stats, pool, types) {
+// Then, for each move with a drawback in the result, searches again without it: a weaker move that
+// does not stop the Pokémon from acting may win (pedido do usuário, 2026-12-02).
+function bestLoadout(mode, stats, pool, types, tryWithout = 2) {
   const simulate = SIMULATORS[mode];
   const damage = pool.filter(move => move.kind === 'damage' && (mode === 'pvp' || (!move.fixed && !move.superFang && !move.needsSleep)));
   const gcd = gcdFor(stats.spe);
@@ -792,7 +832,17 @@ function bestLoadout(mode, stats, pool, types) {
       index = -1;
     }
   }
-  return { best, alternatives: [...cache.values()].sort((a, b) => b.value - a.value).slice(0, 3) };
+  let alternatives = [...cache.values()].sort((a, b) => b.value - a.value).slice(0, 3);
+  if (tryWithout > 0) {
+    for (const move of best.moves.filter(hasDrawback)) {
+      const other = bestLoadout(mode, stats, pool.filter(entry => entry !== move), types, tryWithout - 1);
+      if (other.best.value > best.value) {
+        best = other.best;
+        alternatives = [...new Set([...other.alternatives, ...alternatives])].sort((a, b) => b.value - a.value).slice(0, 3);
+      }
+    }
+  }
+  return { best, alternatives };
 }
 const HM_MIN_GAIN = 0.03;
 
@@ -942,6 +992,8 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
   const pvp = recommend('pvp', species.stats, moves, types);
   return {
     id: species.id, name: species.name, types: species.types, stats: species.stats,
+    // keepPools: every move the species can use (keys), for build-reference.mjs.
+    ...(rules.keepPools ? { pool: moves.map(move => move.key) } : {}),
     pve: { ...pve, dps: Math.round(pve.value * 10) / 10 },
     pvp: { ...pvp, duel: Math.round(pvp.value * 10) / 10, ...(reference ? { smogon: reference } : {}) },
     ...(species.baseId ? { baseId: species.baseId, isMega: true } : {}),
@@ -1013,14 +1065,17 @@ function finishScores(profiles) {
 
 // machines: optional HM/TM entries ({ move, dex }) whose moves join the pool of compatible species.
 // focusPunchFails: Focus Punch fails when hit during its concentration (used by the TM list).
-export function buildGuide(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false } = {}) {
-  const rules = { focusPunchFails };
+// exclude: move keys left out of every pool; only: profile ids to build (both used to price a move:
+// the same Pokémon with and without it, see build-reference.mjs). With only, tiers are not meaningful.
+export function buildGuide(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false, exclude = null, only = null, keepPools = false } = {}) {
+  const rules = { focusPunchFails, keepPools };
   const machineMoves = dex => machines.filter(entry => entry.dex.includes(Number(dex)))
     .map(entry => ({ ...entry.move, level: 0, machine: true }));
   const poolFor = (dex, byIdMap, predecessorMap) => {
     const pool = lineageMoves(dex, byIdMap, predecessorMap);
     const known = new Set(pool.map(move => move.key));
-    return [...pool, ...machineMoves(dex).filter(move => !known.has(move.key))];
+    const all = [...pool, ...machineMoves(dex).filter(move => !known.has(move.key))];
+    return exclude ? all.filter(move => !exclude.has(move.key)) : all;
   };
   const byId = new Map(rows.map(row => [row.id, row]));
   if (byId.size !== rows.length) throw new Error('A Poképédia retornou números de Pokédex duplicados.');
@@ -1054,6 +1109,7 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
   const profiles = {};
   const missingProfiles = [];
   for (const id of finalDex) {
+    if (only && !only.has(String(id))) continue;
     const row = byId.get(id);
     const profile = row && speciesProfile(row, poolFor(id, byId, predecessors), id, competitive, rules);
     if (profile) profiles[id] = profile;
@@ -1062,6 +1118,7 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
 
   const variantsByBase = new Map();
   for (const mega of megaForms) {
+    if (only && !only.has(String(mega.id))) continue;
     const profile = mega.movesFromBase && byId.has(mega.baseId)
       && speciesProfile(mega, poolFor(mega.baseId, byId, predecessors), mega.baseId, competitive, rules);
     if (!profile) {
@@ -1089,6 +1146,7 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
 export const MODEL = {
   GCD, RECHARGE_SECONDS, AREA_FACTOR, PACK_SIZE, PACK_SPREAD_TILES,
   DODGE_MIN_CAST, DODGE_PER_SECOND, DODGE_MAX, INCOMING_DODGE, STEP_SECONDS, KITE_MAX, PVP_DISTANCE,
+  CONFUSION_FAIL: STATUS.conf.selfHit, CONFUSION_SECONDS: 4, CRASH_HP: 1 / 8,
   MAIN_STAT_RATIO, PVP_DUEL_WEIGHT, WILD_ATTACK_SECONDS, HM_MIN_GAIN, NEW_TYPE_BONUS,
   PVE_SECONDS, DUEL_SECONDS, OPPONENT_POWER, tierShares,
 };

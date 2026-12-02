@@ -2,7 +2,7 @@
 
 Como a tier list e os movesets recomendados são calculados, passo a passo. Escrito à mão; o código fica em `rank-pokemon.mjs` e os números atuais das constantes em `constantes.md` (gerado). A origem de cada mecânica (código do jogo, texto do jogo, usuário ou estimativa) está em `mecanicas.md`.
 
-Última revisão: 2026-12-01.
+Última revisão: 2026-12-02.
 
 ## 1. De onde vêm os dados
 
@@ -81,6 +81,24 @@ desvio = clamp(0; 70%; (aviso − 0,4 s − (passos − 1) × 0,267 s) × 1,4)
 - **Alcance:** atacar de longe afasta o oponente físico; chance extra de ele errar de 15% × clamp((alcance − 2) ÷ 3) (estimativa).
 - O AUTO do duelo já escolhe o golpe pesando o desvio: poder × precisão × (1 − desvio).
 
+## 6b. Golpes com contrapartida
+
+Regras do jogo (texto dos golpes e do guia "O combate"), simuladas nas duas listas:
+
+| Contrapartida | Golpes | Regra do jogo | Como o modelo conta |
+|---|---|---|---|
+| Fúria e confusão | Thrash, Outrage, Petal Dance | 3 golpes em 2,4 s; no fim, confuso por 4 s: cada golpe tem 33% de chance de falhar e acertar o próprio Pokémon | preso 2,4 s; confusão a partir do fim; cada falha gasta um intervalo (~18–20% do dano por segundo quando a fúria é repetida); no PvP, também o dano em si mesmo e 2,4 s sem desviar |
+| Recarga | Hyper Beam | depois de acertar, 1,5 s sem agir | só trava quando acerta; parado, sem desviar |
+| Recuo | Take Down, Submission (1/4), Double-Edge (1/3) | perde parte do dano causado | no duelo, perde vida; na caça não muda o dano (custa poções) |
+| Erro custa vida | Jump Kick, Hi Jump Kick | se errar, perde 1/8 da vida | no duelo, erro por precisão ou desvio custa 1/8 |
+| Queda de atributo | Overheat, Leaf Storm, Psycho Boost (−2 Atq. Esp.), Superpower (−1 Atq, −1 Def) | dura 10 s | os golpes seguintes ficam mais fracos nesse tempo |
+| Preparo longo | SolarBeam, Sky Attack, Skull Bash, Razor Wind, Focus Punch | demora 1 s ou mais | ocupa o tempo; no PvP, parado e mais fácil de desviar |
+| Salto (vantagem) | Dig, Fly, Dive, Bounce | no meio do salto, quase nenhum golpe acerta | no duelo, o oponente erra tudo durante o salto |
+
+Golpe que falha antes de sair (paralisia, atração, confusão) só gasta o intervalo do Pokémon, não o preparo.
+
+**Vale a pena?** Depende do Pokémon. A busca do moveset (seção 7, passo 5) testa o conjunto sem cada golpe com contrapartida e fica com o melhor. O preço de cada golpe em cada Pokémon (com e sem ele, e o substituto) está em `contrapartidas.md`.
+
 ## 7. Como o moveset é escolhido
 
 Para cada espécie e cada lista (PvE e PvP), separadamente:
@@ -89,7 +107,8 @@ Para cada espécie e cada lista (PvE e PvP), separadamente:
 2. **Combinações:** todas as combinações de 4 (ou menos) candidatos de dano são simuladas.
 3. **Hill climb:** a partir das 3 melhores, troca qualquer vaga por qualquer candidato (dano ou status: o melhor reforço próprio, a melhor redução no oponente, cura, sono, clima…) enquanto melhorar mais de 0,5%. No PvE só entram reforços de Atq, Atq. Esp. e Velocidade e clima de sol ou chuva.
 4. **HM só se valer a compra:** uma HM sai se um golpe por nível ou a vaga vazia perder no máximo 3% (`HM_MIN_GAIN`).
-5. **Vagas de reserva:** golpes que a simulação nunca usou (o AUTO preferiu outro) dão lugar a golpes de dano por nível, pelo dano real com o atributo do próprio Pokémon, com bônus de 25% para tipo ainda não coberto. Reserva nunca sugere HM.
+5. **Contrapartida:** se o resultado tem um golpe com contrapartida (seção 6b), a busca é refeita sem ele (até 2 golpes) e fica o melhor dos dois. Assim um golpe mais fraco, mas sem custo, entra quando rende mais.
+6. **Vagas de reserva:** golpes que a simulação nunca usou (o AUTO preferiu outro) dão lugar a golpes de dano por nível, pelo dano real com o atributo do próprio Pokémon, com bônus de 25% para tipo ainda não coberto. Reserva nunca sugere HM.
 
 ## 8. Natureza, IVs e tier
 

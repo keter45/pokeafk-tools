@@ -95,7 +95,7 @@ const golpes = [
   '- **Alcance / Raio**: em quadrados (1 passo = 1 quadrado).',
   '- **Alvos na caça**: quantos do bando de 3 a forma alcança, em média; **Dano na caça**: dano total em relação a um alvo (75% em cada com 2 ou mais).',
   '- **Desvio PvP**: chance estimada de o alvo sair da marca a tempo (só formas que marcam o chão; corpo a corpo e "segue o alvo" nunca).',
-  '- **Poder/s**: poder × acertos × precisão ÷ max(1,2 s, recarga, preparo + travamento). Só para comparar golpes; não conta atributos, mesmo tipo nem área. Thrash e parecidos perdem 15% pela confusão; Focus Punch conta só as vezes que acerta.',
+  '- **Poder/s**: poder × acertos × precisão ÷ max(1,2 s, recarga, preparo + travamento). Só para comparar golpes; não conta atributos, mesmo tipo nem área. Thrash e parecidos perdem ~18–20% pela confusão; Focus Punch conta só as vezes que acerta.',
   '- **Caça / PvP**: letra por percentil entre os golpes com nota (mesmos cortes das espécies: S = 8% melhores). Caça = poder/s × dano na caça; PvP = poder/s × (1 − desvio) × bônus de alcance. Dano fixo, poder variável e Dream Eater ficam sem nota. Mesmas regras da aba Golpes da página (`moves-info.mjs`).',
   '- **Descrição do jogo**: o texto do cartão do golpe, gerado como o jogo gera (`describeMove`).',
   '- **Origem**: nível (quantas espécies aprendem), HM (Loja de Celadon) ou TM (TM Box; entra só na lista com TMs).',
@@ -147,7 +147,8 @@ const constantes = [
 // Tiers and movesets of the original list (the one the userscript uses), so a patch or a model change
 // shows up as a diff of referencia/tiers.json (atualizar-tierlist.mjs compares before and after).
 const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
-const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [] });
+const guideOptions = { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [] };
+const guide = buildGuide(snapshot.species, { ...guideOptions, keepPools: true });
 const pickBuild = build => ({ tier: build.tier, score: build.score, moves: build.moves, natures: build.natures, priority: build.priority });
 const tiers = Object.fromEntries(Object.values(guide.profiles).map(profile => [profile.id, {
   name: profile.name, pve: pickBuild(profile.pve), pvp: pickBuild(profile.pvp),
@@ -185,8 +186,89 @@ const desvio = [
   '',
 ];
 
+// Moves with a drawback (pedido do usuário, 2026-12-02): what each one costs and how much it is worth.
+// Price = the same Pokémon rebuilt without the move (the model picks the best replacement): the loss
+// in damage per second (PvE) and in the reference duel (PvP).
+function drawbackReport() {
+  const confuses = move => (move.effects ?? []).some(effect => effect.kind === 'conf' && effect.on === 'self');
+  const statDrop = move => (move.effects ?? []).some(effect => effect.kind === 'stage' && effect.on === 'self'
+    && Object.values(effect.stages ?? {}).some(amount => amount < 0));
+  const GROUPS = [
+    { title: 'Fúria: confusão depois', test: confuses,
+      cost: `Dá 3 golpes em 2,4 s (cada um num inimigo colado, ao acaso, na caça) e fica preso nesse tempo. No fim, fica confuso por ${MODEL.CONFUSION_SECONDS} s: cada golpe tem ${pct(MODEL.CONFUSION_FAIL)} de chance de falhar e acertar o próprio Pokémon. Repetindo a fúria, quase toda vez seguinte é feita confuso: cada falha custa um intervalo, ~18–20% do dano por segundo. No PvP, também fica 2,4 s parado, sem desviar.` },
+    { title: 'Recarga: 1,5 s sem agir', test: move => move.effect === 'EFFECT_RECHARGE',
+      cost: `Depois de acertar, fica ${fmt(MODEL.RECHARGE_SECONDS)} s sem agir (no PvP, parado e sem desviar). Se errar ou for desviado, não trava.` },
+    { title: 'Recuo: perde vida ao acertar', test: move => ['EFFECT_RECOIL', 'EFFECT_DOUBLE_EDGE'].includes(move.effect),
+      cost: 'Perde 1/4 (Take Down, Submission) ou 1/3 (Double-Edge) do dano causado. Não muda o dano: na caça custa poções; no duelo, vida.' },
+    { title: 'Erro custa vida', test: move => move.effect === 'EFFECT_RECOIL_IF_MISS',
+      cost: `Se errar (precisão ou desvio no PvP), perde ${fmt(MODEL.CRASH_HP * 100)}% da vida máxima.` },
+    { title: 'Queda de atributo depois', test: statDrop,
+      cost: 'Overheat, Leaf Storm e Psycho Boost baixam o Atq. Esp. do próprio Pokémon em 2 estágios por 10 s (os outros golpes especiais ficam mais fracos nesse tempo); Superpower baixa Atq e Def em 1.' },
+    { title: 'Preparo longo (1 s ou mais)', test: move => (move.cast ?? 0) >= 1 && move.target !== 'leap' && move.effect !== 'EFFECT_EXPLOSION',
+      cost: 'Demora para sair. Na caça só ocupa tempo; no PvP o Pokémon fica parado (o oponente acerta mais) e o alvo tem tempo de sair da marca. Focus Punch falha se levar um golpe na concentração (só na lista com TMs).' },
+    { title: 'Salto: preparo de 1 s, mas intocável', test: move => move.target === 'leap',
+      cost: 'Demora 1 s, mas "no meio do salto, quase nenhum golpe acerta o seu Pokémon". No duelo, o oponente erra tudo nesse segundo. Vantagem, não contrapartida.' },
+  ];
+  const byName = new Map(moveRows.map(row => [row.key, row]));
+  const profiles = Object.values(guide.profiles);
+  const lines = [
+    '# Golpes com contrapartida: quanto valem',
+    '',
+    'Gerado por `build-reference.mjs`. Não edite à mão. Regras em `regras.md`.',
+    '',
+    'Golpes fortes com um custo: confusão, recarga, recuo, queda de atributo, preparo longo. O preço de cada um é medido no próprio Pokémon: a simulação é refeita **sem o golpe**, e o modelo escolhe o melhor substituto.',
+    '',
+    '- **Com / Sem**: dano por segundo na caça (PvE) ou nota do duelo de referência (PvP, 0–100), com o golpe e sem ele.',
+    '- **Vale**: quanto se perde tirando o golpe. Positivo = o golpe compensa a contrapartida; perto de zero = tanto faz.',
+    '- **Substituto**: golpes que entram no lugar.',
+    '- Valores negativos pequenos (até ~3) não vêm do golpe: ele só ocupa uma vaga de reserva, e sem ele a busca do moveset segue outro caminho.',
+    '- **Aprendem e não usam**: espécies que poderiam usar o golpe, mas o modelo preferiu golpes sem contrapartida (já pesando o custo).',
+    '- Lista sem TMs (golpes por nível e HMs), como no userscript.',
+    '',
+  ];
+  for (const group of GROUPS) {
+    const keys = [...rawMove.values()].filter(move => group.test(move) && move.category !== 'status'
+      && byName.get(move.key)?.kind === 'damage').map(move => move.key).sort();
+    if (!keys.length) continue;
+    lines.push(`## ${group.title}`, '', group.cost, '');
+    lines.push('| Golpe | Poder | Recarga | Preparo | Poder/s | Caça | PvP |', '|---|---:|---:|---:|---:|:-:|:-:|');
+    for (const key of keys) {
+      const row = byName.get(key);
+      lines.push(`| ${row.name} | ${fmt(row.power, 0)}${row.hits > 1 ? `×${fmt(row.hits)}` : ''} | ${fmt(row.cooldown)} s | ${row.cast ? fmt(row.cast, 2) + ' s' : '—'} | ${fmt(row.powerPerSecond)} | ${row.huntTier ?? '—'} | ${row.pvpTier ?? '—'} |`);
+    }
+    lines.push('');
+    for (const key of keys) {
+      const row = byName.get(key);
+      const users = profiles.filter(profile => profile.pve.moves.includes(row.name) || profile.pvp.moves.includes(row.name));
+      const learners = profiles.filter(profile => profile.pool?.includes(key) && !users.includes(profile));
+      if (!users.length && !learners.length) continue;
+      lines.push(`### ${row.name}`, '');
+      if (users.length) {
+        const without = buildGuide(snapshot.species, { ...guideOptions, exclude: new Set([key]), only: new Set(users.map(profile => String(profile.id))) });
+        lines.push('| Pokémon | Lista | Com | Sem | Vale | Substituto |', '|---|---|---:|---:|---:|---|');
+        for (const profile of users) {
+          const other = without.profiles[profile.id];
+          for (const mode of ['pve', 'pvp']) {
+            if (!profile[mode].moves.includes(row.name) || !other) continue;
+            const field = mode === 'pve' ? 'dps' : 'duel';
+            const a = profile[mode][field];
+            const b = other[mode][field];
+            const worth = mode === 'pve' ? (a ? `${fmt((a - b) / a * 100, 0)}%` : '—') : `${fmt(a - b)} pts`;
+            const added = other[mode].moves.filter(name => !profile[mode].moves.includes(name));
+            lines.push(`| ${profile.name} | ${mode === 'pve' ? 'PvE' : 'PvP'} | ${fmt(a)} | ${fmt(b)} | ${worth} | ${added.join(', ') || '—'} |`);
+          }
+        }
+        lines.push('');
+      }
+      if (learners.length) lines.push(`Aprendem e não usam (${learners.length}): ${learners.map(profile => profile.name).sort().join(', ')}.`, '');
+    }
+  }
+  return lines;
+}
+
 await mkdir(root, { recursive: true });
 await writeFile(new URL('desvio.md', root), desvio.join('\n'), 'utf8');
+await writeFile(new URL('contrapartidas.md', root), drawbackReport().join('\n'), 'utf8');
 await writeFile(new URL('tiers.json', root), '{\n' + Object.entries(tiers)
   .map(([id, entry]) => `  ${JSON.stringify(id)}: ${JSON.stringify(entry)}`).join(',\n') + '\n}\n', 'utf8');
 await writeFile(new URL('golpes.md', root), golpes.join('\n'), 'utf8');

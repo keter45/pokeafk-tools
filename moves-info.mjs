@@ -242,8 +242,11 @@ export function moveMetrics(move) {
   };
   if (!scored) return metrics;
   const damage = power * hits;
-  // Thrash, Outrage, Petal Dance: the confusion afterwards costs about 15% (as in the hunt simulation).
-  const selfConfusion = (move.effects ?? []).some(effect => effect.kind === 'conf' && effect.on === 'self') ? 0.85 : 1;
+  // Thrash, Outrage, Petal Dance: confused for 4 s after the rampage, so the next use fails 33% of the
+  // time and each failure costs one interval: p ÷ (1 − p) × 1.2 s more per use (−18 to −20%).
+  const fail = MODEL.CONFUSION_FAIL;
+  const selfConfusion = (move.effects ?? []).some(effect => effect.kind === 'conf' && effect.on === 'self')
+    ? interval / (interval + fail / (1 - fail) * MODEL.GCD.base) : 1;
   // Focus Punch fails when hit while concentrating: it lands 1 − cast / 1.2 s of the time (see rank-pokemon.mjs).
   const lands = move.effect === 'EFFECT_FOCUS_PUNCH' ? Math.max(0, 1 - cast / MODEL.WILD_ATTACK_SECONDS) : 1;
   const dps = damage * accuracy * selfConfusion * lands / interval;

@@ -12,15 +12,15 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 |---|---|---:|---:|---:|---:|---:|---:|:-:|---:|
 | Future Sight | Área no ponto mirado | 80 | 0,3 s | — | 1,8 s | 1 | 70% | — | — |
 | Perish Song | Círculo em volta do usuário | 120 | 1,5 s | — | 1,5 s | 2 | 70% | D | 1 |
-| Sky Attack | Investida | 140 | 1,5 s | — | 1,5 s | 1 | 70% | D | 1 |
+| Sky Attack | Investida | 140 | 1,5 s | — | 1,5 s | 1 | 70% | D | — |
 | SolarBeam | Feixe | 120 | 1,5 s | — | 1,5 s | 1 | 70% | D | 2 |
 | Fire Blast | Área no ponto mirado | 120 | 0,8 s | 0,43 s | 1,23 s | 2 | 70% | D | — |
 | Razor Wind | Cone | 80 | 1,2 s | — | 1,2 s | 2 | 70% | D | — |
 | Sludge | Área no ponto mirado | 65 | 0,6 s | 0,6 s | 1,2 s | 1 | 70% | D | 1 |
 | Bounce | Salto | 85 | 1 s | — | 1 s | 1 | 70% | D | 1 |
-| Dig | Salto | 60 | 1 s | — | 1 s | 1 | 70% | D | 3 |
-| Dive | Salto | 60 | 1 s | — | 1 s | 1 | 70% | D | — |
-| Fly | Salto | 70 | 1 s | — | 1 s | 1 | 70% | D | 2 |
+| Dig | Salto | 60 | 1 s | — | 1 s | 1 | 70% | D | 4 |
+| Dive | Salto | 60 | 1 s | — | 1 s | 1 | 70% | D | 4 |
+| Fly | Salto | 70 | 1 s | — | 1 s | 1 | 70% | D | 4 |
 | Skull Bash | Investida | 100 | 1 s | — | 1 s | 1 | 70% | C | — |
 | Egg Bomb | Área no ponto mirado | 100 | 0,8 s | — | 0,8 s | 1 | 56% | D | — |
 | Fissure | Feixe | — | 0,8 s | — | 0,8 s | 1 | 56% | — | — |
@@ -42,11 +42,11 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Water Pulse | Área no ponto mirado | 60 | 0,6 s | — | 0,6 s | 1 | 28% | C | 3 |
 | Whirlpool | Área no ponto mirado | 15 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
 | Blizzard | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | — |
-| Psycho Boost | Área no ponto mirado | 140 | 0,8 s | — | 0,8 s | 2 | 19% | C | 1 |
-| Double-Edge | Investida | 120 | 0,5 s | — | 0,5 s | 1 | 14% | S | 9 |
+| Psycho Boost | Área no ponto mirado | 140 | 0,8 s | — | 0,8 s | 2 | 19% | C | — |
+| Double-Edge | Investida | 120 | 0,5 s | — | 0,5 s | 1 | 14% | S | 8 |
 | Low Kick | Investida | 60 | 0,3 s | 0,19 s | 0,49 s | 1 | 12% | B | 3 |
 | Wing Attack | Investida | 60 | 0,3 s | 0,19 s | 0,49 s | 1 | 12% | B | 5 |
-| Whirlwind | Cone | 30 | 0,9 s | — | 0,9 s | 3 | — | D | 1 |
+| Whirlwind | Cone | 30 | 0,9 s | — | 0,9 s | 3 | — | D | — |
 | Earthquake | Círculo em volta do usuário | 100 | 0,6 s | — | 0,6 s | 2 | — | C | 10 |
 | Eruption | Círculo em volta do usuário | — | 0,6 s | — | 0,6 s | 2 | — | — | — |
 | Water Spout | Círculo em volta do usuário | — | 0,6 s | — | 0,6 s | 2 | — | — | — |
@@ -69,7 +69,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Signal Beam | Feixe | 75 | 0,4 s | — | 0,4 s | 1 | — | B | — |
 | Smog | Feixe | 20 | 0,4 s | — | 0,4 s | 1 | — | D | 2 |
 | Spark | Círculo em volta do usuário | 65 | 0,4 s | — | 0,4 s | 1 | — | B | — |
-| Stomp | Círculo em volta do usuário | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 6 |
+| Stomp | Círculo em volta do usuário | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 5 |
 | Thunderbolt | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | A | 1 |
 | Tri Attack | Feixe | 80 | 0,4 s | — | 0,4 s | 1 | — | C | 2 |
 | Water Gun | Feixe | 40 | 0,4 s | — | 0,4 s | 1 | — | B | 8 |
@@ -84,7 +84,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Flame Wheel | Investida | 60 | 0,3 s | — | 0,3 s | 1 | — | S | 1 |
 | Flamethrower | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | B | 13 |
 | Gust | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | B | 8 |
-| Hi Jump Kick | Investida | 85 | 0,3 s | — | 0,3 s | 1 | — | S | 3 |
+| Hi Jump Kick | Investida | 85 | 0,3 s | — | 0,3 s | 1 | — | S | 1 |
 | Hyper Voice | Cone | 90 | 0,3 s | — | 0,3 s | 2 | — | C | — |
 | Ice Ball | Investida | 30 | 0,3 s | — | 0,3 s | 1 | — | C | — |
 | Icy Wind | Cone | 55 | 0,3 s | — | 0,3 s | 2 | — | C | 3 |
@@ -98,26 +98,26 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Silver Wind | Cone | 60 | 0,3 s | — | 0,3 s | 2 | — | D | 5 |
 | Snore | Cone | 40 | 0,3 s | — | 0,3 s | 1 | — | — | — |
 | Surf | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | B | 32 |
-| Take Down | Investida | 90 | 0,3 s | — | 0,3 s | 1 | — | S | 6 |
+| Take Down | Investida | 90 | 0,3 s | — | 0,3 s | 1 | — | S | 7 |
 | Twister | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | C | — |
 | Uproar | Cone | 50 | 0,3 s | — | 0,3 s | 2 | — | D | 2 |
 | ViceGrip | Cone | 55 | 0,3 s | — | 0,3 s | 1 | — | B | 2 |
 | AncientPower | Projétil | 60 | 0,2 s | — | 0,2 s | 1 | — | D | 5 |
 | Barrage | Projétil | 15×3 | 0,2 s | — | 0,2 s | 1 | — | B | — |
 | Bone Club | Projétil | 65 | 0,2 s | — | 0,2 s | 1 | — | A | — |
-| Bone Rush | Projétil | 25×3 | 0,2 s | — | 0,2 s | 1 | — | C | 1 |
+| Bone Rush | Projétil | 25×3 | 0,2 s | — | 0,2 s | 1 | — | C | — |
 | Bonemerang | Projétil | 50×2 | 0,2 s | — | 0,2 s | 1 | — | B | 1 |
 | Bullet Seed | Projétil | 10×3 | 0,2 s | — | 0,2 s | 1 | — | B | — |
 | Ember | Projétil | 40 | 0,2 s | — | 0,2 s | 1 | — | A | 11 |
 | Hidden Power | Projétil | — | 0,2 s | — | 0,2 s | 1 | — | — | 1 |
 | Luster Purge | Projétil | 70 | 0,2 s | — | 0,2 s | 1 | — | C | 1 |
 | Mist Ball | Projétil | 70 | 0,2 s | — | 0,2 s | 1 | — | C | — |
-| Moonblast | Projétil | 95 | 0,2 s | — | 0,2 s | 1 | — | S | 7 |
+| Moonblast | Projétil | 95 | 0,2 s | — | 0,2 s | 1 | — | S | 8 |
 | Mud Shot | Projétil | 55 | 0,2 s | — | 0,2 s | 1 | — | B | — |
 | Mud-Slap | Projétil | 20 | 0,2 s | — | 0,2 s | 1 | — | D | 1 |
 | Octazooka | Projétil | 65 | 0,2 s | — | 0,2 s | 1 | — | C | — |
 | Pay Day | Projétil | 40 | 0,2 s | — | 0,2 s | 1 | — | B | — |
-| Poison Sting | Projétil | 15 | 0,2 s | — | 0,2 s | 1 | — | C | 4 |
+| Poison Sting | Projétil | 15 | 0,2 s | — | 0,2 s | 1 | — | C | 3 |
 | Rock Blast | Projétil | 25×3 | 0,2 s | — | 0,2 s | 1 | — | C | 3 |
 | Rock Throw | Projétil | 50 | 0,2 s | — | 0,2 s | 1 | — | B | 3 |
 | Sacred Fire | Projétil | 100 | 0,2 s | — | 0,2 s | 1 | — | C | 1 |

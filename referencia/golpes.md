@@ -7,7 +7,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes d
 - **Alcance / Raio**: em quadrados (1 passo = 1 quadrado).
 - **Alvos na caça**: quantos do bando de 3 a forma alcança, em média; **Dano na caça**: dano total em relação a um alvo (75% em cada com 2 ou mais).
 - **Desvio PvP**: chance estimada de o alvo sair da marca a tempo (só formas que marcam o chão; corpo a corpo e "segue o alvo" nunca).
-- **Poder/s**: poder × acertos × precisão ÷ max(1,2 s, recarga, preparo + travamento). Só para comparar golpes; não conta atributos, mesmo tipo nem área. Thrash e parecidos perdem 15% pela confusão; Focus Punch conta só as vezes que acerta.
+- **Poder/s**: poder × acertos × precisão ÷ max(1,2 s, recarga, preparo + travamento). Só para comparar golpes; não conta atributos, mesmo tipo nem área. Thrash e parecidos perdem ~18–20% pela confusão; Focus Punch conta só as vezes que acerta.
 - **Caça / PvP**: letra por percentil entre os golpes com nota (mesmos cortes das espécies: S = 8% melhores). Caça = poder/s × dano na caça; PvP = poder/s × (1 − desvio) × bônus de alcance. Dano fixo, poder variável e Dream Eater ficam sem nota. Mesmas regras da aba Golpes da página (`moves-info.mjs`).
 - **Descrição do jogo**: o texto do cartão do golpe, gerado como o jogo gera (`describeMove`).
 - **Origem**: nível (quantas espécies aprendem), HM (Loja de Celadon) ou TM (TM Box; entra só na lista com TMs).
@@ -354,9 +354,9 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes d
 
 | Golpe | Tipo | Cat. | Poder | Prec. | Recarga | Preparo | Alcance | Raio | Alvos na caça | Dano na caça | Desvio PvP | Poder/s | Caça | PvP | Origem | Descrição do jogo |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:-:|:-:|---|---|
-| Thrash | normal | Físico | 90×3 | 100% | 2,3 s | 2,4 s | 1 | — | 1 | 100% | — | 95,6 | S | S | nível (13) | Depois, o seu Pokémon fica confuso por 4 s. |
-| Outrage | dragon | Físico | 90×3 | 100% | 2,7 s | 2,4 s | 1 | — | 1 | 100% | — | 85 | S | S | nível (4) | Depois, o seu Pokémon fica confuso por 4 s. |
-| Petal Dance | grass | Especial | 70×3 | 100% | 2 s | 2,4 s | 1 | — | 1 | 100% | — | 74,4 | S | S | nível (6) | Depois, o seu Pokémon fica confuso por 4 s. |
+| Thrash | normal | Físico | 90×3 | 100% | 2,3 s | 2,4 s | 1 | — | 1 | 100% | — | 90,3 | S | S | nível (13) | Depois, o seu Pokémon fica confuso por 4 s. |
+| Outrage | dragon | Físico | 90×3 | 100% | 2,7 s | 2,4 s | 1 | — | 1 | 100% | — | 82 | S | S | nível (4) | Depois, o seu Pokémon fica confuso por 4 s. |
+| Petal Dance | grass | Especial | 70×3 | 100% | 2 s | 2,4 s | 1 | — | 1 | 100% | — | 70,2 | S | S | nível (6) | Depois, o seu Pokémon fica confuso por 4 s. |
 
 ## No próprio Pokémon (55)
 
