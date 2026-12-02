@@ -229,12 +229,14 @@ export function estimateHunt(data, mon, hunt) {
 }
 
 // A Pokémon as the user describes it.
-export function makeMon(data, { dex, level, nature = 0, ivs = [31, 31, 31, 31, 31, 31], shiny = false, moves = [], trainerLevel = level, xpBonus = 1 }) {
+// stats: the exact current stats read from the game's sheet (nature, shiny, IVs and lab boost included);
+// without them, they come from level, nature, IVs and shiny.
+export function makeMon(data, { dex, level, nature = 0, ivs = [31, 31, 31, 31, 31, 31], shiny = false, moves = [], trainerLevel = level, xpBonus = 1, stats = null }) {
   const species = data.species[dex];
   const veteran = data.config.veteran
     ? Math.min(data.config.veteran.max, Math.floor(Math.max(0, trainerLevel - level) / data.config.veteran.perLevels) * data.config.veteran.bonus) : 0;
   return {
-    dex, lv: level, types: species.types, stats: statsOf(data, species, level, ivs, nature, shiny), moves,
+    dex, lv: level, types: species.types, stats: stats ?? statsOf(data, species, level, ivs, nature, shiny), moves,
     xpBonus: xpBonus * (1 + veteran),
   };
 }

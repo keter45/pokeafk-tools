@@ -170,6 +170,32 @@
   .hunt-table tr.risky td { color: var(--muted); }
   .hunt-table td:nth-child(n+2):nth-child(-n+7) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   @media (max-width: 600px) { .hunt-form .ivs { grid-template-columns: repeat(3, 1fr); } }
+  .hunt-mon { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  .hunt-mon img { width: 96px; height: 96px; image-rendering: pixelated; flex: none; }
+  .hunt-mon h2 { margin: 0 0 4px; font-size: 18px; font-weight: 800; }
+  .hunt-mon .hm-types { display: flex; gap: 4px; margin-bottom: 6px; }
+  .hunt-mon .type { border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: #fff; background: var(--t); }
+  .hunt-mon p { margin: 0; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .hunt-mon .hm-note:empty { display: none; }
+  .hunt-mon .hm-note { margin-top: 4px; color: var(--ink); }
+  .hunt-form .wide { grid-column: span 2; }
+  .hunt-tools { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .btn-soft { font: inherit; font-size: 13px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 8px; padding: 7px 12px; min-height: 36px; cursor: pointer; }
+  .btn-soft:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hunt-status { margin: 0; font-size: 12.5px; color: var(--muted); flex: 1 1 260px; }
+  .hunt-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 0 0 16px; }
+  .hunt-pick { position: relative; display: grid; grid-template-columns: 72px 1fr; gap: 2px 12px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  .hunt-pick img { grid-row: span 3; width: 72px; height: 72px; image-rendering: pixelated; align-self: center; }
+  .hunt-pick .hp-tag { grid-column: 1 / -1; justify-self: start; margin-bottom: 4px; border-radius: 6px; padding: 1px 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: #fff; background: var(--accent); }
+  .hunt-pick h3 { margin: 0; font-size: 15px; font-weight: 800; }
+  .hunt-pick .hp-place { margin: 0; font-size: 12px; color: var(--muted); }
+  .hunt-pick dl { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0 0; }
+  .hunt-pick dt { font-size: 11px; color: var(--muted); }
+  .hunt-pick dd { margin: 0 0 2px; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .hunt-pick .hp-why { grid-column: 1 / -1; margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+  .hunt-h { margin: 0 0 8px; font-size: 14px; font-weight: 800; }
+  .hunt-table .hunt-name { display: flex; align-items: center; gap: 8px; }
+  .hunt-table .hunt-name img { width: 32px; height: 32px; image-rendering: pixelated; flex: none; }
   .update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; color: var(--ink); }
   .update .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 12px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; }
   .update .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -971,12 +997,14 @@ function estimateHunt(data, mon, hunt) {
 }
 
 // A Pokémon as the user describes it.
-function makeMon(data, { dex, level, nature = 0, ivs = [31, 31, 31, 31, 31, 31], shiny = false, moves = [], trainerLevel = level, xpBonus = 1 }) {
+// stats: the exact current stats read from the game's sheet (nature, shiny, IVs and lab boost included);
+// without them, they come from level, nature, IVs and shiny.
+function makeMon(data, { dex, level, nature = 0, ivs = [31, 31, 31, 31, 31, 31], shiny = false, moves = [], trainerLevel = level, xpBonus = 1, stats = null }) {
   const species = data.species[dex];
   const veteran = data.config.veteran
     ? Math.min(data.config.veteran.max, Math.floor(Math.max(0, trainerLevel - level) / data.config.veteran.perLevels) * data.config.veteran.bonus) : 0;
   return {
-    dex, lv: level, types: species.types, stats: statsOf(data, species, level, ivs, nature, shiny), moves,
+    dex, lv: level, types: species.types, stats: stats ?? statsOf(data, species, level, ivs, nature, shiny), moves,
     xpBonus: xpBonus * (1 + veteran),
   };
 }
@@ -995,10 +1023,53 @@ const huntByName = new Map(huntSpecies.map(species => [key(species.name), specie
 const huntParent = new Map();
 for (const species of huntSpecies) for (const into of species.evolutions) if (!huntParent.has(into)) huntParent.set(into, species.id);
 const huntMoveByName = new Map(Object.entries(HUNT.moves).map(([moveKey, move]) => [move.name, moveKey]));
-let huntForm = { species: 'Tyranitar', level: 100, nature: 3, ivs: [31, 31, 31, 31, 31, 31], shiny: false, moves: [], trainer: 100, bonus: 0, above: 8, sort: 'xp', shown: 30 };
+let huntForm = { species: 'Tyranitar', level: 100, nature: 3, ivs: [31, 31, 31, 31, 31, 31], shiny: false, moves: [], trainer: 100, bonus: 0, above: 8, sort: 'xp', shown: 30, stats: null, source: '' };
 try { Object.assign(huntForm, JSON.parse(localStorage.getItem('pafk-hunt') || '{}')); } catch {}
 const saveHunt = () => { try { localStorage.setItem('pafk-hunt', JSON.stringify(huntForm)); } catch {} };
 const short = value => (value >= 1e6 ? number.format(Math.round(value / 1e5) / 10) + ' mi' : value >= 1e3 ? number.format(Math.round(value / 100) / 10) + ' mil' : number.format(Math.round(value)));
+const huntMoveByUpper = new Map(Object.entries(HUNT.moves).map(([moveKey, move]) => [move.name.toUpperCase(), moveKey]));
+const sprite = (dex, shiny) => 'https://pokeafk.io/assets/mon/front/' + dex + (shiny ? 's' : '') + '.png';
+const SITE = 'https://keter45.github.io/pokeafk-tools/tierlist.html';
+
+// A Pokémon in the address (the userscript's "Simular hunts" link on the game's sheet, or a shared link):
+// #hunt?dex=248&lv=134&shiny=1&stats=475,467,358,283,329,220&moves=ROCK SLIDE|CRUNCH&ivs=…&nat=Naughty&trainer=…
+function huntFromHash() {
+  if (!location.hash.startsWith('#hunt')) return false;
+  const query = location.hash.indexOf('?');
+  if (query < 0) return true;
+  const params = new URLSearchParams(location.hash.slice(query + 1));
+  const species = HUNT.species[Number(params.get('dex'))];
+  if (species) { huntForm.species = species.name; huntForm.moves = []; huntForm.movesFor = null; }
+  const level = Number(params.get('lv'));
+  if (level >= 1) huntForm.level = Math.min(300, level);
+  const trainer = Number(params.get('trainer'));
+  huntForm.trainer = trainer >= 1 ? trainer : Math.max(huntForm.trainer, huntForm.level);
+  if (params.has('shiny')) huntForm.shiny = params.get('shiny') === '1';
+  const ivs = (params.get('ivs') || '').split(',').map(Number);
+  if (ivs.length === 6 && ivs.every(value => value >= 0 && value <= 31)) huntForm.ivs = ivs;
+  const nature = NATURES.findIndex(name => name.toLowerCase() === String(params.get('nat') || '').toLowerCase());
+  if (nature >= 0) huntForm.nature = nature;
+  const stats = (params.get('stats') || '').split(',').map(Number);
+  huntForm.stats = stats.length === 6 && stats.every(value => value > 0) ? stats : null;
+  const moves = (params.get('moves') || '').split('|').map(name => huntMoveByUpper.get(name.trim().toUpperCase())).filter(Boolean);
+  if (moves.length && species) { huntForm.moves = moves.slice(0, 4); huntForm.movesFor = species.id; }
+  huntForm.source = params.get('src') || 'link';
+  huntForm.shown = 30;
+  saveHunt();
+  return true;
+}
+if (huntFromHash()) state.mode = 'hunt';
+window.addEventListener('hashchange', () => { if (huntFromHash()) { state.mode = 'hunt'; const old = document.getElementById('hunt-form'); if (old) old.parentElement.remove(); render(); } });
+function huntLink() {
+  const species = huntByName.get(key(huntForm.species));
+  if (!species) return SITE + '#hunt';
+  const params = new URLSearchParams({ dex: String(species.id), lv: String(huntForm.level), trainer: String(huntForm.trainer) });
+  if (huntForm.shiny) params.set('shiny', '1');
+  if (huntForm.stats) params.set('stats', huntForm.stats.join(','));
+  else { params.set('ivs', huntForm.ivs.join(',')); params.set('nat', NATURES[huntForm.nature]); }
+  params.set('moves', huntForm.moves.map(moveKey => HUNT.moves[moveKey].name.toUpperCase()).join('|'));
+  return SITE + '#hunt?' + params.toString();
+}
 
 // Moves the Pokémon can use: level-up moves of its line up to its level, and compatible HMs and TMs.
 function huntLearnable(dex, level) {
@@ -1021,14 +1092,16 @@ function huntDefaultMoves(species, level) {
 }
 
 function huntFormElement() {
+  const wrap = document.createElement('div'); wrap.className = 'hunt-wrap';
+  const mon = document.createElement('section'); mon.id = 'hunt-mon'; mon.className = 'hunt-mon';
   const form = document.createElement('form');
   form.id = 'hunt-form'; form.className = 'hunt-form';
   form.addEventListener('submit', event => event.preventDefault());
-  const field = (label, control) => { const wrap = document.createElement('label'); wrap.className = 'hf'; const span = document.createElement('span'); span.textContent = label; wrap.append(span, control); return wrap; };
+  const field = (label, control, cls) => { const box = document.createElement('label'); box.className = 'hf' + (cls ? ' ' + cls : ''); const span = document.createElement('span'); span.textContent = label; box.append(span, control); return box; };
   const input = (type, value, attrs) => { const element = document.createElement('input'); element.type = type; element.value = value; for (const name in attrs || {}) element.setAttribute(name, attrs[name]); return element; };
   const list = document.createElement('datalist'); list.id = 'hunt-species';
   for (const species of huntSpecies) { const option = document.createElement('option'); option.value = species.name; list.append(option); }
-  const speciesInput = input('text', huntForm.species, { list: 'hunt-species', autocomplete: 'off', name: 'species' });
+  const speciesInput = input('text', huntForm.species, { list: 'hunt-species', autocomplete: 'off', name: 'species', placeholder: 'Digite o nome' });
   const level = input('number', huntForm.level, { min: 1, max: 300, name: 'level' });
   const nature = document.createElement('select'); nature.name = 'nature';
   NATURES.forEach((name, index) => {
@@ -1039,23 +1112,39 @@ function huntFormElement() {
   const shiny = input('checkbox', '', { name: 'shiny' }); shiny.checked = !!huntForm.shiny;
   const shinyLabel = document.createElement('label'); shinyLabel.className = 'hf check'; shinyLabel.append(shiny, ' Shiny (atributos ×' + String(HUNT.config.shinyStats).replace('.', ',') + ')');
   const ivBox = document.createElement('fieldset'); ivBox.className = 'hf ivs';
-  const legend = document.createElement('legend'); legend.textContent = 'IVs'; ivBox.append(legend);
+  const legend = document.createElement('legend'); legend.textContent = 'IVs (0 a 31)'; ivBox.append(legend);
   HUNT_IVS.forEach(([stat, label], index) => { ivBox.append(field(label, input('number', huntForm.ivs[index], { min: 0, max: 31, name: 'iv' + index }))); });
   const moveBox = document.createElement('fieldset'); moveBox.className = 'hf moves-pick';
-  const moveLegend = document.createElement('legend'); moveLegend.textContent = 'Golpes'; moveBox.append(moveLegend);
-  for (let slot = 0; slot < 4; slot++) { const select = document.createElement('select'); select.name = 'move' + slot; moveBox.append(select); }
+  const moveLegend = document.createElement('legend'); moveLegend.textContent = 'Golpes que ele sabe'; moveBox.append(moveLegend);
+  for (let slot = 0; slot < 4; slot++) { const select = document.createElement('select'); select.name = 'move' + slot; select.setAttribute('aria-label', 'Golpe ' + (slot + 1)); moveBox.append(select); }
   const trainer = input('number', huntForm.trainer, { min: 1, max: 300, name: 'trainer' });
   const bonus = input('number', huntForm.bonus, { min: 0, max: 1000, name: 'bonus' });
   const above = input('number', huntForm.above, { min: 0, max: 300, name: 'above' });
   const sort = document.createElement('select'); sort.name = 'sort';
   for (const [value, label] of [['xp', 'Mais XP por hora'], ['safe', 'Menos dano'], ['fast', 'Abate mais rápido']]) sort.append(new Option(label, value));
   sort.value = huntForm.sort;
-  form.append(list, field('Pokémon', speciesInput), field('Nível', level), field('Natureza', nature), shinyLabel, ivBox, moveBox,
-    field('Nível do treinador', trainer), field('Bônus de XP (%)', bonus), field('Até quantos níveis acima', above), field('Ordenar por', sort));
+  // Screenshot reader and share link.
+  const tools = document.createElement('div'); tools.className = 'hunt-tools';
+  const file = input('file', '', { accept: 'image/*', name: 'shot', hidden: '' });
+  const read = document.createElement('button'); read.type = 'button'; read.className = 'btn-soft'; read.textContent = '📷 Ler print do jogo';
+  read.title = 'Escolha (ou cole com Ctrl+V) um print do cartão do PC ou da ficha do Pokémon: o texto é lido no seu navegador e preenche o que der. Confira os números.';
+  read.addEventListener('click', () => file.click());
+  file.addEventListener('change', () => { if (file.files[0]) readHuntImage(file.files[0]); file.value = ''; });
+  const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn-soft'; copy.textContent = '🔗 Copiar link';
+  copy.title = 'Link desta simulação, para abrir de novo ou mandar para alguém';
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(huntLink()); copy.textContent = '✓ Link copiado'; } catch { prompt('Copie o link:', huntLink()); }
+    setTimeout(() => { copy.textContent = '🔗 Copiar link'; }, 2000);
+  });
+  const status = document.createElement('p'); status.id = 'hunt-status'; status.className = 'hunt-status'; status.setAttribute('role', 'status');
+  tools.append(read, copy, file, status);
+  form.append(list, tools, field('Pokémon', speciesInput, 'wide'), field('Nível', level), field('Natureza', nature), shinyLabel, ivBox, moveBox,
+    field('Nível do treinador', trainer), field('Bônus de XP ativo (%)', bonus), field('Hunts até quantos níveis acima', above), field('Ordenar por', sort));
   const result = document.createElement('div'); result.id = 'hunt-result';
-  const wrap = document.createElement('div'); wrap.append(form, result);
-  form.addEventListener('input', event => readHuntForm(form, event.target.name === 'species' || event.target.name === 'level'));
-  form.addEventListener('change', event => readHuntForm(form, event.target.name === 'species' || event.target.name === 'level'));
+  wrap.append(mon, form, result);
+  const changed = event => readHuntForm(form, event.target.name);
+  form.addEventListener('input', changed);
+  form.addEventListener('change', changed);
   fillHuntMoves(form, false);
   return wrap;
 }
@@ -1074,7 +1163,9 @@ function fillHuntMoves(form, reset) {
     select.value = huntForm.moves[slot] || '';
   });
 }
-function readHuntForm(form, speciesChanged) {
+// Fields that change the stats drop the exact stats read from the sheet.
+const STAT_FIELDS = new Set(['species', 'level', 'nature', 'shiny', 'iv0', 'iv1', 'iv2', 'iv3', 'iv4', 'iv5']);
+function readHuntForm(form, changedName) {
   const value = name => form.elements[name].value;
   const before = huntForm.species;
   huntForm.species = value('species');
@@ -1086,45 +1177,265 @@ function readHuntForm(form, speciesChanged) {
   huntForm.bonus = Math.max(0, Number(value('bonus')) || 0);
   huntForm.above = Math.max(0, Number(value('above')) || 0);
   huntForm.sort = value('sort');
-  if (speciesChanged) fillHuntMoves(form, huntForm.species !== before);
+  if (STAT_FIELDS.has(changedName)) huntForm.stats = null;
+  if (changedName === 'species' || changedName === 'level') fillHuntMoves(form, huntForm.species !== before);
   else huntForm.moves = [0, 1, 2, 3].map(slot => value('move' + slot)).filter(Boolean);
   huntForm.shown = 30;
   saveHunt();
   renderHuntResult();
 }
+// Puts huntForm back into the form controls (after a screenshot or a link).
+function syncHuntForm() {
+  const form = document.getElementById('hunt-form');
+  if (!form) return;
+  form.elements.species.value = huntForm.species;
+  form.elements.level.value = huntForm.level;
+  form.elements.nature.value = String(huntForm.nature);
+  form.elements.shiny.checked = !!huntForm.shiny;
+  huntForm.ivs.forEach((value, index) => { form.elements['iv' + index].value = value; });
+  form.elements.trainer.value = huntForm.trainer;
+  fillHuntMoves(form, false);
+}
 
+// ---------- Screenshot reader (OCR in the browser, Tesseract.js loaded only when used) ----------
+let tesseractLoad = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (!tesseractLoad) {
+    tesseractLoad = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+      script.onload = () => resolve(window.Tesseract);
+      script.onerror = () => { tesseractLoad = null; reject(new Error('não deu para carregar o leitor de texto')); };
+      document.head.append(script);
+    });
+  }
+  return tesseractLoad;
+}
+// Three versions of the print, bigger: grays, strong black and white (red and blue text turn black),
+// and inverted (white text on dark badges, like the level). Each is read and the texts are combined.
+async function prepareShots(blob) {
+  const image = await createImageBitmap(blob);
+  const scale = Math.max(1, Math.min(4, 1400 / image.width));
+  const width = Math.round(image.width * scale), height = Math.round(image.height * scale);
+  const base = document.createElement('canvas'); base.width = width; base.height = height;
+  const context = base.getContext('2d');
+  context.imageSmoothingEnabled = false;
+  context.drawImage(image, 0, 0, width, height);
+  const pixels = context.getImageData(0, 0, width, height);
+  const variant = map => {
+    const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+    const out = new ImageData(width, height);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const light = 0.299 * pixels.data[i] + 0.587 * pixels.data[i + 1] + 0.114 * pixels.data[i + 2];
+      const value = map(light);
+      out.data[i] = out.data[i + 1] = out.data[i + 2] = value; out.data[i + 3] = 255;
+    }
+    canvas.getContext('2d').putImageData(out, 0, 0);
+    return canvas;
+  };
+  return [variant(light => light), variant(light => (light < 150 ? 0 : 255)), variant(light => (light > 170 ? 0 : 255))];
+}
+// IV numbers of a line, fixing the pixel font's usual misreads: "1%" → 15, "2T" → 27, "2324" → 23 24.
+function ivNumbers(line) {
+  const fixed = line.toUpperCase().replace(/(\d)%/g, '$15').replace(/(\d)T|T(\d)/g, (match, a, b) => (a ? a + '7' : '7' + b)).replace(/(\d)[O](\d)?/g, (match, a, b) => a + '0' + (b || ''));
+  const out = [];
+  for (const token of fixed.match(/\d+/g) || []) {
+    if (token.length === 4 && Number(token.slice(0, 2)) <= 31 && Number(token.slice(2)) <= 31) out.push(Number(token.slice(0, 2)), Number(token.slice(2)));
+    else if (token.length <= 2 && Number(token) <= 31) out.push(Number(token));
+  }
+  return out;
+}
+// Edit distance, to accept a letter or two read wrong (TYRAHITAR → Tyranitar).
+function editDistance(a, b) {
+  const row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    let previous = row[0]; row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const current = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
+      previous = current;
+    }
+  }
+  return row[b.length];
+}
+// What prints of the PC card or of the sheet tell: species, level, nature, IVs, moves.
+function parseHuntText(texts) {
+  const upper = texts.join('\n').toUpperCase().replace(/[|]/g, 'I');
+  const found = {};
+  const flat = ' ' + upper.replace(/[^A-Z0-9.\/ ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const names = [...huntSpecies].sort((a, b) => b.name.length - a.name.length).map(species => [species, species.name.toUpperCase().replace(/[^A-Z0-9 ]+/g, ' ').trim()]);
+  const exact = names.find(([, name]) => name.length >= 4 && flat.includes(' ' + name + ' '));
+  if (exact) found.species = exact[0];
+  else {
+    let best = null;
+    for (const token of new Set(flat.split(' ').filter(word => /^[A-Z]{4,}$/.test(word)))) {
+      for (const [species, name] of names) {
+        if (name.includes(' ') || Math.abs(name.length - token.length) > 2) continue;
+        const distance = editDistance(token, name);
+        if (distance <= Math.max(1, Math.floor(name.length / 4)) && (!best || distance < best.distance)) best = { species, distance };
+      }
+    }
+    if (best) found.species = best.species;
+  }
+  // "Nv. 134" is often read as "He. 134": any one or two letters with a dot before a 1–3 digit number.
+  const level = upper.match(/(?:N[VY]|N[IÍ]VEL|LV)\s*\.?\s*(\d{1,3})/) || upper.match(/\b[A-Z]{1,2}[.,:]\s*(\d{1,3})\b(?!\s*%)/);
+  if (level && Number(level[1]) >= 1 && Number(level[1]) <= 300) found.level = Number(level[1]);
+  // "Poder 2.953" on the PC card is the sum of the six stats.
+  const power = upper.match(/P[OA]DER\s*([\d.,]{3,})/);
+  if (power) found.power = Number(power[1].replace(/[.,]/g, ''));
+  // "76%": share of the IV potential (sum of the six IVs ÷ 186).
+  const percent = upper.match(/\b(\d{1,3})\s*%/);
+  if (percent && Number(percent[1]) <= 100) found.ivPercent = Number(percent[1]);
+  const nature = NATURES.findIndex(name => new RegExp('\\b' + name.toUpperCase() + '\\b').test(upper));
+  if (nature >= 0) found.nature = nature;
+  // Sheet: "IV 29/31" six times; PC card: a line with the six IV numbers (in any of the readings).
+  const sheetIvs = [...upper.matchAll(/IV\s*(\d{1,2})\s*\/\s*31/g)].map(match => Number(match[1]));
+  if (sheetIvs.length === 6) found.ivs = sheetIvs;
+  else {
+    let bestLine = [];
+    for (const text of texts) {
+      for (const line of text.split('\n')) {
+        const numbers = ivNumbers(line);
+        if (numbers.length === 6) { found.ivs = numbers; break; }
+        if (numbers.length > bestLine.length && numbers.length <= 6) bestLine = numbers;
+      }
+      if (found.ivs) break;
+    }
+    if (!found.ivs && bestLine.length >= 4) found.partialIvs = bestLine;
+  }
+  const moves = [];
+  for (const [name, moveKey] of huntMoveByUpper) if (name.length >= 4 && flat.includes(' ' + name.replace(/[^A-Z0-9 ]+/g, ' ').trim() + ' ')) moves.push(moveKey);
+  if (moves.length) found.moves = moves.slice(0, 4);
+  return found;
+}
+// "Poder" is the sum of the stats: with species, level and nature known, it tells whether the Pokémon is
+// shiny and, when one IV was not read, which value it is (only if a single combination matches).
+function solveWithPower(found) {
+  if (!found.power || !found.species || !found.level || found.nature === undefined) return;
+  const sum = ivs => Object.values(statsOf(HUNT, found.species, found.level, ivs, found.nature, false)).reduce((a, b) => a + b, 0);
+  const sumShiny = ivs => Object.values(statsOf(HUNT, found.species, found.level, ivs, found.nature, true)).reduce((a, b) => a + b, 0);
+  const options = [];
+  const tries = found.ivs ? [found.ivs] : [];
+  if (!found.ivs && found.partialIvs && found.partialIvs.length === 5) {
+    for (let at = 0; at <= 5; at++) for (let value = 0; value <= 31; value++) tries.push([...found.partialIvs.slice(0, at), value, ...found.partialIvs.slice(at)]);
+  }
+  for (const ivs of tries) {
+    if (sum(ivs) === found.power) options.push({ ivs, shiny: false });
+    if (sumShiny(ivs) === found.power) options.push({ ivs, shiny: true });
+  }
+  let distinct = [...new Map(options.map(option => [option.ivs.join('/') + (option.shiny ? 's' : ''), option])).values()];
+  if (!distinct.length) return;
+  const shinies = new Set(distinct.map(option => option.shiny));
+  if (shinies.size === 1) { found.shiny = [...shinies][0]; found.byPower = true; }
+  if (found.ivs) return;
+  // The IV percent on the card keeps only the sums that round to it.
+  if (found.ivPercent !== undefined) {
+    const kept = distinct.filter(option => Math.round(option.ivs.reduce((a, b) => a + b, 0) / 186 * 100) === found.ivPercent);
+    if (kept.length) distinct = kept;
+  }
+  if (distinct.length === 1) { found.ivs = distinct[0].ivs; delete found.partialIvs; }
+  else found.ivChoices = distinct.slice(0, 4).map(option => option.ivs);
+}
+async function readHuntImage(blob) {
+  const status = document.getElementById('hunt-status');
+  const say = text => { if (status) status.textContent = text; };
+  try {
+    say('Lendo o print… (na primeira vez baixa o leitor de texto, ~5 MB)');
+    const Tesseract = await loadTesseract();
+    const texts = [];
+    for (const canvas of await prepareShots(blob)) texts.push((await Tesseract.recognize(canvas, 'eng')).data.text || '');
+    const found = parseHuntText(texts);
+    solveWithPower(found);
+    const read = [];
+    if (found.species) { huntForm.species = found.species.name; read.push(found.species.name); }
+    if (found.level) { huntForm.level = found.level; huntForm.trainer = Math.max(huntForm.trainer, found.level); read.push('Nv. ' + found.level); }
+    if (found.nature !== undefined) { huntForm.nature = found.nature; read.push(NATURES[found.nature]); }
+    if (found.ivs) { huntForm.ivs = found.ivs; read.push('IVs ' + found.ivs.join('/')); }
+    else if (found.ivChoices) { huntForm.ivs = found.ivChoices[0]; read.push('IVs ' + found.ivChoices.map(ivs => ivs.join('/')).join(' ou ') + ' (um número não foi lido; ficou a 1ª opção, confira)'); }
+    else if (found.partialIvs) read.push('IVs incompletos (' + found.partialIvs.join(' ') + '): confira');
+    if (found.shiny !== undefined) { huntForm.shiny = found.shiny; read.push(found.shiny ? 'shiny' : 'não shiny'); }
+    if (found.byPower) read.push('conferido pelo Poder ' + found.power);
+    huntForm.stats = null;
+    const species = huntByName.get(key(huntForm.species));
+    if (found.moves && species) { huntForm.moves = found.moves; huntForm.movesFor = species.id; read.push(found.moves.map(moveKey => HUNT.moves[moveKey].name).join(', ')); }
+    else if (found.species) { huntForm.moves = []; huntForm.movesFor = null; }
+    huntForm.source = 'print';
+    saveHunt();
+    syncHuntForm();
+    renderHuntResult();
+    say(read.length ? 'Lido do print: ' + read.join(' · ') + (found.shiny === undefined ? '. Confira os números e marque Shiny se for.' : '. Confira os números.') : 'Não consegui ler o print. Tente um recorte maior do cartão do PC ou da ficha.');
+  } catch (error) {
+    say('Erro ao ler o print: ' + error.message);
+  }
+}
+document.addEventListener('paste', event => {
+  if (state.mode !== 'hunt') return;
+  const item = [...(event.clipboardData?.items || [])].find(entry => entry.type.startsWith('image/'));
+  if (item) { event.preventDefault(); readHuntImage(item.getAsFile()); }
+});
+
+// ---------- Results ----------
+function renderHuntMon(species, mon) {
+  const box = document.getElementById('hunt-mon');
+  if (!box) return;
+  if (!species) { box.innerHTML = '<p class="empty">Escolha um Pokémon da lista.</p>'; return; }
+  box.innerHTML = '<img alt="" width="96" height="96"><div class="hm-id"><h2></h2><div class="hm-types"></div><p class="hm-stats"></p><p class="hm-note"></p></div>';
+  const img = box.querySelector('img'); img.src = sprite(species.id, huntForm.shiny);
+  box.querySelector('h2').textContent = species.name + ' · Nv. ' + mon.lv + (huntForm.shiny ? ' ★' : '');
+  for (const type of species.types) { const chip = document.createElement('span'); chip.className = 'type'; chip.textContent = TYPE_NAMES[type] || type; chip.style.setProperty('--t', TYPE_COLORS[type]); box.querySelector('.hm-types').append(chip); }
+  box.querySelector('.hm-stats').textContent = HUNT_IVS.map(([stat, label]) => label + ' ' + mon.stats[stat]).join(' · ') + ' · um golpe a cada ' + number.format(gcdMs(HUNT.config, mon.stats.spe, mon.lv) / 1000) + ' s';
+  box.querySelector('.hm-note').textContent = huntForm.stats ? 'Atributos exatos lidos da ficha do jogo. Mudar nível, natureza, IVs ou shiny volta a calcular pelos IVs.'
+    : huntForm.source === 'print' ? 'Preenchido por um print: confira os números.' : '';
+}
+function huntPick(title, row, why) {
+  const card = document.createElement('article'); card.className = 'hunt-pick';
+  card.innerHTML = '<span class="hp-tag"></span><img alt="" width="72" height="72"><h3></h3><p class="hp-place"></p><dl></dl><p class="hp-why"></p>';
+  card.querySelector('.hp-tag').textContent = title;
+  card.querySelector('img').src = sprite(row.hunt.main, false);
+  const [who, ...where] = row.hunt.name.split(' · ');
+  card.querySelector('h3').textContent = where.length ? where.join(' · ') : row.hunt.name;
+  card.querySelector('.hp-place').textContent = (where.length ? who + ' · ' : '') + (REGIONS[row.hunt.region] || row.hunt.region) + ' · Nv. ' + displayLevel(row.hunt.region, row.hunt.recLv);
+  const facts = card.querySelector('dl');
+  for (const [label, value] of [['XP por hora', '~' + short(row.xpHour)], ['Abates por hora', '~' + short(row.killsHour)], ['Por abate', number.format(Math.round(row.perKill * 10) / 10) + ' s'], ['Dano por abate', number.format(Math.round(row.hurt * 1000) / 10) + '% da vida']]) {
+    const dt = document.createElement('dt'); dt.textContent = label; const dd = document.createElement('dd'); dd.textContent = value; facts.append(dt, dd);
+  }
+  card.querySelector('.hp-why').textContent = why;
+  return card;
+}
 function renderHuntResult() {
   const box = document.getElementById('hunt-result');
   if (!box) return;
   const species = huntByName.get(key(huntForm.species));
-  if (!species) { box.innerHTML = '<p class="empty">Escolha um Pokémon da lista.</p>'; return; }
-  if (!huntForm.moves.length) { box.innerHTML = '<p class="empty">Escolha pelo menos um golpe.</p>'; return; }
+  if (!species) { renderHuntMon(null); box.replaceChildren(); return; }
   const mon = makeMon(HUNT, { dex: species.id, level: huntForm.level, nature: huntForm.nature, ivs: huntForm.ivs, shiny: huntForm.shiny,
-    moves: huntForm.moves, trainerLevel: huntForm.trainer, xpBonus: 1 + huntForm.bonus / 100 });
+    moves: huntForm.moves, trainerLevel: huntForm.trainer, xpBonus: 1 + huntForm.bonus / 100,
+    stats: huntForm.stats ? { hp: huntForm.stats[0], atk: huntForm.stats[1], def: huntForm.stats[2], spa: huntForm.stats[3], spd: huntForm.stats[4], spe: huntForm.stats[5] } : null });
+  renderHuntMon(species, mon);
+  if (!huntForm.moves.length) { box.innerHTML = '<p class="empty">Escolha pelo menos um golpe.</p>'; return; }
   let rows = rankHunts(HUNT, mon, { maxAbove: huntForm.above });
   if (state.region) rows = rows.filter(row => row.hunt.region === state.region);
+  const byXp = [...rows];
   if (huntForm.sort === 'safe') rows.sort((a, b) => a.hurt - b.hurt || b.xpHour - a.xpHour);
   if (huntForm.sort === 'fast') rows.sort((a, b) => a.perKill - b.perKill || b.xpHour - a.xpHour);
-  const best = rows[0];
-  const gameBest = rows.filter(row => row.gameWouldShow).sort((a, b) => b.xpHour - a.xpHour)[0];
-  const summary = document.createElement('div'); summary.className = 'hunt-summary';
-  const stats = document.createElement('p');
-  stats.textContent = species.name + ' Nv. ' + mon.lv + (huntForm.shiny ? ' shiny' : '') + ': ' + HUNT_IVS.map(([stat, label]) => label + ' ' + mon.stats[stat]).join(' · ')
-    + ' · intervalo ' + number.format(gcdMs(HUNT.config, mon.stats.spe, mon.lv) / 1000) + ' s';
-  summary.append(stats);
-  if (best && gameBest && best !== gameBest && huntForm.sort === 'xp') {
-    const gain = document.createElement('p'); gain.className = 'hunt-gain';
-    gain.textContent = 'Melhor que a sugestão do jogo: ' + best.hunt.name + ' dá ~' + short(best.xpHour) + ' XP/h, '
-      + number.format(Math.round((best.xpHour / gameBest.xpHour - 1) * 100)) + '% a mais que ' + gameBest.hunt.name + ' (~' + short(gameBest.xpHour) + '), a melhor entre as que o jogo mostraria.';
-    summary.append(gain);
-  }
+  // Highlights: most XP, the safest among those with at least half of that XP, and what the game would pick.
+  const picks = document.createElement('div'); picks.className = 'hunt-picks';
+  const best = byXp[0];
+  const safest = best ? byXp.filter(row => row.xpHour >= best.xpHour * 0.5).sort((a, b) => a.hurt - b.hurt || b.xpHour - a.xpHour)[0] : null;
+  const gameBest = byXp.find(row => row.gameWouldShow);
+  if (best) picks.append(huntPick('Mais XP', best, (best.move ? best.move + ' é o melhor golpe aqui. ' : '') + (gameBest && gameBest !== best ? number.format(Math.round((best.xpHour / gameBest.xpHour - 1) * 100)) + '% a mais que a melhor que o jogo mostraria.' : 'É também a que o jogo mostraria.')));
+  if (safest && safest !== best) picks.append(huntPick('Mais segura', safest, 'Menos dano entre as que dão pelo menos metade da XP da melhor.'));
+  if (gameBest && gameBest !== best) picks.append(huntPick('O jogo sugeriria', gameBest, 'A melhor em XP entre as que passam no filtro do jogo (selvagens 20 níveis abaixo com bando).'));
   const table = document.createElement('table'); table.className = 'mvt hunt-table';
   table.innerHTML = '<thead><tr><th>Hunt</th><th>Nv. rec.</th><th>Bando</th><th>Por abate</th><th>Abates/h</th><th>XP/h</th><th>Dano por abate</th><th>Melhor golpe</th><th>Jogo</th></tr></thead>';
   const body = document.createElement('tbody');
   for (const row of rows.slice(0, huntForm.shown)) {
     const line = document.createElement('tr');
+    const first = document.createElement('td'); first.dataset.label = 'Hunt'; first.className = 'hunt-name';
+    const icon = document.createElement('img'); icon.src = sprite(row.hunt.main, false); icon.alt = ''; icon.width = 32; icon.height = 32; icon.loading = 'lazy';
+    const name = document.createElement('span'); name.textContent = row.hunt.name + ' · ' + (REGIONS[row.hunt.region] || row.hunt.region);
+    first.append(icon, name); line.append(first);
     const cells = [
-      [row.hunt.name + ' · ' + (REGIONS[row.hunt.region] || row.hunt.region), 'Hunt'],
       [String(displayLevel(row.hunt.region, row.hunt.recLv)) + (row.gap > 0 ? ' (+' + row.gap + ')' : ''), 'Nv. rec.'],
       [String(row.pack), 'Bando'],
       [number.format(Math.round(row.perKill * 10) / 10) + ' s', 'Por abate'],
@@ -1136,11 +1447,12 @@ function renderHuntResult() {
     ];
     for (const [text, label] of cells) { const cell = document.createElement('td'); cell.textContent = text; cell.dataset.label = label; line.append(cell); }
     if (row.hurt > ESTIMATE.maxHurt) line.className = 'risky';
-    line.title = 'Selvagens até o Nv. ' + row.maxWild + '; dano dos golpes do Pokémon contra eles: ' + number.format(Math.round(row.offense * 100) / 100) + '× (com mesmo tipo)';
+    line.title = 'Selvagens até o Nv. ' + row.maxWild + '; vantagem dos golpes contra eles: ' + number.format(Math.round(row.offense * 100) / 100) + '× (com mesmo tipo)';
     body.append(line);
   }
   table.append(body);
-  box.replaceChildren(summary, table);
+  const heading = document.createElement('h3'); heading.className = 'hunt-h'; heading.textContent = 'Todas as hunts (' + rows.length + ')';
+  box.replaceChildren(...(picks.childNodes.length ? [picks] : []), heading, table);
   if (rows.length > huntForm.shown) {
     const more = document.createElement('button'); more.type = 'button'; more.className = 'more';
     more.textContent = 'Mostrar mais ' + Math.min(30, rows.length - huntForm.shown) + ' de ' + (rows.length - huntForm.shown);

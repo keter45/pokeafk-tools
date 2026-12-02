@@ -163,6 +163,7 @@ function createSheetPanel(dex, known) {
     <header class="lab-head pafk-sheet-head">
       <div><h3>Moveset recomendado</h3><p>Golpes por nível da linha evolutiva e HMs da Loja de Celadon (Cut, Rock Smash, Strength, Surf, Waterfall, Fly e Dive). TMs ficam de fora porque só saem da TM Box. ✓ marca os que este Pokémon já conhece.</p></div>
       <label class="pafk-sheet-ref" hidden>Forma de referência <select></select></label>
+      <a class="pafk-hunt-link" data-pafk-hunt target="_blank" rel="noopener" title="Abre a Sugestão de hunt da tier list com os atributos, o nível e os golpes deste Pokémon">Simular hunts deste Pokémon ↗</a>
     </header>
     <p class="pafk-sheet-refnote" hidden></p>
     <div class="pafk-sheet-grid"></div>`;
@@ -204,14 +205,35 @@ function decorateSheet() {
     const known = new Set([...movesPanel.querySelectorAll('.mv-name')].map(element => moveKey(element.textContent)));
     const key = `${dex}#${[...known].join('|')}`;
     const current = movesPanel.nextElementSibling?.matches('[data-pafk-sheet]') ? movesPanel.nextElementSibling : null;
-    if (current?.dataset.key === key) continue;
+    if (current?.dataset.key === key) { updateHuntLink(lab, dex, movesPanel); continue; }
     current?.remove();
     lab.querySelectorAll('[data-pafk-sheet]').forEach(stale => stale.remove());
     const section = createSheetPanel(dex, known);
     if (!section) continue;
     section.dataset.key = key;
     movesPanel.after(section);
+    updateHuntLink(lab, dex, movesPanel);
   }
+}
+
+// Link to the tier list's hunt suggestion with this Pokémon (pedido do usuário, 2026-12-02): the sheet's
+// current stats (nature, shiny, IVs and lab boost already in them), level, shiny and known moves. Only
+// reads the page; the player opens the link.
+const HUNT_PAGE = 'https://keter45.github.io/pokeafk-tools/tierlist.html';
+function updateHuntLink(lab, dex, movesPanel) {
+  const link = lab.querySelector('[data-pafk-hunt]');
+  if (!link) return;
+  const params = new URLSearchParams({ dex: String(dex), src: 'ficha' });
+  const level = lab.querySelector('.lab-level')?.textContent.match(/\d+/)?.[0];
+  if (level) params.set('lv', level);
+  if (lab.classList.contains('lab-shiny') || lab.querySelector('.lab-hero.is-shiny')) params.set('shiny', '1');
+  const stats = [...lab.querySelectorAll('.lab-stats .lab-stat .lab-stat-n strong')]
+    .map(element => Number(element.textContent.replace(/\D+/g, '')));
+  if (stats.length === 6 && stats.every(value => value > 0)) params.set('stats', stats.join(','));
+  const moves = [...movesPanel.querySelectorAll('.mv-name')].map(element => element.textContent.trim().toUpperCase()).filter(Boolean);
+  if (moves.length) params.set('moves', moves.slice(0, 4).join('|'));
+  const href = HUNT_PAGE + '#hunt?' + params.toString();
+  if (link.href !== href) link.href = href;
 }
 
 function decorateTierBadges() {
