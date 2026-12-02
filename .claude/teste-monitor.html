@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Teste do monitor</title>
+<style>body { font: 14px system-ui; background: #9cc4e4; min-height: 100vh; margin: 0; } .hud-auto-toggle { position: fixed; right: 20px; top: 20px; width: 80px; height: 34px; background: #fff; }</style>
+</head>
+<body>
+<div class="hud world-hud hunting">
+  <div class="hud-trainer-name"><span translate="no">Keter</span></div>
+  <button class="hud-act hunt on" data-act="hunt"></button>
+  <div class="hud-auto-toggle">AUTO</div>
+  <div class="hud-pmenu" id="hud-pmenu" inert>
+    <button type="button" class="hud-pm-item hud-pm-vote active" data-act="vote"><span class="hud-pm-t"><span class="hud-pm-vote-top"><b>Votar no TopIdle</b><em>+5% XP</em></span><small>+5% de XP ativo: faltam 9 h</small></span></button>
+  </div>
+  <div class="modal open" id="janela"></div>
+</div>
+<script>
+  const now = Date.now();
+  const base = (name, checks, extra = {}) => ({
+    v: 1, name, state: 'hunting', daily: null, balls: [], ballsTotal: 584, afkBalls: 13, potions: [], potionsTotal: 1668,
+    potionsFrom: 'hud', money: 19922, main: { name: 'Alakazam', level: 82, hp: 200, hpMax: 240 }, foe: { name: 'Larvitar', level: 40, dex: 246, type: 'rock' },
+    xp: { trainer: { total: 1, cur: 1, max: 2, rate: 19400 }, mon: null }, since: now - 60000, at: now, closed: false, checks, ...extra,
+  });
+  const today = new Date(now - 3 * 3600e3).toISOString().slice(0, 10);
+  const yesterday = new Date(now - 27 * 3600e3).toISOString().slice(0, 10);
+  const mem = {
+    'acct:2 Keterz': base('2 Keterz', {
+      league: { day: yesterday, done: true, locked: false, label: 'Kanto: amanhã', seen: now - 20 * 3600e3 },
+      raid: { day: today, status: 'set', time: '21:00', boss: 'Lapras Gigantamax', going: false, seen: now - 3600e3 },
+      donor: { need: true, in: false, freeDay: null, seen: now - 3600e3 },
+      vote: { on: false, ready: true, label: 'Vote e ganhe +5% de XP por 12 horas', pct: '5', until: null, nextAt: null, seen: now - 600e3 },
+    }),
+    'acct:Issues': base('Issues', {}, { state: 'idle' }),
+    'acct:MC Ketinho': base('MC Ketinho', {
+      league: { day: today, done: true, locked: false, label: 'Kanto: amanhã', seen: now - 2 * 3600e3 },
+      raid: { day: today, status: 'won', time: '21:00', boss: 'Lapras Gigantamax', going: true, seen: now - 600e3 },
+      donor: { need: true, in: true, freeDay: null, seen: now - 5 * 3600e3 },
+      vote: { on: true, ready: false, label: '+5% de XP ativo: faltam 3 h', pct: '5', until: now + 2.5 * 3600e3, nextAt: null, seen: now - 1800e3 },
+    }),
+  };
+  window.GM_getValue = (k, d) => (k in mem ? structuredClone(mem[k]) : d);
+  window.GM_setValue = (k, v) => { mem[k] = structuredClone(v); };
+  window.GM_deleteValue = k => { delete mem[k]; };
+  window.GM_listValues = () => Object.keys(mem);
+  window.GM_addValueChangeListener = () => 0;
+  window.GM_registerMenuCommand = () => 0;
+  window.__mem = mem;
+  window.__errors = [];
+  addEventListener('error', e => window.__errors.push(String(e.message)));
+  localStorage.setItem('pokeafk-monitor:open', '1');
+  // Windows the test opens, with the game's markup.
+  window.__open = which => {
+    const html = {
+      league: `<div class="mc-rail"><button type="button" class="mc-rail-i" data-mc-go="league"><span class="mc-rail-t"><b>Indigo Plateau</b><small class="is-wait"><span>Kanto: amanhã</span></small></span></button></div>`,
+      guild: `<div class="gdz-cards"><button type="button" class="gdz-card is-raid" data-gdx-tab="gmax"><span class="gdz-card-x"><small>Raid de hoje · Lapras Gigantamax</small><b>Hoje às 21:00</b><em>13 vão, você também</em></span></button></div>`,
+      raidTab: `<section class="gdz-gmax-stage"><div class="gdz-gmax-info"><p class="gdz-gmax-tag"><span>Raid Gigantamax de hoje</span><span class="mw-chip is-blue">Hoje às 21:00</span></p><h2 class="gdz-gmax-name">Lapras <em>★ Brilhante</em></h2></div></section>
+        <section class="grs-panel grs-prep"><div class="grs-goal is-done"><p><b>Raid liberada para marcar</b></p></div>
+        <div class="grs-donors is-on"><p>Ligado: só entra na Toca quem está na lista de contribuidores abaixo.</p><p>Você está na lista de contribuidores: pode entrar.</p></div>
+        <h4 class="grs-sub"><span>Contribuidores</span></h4><ul class="grs-by"><li><b>Keter</b><span>2 Baús</span></li><li><b>Outro</b><span>1 Baú</span></li></ul></section>`,
+    }[which] ?? '';
+    document.getElementById('janela').innerHTML = html;
+  };
+</script>
+<script src="/poke-tools.user.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.0.10
+// @version      2.0.11
 // @description  Ferramentas para o pokeAFK só de leitura: filtros e base de preços no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC e monitor de contas. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -4152,6 +4152,111 @@
       };
     }
 
+    // ---- Daily checks: Indigo League, guild raid and vote bonus ----
+    // The vote item lives in the trainer menu (#hud-pmenu), which stays in the DOM even closed, so it
+    // is read live. The League and the raid only show inside game windows (Mecânicas → Indigo
+    // Plateau, Guilda), so the last reading is kept in the account record with the game day.
+    // The game's day turns at midnight in Brasília (UTC−3, no daylight saving), like its own clock.
+    const gameDay = (ms = Date.now()) => new Date(ms - 3 * 3600 * 1000).toISOString().slice(0, 10);
+    let checks = {};
+    let checksFor = null;
+
+    function parseRaid(label, sub) {
+      const time = label.match(/(\d{1,2}:\d{2})/)?.[1] ?? sub.match(/Começa às (\d{1,2}:\d{2})/i)?.[1] ?? null;
+      let status = 'none';
+      if (/tranc/i.test(label)) status = 'locked';
+      else if (/derrotad|venceu/i.test(label)) status = 'won';
+      else if (/resist/i.test(label)) status = 'lost';
+      else if (/em luta|acontecendo/i.test(label)) status = 'live';
+      else if (/toca/i.test(label) && /abert/i.test(label)) status = 'lobby';
+      else if (time) status = 'set';
+      return { status, time };
+    }
+
+    function readChecks(name) {
+      if (checksFor !== name) {
+        checksFor = name;
+        checks = { ...(store.get(PREFIX + name, null)?.checks ?? {}) };
+      }
+      const now = Date.now();
+      const day = gameDay(now);
+
+      // League: the "Indigo Plateau" line of the Mecânicas window ("Kanto: amanhã" = won today).
+      const league = $('.mc-rail-i[data-mc-go="league"] small');
+      if (league) {
+        const label = text(league);
+        checks.league = {
+          day,
+          done: league.classList.contains('is-wait') || /amanh/i.test(label),
+          locked: league.classList.contains('is-lock') || /bloquead/i.test(label),
+          label,
+          seen: now,
+        };
+      }
+
+      // Raid: the card on the guild's first tab, or the header of the Raid tab.
+      let raid = null;
+      const card = $('.gdz-card.is-raid');
+      const stage = $('.gdz-gmax-stage');
+      if (card) {
+        const sub = text($('.gdz-card-x em', card));
+        raid = parseRaid(text($('.gdz-card-x b', card)), sub);
+        raid.boss = text($('.gdz-card-x small', card)).replace(/^Raid de hoje\s*·\s*/i, '');
+        if (raid.status === 'set') raid.going = /você também/i.test(sub);
+      } else if (stage) {
+        raid = parseRaid(text($('.gdz-gmax-tag .mw-chip', stage)), '');
+        raid.boss = text($('.gdz-gmax-name', stage)).replace(/★.*$/, '').trim();
+      }
+      if (raid) {
+        const old = checks.raid?.day === day ? checks.raid : null;
+        // The contributor list starts over after each raid won: an older reading no longer counts.
+        if (raid.status === 'won' && old?.status !== 'won') checks.raidWonAt = now;
+        checks.raid = {
+          day,
+          status: raid.status,
+          time: raid.time ?? old?.time ?? null,
+          // The Raid tab shows only "Lapras"; keep the card's "Lapras Gigantamax".
+          boss: old?.boss && old.boss.startsWith(raid.boss) ? old.boss : raid.boss || old?.boss || '',
+          going: raid.going ?? old?.going ?? null,
+          seen: now,
+        };
+      }
+
+      // Donation: the "Preparação da raid" panel of the Raid tab. ".grs-donors.is-on" = only
+      // contributors (at least 1 Baú in the box) enter the Toca.
+      const prep = $('.grs-prep');
+      if (prep) {
+        const donors = $('.grs-donors', prep);
+        const me = name.toLowerCase();
+        checks.donor = {
+          need: !!donors?.classList.contains('is-on'),
+          in: $$('.grs-by li b', prep).some(b => text(b).toLowerCase() === me),
+          freeDay: /grátis/i.test(text(donors) + text($('.grs-goal', prep))) ? day : null,
+          seen: now,
+        };
+      }
+
+      // Vote on TopIdle: "+5% de XP ativo: faltam 9 h", "Vote e ganhe…", "Próximo voto em 3 h".
+      const vote = $('#hud-pmenu .hud-pm-vote[data-act="vote"]');
+      if (vote) {
+        const label = text($('small', vote));
+        const left = label.match(/faltam\s+(\d+)\s*(h|min)/i);
+        const next = label.match(/Próximo voto em\s+(\d+)\s*(h|min)/i);
+        const ms = match => (match ? Number(match[1]) * (/h/i.test(match[2]) ? 3600 : 60) * 1000 : null);
+        checks.vote = {
+          on: vote.classList.contains('active'),
+          ready: vote.classList.contains('ready'),
+          label,
+          pct: text($('.hud-pm-vote-top em', vote)).match(/\d+/)?.[0] ?? null,
+          // The game rounds up ("9 h" = up to 9 h), so this is the latest it can end.
+          until: ms(left) !== null ? now + ms(left) : null,
+          nextAt: ms(next) !== null ? now + ms(next) : null,
+          seen: now,
+        };
+      }
+      return checks;
+    }
+
     // ---- XP per hour ----
     // Like the game's hunt analyzer ("ritmo atual"): XP gained over the last 10 minutes. Samples
     // stay in sessionStorage, so a reload of the tab does not start over.
@@ -4241,9 +4346,12 @@
       // Fields that matter for "changed". HP counts in steps of 10%, so a fight does not write on
       // every hit; the heartbeat carries the exact value.
       const hpStep = record.main?.hpMax ? Math.round(record.main.hp / record.main.hpMax * 10) : null;
+      const { league, raid, donor, vote } = record.checks ?? {};
       return JSON.stringify([record.state, record.daily, record.ballsTotal, record.potionsTotal,
         record.afkBalls, record.money, record.main?.level, record.main?.name, record.main?.front, hpStep, record.foe?.name,
-        Math.round((record.xp?.trainer?.rate ?? -1) / 5000), Math.round((record.xp?.mon?.rate ?? -1) / 5000)]);
+        Math.round((record.xp?.trainer?.rate ?? -1) / 5000), Math.round((record.xp?.mon?.rate ?? -1) / 5000),
+        league && [league.day, league.done, league.locked], raid && [raid.day, raid.status, raid.time, raid.going],
+        donor && [donor.need, donor.in, donor.freeDay], vote && [vote.on, vote.ready, vote.label]]);
     }
 
     function save(record, force = false) {
@@ -4305,6 +4413,7 @@
         } else if (me.state !== record.state) {
           stateSince = Date.now();
         }
+        record.checks = readChecks(record.name);
         trackXp(record);
         me = record;
         if (myName && myName !== record.name) {
@@ -4350,6 +4459,69 @@
       }
       applyTab();
       renderChip();
+      raidAlarm();
+    }
+
+    // ---- Sound 5 minutes before the raid ----
+    // One alarm per raid time for all tabs: the first tab that can play claims it in the shared
+    // storage. Browsers only let a page play sound after the player clicked or typed in it, so the
+    // audio starts at the first real click or key in each tab (listening only; nothing is sent).
+    const RAID_WARN = 5 * 60 * 1000;
+    const SOUND_KEY = 'ui:raidSound';
+    const ALARM_KEY = 'raidAlarm';
+    let audio = null;
+    const soundOn = () => store.get(SOUND_KEY, true) !== false;
+
+    function unlockAudio() {
+      try {
+        audio ??= new AudioContext();
+        if (audio.state === 'suspended') audio.resume();
+      } catch {
+        audio = null;
+      }
+    }
+    for (const type of ['pointerdown', 'keydown']) {
+      addEventListener(type, event => {
+        if (event.isTrusted) unlockAudio();
+      }, { capture: true, passive: true });
+    }
+
+    // Three rising double beeps, about 2.5 s.
+    function playAlarm() {
+      if (!audio || audio.state !== 'running') return false;
+      const start = audio.currentTime + 0.05;
+      for (let i = 0; i < 6; i += 1) {
+        const at = start + Math.floor(i / 2) * 0.8 + (i % 2) * 0.22;
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.type = 'square';
+        osc.frequency.value = i % 2 ? 1175 : 880;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.12, at + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(at);
+        osc.stop(at + 0.2);
+      }
+      return true;
+    }
+
+    // Raid times (Brasília) still ahead today, from every account's record.
+    function raidAlarm() {
+      if (!soundOn() || !audio || audio.state !== 'running') return;
+      const now = Date.now();
+      const day = gameDay(now);
+      for (const record of records()) {
+        const raid = record.checks?.raid;
+        if (raid?.day !== day || raid.status !== 'set' || !raid.time) continue;
+        const at = Date.parse(`${day}T${raid.time.padStart(5, '0')}:00-03:00`);
+        if (now < at - RAID_WARN || now >= at) continue;
+        const key = `${day} ${raid.time}`;
+        if (store.get(ALARM_KEY, null)?.key === key) return;
+        store.set(ALARM_KEY, { key, at: now });
+        playAlarm();
+        return;
+      }
     }
 
     // The game may set its own title or icon; put ours back right away.
@@ -4414,6 +4586,8 @@
         <ul class="pafk-mon-list" data-mon-list></ul>
         <p class="pafk-mon-empty" hidden data-mon-empty>Nenhuma conta ainda. Abra o jogo em outras abas com este script ligado.</p>
         <p class="pafk-mon-foot">⚠ com menos de ${LOW_BALLS} bolas ou ${LOW_POTIONS} poções.<span class="pafk-mon-hover-hint"> Passe o mouse nos números para ver cada tipo.</span></p>
+        <p class="pafk-mon-foot">Liga e raid: o que a conta viu por último em Mecânicas → Indigo Plateau e na Guilda (aba Raid para a doação).</p>
+        <p class="pafk-mon-foot pafk-mon-sound"><button type="button" data-mon-sound aria-pressed="true"></button><button type="button" data-mon-sound-test>Testar</button></p>
       </div>`;
     const body = $('[data-mon-body]', box);
     const list = $('[data-mon-list]', box);
@@ -4577,6 +4751,41 @@
       #pafk-monitor .pafk-mon-afk[data-zero] img { opacity: .55; }
       #pafk-monitor .pafk-mon-row .pafk-mon-n { font-size: 13px; }
       #pafk-monitor .pafk-mon-row .pafk-mon-n img { width: 15px; height: 15px; }
+
+      #pafk-monitor .pafk-mon-sound { display: flex; gap: 6px; align-items: center; }
+      #pafk-monitor .pafk-mon-sound button {
+        border: 1px solid #b7c6db; background: #fff; border-radius: 5px; padding: 1px 7px; font-size: 11px; color: ${NAVY};
+      }
+      #pafk-monitor .pafk-mon-sound button[aria-pressed="false"] { color: ${MUTED}; }
+      #pafk-monitor .pafk-mon-sound button:hover { background: #e9eef8; }
+
+      /* Daily checks: League square, raid time + donation, vote bonus */
+      #pafk-monitor .pafk-mon-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; min-width: 0; }
+      #pafk-monitor .pafk-mon-checks:empty { display: none; }
+      #pafk-monitor .pafk-mon-card .pafk-mon-checks { grid-column: 1 / -1; padding-top: 6px; border-top: 1px dashed #d5deee; }
+      #pafk-monitor .pafk-mon-row .pafk-mon-checks { grid-column: 2 / 4; margin-top: 2px; }
+      #pafk-monitor .pafk-mon-chk {
+        --k: #868e96; display: inline-flex; align-items: center; gap: 4px; height: 18px; box-sizing: border-box;
+        padding: 0 6px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--k) 45%, #fff);
+        background: color-mix(in srgb, var(--k) 10%, #fff); color: var(--k);
+        font-size: 11px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default;
+      }
+      #pafk-monitor .pafk-mon-chk[data-t="ok"] { --k: #2b8a3e; }
+      #pafk-monitor .pafk-mon-chk[data-t="todo"] { --k: #c76a00; }
+      #pafk-monitor .pafk-mon-chk[data-t="alert"] { --k: #c92a2a; background: color-mix(in srgb, var(--k) 14%, #fff); }
+      #pafk-monitor .pafk-mon-chk[data-t="info"] { --k: #2459aa; }
+      #pafk-monitor .pafk-mon-chk[data-t="off"] { --k: #6b7590; font-weight: 600; }
+      #pafk-monitor .pafk-mon-chk[data-t="unknown"] { --k: #868e96; border-style: dashed; background: #fff; font-weight: 600; }
+      #pafk-monitor .pafk-mon-sq {
+        position: relative; flex: none; width: 10px; height: 10px; box-sizing: border-box;
+        border: 1.5px solid currentColor; border-radius: 2px; background: #fff;
+      }
+      #pafk-monitor .pafk-mon-chk[data-t="unknown"] .pafk-mon-sq { border-style: dashed; }
+      #pafk-monitor .pafk-mon-sq[data-on] { background: currentColor; }
+      #pafk-monitor .pafk-mon-sq[data-on]::after {
+        content: ""; position: absolute; left: 2px; top: 0; width: 3px; height: 5px;
+        border: solid #fff; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+      }
     `;
     document.head.append(style);
     document.body.append(box);
@@ -4715,6 +4924,95 @@
         + `<span>${main.hp}/${main.hpMax}</span>`;
     }
 
+    // Daily checks line. Tones: ok (done or active), todo (still to do today), alert (act now),
+    // info (scheduled), off (nothing to do) and unknown (not seen yet). Each always has a word.
+    const leftText = ms => (ms >= 3600 * 1000 ? `${Math.ceil(ms / 3600 / 1000)} h` : `${Math.max(1, Math.ceil(ms / 60 / 1000))} min`);
+    const seenText = ms => `visto ${ago(Date.now() - ms)} (${new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})`;
+
+    function checkPill(tone, html, title, extra = '') {
+      return `<span class="pafk-mon-chk" data-t="${tone}" title="${esc(title)}">${extra}${html}</span>`;
+    }
+
+    function leagueCheck(league, day) {
+      const box = on => `<i class="pafk-mon-sq"${on ? ' data-on' : ''} aria-hidden="true"></i>`;
+      if (!league) {
+        return checkPill('unknown', 'Liga ?', 'Liga Indigo: ainda não vista nesta conta.\nAbra Mecânicas → Indigo Plateau uma vez.', box(false));
+      }
+      const when = seenText(league.seen);
+      if (league.locked) return checkPill('off', 'Liga', `Liga Indigo bloqueada (faltam insígnias).\n${when}`, box(false));
+      if (league.done && league.day === day) {
+        return checkPill('ok', 'Liga', `Liga Indigo vencida hoje (${league.label}).\n${when}`, box(true));
+      }
+      const why = league.done ? 'Vencida em outro dia; o dia virou à meia-noite de Brasília.' : `Aberta (${league.label}).`;
+      return checkPill('todo', 'Liga', `Liga Indigo: ainda não vencida hoje.\n${why}\n${when}`, box(false));
+    }
+
+    function raidCheck(checksOf, day, now) {
+      const { raid, donor, raidWonAt } = checksOf;
+      const parts = [];
+      let tone = 'unknown';
+      let label = 'Raid ?';
+      const today = raid?.day === day ? raid : null;
+      if (!raid) parts.push('Raid da guilda: ainda não vista nesta conta. Abra a Guilda uma vez.');
+      else if (!today) parts.push('Horário de hoje ainda não visto. Abra a Guilda.', `Última leitura: ${seenText(raid.seen)}`);
+      else {
+        const boss = today.boss ? ` (${today.boss})` : '';
+        const at = today.time ? Date.parse(`${day}T${today.time.padStart(5, '0')}:00-03:00`) : null;
+        if (today.status === 'won') [tone, label] = ['ok', 'Raid ✓'];
+        else if (today.status === 'lost') [tone, label] = ['off', 'Raid ✗'];
+        else if (today.status === 'locked') [tone, label] = ['off', 'Raid trancada'];
+        else if (today.status === 'live') [tone, label] = ['alert', 'Raid agora'];
+        else if (today.status === 'lobby') [tone, label] = ['alert', `Toca ${today.time ?? 'aberta'}`];
+        else if (today.status === 'set') {
+          // The last half hour before the raid counts as "now".
+          [tone, label] = [at && now >= at - 30 * 60 * 1000 ? 'alert' : 'info', `Raid ${today.time}`];
+        } else [tone, label] = ['off', 'Raid sem horário'];
+        const what = { won: 'derrotado hoje', lost: 'resistiu hoje', locked: 'trancada', live: 'em luta agora',
+          lobby: 'a Toca está aberta', set: `hoje às ${today.time}`, none: 'sem horário ainda' }[today.status];
+        parts.push(`Raid da guilda${boss}: ${what}.`);
+        if (today.going !== null) parts.push(today.going ? 'Você marcou que vai.' : 'Você não marcou que vai.');
+        parts.push(seenText(today.seen));
+      }
+
+      // Donation only matters while the raid is still ahead.
+      let gift = '';
+      const ahead = !today || ['set', 'lobby', 'none', 'live'].includes(today.status);
+      if (ahead && donor) {
+        const valid = donor.seen > (raidWonAt ?? 0);
+        if (donor.freeDay === day) gift = checkPill('ok', 'grátis', 'Hoje a raid é grátis: todo membro entra na Toca.');
+        else if (!donor.need) {
+          gift = donor.in && valid ? checkPill('ok', 'doou', 'Você está na lista de contribuidores (a guilda não exige).') : '';
+        } else if (!valid) gift = checkPill('unknown', 'doação ?', `Uma raid foi vencida depois da última leitura e a lista recomeçou.\nAbra a aba Raid da guilda.\n${seenText(donor.seen)}`);
+        else if (donor.in) gift = checkPill('ok', 'doou', `Na lista de contribuidores: pode entrar na Toca.\n${seenText(donor.seen)}`);
+        else gift = checkPill('alert', 'doar', `Só quem contribuiu entra na Toca: ponha pelo menos 1 Baú na caixa.\n${seenText(donor.seen)}`);
+      } else if (ahead && raid) {
+        gift = checkPill('unknown', 'doação ?', 'Abra a aba Raid da guilda para ver se você está entre os contribuidores.');
+      }
+      return checkPill(tone, esc(label), parts.join('\n')) + gift;
+    }
+
+    function voteCheck(vote, now) {
+      if (!vote) return '';
+      const pct = vote.pct ? `+${vote.pct}%` : 'XP';
+      const when = seenText(vote.seen);
+      if (vote.on && (!vote.until || vote.until > now)) {
+        const left = vote.until ? leftText(vote.until - now) : '';
+        return checkPill('ok', `${pct}${left ? ` ${left}` : ''}`, `Bônus do voto ativo${left ? `: faltam até ${left}` : ''}.\n${vote.label}\n${when}`);
+      }
+      if (vote.ready || (vote.nextAt && vote.nextAt <= now) || (vote.on && vote.until <= now)) {
+        return checkPill('todo', `Votar ${pct}`, `Voto no TopIdle disponível (menu do treinador).\n${when}`);
+      }
+      const left = vote.nextAt ? ` ${leftText(vote.nextAt - now)}` : '';
+      return checkPill('off', `Voto${left}`, `${vote.label}\n${when}`);
+    }
+
+    function checksHtml(record, now) {
+      const checksOf = record.checks;
+      if (!checksOf) return '';
+      const day = gameDay(now);
+      return leagueCheck(checksOf.league, day) + raidCheck(checksOf, day, now) + voteCheck(checksOf.vote, now);
+    }
+
     function setHtml(element, html) {
       if (element && element.dataset.html !== html) {
         element.dataset.html = html;
@@ -4740,7 +5038,8 @@
             <div class="pafk-mon-name"><b data-f="name"></b><small data-f="sub"></small><span class="pafk-mon-age" data-f="age"></span></div>
             <div class="pafk-mon-line" data-f="line"></div>
           </div>
-          <div class="pafk-mon-counts" data-f="counts"></div>`;
+          <div class="pafk-mon-counts" data-f="counts"></div>
+          <div class="pafk-mon-checks" data-f="checks"></div>`;
         return item;
       }
       item.className = 'pafk-mon-card';
@@ -4758,7 +5057,8 @@
         <div class="pafk-mon-cardfoot">
           <div class="pafk-mon-doing" data-f="doing"></div>
           <div class="pafk-mon-counts" data-f="counts"></div>
-        </div>`;
+        </div>
+        <div class="pafk-mon-checks" data-f="checks"></div>`;
       $('[data-mon-rename]', item).addEventListener('click', () => startRename(item, name));
       $('[data-mon-forget]', item).addEventListener('click', () => {
         store.del(PREFIX + name);
@@ -4812,6 +5112,7 @@
         age.title = `Última leitura: ${new Date(record.at).toLocaleString('pt-BR')}`;
         const since = state !== 'closed' && state !== 'stale' && record.since ? ago(now - record.since) : '';
         setHtml($('[data-f="counts"]', item), countsHtml(record, !compact) + (compact ? xpHtml(record, state, true) : ''));
+        setHtml($('[data-f="checks"]', item), checksHtml(record, now));
 
         if (compact) {
           const doing = doingHtml(record, state, true);
@@ -4839,6 +5140,23 @@
         renderChip();
       });
     }
+
+    const soundButton = $('[data-mon-sound]', box);
+    function showSound() {
+      const on = soundOn();
+      soundButton.textContent = on ? '🔔 Som 5 min antes da raid: ligado' : '🔕 Som 5 min antes da raid: desligado';
+      soundButton.setAttribute('aria-pressed', String(on));
+    }
+    soundButton.addEventListener('click', () => {
+      store.set(SOUND_KEY, !soundOn());
+      showSound();
+    });
+    $('[data-mon-sound-test]', box).addEventListener('click', () => {
+      unlockAudio();
+      // resume() may take a moment right after the click.
+      if (!playAlarm()) setTimeout(playAlarm, 150);
+    });
+    showSound();
 
     function startRename(item, name) {
       editing = name;
