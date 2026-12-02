@@ -2,13 +2,14 @@
 // A tier (PvE or Competitivo), every hunt of every region where a member of the line appears, best
 // first for shiny hunting: the user wants shinies, so the higher the capture rate, the better.
 //
-// The game gives every wild Pokémon the same shiny chance (config shinyOdds, 1 in 2.000; guide
-// "Shiny"), Outland hunts carry their own (1 in 1.000) and Nightmare ones are all shiny. So, for a
-// species, a hunt is better when more of its wild ones are that species (slot weight share) and
-// its shiny chance is higher; the expected pace is killsPerHour (the MAPA's estimate) × share × chance.
+// Pace (decisão do usuário, 2026-12-02): about SHINY_PER_HOUR shinies show up per hour in a hunt, of
+// any species there. The config odds (1 in 2.000, Outland 1 in 1.000, Nightmare "1") and the MAPA's
+// 270 kills per hour gave 0,135 per hour and "all shiny" in Nightmare, far from what the user sees. So,
+// for a species, the pace is SHINY_PER_HOUR × its share of the hunt (slot weight share).
 // The shiny capture price comes from the game's shinyCatch table (selectStyle: j1 = pe(dex,
 // shinyCatch)), the species' own capture tier, and does not depend on the hunt.
 const TIER_RANK = { S: 0, A: 1, B: 2, C: 3, D: 4 };
+export const SHINY_PER_HOUR = 1.4;
 const GOOD = new Set(['S', 'A']);
 const LEGENDARY = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386]);
 export const REGION_NAMES = {
@@ -49,7 +50,6 @@ export function buildFarms(snapshot, guide) {
   };
 
   for (const hunt of hunts) {
-    const odds = hunt.shinyOdds ?? shiny.odds;
     for (const slot of hunt.slots) {
       if (slot.fm) continue;   // Mega forms: a different Pokémon to catch.
       const line = lineOf(rootOf(slot.dex));
@@ -59,14 +59,13 @@ export function buildFarms(snapshot, guide) {
       const weight = sameKind.filter(other => other.dex === slot.dex && !other.fm).reduce((sum, other) => sum + other.w, 0);
       const share = weight / sameKind.reduce((sum, other) => sum + other.w, 0);
       const levels = sameKind.filter(other => other.dex === slot.dex).flatMap(other => other.lv);
-      const perHour = shiny.killsPerHour * share * odds;
+      const perHour = SHINY_PER_HOUR * share;
       line.hunts.push({
         hunt: hunt.id, place: hunt.name.split(' · ').slice(1).join(' · ') || hunt.name, region: hunt.region,
         badge: hunt.badge ?? 0, recLv: hunt.recLv, on: slot.on, rod: hunt.rod ?? null,
         dex: slot.dex, name: byId.get(slot.dex)?.name ?? `#${slot.dex}`,
         levels: [Math.min(...levels), Math.max(...levels)],
-        share: Math.round(share * 100), odds, allShiny: odds >= 1,
-        perHour, hours: odds >= 1 ? 0 : 1 / perHour, shinyPrice: shinyPrice(slot.dex),
+        share: Math.round(share * 100), perHour, hours: 1 / perHour, shinyPrice: shinyPrice(slot.dex),
       });
     }
   }

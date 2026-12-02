@@ -23,4 +23,5 @@ Jogadores do pokeAFK procurando onde uma espécie fica, qual moveset, natureza e
 - **Cartões:** `align-content: start`, para um cartão esticado pelo vizinho mais alto não espalhar as linhas (antes os selos de tipo ficavam altos e o "→ evolução" das Farms flutuava). Cartão não é link: sem realce de hover no cartão inteiro; os links são o nome e o sprite.
 - **Celular (≤ 600 px):** as quatro listas numa grade 2×2, os tipos numa linha que rola de lado, cabeçalho não fixo.
 - **Avisos do moveset** (Belly Drum): recolhidos num `<details>` ("⚠ Ver aviso sobre este moveset"), abertos só com clique (pedido do usuário, 2026-12-02).
+- **Farms por região** (pedido do usuário, 2026-12-02): dentro do cartão, as hunts ficam em grupos com o nome da região em versalete pequeno (`.regions h4`); fechado, uma hunt por região (a melhor, com fundo levemente tingido); o nível recomendado vem primeiro e em negrito na linha de detalhes.
 - Sem faixas coloridas num lado só de cartões e linhas (a melhor hunt das Farms tem fundo levemente tingido).

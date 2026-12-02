@@ -6,7 +6,7 @@
 // (moves-info.mjs); clicking a move anywhere on the page opens its details.
 import { readFile, writeFile } from 'node:fs/promises';
 import { buildGuide } from './rank-pokemon.mjs';
-import { buildFarms, REGION_NAMES } from './farms.mjs';
+import { buildFarms, REGION_NAMES, SHINY_PER_HOUR } from './farms.mjs';
 import { describeMove, moveMetrics, moveTiers } from './moves-info.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('./pokepedia-data.json', import.meta.url), 'utf8'));
@@ -233,7 +233,9 @@ const html = `<!doctype html>
   .hunts b { font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hunts .rate { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
   .hunts small { grid-column: 1 / -1; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .hunts .all { color: var(--tm-ink); background: var(--tm-bg); border-radius: 4px; padding: 0 4px; font-weight: 700; }
+  .regions { grid-column: 1 / -1; display: grid; gap: 6px; margin-top: 2px; }
+  .regions h4 { margin: 0 0 2px; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .hunts .rec { color: var(--ink); font-weight: 800; }
   .more { grid-column: 1 / -1; font: inherit; font-size: 12px; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 2px 0; text-align: left; cursor: pointer; }
   .more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   [hidden] { display: none !important; }
@@ -365,14 +367,14 @@ const HELP = {
   pve: 'Dano por segundo numa caça de 60 s, como o AUTO joga: golpe pronto mais forte, recargas e preparo, área pelo tamanho (quantos do bando de 3 cada forma alcança, 75% em cada) e reforços renovados quando acabam. Os golpes de dano seguem o ataque principal do Pokémon (Atq ou Atq. Esp.; com menos de 15% de diferença, os dois). Nota 100 = espécie normal com mais dano.',
   pvp: 'Duelos 1 contra 1 de até 180 s, sem troca, contra atacantes físico e especial de referência (80%): o Pokémon precisa ganhar sozinho. Golpe com preparo longo é desviado com mais facilidade, área grande quase não, e corpo a corpo e golpes que seguem o alvo sempre acertam. Atacar de longe afasta o atacante corpo a corpo, estágio de Velocidade (Agility, Dragon Dance) dobra a velocidade do passo e a esquiva, e quem prepara um golpe não desvia. Os golpes seguem o ataque principal. Somada a isso, a referência competitiva da Gen 3 ajustada ao que a espécie aprende (20%).',
   moves: 'Todos os golpes do jogo (por nível, HM e TM), com a descrição do próprio jogo: clique num golpe. Caça = poder por segundo × área (quantos do bando de 3 a forma alcança, 75% em cada). PvP = poder por segundo × chance de não ser desviado × alcance (de longe, o atacante corpo a corpo não chega). Poder por segundo = poder × acertos × precisão ÷ o maior entre 1,2 s, recarga e preparo. Nota 100 = o melhor golpe; as letras usam os cortes das espécies (S = 8% melhores). Não contam atributos nem mesmo tipo: servem para comparar golpes. Dano fixo e poder variável ficam sem nota.',
-  farm: 'Para caçar shiny: cada linha evolutiva cuja evolução final é tier S ou A (PvE ou Competitivo), com as hunts de todas as regiões onde aparece algum Pokémon da linha. A fileira mostra a melhor tier entre as evoluções. Primeiro vêm as hunts com maior taxa de captura do shiny (menor preço de captura do shiny, pela tabela do jogo; os primeiros estágios são os mais baratos), depois as com mais shinies por hora e as de nível mais baixo. Todo selvagem tem 1 chance em 2.000 de ser shiny; em Outland, 1 em 1.000; em Nightmare todos são shiny. Horas por shiny supõem 270 selvagens por hora, a estimativa do MAPA, sem boosts.',
+  farm: 'Para caçar shiny: cada linha evolutiva cuja evolução final é tier S ou A (PvE ou Competitivo), com as hunts de todas as regiões onde aparece algum Pokémon da linha. A fileira mostra a melhor tier entre as evoluções. As hunts ficam separadas por região; fechado, o cartão mostra a melhor de cada região. Em cada região, primeiro vêm as hunts com maior taxa de captura do shiny (menor preço de captura do shiny, pela tabela do jogo; os primeiros estágios são os mais baratos), depois as com mais shinies por hora e as de nível mais baixo. O nível recomendado é o da própria hunt, no jogo. Horas por shiny: aparecem cerca de ${String(SHINY_PER_HOUR).replace('.', ',')} shinies por hora numa hunt (de qualquer espécie, estimativa do jogador); a espécie recebe a fatia dela na hunt, então 1 ÷ (${String(SHINY_PER_HOUR).replace('.', ',')} × fatia).',
 };
 // One line above the list; the full explanation (HELP) opens below it.
 const HELP_LEAD = {
   pve: 'Dano por segundo numa caça de 60 s, como o AUTO joga. Nota 100 = espécie normal com mais dano.',
   pvp: 'Duelos 1 contra 1 de até 180 s, sem troca: o Pokémon precisa ganhar sozinho.',
   moves: 'Todos os golpes do jogo, com a descrição do próprio jogo: clique num golpe para ver os detalhes.',
-  farm: 'Onde caçar o shiny de cada linha evolutiva que chega a tier S ou A, das hunts mais baratas de capturar para as mais caras.',
+  farm: 'Onde caçar o shiny de cada linha evolutiva que chega a tier S ou A, por região, com o nível recomendado de cada hunt e as horas por shiny.',
 };
 const HELP_MORE = { pve: 'Como a nota é calculada', pvp: 'Como a nota é calculada', moves: 'Como as notas dos golpes são calculadas', farm: 'Como a lista é montada' };
 const PVP_NAME = { pve: 'PvE', pvp: 'Comp' };
@@ -696,7 +698,6 @@ function renderMoves() {
   document.getElementById('rows').replaceChildren(wrap);
 }
 
-const HUNTS_SHOWN = 4;
 const openLines = new Set();
 const huntName = hunt => hunt.place + (ON[hunt.on] ? ' · ' + ON[hunt.on] : '');
 
@@ -709,15 +710,14 @@ function huntItem(hunt) {
   rate.title = 'Preço de captura do shiny (tabela do jogo): quanto menor, maior a chance de cada bola';
   const meta = document.createElement('small');
   const levels = hunt.levels[0] === hunt.levels[1] ? hunt.levels[0] : hunt.levels[0] + '–' + hunt.levels[1];
-  meta.append(REGIONS[hunt.region] + ' · Nv. ' + levels
+  // Recommended level of the hunt (the game's recLv): the level to farm there.
+  const rec = document.createElement('span'); rec.className = 'rec';
+  rec.textContent = 'Nv. recomendado ' + hunt.recLv;
+  rec.title = 'Nível recomendado para caçar nessa hunt (do jogo)';
+  meta.append(rec, ' · selvagens Nv. ' + levels
     + (hunt.badge ? ' · ' + hunt.badge + (hunt.badge === 1 ? ' insígnia' : ' insígnias') : '')
-    + (hunt.share < 100 ? ' · ' + hunt.share + '% ' + (hunt.on === 'land' || hunt.on === 'surf' ? 'da hunt' : 'da pesca') : '') + ' · ');
-  if (hunt.allShiny) {
-    const all = document.createElement('span'); all.className = 'all'; all.textContent = 'todos shiny';
-    meta.append(all);
-  } else {
-    meta.append('~' + number.format(hunt.hours) + ' h por shiny');
-  }
+    + (hunt.share < 100 ? ' · ' + hunt.share + '% ' + (hunt.on === 'land' || hunt.on === 'surf' ? 'da hunt' : 'da pesca') : '')
+    + ' · ~' + number.format(hunt.hours) + ' h por shiny');
   item.title = hunt.name + ' em ' + huntName(hunt) + ' (' + REGIONS[hunt.region] + ')';
   item.append(place, rate, meta);
   return item;
@@ -751,14 +751,27 @@ function farmCard(line, hunts) {
     evo.append(item);
   }
   evo.style.gridColumn = '2';
-  const list = document.createElement('ul'); list.className = 'hunts';
+  // Hunts grouped by region (pedido do usuário, 2026-12-02); closed, the best hunt of each region.
   const open = openLines.has(line.dex);
-  list.append(...(open ? hunts : hunts.slice(0, HUNTS_SHOWN)).map(huntItem));
-  card.append(link, top, evo, list);
-  if (hunts.length > HUNTS_SHOWN) {
+  const groups = Object.keys(REGIONS).map(region => [region, hunts.filter(hunt => hunt.region === region)])
+    .filter(([, list]) => list.length);
+  const regions = document.createElement('div'); regions.className = 'regions';
+  let shown = 0;
+  for (const [region, list] of groups) {
+    const group = document.createElement('section');
+    const title = document.createElement('h4'); title.textContent = REGIONS[region];
+    const ul = document.createElement('ul'); ul.className = 'hunts';
+    const visible = open ? list : list.slice(0, 1);
+    shown += visible.length;
+    ul.append(...visible.map(huntItem));
+    group.append(title, ul);
+    regions.append(group);
+  }
+  card.append(link, top, evo, regions);
+  if (hunts.length > shown || open) {
     const more = document.createElement('button');
     more.type = 'button'; more.className = 'more';
-    const rest = hunts.length - HUNTS_SHOWN;
+    const rest = hunts.length - shown;
     more.textContent = open ? 'Mostrar menos' : 'Mais ' + rest + (rest === 1 ? ' hunt' : ' hunts');
     more.setAttribute('aria-expanded', String(open));
     more.addEventListener('click', () => {
