@@ -46,6 +46,9 @@ const versionOf = text => text?.match(/@version\s+(\S+)/)?.[1];
 const headData = atHead('pokepedia-data.json');
 const before = headData ? JSON.parse(headData) : await readJson('pokepedia-data.json');
 const tiersBefore = tiersAtHead();
+// The TM list of the page (referencia/tiers-tm.json, since 2026-12-02).
+const headTm = atHead('referencia/tiers-tm.json');
+const tmBefore = headTm ? JSON.parse(headTm) : null;
 const versionBefore = versionOf(atHead('src/meta.js'));
 
 if (collect) run('collect-pokepedia.mjs');
@@ -82,11 +85,13 @@ run('build-reference.mjs');
 
 const tiersAfter = await readJson('referencia/tiers.json');
 const tiers = tiersBefore ? diffTiers(tiersBefore, tiersAfter) : { lines: ['Sem tiers no último commit: nada para comparar.', ''], count: 0 };
-const relevant = catalogLines.length > 0 || tiers.count > 0 || warnings.length > 0;
+const tmAfter = await readJson('referencia/tiers-tm.json');
+const tmTiers = tmBefore ? diffTiers(tmBefore, tmAfter) : { lines: ['Sem a lista com TMs no último commit: nada para comparar.', ''], count: 0 };
+const relevant = catalogLines.length > 0 || tiers.count > 0 || tmTiers.count > 0 || warnings.length > 0;
 
 const summary = [
   warnings.length ? `${warnings.length} itens para revisar` : null,
-  `${tiers.count} mudanças de tier ou moveset`,
+  `${tiers.count} mudanças de tier ou moveset (sem TMs), ${tmTiers.count} (com TMs)`,
   catalogLines.length ? 'jogo mudou dados usados pela tier list' : 'nenhum dado usado pela tier list mudou no jogo',
 ].filter(Boolean).join('; ');
 
@@ -113,13 +118,16 @@ if (relevant) {
   }
   lines.push('## O que o jogo mudou', '', ...(catalogLines.length ? catalogLines : ['Nada que a tier list usa.', '']), ...collectorNotes);
   lines.push('## Tiers e movesets (lista sem TMs)', '', ...tiers.lines);
+  lines.push('## Tiers e movesets (lista com TMs, só na página)', '', ...tmTiers.lines);
   await writeFile(file(report), lines.join('\n'));
   await writeFile(file('referencia/patches/ultima.json'), JSON.stringify({
-    date: today, catalog: assetName(after), version: versionAfter, report, review: warnings.length, tierChanges: tiers.count,
+    date: today, catalog: assetName(after), version: versionAfter, report, review: warnings.length, tierChanges: tiers.count + tmTiers.count,
   }, null, 2) + '\n');
   console.log('\n' + lines.join('\n'));
 } else {
-  console.log(`\nO catálogo mudou de arquivo (${assetName(before)} → ${assetName(after)}), mas nada que a tier list usa mudou.`);
+  console.log(catalogChanged
+    ? `\nO catálogo mudou de arquivo (${assetName(before)} → ${assetName(after)}), mas nada que a tier list usa mudou.`
+    : '\nRecalculado com o catálogo igual: nenhuma tier ou moveset mudou nas duas listas.');
 }
 
 // The page shows the last report, so it is built after the report is written.

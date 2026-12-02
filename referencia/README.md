@@ -11,7 +11,7 @@ Dados do jogo e regras do ranking, já categorizados, para atualizar a tier list
 | [`constantes.md`](constantes.md) | Constantes do modelo (`MODEL` em `rank-pokemon.mjs`). | `node build-reference.mjs` |
 | [`desvio.md`](desvio.md) | Golpes que marcam o chão: preparo, viagem, aviso, passos para sair, chance de desvio no PvP e em quantos movesets PvP aparecem. | `node build-reference.mjs` |
 | [`contrapartidas.md`](contrapartidas.md) | Golpes com contrapartida (fúria e confusão, recarga, recuo, erro que custa vida, queda de atributo, preparo longo, salto): o custo pelo jogo e quanto cada Pokémon perde sem o golpe. | `node build-reference.mjs` |
-| [`tiers.json`](tiers.json) | Tier, nota, moveset, naturezas e IVs de cada perfil (lista sem TMs), para comparar antes e depois de um patch. | `node build-reference.mjs` |
+| [`tiers.json`](tiers.json), [`tiers-tm.json`](tiers-tm.json) | Tier, nota, moveset, naturezas e IVs de cada perfil (lista sem TMs e lista com TMs), para comparar antes e depois de um patch. | `node build-reference.mjs` |
 | [`patches/`](patches/) | Relatório de cada atualização: o que o jogo mudou, o que precisa de revisão e quais tiers e movesets mudaram. | `node atualizar-tierlist.mjs` |
 | [`dados.json`](dados.json) | Os mesmos dados de golpes e espécies em JSON, para scripts. | `node build-reference.mjs` |
 

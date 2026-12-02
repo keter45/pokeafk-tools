@@ -150,9 +150,16 @@ const competitive = JSON.parse(await readFile(new URL('./competitive-data.json',
 const guideOptions = { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [] };
 const guide = buildGuide(snapshot.species, { ...guideOptions, keepPools: true });
 const pickBuild = build => ({ tier: build.tier, score: build.score, moves: build.moves, natures: build.natures, priority: build.priority });
-const tiers = Object.fromEntries(Object.values(guide.profiles).map(profile => [profile.id, {
+const tierTable = profiles => Object.fromEntries(Object.values(profiles).map(profile => [profile.id, {
   name: profile.name, pve: pickBuild(profile.pve), pvp: pickBuild(profile.pvp),
 }]));
+const tiers = tierTable(guide.profiles);
+// The TM list of the page too (tiers-tm.json), so a change that only shows there is reported.
+const tmTiers = tierTable(buildGuide(snapshot.species, {
+  ...guideOptions, machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true,
+}).profiles);
+const tierJson = table => '{\n' + Object.entries(table)
+  .map(([id, entry]) => `  ${JSON.stringify(id)}: ${JSON.stringify(entry)}`).join(',\n') + '\n}\n';
 
 // Review of the PvP dodge: every damage move the target can step out of, by how long the warning
 // stays on the ground, and how many recommended PvP movesets use it.
@@ -269,8 +276,8 @@ function drawbackReport() {
 await mkdir(root, { recursive: true });
 await writeFile(new URL('desvio.md', root), desvio.join('\n'), 'utf8');
 await writeFile(new URL('contrapartidas.md', root), drawbackReport().join('\n'), 'utf8');
-await writeFile(new URL('tiers.json', root), '{\n' + Object.entries(tiers)
-  .map(([id, entry]) => `  ${JSON.stringify(id)}: ${JSON.stringify(entry)}`).join(',\n') + '\n}\n', 'utf8');
+await writeFile(new URL('tiers.json', root), tierJson(tiers), 'utf8');
+await writeFile(new URL('tiers-tm.json', root), tierJson(tmTiers), 'utf8');
 await writeFile(new URL('golpes.md', root), golpes.join('\n'), 'utf8');
 await writeFile(new URL('especies.md', root), especies.join('\n'), 'utf8');
 await writeFile(new URL('constantes.md', root), constantes.join('\n'), 'utf8');

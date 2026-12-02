@@ -43,7 +43,7 @@ Nível 100, IV 31 em tudo, sem EV, natureza neutra para escolher o moveset (a na
 ## 6. Competitivo (PvP): ganhar sozinho, com desvio
 
 - **Duelo de referência:** 1 contra 1, até 180 s, contra um atacante físico (corpo a corpo) e um especial (à distância), de tipo neutro, PS 95, ataque principal 110, defesas e Velocidade 90, golpes de poder 70, média de 8 sementes por oponente. Nota do duelo: 50 + 50 × vida que sobrou se venceu; 50 × vida tirada do oponente se perdeu; no empate por tempo, 50 + 25 × (vida tirada − vida perdida).
-- **Nota PvP** = 80% duelo + 20% referência da Gen 3 (`PVP_DUEL_WEIGHT`): tier da Smogon × quanto do set competitivo a espécie aprende. Tiers corrigidos para quem depende de habilidade, que o jogo não tem (Slaking, Medicham, Azumarill, Wobbuffet, Dugtrio, Shedinja).
+- **Nota PvP** = 80% duelo + 20% referência da Gen 3 (`PVP_DUEL_WEIGHT`): tier da Smogon × quanto do set competitivo a espécie aprende. Tiers corrigidos para quem depende de habilidade ou de item equipado, que o jogo não tem (Slaking, Medicham, Azumarill, Wobbuffet, Dugtrio, Shedinja; Marowak sem Thick Club).
 - Não há troca de Pokémon no meio da luta: quem só enfraquece o oponente para outro bater rende pouco.
 
 ### Desvio (o que decide se o golpe acerta)

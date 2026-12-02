@@ -196,7 +196,8 @@ function effectiveness(attack, defenders) {
     : row.half?.includes(type) ? 0.5 : row.zero?.includes(type) ? 0 : 1), 1);
 }
 
-// Competitive tiers lean on abilities, which pokeAFK does not have.
+// Competitive tiers lean on abilities and held items, which pokeAFK does not have (no held items:
+// confirmed by the user, 2026-12-02). Marowak is UUBL in Gen 3 only because Thick Club doubles its Attack.
 const ABILITY_TIER_OVERRIDES = {
   289: { tier: 'OU', reason: 'sem Truant no jogo' },
   308: { tier: 'NU', reason: 'sem Pure Power no jogo' },
@@ -204,6 +205,7 @@ const ABILITY_TIER_OVERRIDES = {
   202: { tier: 'UU', reason: 'sem Shadow Tag no jogo' },
   51: { tier: 'UU', reason: 'sem Arena Trap no jogo' },
   292: { tier: 'ZU', reason: 'sem Wonder Guard no jogo' },
+  105: { tier: 'NU', reason: 'sem Thick Club (itens equipados não existem no jogo)' },
 };
 const TIER_POINTS = {
   Uber: 100, OU: 90, UUBL: 80, UU: 72, RUBL: 66, RU: 62, NUBL: 58, NU: 54, PUBL: 50, PU: 46, ZUBL: 43, ZU: 40,

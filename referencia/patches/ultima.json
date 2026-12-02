@@ -1,8 +1,8 @@
 {
   "date": "2026-12-02",
   "catalog": "selectStyle-3u65swov.js",
-  "version": "2.0.8",
-  "report": "referencia/patches/2026-12-02-4.md",
+  "version": "2.0.9",
+  "report": "referencia/patches/2026-12-02-5.md",
   "review": 0,
-  "tierChanges": 58
+  "tierChanges": 1
 }
