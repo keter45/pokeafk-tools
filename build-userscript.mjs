@@ -14,6 +14,7 @@ const GROUPS = [
     'market/search.js', 'tiers/observer.js',
   ] },
   { id: 'monitor', files: ['monitor.js'] },
+  { id: 'obs', files: ['obs.js'] },
 ];
 
 const read = file => readFile(new URL(`./src/${file}`, import.meta.url), 'utf8');

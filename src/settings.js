@@ -4,7 +4,10 @@
 const MODULES = {
   tiers: 'Tiers, filtros do mercado e ficha',
   monitor: 'Monitor de contas',
+  obs: 'Widget do OBS (live)',
 };
+// Modules that start off until the player turns them on.
+const MODULE_DEFAULTS = { obs: false };
 const MODULES_KEY = 'modules';
 const hasModuleStore = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
 
@@ -13,7 +16,7 @@ function readModules() {
   try {
     saved = (hasModuleStore ? GM_getValue(MODULES_KEY, {}) : {}) || {};
   } catch {}
-  return Object.fromEntries(Object.keys(MODULES).map(id => [id, saved[id] !== false]));
+  return Object.fromEntries(Object.keys(MODULES).map(id => [id, typeof saved[id] === 'boolean' ? saved[id] : MODULE_DEFAULTS[id] !== false]));
 }
 
 const enabledModules = readModules();

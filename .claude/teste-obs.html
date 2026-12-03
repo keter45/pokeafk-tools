@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Teste do widget do OBS</title></head>
+<body>
+<!-- Estrutura mínima do HUD e do Analisador de caça, com as mesmas classes do jogo. -->
+<div class="hud world-hud">
+  <div class="hud-trainer-name"><span translate="no">Keterz</span></div>
+  <button class="hud-active-button" aria-label="Resumo de VICTREEBEL, nível 115">
+    <span class="hud-mon-portrait" style="--tc:#78c850"><img class="front" src="/assets/mon/front/71.png"></span>
+  </button>
+  <div class="hud-hp-numbers">325/ 525</div>
+  <button class="capture-ball" data-capture-ball="afk-ball" title="AFK Ball"><span>220</span></button>
+  <button class="hud-act hunt on" data-act="hunt">Caçar</button>
+</div>
+<section class="ha-pane">
+  <span class="ha-where" title="Larvitar"><span>Larvitar</span></span>
+  <span class="ha-state on">Caçando</span>
+  <strong data-ha-clock>67:53:22</strong>
+  <div class="ha-profit-main"><strong>+₽9,6 mi</strong></div>
+  <span class="ha-profit-rate"><b>+₽141.972</b></span>
+  <div data-ha-xp="mon"><small class="ha-xp-rate"><b>3,1 mi/h</b></small></div>
+  <div class="ha-tile ha-kills" title="185.421 no total · cerca de 2.731/h"></div>
+  <div class="ha-tile ha-catches" title="331 no total · cerca de 5/h"></div>
+  <div class="ha-tile ha-shiny" title="Shiny: 101 vistos · 87 capturados"></div>
+  <div class="ha-item" data-ha-cap="246s" title="80 × Larvitar ★ · ₽1"></div>
+  <div class="ha-item" data-ha-cap="247s" title="7 × Pupitar ★ · ₽1"></div>
+</section>
+<script>
+  const s = { ms: 67 * 3600e3 + 53 * 60e3 + 22e3, kills: 185421, caps: 331, seen: 101, caught: 87, afk: 220, cap: { 246: 80, 247: 7 } };
+  const pad = n => String(n).padStart(2, '0');
+  const fmt = n => n.toLocaleString('pt-BR');
+  function paint() {
+    const t = Math.floor(s.ms / 1000);
+    document.querySelector('[data-ha-clock]').textContent = `${Math.floor(t / 3600)}:${pad(Math.floor(t % 3600 / 60))}:${pad(t % 60)}`;
+    document.querySelector('.ha-kills').title = `${fmt(s.kills)} no total · cerca de 2.731/h`;
+    document.querySelector('.ha-catches').title = `${fmt(s.caps)} no total`;
+    document.querySelector('.ha-shiny').title = `Shiny: ${fmt(s.seen)} vistos · ${fmt(s.caught)} capturados`;
+    document.querySelector('[data-ha-cap="246s"]').title = `${fmt(s.cap[246])} × Larvitar ★ · ₽1`;
+    document.querySelector('.capture-ball span').textContent = s.afk;
+  }
+  window.sim = {
+    s,
+    run(sec, kills = 0) { s.ms += sec * 1000; s.kills += kills; paint(); },
+    shiny(caught) { s.seen++; s.afk--; if (caught) { s.caught++; s.caps++; s.cap[246]++; } paint(); },
+    restart() { Object.assign(s, { ms: 5000, kills: 3, caps: 0, seen: 0, caught: 0, cap: { 246: 0, 247: 0 } }); paint(); },
+    close() { document.querySelector('.ha-pane').hidden = true; },
+    open() { document.querySelector('.ha-pane').hidden = false; },
+  };
+  // Substitutos de GM_*: armazenamento em memória e envio por fetch.
+  const mem = new Map();
+  window.GM_getValue = (k, d) => (mem.has(k) ? structuredClone(mem.get(k)) : d);
+  window.GM_setValue = (k, v) => mem.set(k, structuredClone(v));
+  window.GM_dump = () => Object.fromEntries(mem);
+  window.GM_xmlhttpRequest = o => fetch(o.url, { method: o.method, headers: o.headers, body: o.data })
+    .then(r => o.onload({ status: r.status }), () => o.onerror());
+</script>
+<script src="../src/data/dex.js"></script>
+<script>
+  // O módulo roda com dispatchEvent indefinido, como no sandbox do Tampermonkey no Firefox.
+  fetch('../src/obs.js').then(r => r.text()).then(code => {
+    (0, eval)(`(() => { const dispatchEvent = undefined; ${code}\n})()`);
+  });
+</script>
+</body>
+</html>

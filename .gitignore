@@ -3,3 +3,4 @@
 
 # Cópia local do cliente do jogo (node download-game.mjs)
 game-copy/
+obs-widget/.estado.json

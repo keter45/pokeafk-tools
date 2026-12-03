@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>PokeAFK · Widget da live</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  /* Linguagem do HUD do jogo (painéis brancos, texto azul-marinho, borda azul e sombra dura),
+     para o widget combinar com as janelas do jogo na live. Fundo transparente para o OBS. */
+  :root {
+    --navy: #14206b;
+    --muted: #55638f;
+    --line: #2f4fb8;
+    --panel: #ffffff;
+    --soft: #eef2ff;
+    --gold: #f5b400;
+    --gold-soft: #fff6d6;
+    --gold-ink: #7a5200;
+    --good: #1f9d55;
+    --bad: #d6336c;
+    --scale: 1;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body {
+    font: 800 15px/1.2 Nunito, system-ui, sans-serif;
+    color: var(--navy);
+    padding: 10px;
+    zoom: var(--scale);
+  }
+  .px { font-family: "Pixelify Sans", Nunito, monospace; letter-spacing: .02em; }
+  .num { font-variant-numeric: tabular-nums; }
+  .stack { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  body[data-layout="linha"] .stack { flex-direction: row; flex-wrap: wrap; }
+
+  .card {
+    position: relative;
+    width: 380px;
+    background: var(--panel);
+    border: 3px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 3px 4px 0 rgba(20, 32, 107, .55);
+    overflow: hidden;
+    transition: opacity .4s;
+  }
+  .card[data-stale] { opacity: .55; }
+
+  /* Cabeçalho: Pokémon que caça (animado), conta, estado e hunt */
+  .head { display: grid; grid-template-columns: 92px 1fr; gap: 10px; padding: 10px 12px 8px; align-items: center; }
+  .hunter {
+    width: 92px; height: 92px; border-radius: 10px;
+    background: radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--tc, #8ea2e8) 45%, white) 0 45%, color-mix(in srgb, var(--tc, #8ea2e8) 18%, white) 46%);
+    border: 2px solid color-mix(in srgb, var(--tc, #8ea2e8) 70%, var(--navy));
+    display: grid; place-items: center; overflow: hidden;
+  }
+  .hunter img { max-width: 88px; max-height: 88px; image-rendering: pixelated; transform: scale(1.35); transform-origin: 50% 70%; }
+  .who { min-width: 0; }
+  .acct { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .state { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 99px; background: var(--soft); color: var(--navy); font-size: 12px; }
+  .state i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, #868e96); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c, #868e96) 30%, transparent); }
+  .state[data-s="hunting"] { --c: #1f9d55; }
+  .state[data-s="hunting"] i { animation: pulse 1.6s ease-in-out infinite; }
+  .state[data-s="battle"] { --c: #e8590c; }
+  .state[data-s="idle"] { --c: #868e96; }
+  .mon { font-size: 21px; line-height: 1.05; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mon small { font: 800 13px Nunito, sans-serif; color: var(--muted); }
+  .place { display: flex; align-items: center; gap: 5px; margin-top: 5px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .place svg { flex: none; width: 13px; height: 13px; color: var(--line); }
+
+  /* Tempo na hunt */
+  .time { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 12px; background: var(--navy); color: #fff; }
+  .time .label { font-size: 12px; opacity: .75; text-transform: uppercase; letter-spacing: .06em; }
+  .time strong { font-size: 25px; font-weight: 900; }
+  .time .sess { font-size: 12px; opacity: .8; text-align: right; }
+
+  /* Bloco dos shinies */
+  .shiny { position: relative; display: grid; grid-template-columns: 78px 1fr; gap: 10px; padding: 10px 12px; background: linear-gradient(135deg, var(--gold-soft), #fffdf3 60%); border-top: 2px solid #f0d27a; border-bottom: 2px solid #f0d27a; }
+  .target { position: relative; width: 78px; height: 78px; display: grid; place-items: center; }
+  .target img { max-width: 76px; max-height: 76px; image-rendering: pixelated; transform: scale(1.25); }
+  .target::after { content: "★"; position: absolute; right: 2px; top: 0; color: var(--gold); font-size: 16px; text-shadow: 0 1px 0 var(--gold-ink); animation: twinkle 2.4s ease-in-out infinite; }
+  .shiny h3 { margin: 0 0 4px; font-size: 12px; color: var(--gold-ink); text-transform: uppercase; letter-spacing: .07em; }
+  .counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .count { background: #fff; border: 2px solid #f0d27a; border-radius: 8px; padding: 4px 6px; text-align: center; }
+  .count b { display: block; font-size: 22px; font-weight: 900; line-height: 1.1; }
+  .count span { font-size: 11px; color: var(--gold-ink); white-space: nowrap; }
+  .count img { width: 14px; height: 14px; vertical-align: -2px; image-rendering: pixelated; }
+  .last { margin-top: 6px; font-size: 13px; display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .last .ok { color: var(--good); }
+  .last .no { color: var(--bad); }
+  .last small { color: var(--muted); font-size: 12px; }
+
+  /* Linha de números da hunt */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; padding: 8px 6px 10px; }
+  .stat { padding: 0 6px; text-align: center; border-right: 2px dotted #c9d3f5; }
+  .stat:last-child { border-right: 0; }
+  .stat b { display: block; font-size: 17px; }
+  .stat span { font-size: 11px; color: var(--muted); }
+  .foot { display: flex; justify-content: space-between; gap: 8px; padding: 6px 12px 8px; font-size: 12px; color: var(--muted); border-top: 2px solid var(--soft); }
+  .foot b { color: var(--navy); }
+
+  .note { padding: 6px 12px 8px; font-size: 12px; color: var(--muted); }
+
+  /* Comemoração: shiny capturado / escapou */
+  .party { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; z-index: 5; pointer-events: none; animation: party-in .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .party.caught { background: radial-gradient(circle at 50% 45%, #fff8db 0 30%, #ffe28a 31% 60%, #f5b400 100%); }
+  .party.escaped { background: radial-gradient(circle at 50% 45%, #fff 0 30%, #ffe3ec 60%, #f8b4c8 100%); }
+  .party.out { animation: party-out .5s ease-in both; }
+  .party img { width: 120px; height: 120px; object-fit: contain; image-rendering: pixelated; animation: bounce 1s ease-in-out infinite; }
+  .party.escaped img { filter: grayscale(.7); opacity: .8; animation: none; transform: translateX(0); }
+  .party .big { font-size: 30px; text-shadow: 2px 3px 0 rgba(20, 32, 107, .25); }
+  .party.caught .big { color: var(--navy); }
+  .party.escaped .big { color: var(--bad); }
+  .party .sub { font-size: 15px; margin-top: 4px; }
+  .spark { position: absolute; color: #fff; font-size: 22px; text-shadow: 0 0 6px #fff, 0 1px 0 var(--gold-ink); animation: spark 1.6s ease-out infinite; }
+
+  .empty { padding: 14px; width: 380px; background: var(--panel); border: 3px solid var(--line); border-radius: 10px; box-shadow: 3px 4px 0 rgba(20, 32, 107, .55); color: var(--muted); font-size: 14px; }
+  .empty b { color: var(--navy); }
+
+  @keyframes pulse { 50% { transform: scale(.7); opacity: .6; } }
+  @keyframes twinkle { 0%, 100% { opacity: 1; transform: scale(1) rotate(0); } 50% { opacity: .5; transform: scale(.75) rotate(20deg); } }
+  @keyframes party-in { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+  @keyframes party-out { to { opacity: 0; transform: scale(1.05); } }
+  @keyframes bounce { 50% { transform: translateY(-8px); } }
+  @keyframes spark { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30px) scale(1.2); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="stack" id="root"></div>
+<script>
+'use strict';
+const params = new URLSearchParams(location.search);
+const ONLY = (params.get('conta') || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+const DEMO = params.has('demo');
+const PARTY = params.get('festa') !== '0';
+document.body.dataset.layout = params.get('layout') === 'linha' ? 'linha' : 'coluna';
+if (params.get('escala')) document.documentElement.style.setProperty('--scale', params.get('escala'));
+
+const GAME = 'https://pokeafk.io';
+const SPRITES = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon';
+const STALE_MS = 45 * 1000;
+const PARTY_MS = 9000;
+
+// Sprite animado (Black/White, do repositório PokeAPI/sprites), com reservas: Showdown e o sprite do jogo.
+function spriteChain(dex, shiny, gameFront) {
+  const sh = shiny ? 'shiny/' : '';
+  const list = [];
+  if (dex && dex <= 649) list.push(`${SPRITES}/versions/generation-v/black-white/animated/${sh}${dex}.gif`);
+  if (dex) list.push(`${SPRITES}/other/showdown/${sh}${dex}.gif`);
+  if (gameFront) list.push(gameFront.startsWith('http') ? gameFront : GAME + gameFront);
+  if (dex) list.push(`${GAME}/assets/mon/front/${dex}${shiny ? 's' : ''}.png`);
+  return list;
+}
+function spriteImg(dex, shiny, gameFront, alt) {
+  const list = spriteChain(dex, shiny, gameFront);
+  if (!list.length) return '';
+  return `<img src="${esc(list[0])}" data-next="${esc(JSON.stringify(list.slice(1)))}" alt="${esc(alt || '')}" referrerpolicy="no-referrer">`;
+}
+document.addEventListener('error', event => {
+  const img = event.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.next) return;
+  const next = JSON.parse(img.dataset.next);
+  if (!next.length) { img.style.visibility = 'hidden'; return; }
+  img.dataset.next = JSON.stringify(next.slice(1));
+  img.src = next[0];
+}, true);
+
+const nf = new Intl.NumberFormat('pt-BR');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const fmt = n => (n === null || n === undefined || !Number.isFinite(n) ? '—' : nf.format(Math.round(n)));
+function compact(n) {
+  if (!Number.isFinite(n)) return '—';
+  if (n >= 1e6) return `${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`;
+  if (n >= 1e4) return `${(n / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`;
+  return nf.format(Math.round(n));
+}
+function longTime(ms) {
+  const m = Math.floor((ms || 0) / 60000);
+  const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
+  if (d) return `${d}d ${h}h ${String(mm).padStart(2, '0')}m`;
+  return `${h}h ${String(mm).padStart(2, '0')}m`;
+}
+function clock(ms) {
+  const s = Math.floor((ms || 0) / 1000);
+  return `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+function ago(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return 'agora';
+  const m = Math.floor(s / 60);
+  if (m < 60) return `há ${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return `há ${h}h${String(m % 60).padStart(2, '0')}`;
+  return `há ${Math.floor(h / 24)} dias`;
+}
+const STATES = { hunting: 'Caçando', battle: 'Em batalha', idle: 'Parado', out: 'Fora do jogo' };
+const PIN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s5-5.2 5-9A5 5 0 0 0 3 6c0 3.8 5 9 5 9z" fill="currentColor"/><circle cx="8" cy="6" r="1.9" fill="#fff"/></svg>';
+
+let data = { accounts: {}, now: Date.now() };
+let skew = 0; // relógio do servidor − relógio daqui
+
+function lastEventHtml(acc, now) {
+  const hunt = acc.hunt;
+  const ev = (acc.events || []).filter(e => !hunt || !e.place || e.place === hunt.place).at(-1);
+  if (!ev) return hunt?.lastShinyAt ? `<span>Último shiny visto</span><small>${ago(now - hunt.lastShinyAt)}</small>` : '<small>Nenhum shiny ainda nesta hunt</small>';
+  if (ev.kind === 'caught') return `<span class="ok">✓ Capturado</span><span>${esc(ev.name || 'shiny')} ★</span><small>${ago(now - ev.at)}</small>`;
+  return `<span class="no">✗ Escapou</span><small>${ago(now - ev.at)}</small>`;
+}
+
+function cardHtml(acc, now) {
+  const h = acc.hunter;
+  const hunt = acc.hunt;
+  const stale = now - (acc.receivedAt || acc.at || 0) > STALE_MS;
+  const state = stale ? 'idle' : acc.state;
+  const hours = hunt ? hunt.ms / 3600000 : 0;
+  const perShiny = hunt && hunt.seen ? hunt.kills / hunt.seen : null;
+  const rate = hunt && hunt.seen ? Math.round(hunt.caught / hunt.seen * 100) : null;
+  const drought = hunt?.lastShinyAt ? now - hunt.lastShinyAt : null;
+  const sessionMs = acc.session ? acc.session.ms + (acc.state === 'hunting' && !stale ? now - acc.at : 0) : null;
+  const huntMs = hunt ? hunt.ms + (acc.state === 'hunting' && !stale ? now - acc.at : 0) : 0;
+  return `
+  <article class="card" data-acc="${esc(acc.account)}"${stale ? ' data-stale' : ''} style="${h?.color ? `--tc:${esc(h.color)}` : ''}">
+    <div class="head">
+      <div class="hunter" data-k="${esc(`${h?.dex}-${h?.shiny}-${h?.form}`)}">${h ? spriteImg(h.form ? null : h.dex, h.shiny, h.front, h.name) : ''}</div>
+      <div class="who">
+        <div class="acct"><span>${esc(acc.account)}</span><span class="state" data-s="${esc(state)}"><i></i>${stale ? 'Sem sinal' : esc(STATES[state] || state)}</span></div>
+        <div class="mon px">${h ? `${esc(h.name)}${h.shiny ? ' ★' : ''} <small>Nv. ${esc(h.level)}</small>` : '—'}</div>
+        <div class="place">${PIN}<span>${esc(hunt?.place || 'Abra o Analisador de caça')}</span></div>
+      </div>
+    </div>
+    ${hunt ? `
+    <div class="time">
+      <div><div class="label">Tempo na hunt</div><strong class="num" data-live="hunt">${longTime(huntMs)}</strong></div>
+      <div class="sess">${sessionMs !== null ? `sessão <b class="num" data-live="session">${clock(sessionMs)}</b><br>` : ''}desde ${new Date(hunt.since).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</div>
+    </div>
+    <div class="shiny">
+      <div class="target" data-k="${esc(hunt.targetDex || acc.foeDex)}">${spriteImg(hunt.targetDex || acc.foeDex, true, null, hunt.targetName)}</div>
+      <div>
+        <h3>Shinies nesta hunt</h3>
+        <div class="counts">
+          <div class="count"><b class="num">${fmt(hunt.seen)}</b><span>vistos</span></div>
+          <div class="count"><b class="num">${fmt(hunt.caught)}</b><span>capturados</span></div>
+          <div class="count"><b class="num">${fmt(hunt.afk)}</b><span><img src="${GAME}/assets/items/afk-ball.png" alt=""> AFK Balls</span></div>
+        </div>
+        <div class="last">${lastEventHtml(acc, now)}</div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b class="num">${compact(hunt.kills)}</b><span>abates</span></div>
+      <div class="stat"><b class="num">${perShiny ? `1/${compact(perShiny)}` : '—'}</b><span>shiny por abate</span></div>
+      <div class="stat"><b class="num">${rate === null ? '—' : `${rate}%`}</b><span>taxa de captura</span></div>
+    </div>
+    <div class="foot">
+      <span>Sem shiny: <b class="num" data-live="drought">${drought === null ? '—' : ago(drought).replace('há ', '')}</b></span>
+      ${acc.session?.xpMonH ? `<span>XP/h <b>${esc(acc.session.xpMonH)}</b></span>` : ''}
+      ${acc.session?.netH ? `<span>₽/h <b>${esc(acc.session.netH)}</b></span>` : `<span>${hours ? `${compact(hunt.kills / hours)} abates/h` : ''}</span>`}
+    </div>` : `<div class="note">Abra o <b>Analisador de caça</b> (tecla H) no jogo para contar tempo, abates e shinies.</div>`}
+  </article>`;
+}
+
+function render() {
+  const now = Date.now() + skew;
+  const list = Object.values(data.accounts || {})
+    .filter(acc => !ONLY.length || ONLY.includes(String(acc.account).toLowerCase()))
+    .sort((a, b) => String(a.account).localeCompare(String(b.account), 'pt-BR'));
+  const root = document.getElementById('root');
+  if (!list.length) {
+    root.innerHTML = `<div class="empty"><b>Widget do PokeAFK Tools</b><br>Esperando dados${ONLY.length ? ` de ${esc(ONLY.join(', '))}` : ''}. Ligue "Widget do OBS" no menu do Tampermonkey e abra o jogo.</div>`;
+    return;
+  }
+  // Mantém os sprites (GIFs não recomeçam) trocando só o que mudou.
+  const html = list.map(acc => cardHtml(acc, now));
+  // O cartão continua o mesmo elemento: a comemoração por cima dele não recomeça a cada dado novo.
+  root.querySelector('.empty')?.remove();
+  const keep = new Map([...root.querySelectorAll('.card')].map(card => [card.dataset.acc, card]));
+  const cards = list.map((acc, i) => {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html[i].trim();
+    const fresh = tmp.firstElementChild;
+    const old = keep.get(String(acc.account));
+    if (!old) return fresh;
+    keep.delete(String(acc.account));
+    for (const sel of ['.hunter', '.target']) {
+      const a = old.querySelector(`${sel} img`), b = fresh.querySelector(`${sel} img`);
+      if (a && b && a.closest(sel).dataset.k === b.closest(sel).dataset.k) b.replaceWith(a);
+    }
+    old.toggleAttribute('data-stale', fresh.hasAttribute('data-stale'));
+    old.setAttribute('style', fresh.getAttribute('style') || '');
+    const party = old.querySelector(':scope > .party');
+    for (const child of [...old.children]) if (child !== party) child.remove();
+    for (const child of [...fresh.children]) old.insertBefore(child, party);
+    return old;
+  });
+  for (const gone of keep.values()) gone.remove();
+  cards.forEach((card, i) => { if (root.children[i] !== card) root.insertBefore(card, root.children[i] || null); });
+  celebrate(list, now);
+}
+
+// Comemoração na hora de um evento novo (não repete os antigos ao abrir a página).
+const shown = new Set();
+let primed = false;
+function celebrate(list, now) {
+  for (const acc of list) {
+    for (const ev of acc.events || []) {
+      const key = `${acc.account}|${ev.at}|${ev.kind}`;
+      if (shown.has(key)) continue;
+      shown.add(key);
+      if (!primed || !PARTY || now - ev.at > 60000) continue;
+      const card = document.querySelector(`.card[data-acc="${CSS.escape(String(acc.account))}"]`);
+      if (!card) continue;
+      card.querySelector('.party')?.remove();
+      const div = document.createElement('div');
+      div.className = `party ${ev.kind}`;
+      const sparks = ev.kind === 'caught'
+        ? Array.from({ length: 10 }, (_, i) => `<span class="spark" style="left:${8 + (i * 37) % 84}%;top:${10 + (i * 53) % 75}%;animation-delay:${(i * .17).toFixed(2)}s">✦</span>`).join('')
+        : '';
+      div.innerHTML = `${sparks}<div>${spriteImg(ev.dex || acc.hunt?.targetDex, true, null, ev.name)}<div class="big px">${ev.kind === 'caught' ? 'SHINY CAPTURADO!' : 'O shiny escapou…'}</div><div class="sub">${ev.kind === 'caught' ? `${esc(ev.name || 'Shiny')} ★ · ${esc(acc.account)}` : `${esc(acc.account)} · fica pra próxima`}</div></div>`;
+      card.append(div);
+      setTimeout(() => { div.classList.add('out'); setTimeout(() => div.remove(), 600); }, PARTY_MS);
+    }
+  }
+  primed = true;
+}
+
+// Relógios andando entre uma atualização e outra.
+setInterval(() => {
+  const now = Date.now() + skew;
+  for (const card of document.querySelectorAll('.card')) {
+    const acc = data.accounts[card.dataset.acc];
+    if (!acc?.hunt) continue;
+    const live = acc.state === 'hunting' && now - (acc.receivedAt || acc.at) <= STALE_MS ? now - acc.at : 0;
+    const set = (k, v) => { const el = card.querySelector(`[data-live="${k}"]`); if (el && el.textContent !== v) el.textContent = v; };
+    set('hunt', longTime(acc.hunt.ms + live));
+    if (acc.session) set('session', clock(acc.session.ms + live));
+    if (acc.hunt.lastShinyAt) set('drought', ago(now - acc.hunt.lastShinyAt).replace('há ', ''));
+  }
+}, 1000);
+setInterval(render, 15000);
+
+function receive(next) {
+  data = next;
+  skew = (next.now || Date.now()) - Date.now();
+  render();
+}
+
+if (DEMO) {
+  const start = Date.now();
+  const DEMO_NAMES = { 149: 'Dragonite', 71: 'Victreebel', 123: 'Scyther', 246: 'Larvitar' };
+  const demo = (name, dex, hunt, target, shinyHunter) => ({
+    v: 1, account: name, at: Date.now(), receivedAt: Date.now(), state: 'hunting', analyzer: true,
+    hunter: { name: (DEMO_NAMES[dex] || 'Pokémon'), level: 115, dex, shiny: shinyHunter, front: `/assets/mon/front/${dex}.png`, color: '#c03028' },
+    afkLeft: 220, foeDex: target,
+    hunt: { place: hunt, targetDex: target, targetName: DEMO_NAMES[target], ms: 67 * 3600e3 + 53 * 60e3, kills: 185421, caps: 331, seen: 101, caught: 87, afk: 101, since: start - 4 * 86400e3, lastShinyAt: start - 23 * 60e3 },
+    session: { ms: 12 * 3600e3 + 4 * 60e3, kills: 22000, caps: 40, seen: 12, caught: 10, netH: '+₽141 mil', xpMonH: '3,1 mi' },
+    events: [{ at: start - 23 * 60e3, kind: 'caught', dex: target, name: DEMO_NAMES[target], place: hunt }],
+  });
+  const accounts = { 'MC Ket': demo('MC Ket', 149, 'Scyther', 123, false), Keterz: demo('Keterz', 71, 'Larvitar', 246, false) };
+  receive({ accounts, now: Date.now() });
+  let n = 0;
+  setInterval(() => {
+    const acc = accounts[n % 2 ? 'Keterz' : 'MC Ket'];
+    const caught = n % 3 !== 2;
+    acc.hunt.seen++; acc.hunt.afk++;
+    if (caught) acc.hunt.caught++;
+    acc.hunt.lastShinyAt = Date.now();
+    acc.events.push({ at: Date.now(), kind: caught ? 'caught' : 'escaped', dex: caught ? acc.hunt.targetDex : null, name: caught ? acc.hunt.targetName : null, place: acc.hunt.place });
+    for (const a of Object.values(accounts)) { a.at = a.receivedAt = Date.now(); a.hunt.kills += 600; }
+    n++;
+    receive({ accounts, now: Date.now() });
+  }, 14000);
+} else {
+  const connect = () => {
+    const source = new EventSource('/api/events');
+    source.onmessage = event => receive(JSON.parse(event.data));
+  };
+  connect();
+}
+</script>
+</body>
+</html>
