@@ -1,8 +1,10 @@
 # pokeAFK Tools
 
-Ferramentas para o [pokeAFK](https://pokeafk.io/): uma **tier list on-line** com sugestão de hunt e um **userscript** que mostra tiers, potencial e recomendações dentro do jogo.
+Ferramentas para o [pokeAFK](https://pokeafk.io/): uma **tier list on-line** com sugestão de hunt, um **userscript** que mostra tiers, potencial e recomendações dentro do jogo e um **widget do OBS** com os shinies da sua hunt para a live.
 
 **Tier list:** https://keter45.github.io/pokeafk-tools/
+
+**Widget do OBS (passo a passo):** https://keter45.github.io/pokeafk-tools/obs-widget/
 
 > Projeto de fã, sem ligação com o pokeAFK. As tiers e as sugestões são estimativas de um modelo que copia as regras do jogo, não dados oficiais.
 
@@ -51,7 +53,32 @@ O que ele acrescenta:
 - **Ficha do Pokémon:** selo de tier, seção **Moveset recomendado** (hunt, boss e competitivo, com avisos como o custo do Belly Drum) e o link **Simular hunts deste Pokémon ↗**.
 - **Monitor de contas** (para quem joga com várias abas): título e ícone de cada aba com a conta, o estado e as bolas e poções; painel **Contas** com todas as contas abertas (HP, XP por hora, o selvagem caçado, bolas, poções, dinheiro), os diários de cada conta (Liga Indigo, raid da guilda e doação, voto no TopIdle) e um aviso sonoro 5 min antes da raid. Funciona entre contêineres do Firefox.
 
-No menu do Tampermonkey dá para ligar e desligar **Tiers, filtros do mercado e ficha** e **Monitor de contas** (vale ao recarregar).
+No menu do Tampermonkey dá para ligar e desligar **Tiers, filtros do mercado e ficha**, **Monitor de contas** e **Widget do OBS (live)** (vale ao recarregar).
+
+## Widget do OBS (live)
+
+Um painel para a live com a sua hunt: o Pokémon que está caçando (animado), a hunt, o **tempo total na hunt** (somando todas as sessões), os **shinies vistos e capturados**, as **bolas gastas no shiny** e o último shiny. Quando sai um shiny, o widget comemora ("SHINY CAPTURADO!" ou "O shiny escapou…"). Funciona com várias contas ao mesmo tempo.
+
+Precisa só do **OBS 28 ou mais novo** e do userscript acima. Não instala nada no computador.
+
+**Passo a passo completo, com o gerador do endereço e uma prévia:** https://keter45.github.io/pokeafk-tools/obs-widget/ (no jogo: menu do Tampermonkey → **Widget do OBS: como colocar na live**, que já abre com a sua conta preenchida). Em resumo:
+
+1. **No OBS:** menu **Ferramentas → Configurações do servidor WebSocket**. Marque **Ativar servidor WebSocket**, clique em **Mostrar informações de conexão** e copie a **senha do servidor**.
+2. **Em cada aba do jogo:** ícone do Tampermonkey → **PokeAFK Tools** → ligue **Widget do OBS (live)** e deixe a página recarregar. Depois, **Widget do OBS: senha do OBS** e cole a senha.
+3. **Na página do passo a passo:** escolha o visual e copie o endereço e o tamanho.
+4. **No OBS:** **Fontes → + → Navegador**, cole o endereço em **URL**, use a largura e a altura da página e arraste para o canto da tela.
+5. **No jogo:** deixe o **Analisador de caça** aberto (tecla H), com o bloco **Atividade da sessão** aberto.
+6. **Opcional, para contar as bolas de antes:** abra uma vez **Gerenciar captura → Bolas lançadas em shinies** com o shiny da hunt na tela. O widget passa a mostrar as bolas que o jogo contou nesse shiny.
+
+**Widget do OBS: testar conexão**, no menu do Tampermonkey, diz se os dados estão chegando ao OBS.
+
+| Visual | Para quê | Tamanho da fonte no OBS |
+|---|---|---|
+| Lista (`modo=lista`) | Todas as contas num painel pequeno, uma linha por conta. Feito para um canto da tela. | 350 × (52 + 45 por conta) |
+| Faixa (`modo=compacto`) | Uma faixa por conta, com o shiny do alvo em destaque. | 540 × 95 por conta |
+| Cartão | Cartão completo de uma conta, com XP/h, ₽/h, abates por shiny e taxa de captura. | 400 × 352 por conta |
+
+Outras opções do endereço, problemas comuns e o servidor próprio (avançado) estão em [obs-widget/LEIA-ME.md](obs-widget/LEIA-ME.md).
 
 ## Para desenvolver
 
