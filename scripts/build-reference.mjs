@@ -5,11 +5,11 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import {
   MODEL, areaMultiplier, battleStats, dodgeChance, escapeTiles, gcdFor, huntTargets, mainStat, moveReach,
   buildGuide, warningSeconds,
-} from './rank-pokemon.mjs';
-import { describeMove, moveMetrics, moveTiers } from './moves-info.mjs';
+} from '../modelo/rank-pokemon.mjs';
+import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
 
-const root = new URL('./referencia/', import.meta.url);
-const snapshot = JSON.parse(await readFile(new URL('./pokepedia-data.json', import.meta.url), 'utf8'));
+const root = new URL('../referencia/', import.meta.url);
+const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
 
 const SHAPES = {
   cone: 'Cone (à frente do usuário)', circle: 'Círculo em volta do usuário', field: 'Campo em volta do usuário',
@@ -146,7 +146,7 @@ const constantes = [
 
 // Tiers and movesets of the original list (the one the userscript uses), so a patch or a model change
 // shows up as a diff of referencia/tiers.json (atualizar-tierlist.mjs compares before and after).
-const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
+const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
 const guideOptions = { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null };
 const guide = buildGuide(snapshot.species, { ...guideOptions, keepPools: true });
 const pickBuild = build => ({ tier: build.tier, score: build.score, moves: build.moves, natures: build.natures, priority: build.priority });

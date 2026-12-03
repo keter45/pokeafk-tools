@@ -1,9 +1,9 @@
 // Updates the tier list after a balance patch: downloads the game catalog, compares it with the last
 // commit, rebuilds everything, compares tiers and movesets, and writes referencia/patches/<date>.md.
 //
-//   node atualizar-tierlist.mjs              coleta, compara e recalcula se o catálogo mudou
-//   node atualizar-tierlist.mjs --forcar     recalcula mesmo com o catálogo igual (mudança no modelo)
-//   node atualizar-tierlist.mjs --sem-coleta usa o pokepedia-data.json atual (não baixa)
+//   node scripts/atualizar-tierlist.mjs              coleta, compara e recalcula se o catálogo mudou
+//   node scripts/atualizar-tierlist.mjs --forcar     recalcula mesmo com o catálogo igual (mudança no modelo)
+//   node scripts/atualizar-tierlist.mjs --sem-coleta usa o pokepedia-data.json atual (não baixa)
 //
 // The baseline is the last commit (git HEAD): the report shows what changed since then. In GitHub
 // Actions it also writes the outputs changed/review/report and the job summary.
@@ -16,7 +16,7 @@ import { diffCatalog, diffTiers, schemaWarnings } from './patch-diff.mjs';
 const args = new Set(process.argv.slice(2));
 const force = args.has('--forcar');
 const collect = !args.has('--sem-coleta');
-const here = new URL('./', import.meta.url);
+const here = new URL('../', import.meta.url);
 const file = name => new URL(name, here);
 
 const run = (script, ...rest) => {
@@ -43,16 +43,17 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }
 const assetName = snapshot => snapshot?.assets?.[0]?.split('/').pop() ?? '?';
 const versionOf = text => text?.match(/@version\s+(\S+)/)?.[1];
 
-const headData = atHead('pokepedia-data.json');
-const before = headData ? JSON.parse(headData) : await readJson('pokepedia-data.json');
+// Before 2026-12-03 the catalog sat at the root.
+const headData = atHead('dados/pokepedia-data.json') ?? atHead('pokepedia-data.json');
+const before = headData ? JSON.parse(headData) : await readJson('dados/pokepedia-data.json');
 const tiersBefore = tiersAtHead();
 // The TM list of the page (referencia/tiers-tm.json, since 2026-12-02).
 const headTm = atHead('referencia/tiers-tm.json');
 const tmBefore = headTm ? JSON.parse(headTm) : null;
 const versionBefore = versionOf(atHead('src/meta.js'));
 
-if (collect) run('collect-pokepedia.mjs');
-const after = await readJson('pokepedia-data.json');
+if (collect) run('scripts/collect-pokepedia.mjs');
+const after = await readJson('dados/pokepedia-data.json');
 const catalogChanged = before.sha256 !== after.sha256;
 
 async function output(values) {
@@ -70,7 +71,7 @@ const { lines: catalogLines, notes: collectorNotes } = diffCatalog(before, after
 const warnings = schemaWarnings(after.schema);
 
 // Rebuild. The userscript version goes up when its data changed (once per commit).
-run('build-data.mjs');
+run('scripts/build-data.mjs');
 let versionAfter = versionOf(await readFile(file('src/meta.js'), 'utf8'));
 const dataChanged = git('status', '--porcelain', '--', 'src/data').trim() !== '';
 if (dataChanged && versionAfter === versionBefore) {
@@ -79,9 +80,9 @@ if (dataChanged && versionAfter === versionBefore) {
   versionAfter = `${major}.${minor}.${patch + 1}`;
   await writeFile(file('src/meta.js'), meta.replace(/(@version\s+)\S+/, `$1${versionAfter}`));
 }
-run('build-userscript.mjs');
+run('scripts/build-userscript.mjs');
 run('--check', 'poke-tools.user.js');
-run('build-reference.mjs');
+run('scripts/build-reference.mjs');
 
 const tiersAfter = await readJson('referencia/tiers.json');
 const tiers = tiersBefore ? diffTiers(tiersBefore, tiersAfter) : { lines: ['Sem tiers no último commit: nada para comparar.', ''], count: 0 };
@@ -131,7 +132,7 @@ if (relevant) {
 }
 
 // The page shows the last report, so it is built after the report is written.
-run('build-tierlist-page.mjs');
+run('scripts/build-tierlist-page.mjs');
 
 await output({ changed: String(relevant || catalogChanged), review: String(warnings.length > 0), report, version: versionAfter });
 if (process.env.GITHUB_STEP_SUMMARY) {

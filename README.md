@@ -58,19 +58,21 @@ No menu do Tampermonkey dá para ligar e desligar **Tiers, filtros do mercado e 
 Node.js 18 ou mais recente; sem dependências.
 
 ```sh
-node atualizar-tierlist.mjs       # baixa a Poképédia, recalcula tudo e escreve o relatório do patch
-node auditar-tierlist.mjs [tm]    # procura anomalias na tier list
-node build-userscript.mjs         # junta src/ em poke-tools.user.js
-node build-tierlist-page.mjs      # regenera tierlist.html
+node scripts/atualizar-tierlist.mjs       # baixa a Poképédia, recalcula tudo e escreve o relatório do patch
+node scripts/auditar-tierlist.mjs [tm]    # procura anomalias na tier list
+node scripts/build-userscript.mjs         # junta src/ em poke-tools.user.js
+node scripts/build-tierlist-page.mjs      # regenera tierlist.html
 ```
 
 | Pasta ou arquivo | Papel |
 |---|---|
-| `src/` | Código do userscript (`tiers/`, `market/`, `monitor.js`); `poke-tools.user.js` é gerado. |
-| `rank-pokemon.mjs` | Motor da tier list: simula caça e duelo e escolhe golpes, natureza e IVs. |
-| `hunt-sim.mjs`, `hunt-data.mjs` | Simulador da Sugestão de hunt (as contas da aba Caças do jogo). |
-| `collect-*.mjs`, `build-*.mjs` | Coleta dos dados do jogo e geração do script, da página e da referência. |
+| `src/` | Código do userscript (`tiers/`, `market/`, `monitor.js`, `obs.js`); `poke-tools.user.js` é gerado a partir dele. |
+| `scripts/` | Comandos: coleta dos dados do jogo (`collect-*`), geração do script, da página e da referência (`build-*`), atualização depois de um patch e auditoria. |
+| `modelo/` | Motor da tier list (`rank-pokemon.mjs`: simula caça e duelo e escolhe golpes, natureza e IVs), simulador da Sugestão de hunt, farms de shiny e captura. |
+| `dados/` | Dados coletados da Poképédia e da Smogon (gerados). |
 | `referencia/` | Regras do modelo, mecânicas do jogo com a fonte, golpes, desvio, contrapartidas e relatórios de patch. |
+| `obs-widget/` | Widget do OBS e a página de instalação. |
+| `tierlist.html`, `index.html` | A página publicada no GitHub Pages (gerada). |
 | `.github/workflows/` | Atualização diária da tier list. |
 
-Ao mudar `src/`, suba o `@version` em `src/meta.js` e rode `node build-userscript.mjs`. Detalhes do modelo, dos seletores do jogo e das decisões estão em [AGENTS.md](AGENTS.md).
+Ao mudar `src/`, suba o `@version` em `src/meta.js` e rode `node scripts/build-userscript.mjs`. Detalhes do modelo, dos seletores do jogo e das decisões estão em [AGENTS.md](AGENTS.md).

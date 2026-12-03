@@ -1,7 +1,7 @@
 // Compares two snapshots of the game catalog (pokepedia-data.json) and two tier tables
 // (referencia/tiers.json) and describes the balance patch in Markdown, in pt-BR.
 // Used by atualizar-tierlist.mjs; also runnable by hand:
-//   node patch-diff.mjs antes.json depois.json [tiers-antes.json tiers-depois.json]
+//   node scripts/patch-diff.mjs antes.json depois.json [tiers-antes.json tiers-depois.json]
 
 import { readFile } from 'node:fs/promises';
 
@@ -224,7 +224,7 @@ export function diffTiers(before, after) {
 if (/[\\/]patch-diff\.mjs$/.test(process.argv[1] ?? '')) {
   const [before, after, tiersBefore, tiersAfter] = process.argv.slice(2);
   if (!before || !after) {
-    console.error('Uso: node patch-diff.mjs antes.json depois.json [tiers-antes.json tiers-depois.json]');
+    console.error('Uso: node scripts/patch-diff.mjs antes.json depois.json [tiers-antes.json tiers-depois.json]');
     process.exit(1);
   }
   const read = async file => JSON.parse(await readFile(file, 'utf8'));

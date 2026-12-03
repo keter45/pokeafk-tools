@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 const WIKI = 'https://pokeafk.io/pokepedia/';
 const ASSET_PREFIX = new URL('/assets/', WIKI);
-const OUTPUT = new URL('./pokepedia-data.json', import.meta.url);
+const OUTPUT = new URL('../dados/pokepedia-data.json', import.meta.url);
 const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 const CATEGORIES = ['physical', 'special', 'status'];
 const SELF_EFFECTS = new Set([
@@ -386,7 +386,7 @@ function serializeDataset({ species, megaForms, hms, tms, hunts, ...metadata }) 
 const [, , mode, localFile, localUrl] = process.argv;
 try {
   if (mode && (mode !== '--asset' || !localFile || !localUrl?.startsWith(ASSET_PREFIX.href))) {
-    throw new Error('Uso: node collect-pokepedia.mjs [--asset arquivo URL-do-catálogo]');
+    throw new Error('Uso: node scripts/collect-pokepedia.mjs [--asset arquivo URL-do-catálogo]');
   }
   const { catalog, assetUrl, config } = mode
     ? { catalog: await readFile(localFile, 'utf8'), assetUrl: localUrl }

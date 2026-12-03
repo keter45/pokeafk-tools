@@ -1,6 +1,6 @@
-# Arquivos temporários do build-userscript.mjs
-.pokeafk-market-filtros.*.tmp
+# Arquivos temporários dos scripts (escrita atômica)
+.*.tmp
 
-# Cópia local do cliente do jogo (node download-game.mjs)
+# Cópia local do cliente do jogo (node scripts/download-game.mjs)
 game-copy/
 obs-widget/.estado.json

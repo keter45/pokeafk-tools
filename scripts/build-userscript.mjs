@@ -17,7 +17,7 @@ const GROUPS = [
   { id: 'obs', files: ['obs.js'] },
 ];
 
-const read = file => readFile(new URL(`./src/${file}`, import.meta.url), 'utf8');
+const read = file => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
 const indent = (text, by) => text.replace(/\s+$/, '').split('\n')
   .map(line => (line ? ' '.repeat(by) + line : line)).join('\n');
 const section = async file => `// ==== src/${file} ====\n${(await read(file)).replace(/\s+$/, '')}`;
@@ -36,7 +36,7 @@ for (const { id, files } of GROUPS) {
 const output = `${meta}
 
 // Gerado por build-userscript.mjs a partir de src/. Não edite este arquivo: edite src/ e rode
-// node build-userscript.mjs.
+// node scripts/build-userscript.mjs.
 (() => {
   'use strict';
 
@@ -44,10 +44,10 @@ ${indent(parts.join('\n\n'), 2)}
 })();
 `;
 
-const target = new URL(`./${OUTPUT}`, import.meta.url);
+const target = new URL(`../${OUTPUT}`, import.meta.url);
 const original = await readFile(target, 'utf8').catch(() => null);
 if (original !== output) {
-  const temporary = new URL(`./.${OUTPUT}.${process.pid}.tmp`, import.meta.url);
+  const temporary = new URL(`../.${OUTPUT}.${process.pid}.tmp`, import.meta.url);
   try {
     await writeFile(temporary, output, { encoding: 'utf8', flag: 'wx' });
     await rename(temporary, target);

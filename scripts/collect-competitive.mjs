@@ -82,10 +82,10 @@ export async function collectCompetitive(gameSpecies) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const snapshot = JSON.parse(await readFile(new URL('./pokepedia-data.json', import.meta.url), 'utf8'));
+  const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
   const result = await collectCompetitive(snapshot.species);
-  const target = new URL('./competitive-data.json', import.meta.url);
-  const temporary = new URL(`./.competitive-data.${process.pid}.tmp`, import.meta.url);
+  const target = new URL('../dados/competitive-data.json', import.meta.url);
+  const temporary = new URL(`../dados/.competitive-data.${process.pid}.tmp`, import.meta.url);
   const rows = Object.entries(result.species).map(([id, entry]) => `    ${JSON.stringify(id)}: ${JSON.stringify(entry)}`);
   const text = `{\n  "sources": ${JSON.stringify(result.sources)},\n  "collectedAt": ${JSON.stringify(result.collectedAt)},\n  "species": {\n${rows.join(',\n')}\n  }\n}\n`;
   try {

@@ -127,7 +127,7 @@ Para cada espécie e cada lista (PvE e PvP), separadamente:
 
 ## 9. Atualização automática (patches de balanceamento)
 
-`node atualizar-tierlist.mjs` faz tudo:
+`node scripts/atualizar-tierlist.mjs` faz tudo:
 
 1. Baixa o catálogo atual da Poképédia (`collect-pokepedia.mjs`). Se o arquivo do catálogo é o mesmo, para aqui.
 2. Compara com o anterior (`patch-diff.mjs`): espécies, atributos, golpes aprendidos, golpes novos e alterados (poder, recarga, preparo, forma, alcance, velocidade, desvio, efeitos), HMs, TMs, Megas, hunts e regras de captura.

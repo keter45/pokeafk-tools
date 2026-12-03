@@ -1,16 +1,16 @@
 // Looks for anomalies in the tier list, like the Victreebel one (2026-12-02: Growth + Leaf Storm let the
 // Attack stack up to +6 and it scored 100). Run after a patch or a model change:
-//   node auditar-tierlist.mjs [tm]
+//   node scripts/auditar-tierlist.mjs [tm]
 // It prints suspects to review by hand; many are real (Swords Dance doubles the damage, a stage-raising
 // attack like Metal Claw stacks in the game). What to look for: a move that adds far more with the others
 // than alone, a weak species in S or A, a Mega below its base form.
 import { readFile } from 'node:fs/promises';
-import { INTERNALS, battleStats, buildGuide } from './rank-pokemon.mjs';
+import { INTERNALS, battleStats, buildGuide } from '../modelo/rank-pokemon.mjs';
 
 const { simulatePve, simulatePvp, simulateBoss, classify, typeKey } = INTERNALS;
 const withTm = process.argv[2] === 'tm';
-const snapshot = JSON.parse(await readFile(new URL('./pokepedia-data.json', import.meta.url), 'utf8'));
-const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
+const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
+const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
 const machines = withTm ? [...snapshot.hms, ...snapshot.tms] : snapshot.hms;
 const rules = { focusPunchFails: withTm };
 const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines, ...rules, hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null });

@@ -6,7 +6,7 @@
 // Moves: level-up moves of the evolution line plus the machines passed to buildGuide (HMs; the
 // separate TM list also passes the TMs). Damage moves follow the main attack stat (mainStat).
 // The rules and their sources are summarised in referencia/mecanicas.md.
-import { normalizeName } from './collect-competitive.mjs';
+import { normalizeName } from '../scripts/collect-competitive.mjs';
 import { displayLevel } from './hunt-sim.mjs';
 
 export const sourceUrl = 'https://pokeafk.io/pokepedia/';

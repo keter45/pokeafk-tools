@@ -1,11 +1,11 @@
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { buildGuide } from './rank-pokemon.mjs';
-import { captureRules } from './capture.mjs';
+import { buildGuide } from '../modelo/rank-pokemon.mjs';
+import { captureRules } from '../modelo/capture.mjs';
 
-const dataFile = new URL('./pokepedia-data.json', import.meta.url);
-const guideFile = new URL('./src/data/guide.js', import.meta.url);
-const dexFile = new URL('./src/data/dex.js', import.meta.url);
-const captureFile = new URL('./src/data/capture.js', import.meta.url);
+const dataFile = new URL('../dados/pokepedia-data.json', import.meta.url);
+const guideFile = new URL('../src/data/guide.js', import.meta.url);
+const dexFile = new URL('../src/data/dex.js', import.meta.url);
+const captureFile = new URL('../src/data/capture.js', import.meta.url);
 const start = '/* GUIDE_DATA_START */';
 const end = '/* GUIDE_DATA_END */';
 
@@ -16,7 +16,7 @@ if (!Array.isArray(rows) || rows.length === 0) {
 }
 
 // competitive-data.json comes from collect-competitive.mjs (Smogon/Showdown Gen 3 references).
-const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
+const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
 // HMs are sold at the Celadon Store, so they count; TMs only come from the random TM Box and do not.
 // hunts: the PvE simulates each Pokémon against the wild ones it hits hardest (huntTargetsFrom).
 const guide = buildGuide(rows, { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null });
@@ -102,4 +102,4 @@ async function writeAtomic(file, text) {
   }
 }
 console.log(`${Object.keys(species).length} espécies, ${profiles.length} perfis compilados.`);
-console.log('Rode node build-userscript.mjs para montar poke-tools.user.js.');
+console.log('Rode node scripts/build-userscript.mjs para montar poke-tools.user.js.');

@@ -2,7 +2,7 @@
 // game-copy/, que fica fora do git (.gitignore). Serve para consultar o código e os dados
 // do jogo sem baixar tudo de novo a cada pergunta. Rode de novo quando o jogo atualizar.
 //
-//   node download-game.mjs
+//   node scripts/download-game.mjs
 //
 // Só lê arquivos públicos do site; nada é executado. Os nomes dos módulos têm hash
 // (main-CVi8lii0.js), então a pasta é apagada antes de cada download.
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const SITE = 'https://pokeafk.io/';
 const PAGES = ['https://pokeafk.io/', 'https://pokeafk.io/pokepedia/'];
-const OUTPUT = fileURLToPath(new URL('./game-copy/', import.meta.url));
+const OUTPUT = fileURLToPath(new URL('../game-copy/', import.meta.url));
 
 async function fetchText(url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });

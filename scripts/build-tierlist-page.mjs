@@ -5,20 +5,20 @@
 // The "Golpes" tab lists every move of the game with the game's description and a ranking
 // (moves-info.mjs); clicking a move anywhere on the page opens its details.
 import { readFile, writeFile } from 'node:fs/promises';
-import { buildGuide } from './rank-pokemon.mjs';
-import { buildFarms, captureMargin, REGION_NAMES, SHINY_PER_HOUR } from './farms.mjs';
-import { describeMove, moveMetrics, moveTiers } from './moves-info.mjs';
-import { buildHuntData } from './hunt-data.mjs';
+import { buildGuide } from '../modelo/rank-pokemon.mjs';
+import { buildFarms, captureMargin, REGION_NAMES, SHINY_PER_HOUR } from '../modelo/farms.mjs';
+import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
+import { buildHuntData } from '../modelo/hunt-data.mjs';
 
-const snapshot = JSON.parse(await readFile(new URL('./pokepedia-data.json', import.meta.url), 'utf8'));
-const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
+const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
+const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
 // Last balance update (atualizar-tierlist.mjs), shown in the footer with the update button.
-const lastUpdate = await readFile(new URL('./referencia/patches/ultima.json', import.meta.url), 'utf8')
+const lastUpdate = await readFile(new URL('../referencia/patches/ultima.json', import.meta.url), 'utf8')
   .then(JSON.parse).catch(() => null);
 const REPO = 'https://github.com/keter45/pokeafk-tools';
 // Hunt suggestion tab: the game's hunt estimate (hunt-sim.mjs) runs in the page, on the user's Pokémon.
 const huntData = buildHuntData(snapshot);
-const huntSim = (await readFile(new URL('./hunt-sim.mjs', import.meta.url), 'utf8')).replace(/^export /gm, '');
+const huntSim = (await readFile(new URL('../modelo/hunt-sim.mjs', import.meta.url), 'utf8')).replace(/^export /gm, '');
 if (/[`]|\$\{/.test(huntSim)) throw new Error('hunt-sim.mjs não pode ter crase nem ${: vai dentro de uma template string.');
 const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null });
 const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null,
@@ -1910,5 +1910,5 @@ render();
 </html>
 `;
 
-await writeFile(new URL('./tierlist.html', import.meta.url), html, 'utf8');
+await writeFile(new URL('../tierlist.html', import.meta.url), html, 'utf8');
 console.log(`tierlist.html gerado com ${entries.length} Pokémon (sem TMs e com TMs) e ${farms.length} linhas para shiny (${farms.reduce((sum, line) => sum + line.hunts.length, 0)} hunts).`);

@@ -89,7 +89,7 @@ Formas (campo `target` do catálogo): `cone`, `circle` (em volta do usuário), `
 
 ## Como atualizar
 
-1. Se o jogo mudou, rode `node download-game.mjs` e confira as chaves da tabela "Onde procurar".
-2. `node collect-pokepedia.mjs` (golpes e espécies) e, se preciso, `node collect-competitive.mjs`.
-3. `node build-reference.mjs` regenera `golpes.md`, `especies.md`, `constantes.md` e `dados.json`.
+1. Se o jogo mudou, rode `node scripts/download-game.mjs` e confira as chaves da tabela "Onde procurar".
+2. `node scripts/collect-pokepedia.mjs` (golpes e espécies) e, se preciso, `node scripts/collect-competitive.mjs`.
+3. `node scripts/build-reference.mjs` regenera `golpes.md`, `especies.md`, `constantes.md` e `dados.json`.
 4. Ajuste este arquivo à mão se alguma regra mudou, depois rode `build-data.mjs`, `build-userscript.mjs` e `build-tierlist-page.mjs`.

@@ -23,7 +23,7 @@
 // ==/UserScript==
 
 // Gerado por build-userscript.mjs a partir de src/. Não edite este arquivo: edite src/ e rode
-// node build-userscript.mjs.
+// node scripts/build-userscript.mjs.
 (() => {
   'use strict';
 
