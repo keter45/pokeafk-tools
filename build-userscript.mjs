@@ -1,6 +1,6 @@
 // Assembles poke-tools.user.js from the files in src/. Every module of the "tiers" group shares
 // one scope (they were one file and call each other's functions), so their order matters for the
-// top-level constants. The daily, the monitor and the dodge run in their own scopes. Each group
+// top-level constants. The monitor and the OBS widget run in their own scopes. Each group
 // runs only if it is turned on in the userscript manager's menu (src/settings.js).
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 

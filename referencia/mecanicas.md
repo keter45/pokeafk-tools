@@ -55,7 +55,7 @@ Formas (campo `target` do catálogo): `cone`, `circle` (em volta do usuário), `
 
 ## Arena: avisos e ritmo (gravado em 2026-11-27)
 
-[código + medição] Gravado com `ferramentas/gravador-luta.js` em 19 lutas contra treinadores (Daily, líder Giovanni e Elite Lorelei, conta Issues com Alakazam Nv. 80, sempre no AUTO). Dados em `lutas/2026-11-27-issues.json`.
+[código + medição] Gravado em 19 lutas contra treinadores (Daily, líder Giovanni e Elite Lorelei, conta Issues com Alakazam Nv. 80, sempre no AUTO). O gravador e os dados brutos saíram do projeto em 2026-12-03 e ficam fora do git, em `F:\Projetos\pokeafk-arquivo-automacao`; os números abaixo são o que ficou deles.
 
 - **Desenho do aviso** [código, `drawTelegraphs` em `main-*.js`]: borda opaca `#f86048` (nossos: branca, 0,9) em volta dos quadrados. O preenchimento cresce do centro para fora: progresso `(agora − t0) / w`, quadrados já cheios com `rgba(248,96,72,0.25)` e a frente crescendo com `0.55`. O golpe cai quando a forma fica cheia (`w` = preparo + viagem); o aviso some 100 ms depois e esmaece em 150 ms.
 - **Câmera na arena** [código]: `frameField` enquadra o campo inteiro e não segue o Pokémon. O campo (`field`: x, y, w, h e obstáculos `boxes`) limita os passos (`inPatch`).

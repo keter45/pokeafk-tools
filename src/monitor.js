@@ -87,7 +87,6 @@ const store = hasGM
 // ---- States ----
 // Color always comes with a text label (title emoji + word in the panel).
 const STATES = {
-  daily: { label: 'Daily', dot: '🔵', color: '#2459aa' },
   battle: { label: 'Em batalha', dot: '🟣', color: '#7048e8' },
   hunting: { label: 'Caçando', dot: '🟢', color: '#2f9e44' },
   fishing: { label: 'Pescando', dot: '🟢', color: '#1098ad' },
@@ -148,12 +147,9 @@ function readHud() {
   const activeButton = $('button.hud-active-button');
   const active = activeButton?.getAttribute('aria-label')?.match(/Resumo de (.+), nível (\d+)/i);
   const portrait = $('.hud-mon-portrait', activeButton ?? document);
-  const daily = $('#pafk-daily');
-  const dailyDone = text($('[data-daily-total]', daily ?? document)).match(/(\d+)\s*de\s*(\d+)/);
 
   let state = 'idle';
-  if (daily?.hasAttribute('data-running')) state = 'daily';
-  else if ($('.in-arena') || $('.ah-result[data-result]')) state = 'battle';
+  if ($('.in-arena') || $('.ah-result[data-result]')) state = 'battle';
   else if (isOn($('.hud-act.hunt[data-act="hunt"]')) || hud.classList.contains('hunting')) state = 'hunting';
   else if (isOn($('.hud-act.fish[data-act="fish"]')) || hud.classList.contains('fishing')) state = 'fishing';
 
@@ -176,7 +172,6 @@ function readHud() {
     v: 1,
     name,
     state,
-    daily: state === 'daily' && dailyDone ? { done: Number(dailyDone[1]), total: Number(dailyDone[2]) } : null,
     balls,
     // Poké, Great, Super and Ultra Ball count as balls; the AFK Ball (kept for shinies) apart.
     ballsTotal: balls.filter(ball => ball.id !== AFK_BALL).reduce((sum, ball) => sum + ball.n, 0),
@@ -413,7 +408,7 @@ function compare(record) {
   // every hit; the heartbeat carries the exact value.
   const hpStep = record.main?.hpMax ? Math.round(record.main.hp / record.main.hpMax * 10) : null;
   const { league, raid, donor, vote } = record.checks ?? {};
-  return JSON.stringify([record.state, record.daily, record.ballsTotal, record.potionsTotal,
+  return JSON.stringify([record.state, record.ballsTotal, record.potionsTotal,
     record.afkBalls, record.money, record.main?.level, record.main?.name, record.main?.front, hpStep, record.foe?.name,
     Math.round((record.xp?.trainer?.rate ?? -1) / 5000), Math.round((record.xp?.mon?.rate ?? -1) / 5000),
     league && [league.day, league.done, league.locked], raid && [raid.day, raid.status, raid.time, raid.going],
@@ -432,9 +427,7 @@ function save(record, force = false) {
 function titleFor(record) {
   const state = STATES[record.state];
   const warn = lowBalls(record) || lowPotions(record) ? '⚠' : '';
-  const doing = record.state === 'daily' && record.daily
-    ? ` · faltam ${record.daily.total - record.daily.done}`
-    : record.state === 'idle' || record.state === 'battle' ? ` · ${state.label.toLowerCase()}` : '';
+  const doing = record.state === 'idle' || record.state === 'battle' ? ` · ${state.label.toLowerCase()}` : '';
   return `${state.dot}${warn} ${displayName(record.name)}${doing} · ◓${short(record.ballsTotal)} ✚${short(record.potionsTotal)}`;
 }
 
@@ -517,7 +510,7 @@ function tick() {
         if (old.state !== 'out') stateSince = now;
         lastWrite = now;
         lastSaved = '';
-        store.set(PREFIX + known, { ...old, state: 'out', daily: null, since: old.state === 'out' ? old.since : stateSince, at: now, closed: false });
+        store.set(PREFIX + known, { ...old, state: 'out', since: old.state === 'out' ? old.since : stateSince, at: now, closed: false });
       }
     }
     wantedTitle = known ? `${STATES.out.dot} ${displayName(known)} · fora do jogo` : '';
@@ -755,8 +748,6 @@ style.textContent = `
   #pafk-monitor .pafk-mon-hp i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: #2fb344; }
   #pafk-monitor .pafk-mon-hp i[data-mid] { background: #f2b705; }
   #pafk-monitor .pafk-mon-hp i[data-low] { background: #e03131; }
-  #pafk-monitor .pafk-mon-bar { flex: 1; min-width: 40px; height: 6px; border-radius: 99px; background: #e6edf6; overflow: hidden; }
-  #pafk-monitor .pafk-mon-bar i { display: block; height: 100%; background: var(--c); }
   #pafk-monitor :is(.pafk-mon-card, .pafk-mon-row):is([data-state="stale"], [data-state="closed"]) :is(.pafk-mon-pic, .pafk-mon-foe-ic) { filter: grayscale(1); opacity: .6; }
   #pafk-monitor .pafk-mon-meta { display: flex; align-items: center; gap: 1px; }
   #pafk-monitor .pafk-mon-meta .pafk-mon-age { margin-right: 4px; }
@@ -912,12 +903,6 @@ function foeHtml(foe) {
 function doingHtml(record, state, compact) {
   if (state === 'closed') return `<span class="pafk-mon-muted">Fechada às ${clock(record.at)}</span>`;
   if (state === 'stale') return `<span class="pafk-mon-muted">Última leitura às ${clock(record.at)}</span>`;
-  if (state === 'daily' && record.daily) {
-    const { done, total } = record.daily;
-    const left = total - done;
-    const bar = compact ? '' : `<span class="pafk-mon-bar"><i style="width:${total ? Math.round(done / total * 100) : 100}%"></i></span>`;
-    return `${bar}<span>${done} de ${total} · ${left ? `faltam ${left}` : 'tudo feito'}</span>`;
-  }
   if ((state === 'hunting' || state === 'fishing') && record.foe) return foeHtml(record.foe);
   if (state === 'hunting' || state === 'fishing') return '<span class="pafk-mon-muted">Procurando selvagens…</span>';
   if (state === 'battle') return '<span>Luta em andamento</span>';
@@ -1284,7 +1269,7 @@ setInterval(() => {
   if (!body.hidden) renderChip();
 }, 1000);
 
-// ---- Opening, position and dragging (same behavior as the Daily card) ----
+// ---- Opening, position and dragging ----
 function setOpen(open) {
   body.hidden = !open;
   $('.pafk-mon-chip', box).setAttribute('aria-expanded', String(open));
@@ -1310,7 +1295,7 @@ function clampPosition({ right, top }) {
   };
 }
 // Until dragged, it sits left of the game's AUTO button, over the map (the column under AUTO
-// holds the quick actions, the XP boost and the Daily card).
+// holds the quick actions and the XP boost).
 function placeBox() {
   let position = saved ? clampPosition(saved) : null;
   if (!position) {
