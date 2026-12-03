@@ -51,6 +51,11 @@
   window.GM_getValue = (k, d) => (mem.has(k) ? structuredClone(mem.get(k)) : d);
   window.GM_setValue = (k, v) => mem.set(k, structuredClone(v));
   window.GM_dump = () => Object.fromEntries(mem);
+  // Nunca o OBS de verdade: por padrão o OBS simulado da porta 4466 (?wsPort=&wsPassword=&transport=node).
+  const q = new URLSearchParams(location.search);
+  mem.set('obs:wsPort', Number(q.get('wsPort') || 4466));
+  mem.set('obs:wsPassword', q.get('wsPassword') ?? '');
+  if (q.get('transport')) mem.set('obs:transport', q.get('transport'));
   window.GM_xmlhttpRequest = o => fetch(o.url, { method: o.method, headers: o.headers, body: o.data })
     .then(r => o.onload({ status: r.status }), () => o.onerror());
 </script>

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.3.0
+// @version      2.4.0
 // @description  Ferramentas para o pokeAFK só de leitura: filtros e base de preços no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -5379,10 +5379,10 @@
   if (moduleEnabled('obs')) (() => {
     // ==== src/obs.js ====
     // ---- Widget do OBS ----
-    // Sends this tab's account to the local widget server (obs-widget/server.mjs), which an OBS
-    // browser source shows on stream. Only reads the page: the HUD and the game's own hunt analyzer
-    // ("ANÁLISE DA CAÇA", which must stay open for kills, shinies and session time). Adds nothing
-    // to the page; the requests go through the userscript manager (GM_xmlhttpRequest), not the page.
+    // Sends this tab's account to the OBS widget (obs-widget/widget.html), shown on stream by an OBS
+    // browser source. Only reads the page: the HUD and the game's own hunt analyzer ("ANÁLISE DA
+    // CAÇA", which must stay open for kills, shinies and session time). Adds nothing to the page.
+    // How the data travels: see "Sending" below.
     //
     // Totals per hunt (time, kills, captures, shinies seen and caught, AFK Balls) add up across
     // analyzer sessions: each reading adds what changed since the last one, and a session that
@@ -5689,44 +5689,155 @@
       };
     }
 
+    // ---- Sending ----
+    // Two ways to reach the widget:
+    // - "obs" (default, nothing to install): OBS's own WebSocket server (OBS 28+, Ferramentas →
+    //   Configurações do servidor WebSocket). The obs-browser vendor request "emit_event" hands the
+    //   data to every browser source as a window event "pokeafk-state", and the widget page (GitHub
+    //   Pages) listens for it. The socket opens from the game page (the CSP has no connect-src).
+    // - "node" (advanced): POST to obs-widget/server.mjs through the userscript manager.
+    const OBS_EVENT = 'pokeafk-state';
+    const WIDGET_URL = 'https://keter45.github.io/pokeafk-tools/obs-widget/widget.html';
+    const transport = () => (store.get('obs:transport', 'obs') === 'node' ? 'node' : 'obs');
+    const wsPort = () => Number(store.get('obs:wsPort', 4455)) || 4455;
+    const wsPassword = () => String(store.get('obs:wsPassword', '') ?? '');
+
     let lastSent = '';
     let lastSentAt = 0;
     let sending = false;
     let failures = 0;
-    function send(data) {
+
+    const link = { ws: null, ready: false, error: '', version: '', retryAt: 0, backoff: 5000, id: 0 };
+
+    async function sha256b64(value) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+      return btoa(String.fromCharCode(...new Uint8Array(digest)));
+    }
+
+    function closeObs() {
+      try {
+        link.ws?.close();
+      } catch {
+        // Already closed.
+      }
+      link.ws = null;
+      link.ready = false;
+    }
+
+    function connectObs() {
+      if (link.ws || Date.now() < link.retryAt) return;
+      let socket;
+      try {
+        socket = new WebSocket(`ws://127.0.0.1:${wsPort()}`);
+      } catch (error) {
+        link.error = `Não deu para abrir a conexão: ${error.message}`;
+        link.retryAt = Date.now() + 60000;
+        return;
+      }
+      link.ws = socket;
+      socket.onmessage = async event => {
+        let msg;
+        try {
+          msg = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+        if (msg.op === 0) {
+          // Hello: identify, with the password when OBS asks for one.
+          link.version = msg.d?.obsWebSocketVersion ?? '';
+          const identify = { rpcVersion: 1, eventSubscriptions: 0 };
+          const auth = msg.d?.authentication;
+          if (auth) {
+            if (!wsPassword()) {
+              link.error = 'O OBS pede senha. Copie a senha em Ferramentas → Configurações do servidor WebSocket → Mostrar informações de conexão, e cole em "Widget do OBS: senha do OBS".';
+              link.retryAt = Date.now() + 60000;
+              socket.close();
+              return;
+            }
+            identify.authentication = await sha256b64(await sha256b64(wsPassword() + auth.salt) + auth.challenge);
+          }
+          socket.send(JSON.stringify({ op: 1, d: identify }));
+        } else if (msg.op === 2) {
+          link.ready = true;
+          link.error = '';
+          link.backoff = 5000;
+          lastSent = '';
+        } else if (msg.op === 7 && msg.d?.requestStatus && !msg.d.requestStatus.result) {
+          link.error = `O OBS recusou o envio: ${msg.d.requestStatus.comment || `código ${msg.d.requestStatus.code}`}. O widget precisa do OBS 28 ou mais novo.`;
+        }
+      };
+      socket.onclose = event => {
+        if (link.ws !== socket) return;
+        if (event.code === 4009) {
+          link.error = 'Senha do OBS errada. Confira em "Widget do OBS: senha do OBS".';
+          link.retryAt = Date.now() + 60000;
+        } else {
+          if (!link.ready && !link.error) link.error = 'O OBS está fechado ou o servidor WebSocket dele está desligado.';
+          link.retryAt = Math.max(link.retryAt, Date.now() + link.backoff);
+          link.backoff = Math.min(60000, link.backoff * 2);
+        }
+        link.ws = null;
+        link.ready = false;
+      };
+      socket.onerror = () => {
+        // onclose follows with the reason.
+      };
+    }
+
+    function sendObs(data) {
+      if (!link.ready) {
+        connectObs();
+        return false;
+      }
+      link.ws.send(JSON.stringify({
+        op: 6,
+        d: {
+          requestType: 'CallVendorRequest',
+          requestId: `pafk-${++link.id}`,
+          requestData: { vendorName: 'obs-browser', requestType: 'emit_event', requestData: { event_name: OBS_EVENT, event_data: data } },
+        },
+      }));
+      return true;
+    }
+
+    function sendNode(body, compareKey) {
       if (typeof GM_xmlhttpRequest !== 'function' || sending) return;
-      const body = JSON.stringify(data);
-      const now = Date.now();
-      const compareKey = body.replace(/"at":\d+/, '');
-      if (compareKey === lastSent && now - lastSentAt < HEARTBEAT_MS) return;
       // Server down: try less often, so a closed widget costs nothing.
-      if (failures > 3 && now - lastSentAt < Math.min(60000, failures * 5000)) return;
+      if (failures > 3 && Date.now() - lastSentAt < Math.min(60000, failures * 5000)) return;
       sending = true;
-      lastSentAt = now;
+      lastSentAt = Date.now();
+      const done = ok => {
+        sending = false;
+        if (ok) {
+          failures = 0;
+          lastSent = compareKey;
+        } else {
+          failures++;
+        }
+      };
       GM_xmlhttpRequest({
         method: 'POST',
         url: `http://127.0.0.1:${port()}/api/state`,
         headers: { 'content-type': 'application/json' },
         data: body,
         timeout: 4000,
-        onload: response => {
-          sending = false;
-          if (response.status === 200) {
-            failures = 0;
-            lastSent = compareKey;
-          } else {
-            failures++;
-          }
-        },
-        onerror: () => {
-          sending = false;
-          failures++;
-        },
-        ontimeout: () => {
-          sending = false;
-          failures++;
-        },
+        onload: response => done(response.status === 200),
+        onerror: () => done(false),
+        ontimeout: () => done(false),
       });
+    }
+
+    function send(data) {
+      const body = JSON.stringify(data);
+      const compareKey = body.replace(/"at":\d+/, '');
+      if (compareKey === lastSent && Date.now() - lastSentAt < HEARTBEAT_MS) return;
+      if (transport() === 'node') {
+        closeObs();
+        sendNode(body, compareKey);
+      } else if (sendObs(data)) {
+        lastSent = compareKey;
+        lastSentAt = Date.now();
+      }
     }
 
     function tick() {
@@ -5747,14 +5858,30 @@
     tick();
 
     if (typeof GM_registerMenuCommand === 'function') {
-      GM_registerMenuCommand(`Widget do OBS: porta (${port()})`, () => {
-        const answer = prompt('Porta do servidor do widget (node obs-widget/server.mjs PORTA):', String(port()));
-        const value = Number(answer);
-        if (answer !== null && Number.isInteger(value) && value > 0 && value < 65536) {
-          store.set(OBS_PORT_KEY, value);
-          failures = 0;
-          lastSent = '';
+      GM_registerMenuCommand('Widget do OBS: endereço para o OBS', () => {
+        const url = `${WIDGET_URL}${account ? `?conta=${encodeURIComponent(account)}` : ''}`;
+        prompt('No OBS: Fontes → + → Navegador, cole este endereço (largura 420, altura 360).\n'
+          + 'Versão compacta: acrescente &modo=compacto no fim (540 × 100).', transport() === 'node'
+          ? `http://127.0.0.1:${port()}/${account ? `?conta=${encodeURIComponent(account)}` : ''}` : url);
+      });
+      GM_registerMenuCommand('Widget do OBS: senha do OBS', () => {
+        const answer = prompt('Senha do servidor WebSocket do OBS (Ferramentas → Configurações do servidor WebSocket → '
+          + 'Mostrar informações de conexão). Deixe vazio se a autenticação estiver desligada.', wsPassword());
+        if (answer === null) return;
+        store.set('obs:wsPassword', answer.trim());
+        closeObs();
+        Object.assign(link, { error: '', retryAt: 0, backoff: 5000 });
+        lastSent = '';
+      });
+      GM_registerMenuCommand('Widget do OBS: testar conexão', () => {
+        if (transport() === 'node') {
+          return alert(failures ? `Sem resposta do servidor em 127.0.0.1:${port()}. Ele está rodando?`
+            : `Enviando para o servidor em 127.0.0.1:${port()}.`);
         }
+        if (link.ready) return alert(`Conectado ao OBS${link.version ? ` (obs-websocket ${link.version})` : ''}. Os dados de ${account ?? 'esta conta'} estão indo para o widget.`);
+        Object.assign(link, { retryAt: 0 });
+        connectObs();
+        alert(link.error || 'Conectando ao OBS… Abra este menu de novo em alguns segundos.');
       });
       GM_registerMenuCommand('Widget do OBS: zerar a hunt atual', () => {
         if (!account || !prev.place) return alert('Abra o Analisador de caça numa hunt primeiro.');
@@ -5763,6 +5890,23 @@
         events = events.filter(event => event.place !== prev.place);
         prev.pending = [];
         persist();
+        lastSent = '';
+      });
+      GM_registerMenuCommand('Widget do OBS: servidor próprio (avançado)', () => {
+        const node = transport() === 'node';
+        const answer = prompt(node
+          ? `Usando o servidor próprio (node obs-widget/server.mjs) na porta ${port()}. Digite outra porta, ou "obs" para voltar a mandar direto ao OBS:`
+          : 'Hoje os dados vão direto ao OBS. Para usar o servidor próprio (node obs-widget/server.mjs), digite a porta dele:', node ? String(port()) : '8790');
+        if (answer === null) return;
+        if (answer.trim().toLowerCase() === 'obs') {
+          store.set('obs:transport', 'obs');
+        } else {
+          const value = Number(answer);
+          if (!Number.isInteger(value) || value <= 0 || value >= 65536) return alert('Porta inválida.');
+          store.set(OBS_PORT_KEY, value);
+          store.set('obs:transport', 'node');
+        }
+        failures = 0;
         lastSent = '';
       });
     }

@@ -160,6 +160,7 @@
 const params = new URLSearchParams(location.search);
 const ONLY = (params.get('conta') || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 const DEMO = params.has('demo');
+const FROM_SERVER = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && !params.has('obs');
 const PARTY = params.get('festa') !== '0';
 const MINI = /^compact/i.test(params.get('modo') || '');
 document.body.dataset.mode = MINI ? 'compacto' : 'completo';
@@ -324,7 +325,7 @@ function render() {
     .sort((a, b) => String(a.account).localeCompare(String(b.account), 'pt-BR'));
   const root = document.getElementById('root');
   if (!list.length) {
-    root.innerHTML = `<div class="empty"><b>Widget do PokeAFK Tools</b><br>Esperando dados${ONLY.length ? ` de ${esc(ONLY.join(', '))}` : ''}. Ligue "Widget do OBS" no menu do Tampermonkey e abra o jogo.</div>`;
+    root.innerHTML = `<div class="empty"><b>Widget do PokeAFK Tools</b><br>Esperando o jogo${ONLY.length ? ` (${esc(ONLY.join(', '))})` : ''}.<br>1. OBS: Ferramentas → Configurações do servidor WebSocket → Ativar.<br>2. Tampermonkey: ligue "Widget do OBS" e cole a senha em "Widget do OBS: senha do OBS".<br>3. No jogo, abra o Analisador de caça (tecla H).</div>`;
     return;
   }
   // Mantém os sprites (GIFs não recomeçam) trocando só o que mudou.
@@ -427,12 +428,27 @@ if (DEMO) {
     n++;
     receive({ accounts, now: Date.now() });
   }, 14000);
+} else if (FROM_SERVER) {
+  // Servidor próprio (node obs-widget/server.mjs): recebe por SSE.
+  new EventSource('/api/events').onmessage = event => receive(JSON.parse(event.data));
 } else {
-  const connect = () => {
-    const source = new EventSource('/api/events');
-    source.onmessage = event => receive(JSON.parse(event.data));
-  };
-  connect();
+  // Direto do OBS: o userscript chama o pedido "emit_event" do obs-browser pelo WebSocket do OBS,
+  // e cada fonte de navegador recebe o evento "pokeafk-state". O último estado de cada conta fica
+  // guardado aqui, para o cartão não sumir ao reabrir o OBS.
+  const SAVED = 'pokeafk-widget:contas';
+  let accounts = {};
+  try { accounts = JSON.parse(localStorage.getItem(SAVED) || '{}') || {}; } catch { accounts = {}; }
+  receive({ accounts, now: Date.now() });
+  let saveTimer = 0;
+  window.addEventListener('pokeafk-state', event => {
+    let acc = event.detail;
+    if (typeof acc === 'string') { try { acc = JSON.parse(acc); } catch { return; } }
+    if (!acc?.account) return;
+    accounts[acc.account] = { ...acc, receivedAt: Date.now() };
+    receive({ accounts, now: Date.now() });
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { try { localStorage.setItem(SAVED, JSON.stringify(accounts)); } catch {} }, 2000);
+  });
 }
 </script>
 </body>
