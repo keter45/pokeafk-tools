@@ -19,6 +19,7 @@ Um cartão por conta para a live: o Pokémon que está caçando (animado), a hun
 | Opção | Efeito |
 |---|---|
 | `conta=Nome` ou `conta=A,B` | Só essas contas. |
+| `modo=compacto` | Versão compacta: uma faixa de 520×87 com o Pokémon caçando, a hunt, o tempo na hunt, shinies vistos e capturados, AFK Balls e o último shiny. Na fonte do OBS, use 540×100 por conta. |
 | `layout=linha` | Cartões lado a lado (padrão: um embaixo do outro). |
 | `escala=1.3` | Aumenta ou diminui o cartão. |
 | `festa=0` | Sem a comemoração de shiny. |

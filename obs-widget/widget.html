@@ -116,6 +116,31 @@
   .party .sub { font-size: 15px; margin-top: 4px; }
   .spark { position: absolute; color: #fff; font-size: 22px; text-shadow: 0 0 6px #fff, 0 1px 0 var(--gold-ink); animation: spark 1.6s ease-out infinite; }
 
+  /* Versão compacta (?modo=compacto): uma faixa de ~84 px */
+  .card.mini { width: 520px; display: grid; grid-template-columns: 70px minmax(170px, 1fr) auto; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; }
+  .card.mini .hunter { width: 70px; height: 70px; border-radius: 8px; }
+  .card.mini .hunter img { max-width: 66px; max-height: 66px; transform: scale(1.2); }
+  .card.mini .acct { gap: 6px; font-size: 12px; white-space: nowrap; overflow: hidden; }
+  .card.mini .mon-mini { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  .card.mini .place { margin-top: 3px; font-size: 13px; }
+  .card.mini .clock { margin-top: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .card.mini .clock b { font-size: 20px; font-weight: 900; color: var(--navy); }
+  .shiny-mini { display: grid; grid-template-columns: 52px auto; align-items: center; gap: 6px; padding: 5px 9px 5px 4px; border-radius: 8px; background: linear-gradient(135deg, var(--gold-soft), #fffdf3 70%); border: 2px solid #f0d27a; }
+  .shiny-mini .target { width: 52px; height: 52px; }
+  .shiny-mini .target img { max-width: 50px; max-height: 50px; transform: scale(1.15); }
+  .shiny-mini .target::after { font-size: 12px; right: 0; }
+  .trio { display: flex; gap: 8px; align-items: baseline; font-size: 11px; color: var(--gold-ink); white-space: nowrap; }
+  .trio b { font-size: 19px; font-weight: 900; color: var(--navy); }
+  .trio img { width: 14px; height: 14px; margin-right: 2px; image-rendering: pixelated; vertical-align: -1px; }
+  .shiny-mini .last { margin-top: 2px; font-size: 11.5px; gap: 4px; max-width: 170px; }
+  .shiny-mini .last small { font-size: 11px; }
+  .card.mini .party > div { display: flex; align-items: center; gap: 10px; text-align: left; }
+  .card.mini .party img { width: 72px; height: 72px; }
+  .card.mini .party .big { font-size: 22px; }
+  .card.mini .party .sub { font-size: 13px; margin-top: 2px; }
+  body[data-mode="compacto"] .stack { gap: 8px; }
+  body[data-mode="compacto"] .empty { width: 520px; }
+
   .empty { padding: 14px; width: 380px; background: var(--panel); border: 3px solid var(--line); border-radius: 10px; box-shadow: 3px 4px 0 rgba(20, 32, 107, .55); color: var(--muted); font-size: 14px; }
   .empty b { color: var(--navy); }
 
@@ -136,6 +161,8 @@ const params = new URLSearchParams(location.search);
 const ONLY = (params.get('conta') || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 const DEMO = params.has('demo');
 const PARTY = params.get('festa') !== '0';
+const MINI = /^compact/i.test(params.get('modo') || '');
+document.body.dataset.mode = MINI ? 'compacto' : 'completo';
 document.body.dataset.layout = params.get('layout') === 'linha' ? 'linha' : 'coluna';
 if (params.get('escala')) document.documentElement.style.setProperty('--scale', params.get('escala'));
 
@@ -202,9 +229,14 @@ const PIN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s5-5.2 5-
 let data = { accounts: {}, now: Date.now() };
 let skew = 0; // relógio do servidor − relógio daqui
 
-function lastEventHtml(acc, now) {
+function lastEventHtml(acc, now, short = false) {
   const hunt = acc.hunt;
   const ev = (acc.events || []).filter(e => !hunt || !e.place || e.place === hunt.place).at(-1);
+  if (short) {
+    if (!ev) return hunt?.lastShinyAt ? `<small>último shiny ${ago(now - hunt.lastShinyAt)}</small>` : '<small>nenhum shiny ainda</small>';
+    if (ev.kind === 'caught') return `<span class="ok">✓</span><span>${esc(ev.name || 'shiny')} ★</span><small>${ago(now - ev.at)}</small>`;
+    return `<span class="no">✗ escapou</span><small>${ago(now - ev.at)}</small>`;
+  }
   if (!ev) return hunt?.lastShinyAt ? `<span>Último shiny visto</span><small>${ago(now - hunt.lastShinyAt)}</small>` : '<small>Nenhum shiny ainda nesta hunt</small>';
   if (ev.kind === 'caught') return `<span class="ok">✓ Capturado</span><span>${esc(ev.name || 'shiny')} ★</span><small>${ago(now - ev.at)}</small>`;
   return `<span class="no">✗ Escapou</span><small>${ago(now - ev.at)}</small>`;
@@ -221,8 +253,32 @@ function cardHtml(acc, now) {
   const drought = hunt?.lastShinyAt ? now - hunt.lastShinyAt : null;
   const sessionMs = acc.session ? acc.session.ms + (acc.state === 'hunting' && !stale ? now - acc.at : 0) : null;
   const huntMs = hunt ? hunt.ms + (acc.state === 'hunting' && !stale ? now - acc.at : 0) : 0;
+  if (MINI) {
+    // Versão compacta: uma faixa só, com o Pokémon que caça, a hunt, o tempo e os shinies.
+    return `
+  <article class="card mini" data-acc="${esc(acc.account)}"${stale ? ' data-stale' : ''} style="${h?.color ? `--tc:${esc(h.color)}` : ''}">
+    <div class="hunter" data-k="${esc(`${h?.dex}-${h?.shiny}-${h?.form}`)}">${h ? spriteImg(h.form ? null : h.dex, h.shiny, h.front, h.name) : ''}</div>
+    <div class="who">
+      <div class="acct"><span class="state" data-s="${esc(state)}"><i></i>${esc(acc.account)}</span>${h ? `<span class="mon-mini">${esc(h.name)}${h.shiny ? ' ★' : ''} Nv.${esc(h.level)}</span>` : ''}</div>
+      <div class="place">${PIN}<span>${esc(hunt?.place || 'Abra o Analisador de caça')}</span></div>
+      ${hunt ? `<div class="clock"><b class="num" data-live="hunt">${longTime(huntMs)}</b> <span>na hunt</span></div>` : ''}
+    </div>
+    ${hunt ? `
+    <div class="shiny-mini">
+      <div class="target" data-k="${esc(hunt.targetDex || acc.foeDex)}">${spriteImg(hunt.targetDex || acc.foeDex, true, null, hunt.targetName)}</div>
+      <div>
+        <div class="trio">
+          <span title="Shinies vistos"><b class="num">${fmt(hunt.seen)}</b> vistos</span>
+          <span title="Shinies capturados"><b class="num">${fmt(hunt.caught)}</b> ✓</span>
+          <span title="AFK Balls gastas"><img src="${GAME}/assets/items/afk-ball.png" alt=""><b class="num">${fmt(hunt.afk)}</b></span>
+        </div>
+        <div class="last">${lastEventHtml(acc, now, true)}</div>
+      </div>
+    </div>` : ''}
+  </article>`;
+  }
   return `
-  <article class="card" data-acc="${esc(acc.account)}"${stale ? ' data-stale' : ''} style="${h?.color ? `--tc:${esc(h.color)}` : ''}">
+  <article class="card"data-acc="${esc(acc.account)}"${stale ? ' data-stale' : ''} style="${h?.color ? `--tc:${esc(h.color)}` : ''}">
     <div class="head">
       <div class="hunter" data-k="${esc(`${h?.dex}-${h?.shiny}-${h?.form}`)}">${h ? spriteImg(h.form ? null : h.dex, h.shiny, h.front, h.name) : ''}</div>
       <div class="who">
@@ -317,7 +373,7 @@ function celebrate(list, now) {
       const sparks = ev.kind === 'caught'
         ? Array.from({ length: 10 }, (_, i) => `<span class="spark" style="left:${8 + (i * 37) % 84}%;top:${10 + (i * 53) % 75}%;animation-delay:${(i * .17).toFixed(2)}s">✦</span>`).join('')
         : '';
-      div.innerHTML = `${sparks}<div>${spriteImg(ev.dex || acc.hunt?.targetDex, true, null, ev.name)}<div class="big px">${ev.kind === 'caught' ? 'SHINY CAPTURADO!' : 'O shiny escapou…'}</div><div class="sub">${ev.kind === 'caught' ? `${esc(ev.name || 'Shiny')} ★ · ${esc(acc.account)}` : `${esc(acc.account)} · fica pra próxima`}</div></div>`;
+      div.innerHTML = `${sparks}<div>${spriteImg(ev.dex || acc.hunt?.targetDex, true, null, ev.name)}<div class="txt"><div class="big px">${ev.kind === 'caught' ? 'SHINY CAPTURADO!' : 'O shiny escapou…'}</div><div class="sub">${ev.kind === 'caught' ? `${esc(ev.name || 'Shiny')} ★ · ${esc(acc.account)}` : `${esc(acc.account)} · fica pra próxima`}</div></div></div>`;
       card.append(div);
       setTimeout(() => { div.classList.add('out'); setTimeout(() => div.remove(), 600); }, PARTY_MS);
     }
