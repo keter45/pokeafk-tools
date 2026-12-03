@@ -20,7 +20,7 @@ if (!Array.isArray(rows) || rows.length === 0) {
 const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
 // HMs are sold at the Celadon Store, so they count; TMs only come from the random TM Box and do not.
 // hunts: the PvE simulates each Pokémon against the wild ones it hits hardest (huntTargetsFrom).
-const guide = buildGuide(rows, { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null });
+const guide = buildGuide(rows, { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null });
 const profiles = Object.values(guide.profiles);
 if (profiles.length === 0
   || Object.values(guide.species).some(species => species.finals.some(id => !guide.profiles[id]))) {
@@ -49,6 +49,8 @@ for (const profile of Object.values(guide.profiles)) {
     }
   }
 }
+// General list: only the tier and the score (the badge's first segment).
+for (const profile of Object.values(guide.profiles)) profile.general = { tier: profile.general.tier, score: profile.general.score };
 const { species, profiles: profileTable, ...metadata } = guide;
 // Types by dex ("fire" or "water/flying"), used by the daily to avoid trainers with a type edge.
 const types = Object.fromEntries(rows.map(row => [row.id, row.types.join('/')]));

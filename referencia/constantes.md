@@ -45,6 +45,34 @@ Gerado por `build-reference.mjs` a partir de `MODEL` em `rank-pokemon.mjs`. O qu
   "SPAWN_PER_SECOND": 0.8333333333333334,
   "PACE_SOFT": 4,
   "DAMAGE_ROLL": 0.925,
-  "BOSS_SECONDS": 120
+  "BOSS_SECONDS": 120,
+  "HUNT_PHASES": [
+    {
+      "level": 100,
+      "weight": 0.15,
+      "phase": "leveling"
+    },
+    {
+      "level": 150,
+      "weight": 0.15,
+      "phase": "leveling"
+    },
+    {
+      "level": 300,
+      "weight": 0.35,
+      "phase": "late"
+    },
+    {
+      "level": 520,
+      "weight": 0.35,
+      "phase": "late"
+    }
+  ],
+  "PHASE_WINDOW": [
+    -10,
+    8
+  ],
+  "PHASE_HUNTS": 2,
+  "WILD_IV": 15
 }
 ```

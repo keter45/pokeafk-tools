@@ -20,8 +20,8 @@ const REPO = 'https://github.com/keter45/pokeafk-tools';
 const huntData = buildHuntData(snapshot);
 const huntSim = (await readFile(new URL('./hunt-sim.mjs', import.meta.url), 'utf8')).replace(/^export /gm, '');
 if (/[`]|\$\{/.test(huntSim)) throw new Error('hunt-sim.mjs não pode ter crase nem ${: vai dentro de uma template string.');
-const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null });
-const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, hunts: snapshot.hunts ?? null,
+const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null });
+const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null,
   machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true });
 
 const LEGENDARY = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386]);
@@ -29,12 +29,15 @@ const byId = new Map(snapshot.species.map(species => [species.id, species]));
 const hmNames = new Set((snapshot.hms ?? []).map(hm => hm.move.name));
 const tmNames = new Set((snapshot.tms ?? []).map(tm => tm.move.name));
 
+// General list (pedido do usuário, 2026-12-03): the average of the three scores; the card shows each tier.
+const general = profile => ({ tier: profile.general.tier, score: profile.general.score, role: profile.pve.role,
+  note: 'Média das três notas: Hunt ' + profile.pve.score + ', Boss ' + profile.boss.score + ', Competitivo ' + profile.pvp.score + '.' });
 const entries = Object.values(guide.profiles).map(profile => {
   const dex = profile.baseId ?? profile.id;
   const key = byId.get(dex)?.key ?? String(dex);
   const mode = build => ({
     tier: build.tier, score: build.score, role: build.role, moves: build.moves, machine: build.machine ?? [], ...(build.targets ? { targets: build.targets } : {}),
-    natures: build.natures, priority: build.priority, note: build.note, ...(build.warn ? { warn: build.warn } : {}),
+    natures: build.natures, priority: build.priority, note: build.note, ...(build.warn ? { warn: build.warn } : {}), ...(build.levels ? { levels: build.levels } : {}),
     ...(build.smogon ? { gen3: build.smogon.tier, covered: build.smogon.covered, slots: build.smogon.slots } : {}),
   });
   return {
@@ -42,8 +45,8 @@ const entries = Object.values(guide.profiles).map(profile => {
     stats: profile.stats, mega: Boolean(profile.isMega), legendary: LEGENDARY.has(dex),
     sprite: `https://pokeafk.io/assets/mon/front/${profile.id}.png`,
     wiki: `https://pokeafk.io/pokepedia/pokemon/${key}`,
-    pve: mode(profile.pve), pvp: mode(profile.pvp), boss: mode(profile.boss),
-    tm: { pve: mode(tmGuide.profiles[profile.id].pve), pvp: mode(tmGuide.profiles[profile.id].pvp), boss: mode(tmGuide.profiles[profile.id].boss) },
+    pve: mode(profile.pve), pvp: mode(profile.pvp), boss: mode(profile.boss), general: general(profile),
+    tm: { pve: mode(tmGuide.profiles[profile.id].pve), pvp: mode(tmGuide.profiles[profile.id].pvp), boss: mode(tmGuide.profiles[profile.id].boss), general: general(tmGuide.profiles[profile.id]) },
   };
 });
 
@@ -229,6 +232,16 @@ const html = `<!doctype html>
   .was { border-radius: 4px; padding: 0 6px; font-size: 10px; font-weight: 800; color: #1b1b1b; background: var(--tier); }
   .notice { margin: 0 0 14px; padding: 8px 12px; max-width: 900px; border-radius: 8px; background: var(--tm-bg); color: var(--tm-ink); font-weight: 600; }
   .meta { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); }
+  /* General list: one cell per list (icon, name, tier letter in its color); a click opens that list. */
+  .sections { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .sec { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px; padding: 3px 6px; font: inherit; font-size: 11px; font-weight: 700; color: inherit; text-align: left; border: 1px solid var(--line); border-radius: 6px; background: transparent; cursor: pointer; min-width: 0; }
+  .sec:hover { border-color: var(--muted); }
+  .sec:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .sec svg { width: 14px; height: 14px; color: var(--muted); }
+  .sec-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sec-tier { min-width: 18px; padding: 0 4px; border-radius: 4px; font-weight: 800; text-align: center; color: #1b1b1b; background: var(--tier); }
+  .levels { grid-column: 1 / -1; display: grid; gap: 1px; font-size: 11px; color: var(--muted); }
+  .levels b { color: var(--text, inherit); font-weight: 700; font-variant-numeric: tabular-nums; }
   .meta b { color: var(--ink); }
   .evo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
   .evo span { padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, var(--line) 55%, transparent); }
@@ -340,7 +353,8 @@ const html = `<!doctype html>
   <div class="bar">
     <h1>Tier list pokeAFK <small id="count"></small></h1>
     <div class="seg tabs" role="group" aria-label="Lista">
-      <button type="button" data-mode="pve" aria-pressed="true">Hunt (XP/h)</button>
+      <button type="button" data-mode="general" aria-pressed="true">Geral</button>
+      <button type="button" data-mode="pve" aria-pressed="false">Hunt (XP/h)</button>
       <button type="button" data-mode="boss" aria-pressed="false">Boss</button>
       <button type="button" data-mode="pvp" aria-pressed="false">Competitivo</button>
       <button type="button" data-mode="farm" aria-pressed="false">Farms de shiny</button>
@@ -422,7 +436,8 @@ const TYPE_NAMES = { normal: 'Normal', fighting: 'Lutador', flying: 'Voador', po
 const ROLES = { physical: 'Físico', special: 'Especial', mixed: 'Misto', support: 'Suporte' };
 const STATS = { hp: 'HP', atk: 'Atq', def: 'Def', spa: 'Atq. Esp.', spd: 'Def. Esp.', spe: 'Vel' };
 const HELP = {
-  pve: 'XP por hora numa hunt do nível do Pokémon. O XP de cada abate depende da hunt, não do Pokémon, então a nota conta abates por hora. Simula 60 s como o AUTO joga (golpe pronto mais forte, recargas e preparo, reforços renovados quando acabam) contra 5 selvagens de pé ao mesmo tempo, cada um com a vida e as defesas de um selvagem típico das hunts do nível dele. Golpe em área acerta quantos a área alcança (Earthquake pega os 5, Surf uns 3, Thunderbolt 2), com 75% do dano em cada; o dano que passa da vida do selvagem se perde, então derrubar com 1 golpe vale mais que bater forte num só. Os abates param no ritmo em que os selvagens aparecem: do Nv. rec. 36 em diante, bandos de 2 ou 3 a cada 3 s, até 3 mil abates por hora (um Tyranitar do jogador fez 2.929 por hora no Magby). Cada Pokémon caça onde é forte: os 3 tipos de selvagem em que os seus golpes batem mais e que menos batem nele; o moveset é escolhido contra o melhor e a nota é a média nos 3. Os golpes de dano seguem o ataque principal (Atq ou Atq. Esp.). Nota 100 = espécie normal com mais abates por hora.',
+  general: 'A nota geral é a média simples das três notas (Hunt, Boss e Competitivo), cada uma de 0 a 100, e a tier sai do mesmo corte por percentil das outras listas (S = 8% melhores das espécies normais, A até 25%, B até 50%, C até 80%). Bom em tudo fica no topo; quem só brilha numa lista cai. Veja como cada nota é calculada na aba dela.',
+  pve: 'XP por hora nas hunts de verdade, em duas fases do jogo: leveling (Pokémon no Nv. 100 e no Nv. 150, 30% da nota) e late game (Nv. 300 e Nv. 520, as primeiras hunts de Orre, 70%). Em cada nível o Pokémon (IV 31) caça nas hunts com nível recomendado de 10 abaixo a 8 acima, contra o selvagem principal de cada uma (no nível do meio, IVs 15, com os tipos dele) e com o XP de cada abate (XP base × nível ÷ 7 × 0,25). Simula 60 s como o AUTO joga (golpe pronto mais forte, com vantagem de tipo; recargas e preparo; reforços renovados quando acabam) contra 5 selvagens de pé ao mesmo tempo. Golpe em área acerta quantos a área alcança (Earthquake pega os 5, Surf uns 3, Thunderbolt 2), com 75% do dano em cada; o dano que passa da vida do selvagem se perde. Os abates param no ritmo em que os selvagens aparecem: bandos de 2 ou 3 a cada 3 s, até 3 mil abates por hora (um Tyranitar do jogador fez 2.929 por hora no Magby). Em cada nível vale a melhor hunt (o cartão mostra qual), dividida pelo melhor XP por hora possível ali; o moveset é escolhido para as quatro. Os golpes de dano seguem o ataque principal (Atq ou Atq. Esp.). Nota 100 = espécie normal com mais XP por hora.',
   boss: 'Dano por segundo contra um alvo só, com muita vida (raid Gigantamax da guilda, Invasão Lendária): 120 s como o AUTO joga, sem área e sem vantagem de tipo, porque o boss muda todo dia. Recargas, preparo, confusão de Outrage e Thrash, e reforços como Swords Dance, Dragon Dance e Calm Mind, renovados quando o efeito acaba (a luta é longa, então eles valem muito). Os golpes seguem o ataque principal. Não conta a vida do Pokémon nem o desvio dos golpes do boss. Nota 100 = espécie normal com mais dano por segundo.',
   pvp: 'Duelos 1 contra 1 de até 180 s, sem troca, contra atacantes físico e especial de referência (80%): o Pokémon precisa ganhar sozinho. Golpe com preparo longo é desviado com mais facilidade, área grande quase não, e corpo a corpo e golpes que seguem o alvo sempre acertam. Atacar de longe afasta o atacante corpo a corpo, estágio de Velocidade (Agility, Dragon Dance) dobra a velocidade do passo e a esquiva, e quem prepara um golpe não desvia. Os golpes seguem o ataque principal. Somada a isso, a referência competitiva da Gen 3 ajustada ao que a espécie aprende (20%).',
   moves: 'Todos os golpes do jogo (por nível, HM e TM), com a descrição do próprio jogo: clique num golpe. Caça = poder por segundo × área (quantos do bando de 3 a forma alcança, 75% em cada). PvP = poder por segundo × chance de não ser desviado × alcance (de longe, o atacante corpo a corpo não chega). Poder por segundo = poder × acertos × precisão ÷ o maior entre 1,2 s, recarga e preparo. Nota 100 = o melhor golpe; as letras usam os cortes das espécies (S = 8% melhores). Não contam atributos nem mesmo tipo: servem para comparar golpes. Dano fixo e poder variável ficam sem nota.',
@@ -430,25 +445,34 @@ const HELP = {
 };
 // One line above the list; the full explanation (HELP) opens below it.
 const HELP_LEAD = {
-  pve: 'XP por hora numa hunt com vários selvagens ao mesmo tempo: abates por hora, com área e o ritmo em que os selvagens aparecem. Nota 100 = espécie normal com mais abates.',
+  general: 'Média das notas de Hunt, Boss e Competitivo, com o mesmo peso. O cartão mostra a tier de cada lista; clique numa para abrir a lista.',
+  pve: 'XP por hora nas hunts de verdade: leveling (Nv. 100 e 150, 30%) e late game (Nv. 300 e 520, Orre, 70%). Nota 100 = espécie normal com mais XP por hora.',
   boss: 'Dano por segundo contra um alvo só, com muita vida (raid e Invasão Lendária). Nota 100 = espécie normal com mais dano.',
   pvp: 'Duelos 1 contra 1 de até 180 s, sem troca: o Pokémon precisa ganhar sozinho.',
   moves: 'Todos os golpes do jogo, com a descrição do próprio jogo: clique num golpe para ver os detalhes.',
   farm: 'Onde caçar o shiny de cada linha evolutiva que chega a tier S ou A, por região, com o nível recomendado de cada hunt e o tempo até capturar com AFK Ball.',
 };
-const HELP_MORE = { pve: 'Como a nota é calculada', boss: 'Como a nota é calculada', pvp: 'Como a nota é calculada', moves: 'Como as notas dos golpes são calculadas', farm: 'Como a lista é montada', hunt: 'Como a simulação funciona' };
+const HELP_MORE = { general: 'Como a nota é calculada', pve: 'Como a nota é calculada', boss: 'Como a nota é calculada', pvp: 'Como a nota é calculada', moves: 'Como as notas dos golpes são calculadas', farm: 'Como a lista é montada', hunt: 'Como a simulação funciona' };
 HELP.hunt = 'Simula o seu Pokémon (espécie, nível, natureza, IVs, shiny e golpes) contra todas as hunts, com as mesmas contas da aba Caças do jogo (Mecânicas): atributos no nível, intervalo entre golpes pela Velocidade e pelo nível, dano da Gen 3 × 0,6 com mesmo tipo, vantagem de tipo e sorteio médio, o golpe mais forte usado sempre que a recarga deixa e os outros no tempo que sobra; área contra o bando (até 6 selvagens, pelo nível da hunt); abates por hora = o ritmo em que os selvagens aparecem (do Nv. rec. 36 em diante, bandos de 2 ou 3 a cada 3 s: até 3 mil por hora; antes, um a cada 1,5 s), ou menos se o seu Pokémon não der conta (cada golpe vale vida ÷ golpes para derrubar, e golpe em área acerta vários do bando); a aba Caças do jogo usa 1,4 s + 1,2 × vida ÷ dano por segundo, no mínimo 2,6 s com bando, e por isso mostra cerca da metade; XP por abate = XP base do selvagem × nível ÷ 7 × 0,25; dano recebido = golpes dos selvagens × tamanho do bando. Shiny multiplica os atributos por 1,5; IVs perto de 31 em tudo dão até +5%. O jogo só sugere hunts com selvagens 20 níveis abaixo do seu Pokémon (1 sem bando), até 14 s por abate e até 25% da vida por abate: "Jogo" marca as que ele mostraria. Ainda não entram: loot e ₽ por hora, custo das poções, os ajustes de vida e defesa de algumas hunts. O bônus de XP é o que você tem ativo (VIP, boosts); o nível do treinador acima do Pokémon dá +10% a cada 10 níveis, até +200%.';
 HELP_LEAD.hunt = 'Informe o seu Pokémon e veja todas as hunts com XP por hora, tempo por abate e dano recebido, pelas contas do próprio jogo.';
 const PVP_NAME = { pve: 'Hunt', pvp: 'Comp', boss: 'Boss' };
+const SECTION_NAMES = { pve: 'Hunt (XP/h)', boss: 'Boss', pvp: 'Competitivo' };
+// Icons of the general card: a crosshair (hunt), a crown (boss), crossed swords (PvP).
+const SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+const SECTION_ICONS = {
+  pve: SVG + '<circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',
+  boss: SVG + '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>',
+  pvp: SVG + '<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4M5 21l-2-2"/></svg>',
+};
 const ON = { land: '', surf: 'Surf', old: 'Vara velha', good: 'Vara boa', super: 'Super vara' };
 const REGIONS = ${JSON.stringify(REGION_NAMES)};
 const money = new Intl.NumberFormat('pt-BR');
 const HM = new Set(DATA.hms);
 const TM = new Set(DATA.tms);
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-const state = { mode: 'pve', moves: 'base', category: 'normal', role: '', query: '', types: new Set(), mvSort: 'hunt', mvDir: 'desc', mvKind: '', mvOrigin: '', region: '' };
+const state = { mode: 'general', moves: 'base', category: 'normal', role: '', query: '', types: new Set(), mvSort: 'hunt', mvDir: 'desc', mvKind: '', mvOrigin: '', region: '' };
 try { Object.assign(state, JSON.parse(localStorage.getItem('pafk-tierlist') || '{}'), { types: new Set() }); } catch {}
-if (!HELP[state.mode]) state.mode = 'pve';
+if (!HELP[state.mode]) state.mode = 'general';
 if (state.moves !== 'tm') state.moves = 'base';
 const buildOf = entry => (state.moves === 'tm' ? entry.tm : entry)[state.mode];
 const save = () => {
@@ -633,6 +657,23 @@ function card(entry) {
     t.title = 'Na lista original (sem TMs): tier ' + original.tier + ', nota ' + number.format(original.score);
     tags.append(t);
   }
+  if (state.mode === 'general') {
+    const list = state.moves === 'tm' ? entry.tm : entry;
+    const sections = document.createElement('div'); sections.className = 'sections';
+    for (const mode of ['pve', 'boss', 'pvp']) {
+      const cell = document.createElement('button'); cell.type = 'button'; cell.className = 'sec';
+      cell.style.setProperty('--tier', 'var(--' + list[mode].tier + ')');
+      cell.innerHTML = SECTION_ICONS[mode] + '<span class="sec-name"></span><span class="sec-tier"></span>';
+      cell.querySelector('.sec-name').textContent = PVP_NAME[mode];
+      cell.querySelector('.sec-tier').textContent = list[mode].tier;
+      cell.title = SECTION_NAMES[mode] + ': tier ' + list[mode].tier + ', nota ' + number.format(list[mode].score) + '. Clique para abrir a lista.';
+      cell.setAttribute('aria-label', SECTION_NAMES[mode] + ' tier ' + list[mode].tier);
+      cell.addEventListener('click', () => { state.mode = mode; render(); });
+      sections.append(cell);
+    }
+    link.append(pic, top, tags, sections);
+    return link;
+  }
   const role = document.createElement('div'); role.className = 'tags';
   role.innerHTML = '<span class="dex"></span>';
   role.firstChild.textContent = (ROLES[build.role] || build.role) + (state.mode === 'pvp' && build.gen3 ? ' · Gen 3 ' + build.gen3 + (build.slots ? ' ' + build.covered + '/' + build.slots : '') : '');
@@ -660,12 +701,26 @@ function card(entry) {
         chip.style.setProperty('--t', TYPE_COLORS[type] || '#888');
         group.append(chip);
       }
-      group.title = typesText(target) + ': recebe ' + String(target.incoming).replace('.', ',') + '× do dano deles' + (target.hunts.length ? '. Hunts: ' + target.hunts.map(h => h.name).join('; ') : '');
+      group.title = typesText(target) + (target.hunts.length ? '. Hunts: ' + target.hunts.map(h => h.name + ' (Nv. rec. ' + h.recLv + ')').join('; ') : '');
       hunt.append(group);
     }
   }
   link.append(pic, top, tags, role, moves, meta);
   if (hunt.childNodes.length) link.append(hunt);
+  // Hunt: the best hunt at each level of the score, with knockouts and XP per hour.
+  if (state.mode === 'pve' && build.levels && build.levels.length) {
+    const levels = document.createElement('div'); levels.className = 'levels';
+    for (const level of build.levels) {
+      const row = document.createElement('div');
+      row.innerHTML = 'Nv. <b></b> · <span></span> · <b></b> XP/h';
+      row.children[0].textContent = level.lv;
+      row.children[1].textContent = level.hunt;
+      row.children[2].textContent = money.format(level.xph);
+      row.title = level.hunt + ' (Nv. rec. ' + level.recLv + '): ' + money.format(level.kph) + ' abates por hora, ' + money.format(level.xph) + ' XP por hora sem bônus.';
+      levels.append(row);
+    }
+    link.append(levels);
+  }
   // The warning (Belly Drum costs HP) stays folded until the reader opens it.
   if (build.warn && build.warn.length) {
     const warn = document.createElement('details'); warn.className = 'warn';

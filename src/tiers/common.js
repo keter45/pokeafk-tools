@@ -88,23 +88,25 @@ function speciesRating(dex, mode) {
     .sort((left, right) => right[mode].score - left[mode].score)[0] ?? null;
 }
 
+// General list (pedido do usuário, 2026-12-03): the average of the three scores, shown first in the badge.
+const GENERAL = { short: 'Geral', title: 'Geral (média das três)' };
 function tierSegment(mode, tier, showMode = true) {
   const segment = document.createElement('span');
   segment.className = 'pafk-tier-seg';
   segment.dataset.tier = tier;
-  segment.innerHTML = `${showMode ? `<small>${MODES[mode].short}</small>` : ''}<b>${tier}</b>`;
+  segment.innerHTML = `${showMode ? `<small>${(MODES[mode] ?? GENERAL).short}</small>` : ''}<b>${tier}</b>`;
   return segment;
 }
 
 function createTierBadge(dex) {
-  const ratings = Object.keys(MODES).map(mode => [mode, speciesRating(dex, mode)]).filter(([, profile]) => profile);
+  const ratings = ['general', ...Object.keys(MODES)].map(mode => [mode, speciesRating(dex, mode)]).filter(([, profile]) => profile);
   if (!ratings.length) return null;
   const badge = document.createElement('span');
   badge.className = TIER_BADGE;
   badge.dataset.dex = String(dex);
   badge.title = ratings.map(([mode, profile]) => {
     const reference = String(profile.id) === String(dex) ? '' : ` (${profile.name})`;
-    return `${MODES[mode].title}: tier ${profile[mode].tier}, nota ${scoreFormat.format(profile[mode].score)}${reference}`;
+    return `${(MODES[mode] ?? GENERAL).title}: tier ${profile[mode].tier}, nota ${scoreFormat.format(profile[mode].score)}${reference}`;
   }).join(' · ');
   badge.setAttribute('aria-label', badge.title);
   badge.append(...ratings.map(([mode, profile]) => tierSegment(mode, profile[mode].tier)));

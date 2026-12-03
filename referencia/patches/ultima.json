@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-02",
+  "date": "2026-12-03",
   "catalog": "selectStyle-uaB8n7Vo.js",
-  "version": "2.1.1",
-  "report": "referencia/patches/2026-12-02-8.md",
+  "version": "2.2.0",
+  "report": "referencia/patches/2026-12-03.md",
   "review": 0,
-  "tierChanges": 419
+  "tierChanges": 589
 }

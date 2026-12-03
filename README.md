@@ -12,7 +12,8 @@ Ferramentas para o [pokeAFK](https://pokeafk.io/): uma **tier list on-line** com
 
 | Aba | O que mostra |
 |---|---|
-| **Hunt (XP/h)** | Abates por hora numa hunt com vários selvagens ao mesmo tempo: área, dano que sobra perdido e o ritmo em que os selvagens aparecem (até 3 mil por hora). Cada Pokémon mostra o moveset, a natureza, os IVs que importam e **contra quais tipos caçar**. |
+| **Geral** | A média das três listas abaixo; o cartão mostra a tier de cada uma. |
+| **Hunt (XP/h)** | XP por hora nas hunts de verdade, no leveling (Nv. 100 e 150) e no late game (Nv. 300 e 520, Orre), com vários selvagens ao mesmo tempo: área, dano que sobra perdido e o ritmo em que os selvagens aparecem (até 3 mil por hora). Cada Pokémon mostra o moveset, a natureza, os IVs que importam e **a melhor hunt de cada nível**. |
 | **Boss** | Dano por segundo contra um alvo só com muita vida (raid Gigantamax, Invasão Lendária). |
 | **Competitivo** | Duelos 1 contra 1 com desvio (golpes com preparo longo erram mais), somados à referência da Gen 3 (Smogon). |
 | **Sem TMs / Com TMs** | A lista original usa golpes por nível e as HMs da Loja de Celadon; a outra também conta as TMs. |
@@ -44,7 +45,7 @@ A lista se atualiza sozinha todo dia com a Poképédia do jogo: um patch de bala
 **Só leitura.** Desde a versão 2.0.0 o script não clica nem aperta teclas no jogo: ele só lê a tela e acrescenta informação. Mesmo assim, o jogo consegue perceber que um script está instalado. Use por sua conta.
 
 O que ele acrescenta:
-- **Mercado:** selo de tier Hunt, Boss e Competitivo em cada espécie; filtros por espécie, tier, potencial, natureza e IV mínimo; destaque dos IVs que contam em cada anúncio (verde atinge o mínimo, vermelho fica abaixo) e da natureza (▲/▼); painel com natureza, IVs, moveset recomendado e contra quais tipos caçar; base de preços com as vendas e os preços que você viu.
+- **Mercado:** selo de tier Geral, Hunt, Boss e Competitivo em cada espécie; filtros por espécie, tier, potencial, natureza e IV mínimo; destaque dos IVs que contam em cada anúncio (verde atinge o mínimo, vermelho fica abaixo) e da natureza (▲/▼); painel com natureza, IVs, moveset recomendado e contra quais tipos caçar; base de preços com as vendas e os preços que você viu.
 - **PC:** os 3 IVs que contam para a build de cada Pokémon com contorno verde ou vermelho, a tag **POT** em quem passa nos mínimos que você escolhe, e o efeito da natureza no texto de ajuda.
 - **MAPA:** selo de tier e gasto médio para capturar o Pokémon principal de cada hunt.
 - **Ficha do Pokémon:** selo de tier, seção **Moveset recomendado** (hunt, boss e competitivo, com avisos como o custo do Belly Drum) e o link **Simular hunts deste Pokémon ↗**.
