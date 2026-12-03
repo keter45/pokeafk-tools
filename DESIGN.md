@@ -27,3 +27,9 @@ Jogadores do pokeAFK procurando onde uma espécie fica, qual moveset, natureza e
 - **Farms por região** (pedido do usuário, 2026-12-02): dentro do cartão, as hunts ficam em grupos com o nome da região em versalete pequeno (`.regions h4`); fechado, uma hunt por região (a melhor, com fundo levemente tingido); o nível recomendado vem primeiro e em negrito na linha de detalhes.
 - **Sugestão de hunt** (pedido do usuário, 2026-12-02: "mais amigável, com a imagem dos Pokémon"): cartão do Pokémon com sprite de 96 px (shiny quando marcado), tipos e atributos; formulário em grade com IVs em 6 colunas (3 no celular) e golpes em selects; botões suaves (tom claro do acento) para "Ler print" e "Copiar link"; destaques (Mais XP, Mais segura, O jogo sugeriria) em cartões com o sprite do principal da hunt e 4 números grandes; tabela com ícone de 32 px na 1ª coluna, números à direita e tabulares, que vira cartões abaixo de 760 px.
 - Sem faixas coloridas num lado só de cartões e linhas (a melhor hunt das Farms tem fundo levemente tingido).
+
+## Lista Geral e níveis da Hunt (2026-12-03)
+
+- Cada lista tem um ícone de traço (`currentColor`, traço 2 ao lado de texto 700): mira = Hunt, coroa = Boss, espadas cruzadas = Competitivo. O mesmo ícone aparece na aba e no cartão Geral, para ligar um ao outro.
+- No cartão Geral, cada lista é um botão só com o ícone e a letra da tier na cor dela (o nome vai no `title` e no `aria-label`); clicar abre a lista. Altura mínima de 32 px, `scale(0.96)` ao pressionar.
+- Na Hunt, "Melhor hunt por nível" começa recolhido (`details`), com o ícone pequeno de cada selvagem alvo (`/assets/mon/icon/{dex}[-forma].png`, dois quadros de 32 px; mostrado em 24 px, `pixelated`). Aberto: nível, lugar e XP/h abreviado ("10,2 mi"), números tabulares; o número exato fica no `title`.

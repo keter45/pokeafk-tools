@@ -1109,6 +1109,22 @@ export function huntPhases(rows, hunts, megaForms = [], hunting = null) {
   const total = phases.reduce((sum, phase) => sum + phase.weight, 0);
   return phases.map(phase => ({ ...phase, weight: phase.weight / total }));
 }
+// Type pairs of the hunts' main wild ones (Mega forms included), the most common first.
+const STRONG_COUNT = 3;
+function huntCombos(rows, hunts, megaForms = []) {
+  const byId = new Map(rows.map(row => [row.id, row]));
+  const megas = new Map(megaForms.map(mega => [mega.baseId + ':' + mega.form, mega]));
+  const counts = new Map();
+  for (const hunt of hunts) {
+    const slot = hunt.slots?.find(entry => entry.dex === hunt.main);
+    const species = (slot?.fm && megas.get(hunt.main + ':' + slot.fm)) || byId.get(hunt.main);
+    if (!species?.types?.length) continue;
+    const types = species.types.map(typeKey).sort();
+    const key = types.join('/');
+    counts.set(key, { types, hunts: (counts.get(key)?.hunts ?? 0) + 1 });
+  }
+  return [...counts.values()].sort((a, b) => b.hunts - a.hunts || a.types.join().localeCompare(b.types.join()));
+}
 // The hunts this Pokémon would farm at each level: a quick estimate of XP per hour (the two best moves in
 // rotation against the wild one's defenses and types, area included, against its HP), best PHASE_HUNTS.
 function pickHunts(moves, types, stats, phases) {
@@ -1267,7 +1283,7 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
     const result = simulatePve(battleStats(species.stats), shown, types, plan);
     pve.value = result.value;
     pve.levels = result.phases.map(({ level, best }) => ({
-      lv: level, hunt: best.hunt.name, region: best.hunt.region, recLv: best.hunt.recLv, dex: best.hunt.dex,
+      lv: level, hunt: best.hunt.name, region: best.hunt.region, recLv: best.hunt.recLv, dex: best.hunt.dex, ...(best.hunt.form ? { form: best.hunt.form } : {}),
       types: best.hunt.types, kph: Math.round(best.kph), xph: Math.round(best.kph * best.hunt.xp),
     }));
     // "Caçar contra": the types of the hunts picked, late game first.
@@ -1279,6 +1295,15 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
       groups.set(key, group);
     }
     pve.targets = [...groups.values()].slice(0, 3);
+  }
+  // "Forte contra" (pedido do usuário, 2026-12-03): the type pairs of real hunt wild ones that the shown
+  // hunt moveset hits 4×, the most common in the hunts first.
+  if (rules.huntCombos) {
+    const attacks = pve.moves.map(name => moves.find(move => move.name === name))
+      .filter(move => move?.kind === 'damage' && !move.fixed && !move.superFang).map(move => move.type);
+    pve.strong = rules.huntCombos
+      .filter(combo => combo.types.length > 1 && attacks.some(type => effectiveness(type, combo.types) >= 4))
+      .slice(0, STRONG_COUNT).map(combo => combo.types);
   }
   const pvp = recommend('pvp', species.stats, moves, types);
   // Boss (decisão do usuário, 2026-12-02): no move that costs HP (Belly Drum) until the model has a way
@@ -1420,7 +1445,8 @@ export function typicalWild(rows, hunts) {
 }
 
 export function buildGuide(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false, exclude = null, only = null, keepPools = false, hunts = null, hunting = null } = {}) {
-  const rules = { focusPunchFails, keepPools, huntPhases: hunts ? huntPhases(rows, hunts, megaForms, hunting) : null };
+  const rules = { focusPunchFails, keepPools, huntPhases: hunts ? huntPhases(rows, hunts, megaForms, hunting) : null,
+    huntCombos: hunts ? huntCombos(rows, hunts, megaForms) : null };
   huntWild = hunts ? typicalWild(rows, hunts) : DEFAULT_WILD;
   const machineMoves = dex => machines.filter(entry => entry.dex.includes(Number(dex)))
     .map(entry => ({ ...entry.move, level: 0, machine: true }));

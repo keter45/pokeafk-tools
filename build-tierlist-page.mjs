@@ -37,7 +37,7 @@ const entries = Object.values(guide.profiles).map(profile => {
   const key = byId.get(dex)?.key ?? String(dex);
   const mode = build => ({
     tier: build.tier, score: build.score, role: build.role, moves: build.moves, machine: build.machine ?? [], ...(build.targets ? { targets: build.targets } : {}),
-    natures: build.natures, priority: build.priority, note: build.note, ...(build.warn ? { warn: build.warn } : {}), ...(build.levels ? { levels: build.levels } : {}),
+    natures: build.natures, priority: build.priority, note: build.note, ...(build.warn ? { warn: build.warn } : {}), ...(build.levels ? { levels: build.levels } : {}), ...(build.strong?.length ? { strong: build.strong } : {}),
     ...(build.smogon ? { gen3: build.smogon.tier, covered: build.smogon.covered, slots: build.smogon.slots } : {}),
   });
   return {
@@ -234,14 +234,34 @@ const html = `<!doctype html>
   .meta { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); }
   /* General list: one cell per list (icon, name, tier letter in its color); a click opens that list. */
   .sections { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-  .sec { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px; padding: 3px 6px; font: inherit; font-size: 11px; font-weight: 700; color: inherit; text-align: left; border: 1px solid var(--line); border-radius: 6px; background: transparent; cursor: pointer; min-width: 0; }
+  .sec { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 4px 8px; font: inherit; font-size: 11px; font-weight: 700; color: inherit; border: 1px solid var(--line); border-radius: 6px; background: transparent; cursor: pointer; min-width: 0; transition: border-color 150ms ease-out, scale 120ms ease-out; }
   .sec:hover { border-color: var(--muted); }
+  .sec:active, .tabs button:active { scale: 0.96; }
+  .tabs button { transition: background-color 150ms ease-out, color 150ms ease-out, scale 120ms ease-out; }
   .sec:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .sec svg { width: 14px; height: 14px; color: var(--muted); }
-  .sec-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sec-tier { min-width: 18px; padding: 0 4px; border-radius: 4px; font-weight: 800; text-align: center; color: #1b1b1b; background: var(--tier); }
-  .levels { grid-column: 1 / -1; display: grid; gap: 1px; font-size: 11px; color: var(--muted); }
-  .levels b { color: var(--text, inherit); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .levels { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+  .levels summary { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; list-style: none; border-radius: 6px; }
+  .levels summary:hover { color: var(--ink); }
+  .levels summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .levels summary::-webkit-details-marker { display: none; }
+  .levels summary::after { content: '▸'; margin-left: auto; }
+  .levels[open] summary::after { content: '▾'; }
+  .lv-types { display: inline-flex; gap: 2px; vertical-align: 1px; }
+  .lv-place .lv-types { margin-left: 4px; }
+  .lv-types i { width: 8px; height: 8px; border-radius: 2px; background: var(--t); }
+  .strong { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; font-size: 11px; color: var(--muted); }
+  .strong > span:first-child { margin-right: 8px; }
+  .strong .lv-types { padding: 0 8px; }
+  .strong .lv-types + .lv-types { border-left: 1px solid var(--line); }
+  .strong .lv-types i { width: 10px; height: 10px; }
+  .lv-rows { display: grid; gap: 1px; margin-top: 3px; }
+  .lv-row { display: grid; grid-template-columns: 24px 44px 1fr auto; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+  .lv-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lv-xp { color: var(--text, inherit); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mon-ic { display: inline-block; flex: none; width: 24px; height: 24px; background: no-repeat 0 0 / 24px 48px; image-rendering: pixelated; }
+  [data-mode] svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
   .meta b { color: var(--ink); }
   .evo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
   .evo span { padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, var(--line) 55%, transparent); }
@@ -354,9 +374,9 @@ const html = `<!doctype html>
     <h1>Tier list pokeAFK <small id="count"></small></h1>
     <div class="seg tabs" role="group" aria-label="Lista">
       <button type="button" data-mode="general" aria-pressed="true">Geral</button>
-      <button type="button" data-mode="pve" aria-pressed="false">Hunt (XP/h)</button>
-      <button type="button" data-mode="boss" aria-pressed="false">Boss</button>
-      <button type="button" data-mode="pvp" aria-pressed="false">Competitivo</button>
+      <button type="button" data-mode="pve" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Hunt (XP/h)</button>
+      <button type="button" data-mode="boss" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>Boss</button>
+      <button type="button" data-mode="pvp" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4M5 21l-2-2"/></svg>Competitivo</button>
       <button type="button" data-mode="farm" aria-pressed="false">Farms de shiny</button>
       <button type="button" data-mode="moves" aria-pressed="false">Golpes</button>
       <button type="button" data-mode="hunt" aria-pressed="false">Sugestão de hunt</button>
@@ -456,6 +476,30 @@ const HELP_MORE = { general: 'Como a nota é calculada', pve: 'Como a nota é ca
 HELP.hunt = 'Simula o seu Pokémon (espécie, nível, natureza, IVs, shiny e golpes) contra todas as hunts, com as mesmas contas da aba Caças do jogo (Mecânicas): atributos no nível, intervalo entre golpes pela Velocidade e pelo nível, dano da Gen 3 × 0,6 com mesmo tipo, vantagem de tipo e sorteio médio, o golpe mais forte usado sempre que a recarga deixa e os outros no tempo que sobra; área contra o bando (até 6 selvagens, pelo nível da hunt); abates por hora = o ritmo em que os selvagens aparecem (do Nv. rec. 36 em diante, bandos de 2 ou 3 a cada 3 s: até 3 mil por hora; antes, um a cada 1,5 s), ou menos se o seu Pokémon não der conta (cada golpe vale vida ÷ golpes para derrubar, e golpe em área acerta vários do bando); a aba Caças do jogo usa 1,4 s + 1,2 × vida ÷ dano por segundo, no mínimo 2,6 s com bando, e por isso mostra cerca da metade; XP por abate = XP base do selvagem × nível ÷ 7 × 0,25; dano recebido = golpes dos selvagens × tamanho do bando. Shiny multiplica os atributos por 1,5; IVs perto de 31 em tudo dão até +5%. O jogo só sugere hunts com selvagens 20 níveis abaixo do seu Pokémon (1 sem bando), até 14 s por abate e até 25% da vida por abate: "Jogo" marca as que ele mostraria. Ainda não entram: loot e ₽ por hora, custo das poções, os ajustes de vida e defesa de algumas hunts. O bônus de XP é o que você tem ativo (VIP, boosts); o nível do treinador acima do Pokémon dá +10% a cada 10 níveis, até +200%.';
 HELP_LEAD.hunt = 'Informe o seu Pokémon e veja todas as hunts com XP por hora, tempo por abate e dano recebido, pelas contas do próprio jogo.';
 const PVP_NAME = { pve: 'Hunt', pvp: 'Comp', boss: 'Boss' };
+// Small squares in the type colors (the names go in the hint).
+function typeMarks(types) {
+  const marks = document.createElement('span'); marks.className = 'lv-types';
+  marks.title = typeNames(types);
+  for (const type of types) {
+    const dot = document.createElement('i'); dot.style.setProperty('--t', TYPE_COLORS[type] || '#888');
+    marks.append(dot);
+  }
+  return marks;
+}
+const typeNames = types => types.map(type => TYPE_NAMES[type] || type).join('/');
+// Short numbers for the level list: 10,2 mi, 820 mil.
+function shortNumber(value) {
+  if (value >= 1e6) return number.format(Math.round(value / 1e5) / 10) + ' mi';
+  if (value >= 1e3) return number.format(Math.round(value / 1e3)) + ' mil';
+  return number.format(value);
+}
+// The hunt's main wild one, as the game's small icon (two 32 px frames stacked; Megas are dex-form).
+function monIcon(level) {
+  const icon = document.createElement('span'); icon.className = 'mon-ic';
+  icon.style.backgroundImage = 'url(https://pokeafk.io/assets/mon/icon/' + level.dex + (level.form ? '-' + level.form : '') + '.png)';
+  icon.title = level.hunt.split(' · ')[0];
+  return icon;
+}
 const SECTION_NAMES = { pve: 'Hunt (XP/h)', boss: 'Boss', pvp: 'Competitivo' };
 // Icons of the general card: a crosshair (hunt), a crown (boss), crossed swords (PvP).
 const SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
@@ -663,8 +707,7 @@ function card(entry) {
     for (const mode of ['pve', 'boss', 'pvp']) {
       const cell = document.createElement('button'); cell.type = 'button'; cell.className = 'sec';
       cell.style.setProperty('--tier', 'var(--' + list[mode].tier + ')');
-      cell.innerHTML = SECTION_ICONS[mode] + '<span class="sec-name"></span><span class="sec-tier"></span>';
-      cell.querySelector('.sec-name').textContent = PVP_NAME[mode];
+      cell.innerHTML = SECTION_ICONS[mode] + '<span class="sec-tier"></span>';
       cell.querySelector('.sec-tier').textContent = list[mode].tier;
       cell.title = SECTION_NAMES[mode] + ': tier ' + list[mode].tier + ', nota ' + number.format(list[mode].score) + '. Clique para abrir a lista.';
       cell.setAttribute('aria-label', SECTION_NAMES[mode] + ' tier ' + list[mode].tier);
@@ -690,7 +733,8 @@ function card(entry) {
   meta.children[1].textContent = (build.priority || []).map(stat => STATS[stat] || stat).join(' → ') || '—';
   // PvE: the hunts it is best at (the score averages these targets).
   const hunt = document.createElement('div'); hunt.className = 'meta hunt-vs';
-  if (state.mode === 'pve' && build.targets && build.targets.length) {
+  // With the levels (Hunt by phases) the targets show in the level block below instead.
+  if (state.mode === 'pve' && build.targets && build.targets.length && !(build.levels && build.levels.length)) {
     const typesText = target => target.types.map(type => TYPE_NAMES[type] || type).join('/');
     hunt.append('Caçar contra ');
     // One group of type chips (in the type colors) per target; the hunts go in the hint.
@@ -709,17 +753,39 @@ function card(entry) {
   if (hunt.childNodes.length) link.append(hunt);
   // Hunt: the best hunt at each level of the score, with knockouts and XP per hour.
   if (state.mode === 'pve' && build.levels && build.levels.length) {
-    const levels = document.createElement('div'); levels.className = 'levels';
+    const levels = document.createElement('details'); levels.className = 'levels';
+    // Closed: only the title (decisão do usuário, 2026-12-03). Open: one row per level.
+    const summary = document.createElement('summary');
+    summary.textContent = 'Caçar contra';
+    summary.title = 'Melhor hunt em cada nível';
+    levels.append(summary);
+    const table = document.createElement('div'); table.className = 'lv-rows';
     for (const level of build.levels) {
-      const row = document.createElement('div');
-      row.innerHTML = 'Nv. <b></b> · <span></span> · <b></b> XP/h';
-      row.children[0].textContent = level.lv;
-      row.children[1].textContent = level.hunt;
-      row.children[2].textContent = money.format(level.xph);
-      row.title = level.hunt + ' (Nv. rec. ' + level.recLv + '): ' + money.format(level.kph) + ' abates por hora, ' + money.format(level.xph) + ' XP por hora sem bônus.';
-      levels.append(row);
+      const row = document.createElement('div'); row.className = 'lv-row';
+      const parts = level.hunt.split(' · ');
+      row.innerHTML = '<span class="lv-n"></span><span class="lv-place"><span></span><span class="lv-types"></span></span><b class="lv-xp"></b>';
+      row.prepend(monIcon(level));
+      row.querySelector('.lv-n').textContent = 'Nv. ' + level.lv;
+      row.querySelector('.lv-place > span').textContent = parts[parts.length - 1];
+      // The target's types as small color marks (names in the hint).
+      row.querySelector('.lv-types').replaceWith(typeMarks(level.types));
+      row.querySelector('.lv-xp').textContent = shortNumber(level.xph) + ' XP/h';
+      row.title = level.hunt + ' (' + typeNames(level.types) + ', Nv. rec. ' + level.recLv + '): ' + money.format(level.kph) + ' abates por hora, ' + money.format(level.xph) + ' XP por hora sem bônus.';
+      table.append(row);
     }
+    levels.append(table);
     link.append(levels);
+  }
+  // Type pairs of hunt wild ones the moveset hits 4× (squares in the type colors; names in the hint).
+  if (state.mode === 'pve' && build.strong && build.strong.length) {
+    const strong = document.createElement('div'); strong.className = 'strong';
+    const label = document.createElement('span'); label.textContent = 'Forte contra';
+    strong.append(label);
+    for (const types of build.strong) {
+      const pair = typeMarks(types); pair.title = typeNames(types) + ': 4× de dano';
+      strong.append(pair);
+    }
+    link.append(strong);
   }
   // The warning (Belly Drum costs HP) stays folded until the reader opens it.
   if (build.warn && build.warn.length) {
