@@ -32,6 +32,18 @@ const tmNames = new Set((snapshot.tms ?? []).map(tm => tm.move.name));
 // General list (pedido do usuário, 2026-12-03): the average of the three scores; the card shows each tier.
 const general = profile => ({ tier: profile.general.tier, score: profile.general.score, role: profile.pve.role,
   note: 'Média das três notas: Hunt ' + profile.pve.score + ', Boss ' + profile.boss.score + ', Competitivo ' + profile.pvp.score + '.' });
+// Regions where the evolution line appears in a hunt (tier list region filter, pedido do usuário, 2026-12-03).
+const lineOf = new Map();
+for (const [id, row] of Object.entries(guide.species)) for (const final of row.finals) {
+  if (!lineOf.has(final)) lineOf.set(final, new Set());
+  lineOf.get(final).add(Number(id));
+}
+const regionsByDex = new Map();
+for (const hunt of snapshot.hunts ?? []) for (const slot of hunt.slots ?? []) {
+  if (!regionsByDex.has(slot.dex)) regionsByDex.set(slot.dex, new Set());
+  regionsByDex.get(slot.dex).add(hunt.region);
+}
+const lineRegions = dex => [...new Set([...(lineOf.get(dex) ?? [dex])].flatMap(id => [...(regionsByDex.get(id) ?? [])]))];
 const entries = Object.values(guide.profiles).map(profile => {
   const dex = profile.baseId ?? profile.id;
   const key = byId.get(dex)?.key ?? String(dex);
@@ -42,7 +54,7 @@ const entries = Object.values(guide.profiles).map(profile => {
   });
   return {
     id: String(profile.id), dex, name: profile.name, types: profile.types.map(type => type.toLowerCase()),
-    stats: profile.stats, mega: Boolean(profile.isMega), legendary: LEGENDARY.has(dex),
+    stats: profile.stats, mega: Boolean(profile.isMega), legendary: LEGENDARY.has(dex), regions: lineRegions(dex),
     sprite: `https://pokeafk.io/assets/mon/front/${profile.id}.png`,
     wiki: `https://pokeafk.io/pokepedia/pokemon/${key}`,
     pve: mode(profile.pve), pvp: mode(profile.pvp), boss: mode(profile.boss), general: general(profile),
@@ -152,11 +164,37 @@ const html = `<!doctype html>
   .tabs button[aria-pressed="true"] { background: var(--accent); color: #fff; }
   /* Filters and the "Sem TMs / Com TMs" switch: tinted, so they do not compete with the lists. */
   .filters .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--accent); }
-  .filters { padding-top: 10px; }
-  .filters input[type="search"] { margin-left: auto; }
-  select, input[type="search"] { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 36px; }
-  input[type="search"] { width: 220px; }
-  .types { max-width: 1400px; margin: 0 auto; padding: 10px 16px 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  /* Filter toolbar (PatternFly): search and the filters on the left, view settings (TMs, sort) on the right. */
+  .tools { padding-bottom: 10px; }
+  .filters { padding-top: 10px; gap: 8px; }
+  .side { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .side-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+  select, input[type="search"], .fbtn { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 36px; }
+  input[type="search"] { width: 240px; }
+  select:hover, .fbtn:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  select:focus-visible, input[type="search"]:focus-visible, .fbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* Type filters open a menu of chips; the button shows how many are on. */
+  .fbtn { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .fbtn svg { width: 14px; height: 14px; color: var(--muted); transition: transform .15s; }
+  .fbtn[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .fbtn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+  .fcount { min-width: 18px; border-radius: 999px; padding: 0 5px; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; color: var(--panel); background: var(--accent); font-variant-numeric: tabular-nums; }
+  .pop { position: fixed; inset: auto; margin: 0; width: min(380px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); box-shadow: 0 10px 28px rgb(0 0 0 / .28); }
+  .pop-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .pop-head b { font-size: 13px; }
+  .pop-hint { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+  .pop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .pop-grid .chip { justify-content: center; min-height: 30px; }
+  /* Applied filters: one group per filter, each value removable, and "Limpar filtros" at the end. */
+  .applied { padding-top: 8px; gap: 6px 8px; }
+  .fgroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 4px 3px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .fgroup > span { font-size: 12px; font-weight: 700; color: var(--muted); margin-right: 2px; }
+  .achip { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 6px; padding: 2px 4px 2px 8px; min-height: 24px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+  .achip.typed { color: var(--fill-ink); background: color-mix(in srgb, var(--t) var(--fill), var(--deep)); }
+  .achip svg { width: 14px; height: 14px; opacity: .8; }
+  .achip:hover svg { opacity: 1; }
+  .achip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hit { border-radius: 4px; padding: 0 6px; font-size: 10px; font-weight: 800; color: var(--fill-ink); background: var(--accent); }
   /* Off: chip tinted with the type color, readable ink (no dot: user, 2026-12-02). On: deepened type fill. */
   .chip { display: inline-flex; align-items: center; border: 1px solid color-mix(in srgb, var(--t) 60%, transparent); border-radius: 999px; padding: 2px 9px; font: inherit; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--ink); background: color-mix(in srgb, var(--t) 20%, var(--panel)); cursor: pointer; }
   .chip:hover { background: color-mix(in srgb, var(--t) 32%, var(--panel)); }
@@ -180,6 +218,8 @@ const html = `<!doctype html>
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; padding: 10px; align-content: start; }
   .empty { padding: 18px; color: var(--muted); }
   /* align-content: start keeps the card's rows packed when a taller neighbour stretches it. */
+  .tip { position: fixed; z-index: 100; max-width: min(300px, calc(100vw - 16px)); padding: 6px 9px; border-radius: 6px; font-size: 12px; font-weight: 500; line-height: 1.4; text-wrap: pretty; color: var(--fill-ink); background: var(--deep); box-shadow: 0 0 0 1px rgb(255 255 255 / .08), 0 6px 16px rgb(0 0 0 / .28); pointer-events: none; white-space: pre-line; }
+  .tip[hidden] { display: none; }
   .card { display: grid; grid-template-columns: 68px 1fr; gap: 4px 10px; align-content: start; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; text-decoration: none; min-width: 0; }
   .sprite { grid-row: span 3; width: 68px; height: 68px; image-rendering: pixelated; object-fit: contain; align-self: start; }
   .sprite img { display: block; width: 68px; height: 68px; image-rendering: pixelated; object-fit: contain; }
@@ -242,7 +282,7 @@ const html = `<!doctype html>
   .sec svg { width: 14px; height: 14px; color: var(--muted); }
   .sec-tier { min-width: 18px; padding: 0 4px; border-radius: 4px; font-weight: 800; text-align: center; color: #1b1b1b; background: var(--tier); }
   .levels { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
-  .levels summary { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; list-style: none; border-radius: 6px; }
+  .levels summary { display: flex; align-items: center; gap: 8px; min-height: 22px; cursor: pointer; list-style: none; border-radius: 6px; }
   .levels summary:hover { color: var(--ink); }
   .levels summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .levels summary::-webkit-details-marker { display: none; }
@@ -356,10 +396,11 @@ const html = `<!doctype html>
     .tabs { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
     .tabs button { padding: 8px 10px; font-size: 14px; background: var(--panel); }
     .tabs button + button { border-left: 0; }
-    .filters input[type="search"] { width: 100%; margin-left: 0; }
-    .types { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 10px;
-      mask-image: linear-gradient(to right, #000 88%, transparent); }
-    .chip, .clear { flex: none; }
+    .filters input[type="search"] { width: 100%; }
+    /* Two filters per line, filling the width. */
+    .filters > .fbtn, .filters > select { flex: 1 1 140px; }
+    .fbtn .flabel { margin-right: auto; }
+    .side { margin-left: 0; }
     .row { grid-template-columns: 1fr; }
     /* On a phone the tier bar sticks to the top of the screen while its cards scroll. */
     .label { position: sticky; top: 0; z-index: 2; padding: 6px 12px; }
@@ -385,14 +426,12 @@ const html = `<!doctype html>
 </header>
 <div class="tools">
   <div class="bar filters">
-    <div class="seg" role="group" aria-label="Golpes considerados" id="moveset">
-      <button type="button" data-moves="base" aria-pressed="true" title="Lista original: golpes por nível e HMs da Loja de Celadon">Sem TMs</button>
-      <button type="button" data-moves="tm" aria-pressed="false" title="Lista à parte: também conta as TMs">Com TMs</button>
-    </div>
-    <select id="category" aria-label="Categoria">
-      <option value="normal">Espécies normais</option>
-      <option value="special">Lendários e Megas</option>
-      <option value="all">Todas</option>
+    <input type="search" id="search" placeholder="Buscar Pokémon" aria-label="Buscar">
+    <button type="button" class="fbtn" id="types-btn" popovertarget="types-pop"><span class="flabel">Tipo</span><span class="fcount" hidden></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button type="button" class="fbtn" id="vs-btn" popovertarget="vs-pop"><span class="flabel">Forte contra</span><span class="fcount" hidden></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <select id="region" aria-label="Região" hidden>
+      <option value="">Todas as regiões</option>
+      ${Object.entries(REGION_NAMES).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}
     </select>
     <select id="role" aria-label="Perfil">
       <option value="">Todos os perfis</option>
@@ -401,14 +440,10 @@ const html = `<!doctype html>
       <option value="mixed">Misto</option>
       <option value="support">Suporte</option>
     </select>
-    <select id="mvsort" aria-label="Ordenar golpes" hidden>
-      <option value="hunt">Melhor para caçar</option>
-      <option value="pvp">Melhor no PvP</option>
-      <option value="tiles">Maior área</option>
-      <option value="reach">Maior alcance</option>
-      <option value="damage">Maior dano</option>
-      <option value="dps">Maior DPS</option>
-      <option value="name">Nome</option>
+    <select id="category" aria-label="Categoria">
+      <option value="normal">Espécies normais</option>
+      <option value="special">Lendários e Megas</option>
+      <option value="all">Todas</option>
     </select>
     <select id="mvkind" aria-label="Categoria do golpe" hidden>
       <option value="">Todos os golpes</option>
@@ -423,13 +458,37 @@ const html = `<!doctype html>
       <option value="HM">HM</option>
       <option value="TM">TM</option>
     </select>
-    <select id="region" aria-label="Região" hidden>
-      <option value="">Todas as regiões</option>
-      ${Object.entries(REGION_NAMES).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}
-    </select>
-    <input type="search" id="search" placeholder="Buscar Pokémon" aria-label="Buscar">
+    <div class="side">
+      <div class="side" id="moveset-wrap"><span class="side-label" id="moveset-label">Golpes</span>
+      <div class="seg" role="group" aria-labelledby="moveset-label" id="moveset">
+        <button type="button" data-moves="base" aria-pressed="true" title="Lista original: golpes por nível e HMs da Loja de Celadon">Sem TMs</button>
+        <button type="button" data-moves="tm" aria-pressed="false" title="Lista à parte: também conta as TMs">Com TMs</button>
+      </div>
+      </div>
+      <div class="side" id="mvsort-wrap" hidden><span class="side-label">Ordenar</span>
+      <select id="mvsort" aria-label="Ordenar golpes">
+        <option value="hunt">Melhor para caçar</option>
+        <option value="pvp">Melhor no PvP</option>
+        <option value="tiles">Maior área</option>
+        <option value="reach">Maior alcance</option>
+        <option value="damage">Maior dano</option>
+        <option value="dps">Maior DPS</option>
+        <option value="name">Nome</option>
+      </select>
+      </div>
+    </div>
   </div>
-  <div class="types" id="types" aria-label="Filtrar por tipo"></div>
+  <div class="bar applied" id="applied" aria-label="Filtros ligados" role="region" hidden></div>
+  <div class="pop" id="types-pop" popover>
+    <div class="pop-head"><b id="types-title">Tipo do Pokémon</b><button type="button" class="clear" data-clear="types">Limpar</button></div>
+    <p class="pop-hint" id="types-hint">Mostra quem tem algum dos tipos marcados.</p>
+    <div class="pop-grid" id="types-grid" role="group" aria-labelledby="types-title"></div>
+  </div>
+  <div class="pop" id="vs-pop" popover>
+    <div class="pop-head"><b id="vs-title">Forte contra</b><button type="button" class="clear" data-clear="vs">Limpar</button></div>
+    <p class="pop-hint">Quem tem golpe de dano que bate 2× ou mais. Até 2 tipos: com 2, conta o par (um Pokémon Dragão/Voador, por exemplo).</p>
+    <div class="pop-grid" id="vs-grid" role="group" aria-labelledby="vs-title"></div>
+  </div>
 </div>
 <main>
   <p class="notice" id="notice" hidden>Lista à parte, com as TMs: os movesets também contam as TMs que cada espécie aprende (em verde), que só saem ao acaso da TM Box. Notas e tiers são calculados só entre as builds com TMs; o selo "sem TMs" mostra a tier da lista original quando ela muda.</p>
@@ -514,11 +573,23 @@ const money = new Intl.NumberFormat('pt-BR');
 const HM = new Set(DATA.hms);
 const TM = new Set(DATA.tms);
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-const state = { mode: 'general', moves: 'base', category: 'normal', role: '', query: '', types: new Set(), mvSort: 'hunt', mvDir: 'desc', mvKind: '', mvOrigin: '', region: '' };
-try { Object.assign(state, JSON.parse(localStorage.getItem('pafk-tierlist') || '{}'), { types: new Set() }); } catch {}
+const state = { mode: 'general', moves: 'base', category: 'normal', role: '', query: '', types: new Set(), mvSort: 'hunt', mvDir: 'desc', mvKind: '', mvOrigin: '', region: '', vs: [] };
+try { Object.assign(state, JSON.parse(localStorage.getItem('pafk-tierlist') || '{}'), { types: new Set(), vs: [] }); } catch {}
 if (!HELP[state.mode]) state.mode = 'general';
 if (state.moves !== 'tm') state.moves = 'base';
 const buildOf = entry => (state.moves === 'tm' ? entry.tm : entry)[state.mode];
+// "Forte contra": the best multiplier of the shown moveset's damage moves (in Geral, of the three lists)
+// against the chosen types (one type, or a pair such as Dragão/Voador).
+function bestAgainst(entry, types) {
+  const list = state.moves === 'tm' ? entry.tm : entry;
+  const names = state.mode === 'general' ? [...list.pve.moves, ...list.boss.moves, ...list.pvp.moves] : buildOf(entry).moves || [];
+  let best = 0;
+  for (const name of names) {
+    const move = MOVES.get(name);
+    if (move && move.category !== 'status') best = Math.max(best, effectiveness(HUNT.chart, move.type, types));
+  }
+  return best;
+}
 const save = () => {
   try {
     localStorage.setItem('pafk-tierlist', JSON.stringify({ mode: state.mode, moves: state.moves, category: state.category, role: state.role,
@@ -648,21 +719,152 @@ document.addEventListener('click', event => {
   if (button) openMove(button.dataset.move);
 });
 
-const typesBox = document.getElementById('types');
-for (const [type, color] of Object.entries(TYPE_COLORS)) {
-  const chip = document.createElement('button');
-  chip.type = 'button'; chip.className = 'chip'; chip.style.setProperty('--t', color);
-  chip.textContent = TYPE_NAMES[type]; chip.dataset.type = type; chip.setAttribute('aria-pressed', 'false');
-  chip.addEventListener('click', () => {
-    state.types.has(type) ? state.types.delete(type) : state.types.add(type);
-    render();
-  });
-  typesBox.append(chip);
+// Filter toolbar (PatternFly, revisão de 2026-12-03): the type filters live in menus opened from the toolbar
+// (18 chips each), and every filter that is on shows below the toolbar as a removable chip.
+function typeGrid(box, toggle) {
+  for (const [type, color] of Object.entries(TYPE_COLORS)) {
+    const chip = document.createElement('button');
+    chip.type = 'button'; chip.className = 'chip'; chip.style.setProperty('--t', color);
+    chip.textContent = TYPE_NAMES[type]; chip.dataset.type = type; chip.setAttribute('aria-pressed', 'false');
+    chip.addEventListener('click', () => { toggle(type); render(); });
+    box.append(chip);
+  }
+  return box;
 }
-const clearTypes = document.createElement('button');
-clearTypes.type = 'button'; clearTypes.className = 'clear'; clearTypes.textContent = 'Limpar tipos'; clearTypes.hidden = true;
-clearTypes.addEventListener('click', () => { state.types.clear(); render(); });
-typesBox.append(clearTypes);
+const typesBox = typeGrid(document.getElementById('types-grid'), type => {
+  state.types.has(type) ? state.types.delete(type) : state.types.add(type);
+});
+// "Forte contra": up to 2 types (a third one replaces the oldest).
+const vsBox = typeGrid(document.getElementById('vs-grid'), type => {
+  state.vs = state.vs.includes(type) ? state.vs.filter(other => other !== type) : [...state.vs, type].slice(-2);
+});
+for (const button of document.querySelectorAll('[data-clear]')) button.addEventListener('click', () => {
+  if (button.dataset.clear === 'types') state.types.clear(); else state.vs = [];
+  render();
+});
+// The menus open in the top layer (popover: Esc and a click outside close them), right below their button.
+function placePop(pop) {
+  const button = document.querySelector('[popovertarget="' + pop.id + '"]');
+  const rect = button.getBoundingClientRect();
+  if (rect.bottom < 0 || rect.top > innerHeight) { pop.hidePopover(); return; }
+  pop.style.top = Math.round(rect.bottom + 6) + 'px';
+  pop.style.left = Math.round(Math.max(8, Math.min(rect.left, innerWidth - pop.offsetWidth - 8))) + 'px';
+  pop.style.maxHeight = Math.max(160, innerHeight - rect.bottom - 14) + 'px';
+}
+const pops = [...document.querySelectorAll('.pop')];
+for (const pop of pops) pop.addEventListener('toggle', event => {
+  if (event.newState === 'open') placePop(pop);
+  document.querySelector('[popovertarget="' + pop.id + '"]').setAttribute('aria-expanded', String(event.newState === 'open'));
+});
+const placeOpenPops = () => { for (const pop of pops) if (pop.matches(':popover-open')) placePop(pop); };
+addEventListener('scroll', placeOpenPops, { passive: true });
+addEventListener('resize', placeOpenPops);
+for (const button of document.querySelectorAll('.fbtn')) button.setAttribute('aria-expanded', 'false');
+function syncFilterButton(id, count) {
+  const button = document.getElementById(id);
+  const badge = button.querySelector('.fcount');
+  badge.hidden = !count; badge.textContent = count;
+  button.classList.toggle('on', !!count);
+}
+const removeIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+const optionText = (id, value) => document.querySelector('#' + id + ' option[value="' + value + '"]').textContent;
+// One group per filter that is on (only the filters the open tab shows), then "Limpar filtros".
+function renderApplied(shown) {
+  const box = document.getElementById('applied');
+  const groups = [];
+  const group = (label, items) => {
+    const element = document.createElement('div'); element.className = 'fgroup';
+    const title = document.createElement('span'); title.textContent = label; element.append(title);
+    for (const item of items) {
+      const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'achip';
+      if (item.color) { chip.classList.add('typed'); chip.style.setProperty('--t', item.color); }
+      chip.innerHTML = '<span></span>' + removeIcon;
+      chip.firstChild.textContent = item.text;
+      chip.setAttribute('aria-label', 'Remover ' + label + ': ' + item.text);
+      chip.addEventListener('click', () => { item.remove(); render(); });
+      element.append(chip);
+    }
+    groups.push(element);
+  };
+  const typeItem = (type, remove) => ({ text: TYPE_NAMES[type], color: TYPE_COLORS[type], remove });
+  if (shown.types && state.types.size) group(state.mode === 'moves' ? 'Tipo do golpe' : 'Tipo', [...state.types].map(type => typeItem(type, () => state.types.delete(type))));
+  if (shown.vs && state.vs.length) group('Forte contra', state.vs.map(type => typeItem(type, () => { state.vs = state.vs.filter(other => other !== type); })));
+  if (shown.region && state.region) group('Região', [{ text: optionText('region', state.region), remove: () => { state.region = ''; } }]);
+  if (shown.lists && state.role) group('Perfil', [{ text: optionText('role', state.role), remove: () => { state.role = ''; } }]);
+  if (shown.lists && state.category !== 'normal') group('Espécies', [{ text: optionText('category', state.category), remove: () => { state.category = 'normal'; } }]);
+  if (shown.moves && state.mvKind) group('Golpes', [{ text: optionText('mvkind', state.mvKind), remove: () => { state.mvKind = ''; } }]);
+  if (shown.moves && state.mvOrigin) group('Origem', [{ text: optionText('mvorigin', state.mvOrigin), remove: () => { state.mvOrigin = ''; } }]);
+  if (groups.length) {
+    const clear = document.createElement('button'); clear.type = 'button'; clear.className = 'clear'; clear.textContent = 'Limpar filtros';
+    clear.addEventListener('click', () => {
+      state.types.clear(); state.vs = []; state.region = ''; state.role = ''; state.category = 'normal';
+      state.mvKind = ''; state.mvOrigin = ''; state.query = '';
+      document.getElementById('search').value = '';
+      render();
+    });
+    groups.push(clear);
+  }
+  box.replaceChildren(...groups);
+  box.hidden = !groups.length;
+}
+// Tooltips (pedido do usuário, 2026-12-03): one styled bubble for every title on the page. The title moves
+// to data-tip on first hover (so the browser's own hint does not show too); shown after a short delay,
+// at once when moving from one hint to the next, above the element (below when there is no room), and on
+// keyboard focus. Touch has no hover: the bubble stays off.
+const tip = document.createElement('div');
+tip.className = 'tip'; tip.id = 'tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
+document.body.append(tip);
+let tipFor = null;
+let tipTimer = 0;
+let tipWarm = 0;
+function tipText(element) {
+  const title = element.getAttribute('title');
+  if (title) { element.dataset.tip = title; element.removeAttribute('title'); }
+  return element.dataset.tip || '';
+}
+function placeTip(element) {
+  const box = element.getBoundingClientRect();
+  tip.style.left = '0px'; tip.style.top = '0px';
+  const size = tip.getBoundingClientRect();
+  const left = Math.min(window.innerWidth - size.width - 8, Math.max(8, box.left + box.width / 2 - size.width / 2));
+  const above = box.top - size.height - 8;
+  tip.dataset.side = above >= 8 ? 'top' : 'bottom';
+  tip.style.left = left + 'px';
+  tip.style.top = (above >= 8 ? above : box.bottom + 8) + 'px';
+}
+function showTip(element) {
+  const text = tipText(element);
+  if (!text) return;
+  tipFor = element;
+  tip.textContent = text;
+  tip.hidden = false;
+  element.setAttribute('aria-describedby', 'tip');
+  placeTip(element);
+}
+function hideTip() {
+  clearTimeout(tipTimer);
+  if (tipFor) { tipFor.removeAttribute('aria-describedby'); tipWarm = Date.now(); }
+  tipFor = null;
+  tip.hidden = true;
+}
+const tipTarget = node => node instanceof Element ? node.closest('[title], [data-tip]') : null;
+document.addEventListener('pointerover', event => {
+  if (event.pointerType === 'touch') return;
+  const element = tipTarget(event.target);
+  if (element === tipFor) return;
+  hideTip();
+  if (!element) return;
+  tipText(element);
+  tipTimer = setTimeout(() => showTip(element), Date.now() - tipWarm < 400 ? 0 : 350);
+});
+document.addEventListener('pointerout', event => {
+  if (tipTarget(event.relatedTarget) !== tipFor) hideTip();
+});
+document.addEventListener('focusin', event => { const element = tipTarget(event.target); if (element) showTip(element); });
+document.addEventListener('focusout', hideTip);
+document.addEventListener('keydown', event => { if (event.key === 'Escape') hideTip(); });
+window.addEventListener('scroll', hideTip, { passive: true });
+document.addEventListener('pointerdown', hideTip);
 // Height of the sticky header, so the tier letter sticks just below it.
 const header = document.querySelector('header');
 new ResizeObserver(() => document.documentElement.style.setProperty('--head-h', header.offsetHeight + 'px')).observe(header);
@@ -672,7 +874,6 @@ function card(entry) {
   const build = buildOf(entry);
   const link = document.createElement('article');
   link.className = 'card';
-  link.title = build.note;
   const pic = document.createElement('a');
   pic.className = 'sprite'; pic.href = entry.wiki; pic.target = '_blank'; pic.rel = 'noopener noreferrer'; pic.tabIndex = -1; pic.setAttribute('aria-hidden', 'true');
   const img = document.createElement('img');
@@ -685,11 +886,20 @@ function card(entry) {
   top.querySelector('.name').title = 'Abrir ' + entry.name + ' na Poképédia';
   top.querySelector('.dex').textContent = '#' + String(entry.dex).padStart(3, '0');
   top.querySelector('.score').textContent = number.format(build.score);
-  top.querySelector('.score').title = 'Nota ' + number.format(build.score) + ' (100 = a melhor espécie normal)';
+  // The note lives on the score, not on the whole card (a hint over the whole card got in the way).
+  top.querySelector('.score').title = 'Nota ' + number.format(build.score) + ' de 100 (100 = a melhor espécie normal). '
+    + (state.mode === 'pve' ? 'XP por hora em cada nível: abra "Caçar contra".' : build.note || '');
   const tags = document.createElement('div'); tags.className = 'tags';
   for (const type of entry.types) {
     const t = document.createElement('span'); t.className = 'type'; t.style.setProperty('--t', TYPE_COLORS[type] || '#888');
     t.textContent = TYPE_NAMES[type] || type; tags.append(t);
+  }
+  if (state.vs.length) {
+    const hit = bestAgainst(entry, state.vs);
+    const t = document.createElement('span'); t.className = 'hit';
+    t.textContent = String(hit).replace('.', ',') + '× ' + typeNames(state.vs);
+    t.title = 'Melhor golpe do moveset contra ' + typeNames(state.vs) + ': ' + String(hit).replace('.', ',') + '× de dano';
+    tags.append(t);
   }
   if (entry.mega || entry.legendary) {
     const t = document.createElement('span'); t.className = 'tag'; t.textContent = entry.mega ? 'Mega' : 'Lendário'; tags.append(t);
@@ -785,7 +995,9 @@ function card(entry) {
       const pair = typeMarks(types); pair.title = typeNames(types) + ': 4× de dano';
       strong.append(pair);
     }
-    link.append(strong);
+    // Above "Caçar contra" (pedido do usuário, 2026-12-03).
+    const levelsBlock = link.querySelector(':scope > .levels');
+    if (levelsBlock) levelsBlock.before(strong); else link.append(strong);
   }
   // The warning (Belly Drum costs HP) stays folded until the reader opens it.
   if (build.warn && build.warn.length) {
@@ -1458,7 +1670,9 @@ function render() {
   for (const button of document.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
   for (const button of document.querySelectorAll('[data-moves]')) button.setAttribute('aria-pressed', String(button.dataset.moves === state.moves));
   for (const chip of typesBox.querySelectorAll('.chip')) chip.setAttribute('aria-pressed', String(state.types.has(chip.dataset.type)));
-  clearTypes.hidden = !state.types.size;
+  for (const chip of vsBox.querySelectorAll('.chip')) chip.setAttribute('aria-pressed', String(state.vs.includes(chip.dataset.type)));
+  syncFilterButton('types-btn', state.types.size);
+  syncFilterButton('vs-btn', state.vs.length);
   document.getElementById('category').value = state.category;
   document.getElementById('role').value = state.role;
   document.getElementById('help-lead').textContent = HELP_LEAD[state.mode];
@@ -1467,14 +1681,22 @@ function render() {
   const farm = state.mode === 'farm';
   const movesTab = state.mode === 'moves';
   const huntTab = state.mode === 'hunt';
-  document.getElementById('types').hidden = huntTab;
+  const lists = !farm && !movesTab && !huntTab;
+  const shown = { types: !huntTab, vs: lists, region: !movesTab, lists, moves: movesTab };
+  document.getElementById('types-btn').hidden = !shown.types;
+  document.getElementById('types-btn').querySelector('.flabel').textContent = movesTab ? 'Tipo do golpe' : 'Tipo';
+  document.getElementById('types-title').textContent = movesTab ? 'Tipo do golpe' : 'Tipo do Pokémon';
+  document.getElementById('types-hint').textContent = movesTab ? 'Mostra os golpes dos tipos marcados.' : farm ? 'Mostra as linhas com algum dos tipos marcados.' : 'Mostra quem tem algum dos tipos marcados.';
+  document.getElementById('vs-btn').hidden = !shown.vs;
+  for (const pop of pops) if (document.querySelector('[popovertarget="' + pop.id + '"]').hidden && pop.matches(':popover-open')) pop.hidePopover();
   document.getElementById('search').hidden = huntTab;
-  document.getElementById('category').hidden = farm || movesTab || huntTab;
-  document.getElementById('role').hidden = farm || movesTab || huntTab;
-  document.getElementById('moveset').hidden = farm || movesTab || huntTab;
-  document.getElementById('notice').hidden = farm || movesTab || huntTab || state.moves !== 'tm';
-  for (const id of ['mvsort', 'mvkind', 'mvorigin']) document.getElementById(id).hidden = !movesTab;
-  document.getElementById('region').hidden = !farm && !huntTab;
+  document.getElementById('category').hidden = !lists;
+  document.getElementById('role').hidden = !lists;
+  document.getElementById('moveset-wrap').hidden = !lists;
+  document.getElementById('notice').hidden = !lists || state.moves !== 'tm';
+  for (const id of ['mvkind', 'mvorigin', 'mvsort-wrap']) document.getElementById(id).hidden = !movesTab;
+  document.getElementById('region').hidden = !shown.region;
+  renderApplied(shown);
   document.getElementById('region').value = state.region;
   document.getElementById('mvsort').value = MOVE_COLUMNS.some(column => column.key === state.mvSort) && state.mvSort !== 'cooldown' && state.mvSort !== 'cast' && state.mvSort !== 'dodge' ? state.mvSort : '';
   document.getElementById('mvkind').value = state.mvKind;
@@ -1502,6 +1724,8 @@ function render() {
     if (state.category === 'special' && !special) return false;
     if (state.role && buildOf(entry).role !== state.role) return false;
     if (state.types.size && !entry.types.some(type => state.types.has(type))) return false;
+    if (state.region && !entry.regions.includes(state.region)) return false;
+    if (state.vs.length && bestAgainst(entry, state.vs) < 2) return false;
     return !query || key(entry.name).includes(query);
   }).sort((a, b) => buildOf(b).score - buildOf(a).score || a.name.localeCompare(b.name, 'pt-BR'));
   document.getElementById('count').textContent = list.length + ' Pokémon' + (state.moves === 'tm' ? ' · com TMs' : '');
