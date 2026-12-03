@@ -212,11 +212,22 @@ function collectConfig(config) {
   const { root: koExpFloor } = readTable(config, /\bkoExpFloor\s*:\s*(?=\{)/, 'piso de XP');
   const { root: veteran } = readTable(config, /\bveteran\s*:\s*(?=\{)/, 'bônus de treinador');
   if (!shinyStats || !koExpMult) throw new Error('Atributos do shiny ou XP por abate não encontrados na configuração do jogo.');
+  // Spawns ("Faixas das caças" guide): bands 1–6 by recommended level; each trainer keeps
+  // max(wildsPerPlayer, band + quotaPlus) wild ones standing; from packSpawn.from on they come in groups of
+  // packSpawn.size every packSpawn.everyMs, before that one every wildSpawnEveryMs; dodge[band] of the
+  // moves they see coming.
+  const { root: packSpawn } = readTable(config, /\bpackSpawn\s*:\s*(?=\{)/, 'bandos da caça');
+  const { root: wildDodge } = readTable(config, /\bpackSpawn\s*:\s*\{[^}]*\}\s*,\s*dodge\s*:\s*(?=\{)/, 'esquiva dos selvagens');
+  const wildSpawnEveryMs = readNumber(config.match(/\bwildSpawnEveryMs\s*:\s*([\d.e+\-/]+)/)?.[1]);
+  const wildsPerPlayer = readNumber(config.match(/\binstanceWildsPerPlayer\s*:\s*([\d.e+\-/]+)/)?.[1]);
+  const quotaPlus = readNumber(config.match(/\bquotaPlus\s*:\s*([\d.e+\-/]+)/)?.[1]);
+  if (!wildSpawnEveryMs || !wildsPerPlayer || !quotaPlus || !packSpawn?.everyMs) throw new Error('Ritmo de aparição dos selvagens não encontrado na configuração do jogo.');
+  const spawn = { packFrom: packSpawn.from, packSize: packSpawn.size, packEveryMs: packSpawn.everyMs, everyMs: wildSpawnEveryMs, wildsPerPlayer, quotaPlus, dodge: wildDodge };
   const [poke, great, net, ultra] = ballTable.slice(1).map(Number);
   const balls = { poke, great, net, ultra, afk: 2 * ultra };
   return {
     shiny: { odds: shinyOdds, outlandMult: shinyMult, killsPerHour },
-    hunting: { shinyStats, koExpMult, koExpCut, koExpFloor, veteran },
+    hunting: { shinyStats, koExpMult, koExpCut, koExpFloor, veteran, spawn },
     // The ball chance also needs the regional floors (regionFloor), fixed prices (speciesCatch), the
     // guaranteed multiple (certainAt) and the margin schedule (profitSchedule); see the "Captura" guide.
     capture: {

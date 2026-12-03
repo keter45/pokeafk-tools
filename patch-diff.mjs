@@ -185,11 +185,15 @@ export function diffCatalog(before, after) {
 
 const TIER_ORDER = ['S', 'A', 'B', 'C', 'D'];
 export function diffTiers(before, after) {
-  const rows = { pve: [], pvp: [] };
-  const moveRows = { pve: [], pvp: [] };
+  const MODES = ['pve', 'pvp', 'boss'];
+  const rows = { pve: [], pvp: [], boss: [] };
+  const moveRows = { pve: [], pvp: [], boss: [] };
+  // A list the previous version did not have (boss, 2026-12-02) is reported once, not species by species.
+  const fresh = new Set(MODES.filter(mode => before && Object.values(before).length && !Object.values(before).some(entry => entry[mode])));
   for (const [id, now] of Object.entries(after)) {
     const old = before?.[id];
-    for (const mode of ['pve', 'pvp']) {
+    for (const mode of MODES) {
+      if (!now[mode] || fresh.has(mode)) continue;
       if (!old) { rows[mode].push({ name: now.name, text: `nova: ${now[mode].tier} (${now[mode].score})`, rank: -1 }); continue; }
       const a = old[mode];
       const b = now[mode];
@@ -204,16 +208,17 @@ export function diffTiers(before, after) {
       }
     }
   }
-  for (const id of Object.keys(before ?? {})) if (!after[id]) for (const mode of ['pve', 'pvp']) rows[mode].push({ name: before[id].name, text: 'saiu da lista', rank: 9 });
+  for (const id of Object.keys(before ?? {})) if (!after[id]) for (const mode of MODES) if (before[id][mode]) rows[mode].push({ name: before[id].name, text: 'saiu da lista', rank: 9 });
   const lines = [];
-  const label = { pve: 'PvE (caça)', pvp: 'Competitivo (PvP)' };
-  for (const mode of ['pve', 'pvp']) {
+  const label = { pve: 'Hunt (XP/h)', pvp: 'Competitivo (PvP)', boss: 'Boss (alvo único)' };
+  for (const mode of MODES) {
+    if (fresh.has(mode)) { lines.push(`### ${label[mode]}: lista nova, sem comparação`, ''); continue; }
     const sorted = rows[mode].sort((x, y) => x.rank - y.rank || x.name.localeCompare(y.name, 'en'));
     lines.push(`### ${label[mode]}: ${sorted.length} mudanças de tier`, '');
     lines.push(...(sorted.length ? sorted.map(row => `- ${row.name}: ${row.text}`) : ['- nenhuma']), '');
     if (moveRows[mode].length) lines.push(`<details><summary>Moveset mudou em ${moveRows[mode].length} perfis</summary>`, '', ...moveRows[mode].sort(), '', '</details>', '');
   }
-  return { lines, count: rows.pve.length + rows.pvp.length + moveRows.pve.length + moveRows.pvp.length };
+  return { lines, count: MODES.reduce((sum, mode) => sum + rows[mode].length + moveRows[mode].length, 0) + fresh.size };
 }
 
 if (/[\\/]patch-diff\.mjs$/.test(process.argv[1] ?? '')) {

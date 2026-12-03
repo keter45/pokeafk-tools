@@ -34,16 +34,16 @@ function formatTable(table) {
     .join(',\n') + '\n    }';
 }
 
-// Keep only what the userscript reads; the notes already carry the DPS, duel and Smogon details.
+// Keep only what the userscript reads; the notes already carry the knockouts, DPS, duel and Smogon details.
 const EMBEDDED = ['tier', 'score', 'role', 'priority', 'natures', 'moves', 'note', 'warn', 'targets'];
 for (const profile of Object.values(guide.profiles)) {
   delete profile.unmeasured;
-  for (const mode of ['pve', 'pvp']) {
+  for (const mode of ['pve', 'pvp', 'boss']) {
     const build = profile[mode];
     const smogon = build.smogon;
     profile[mode] = Object.fromEntries(EMBEDDED.map(field => [field, build[field]]));
-    // The userscript shows the target types and one hunt of each (huntTargetsText).
-    if (build.targets) profile[mode].targets = build.targets.map(target => ({ types: target.types, hunts: target.hunts.slice(0, 1).map(({ name, recLv }) => ({ name, recLv })) }));
+    // The userscript shows only the target types (huntTargetsText).
+    if (build.targets) profile[mode].targets = build.targets.map(target => ({ types: target.types }));
     if (smogon) {
       profile[mode].smogon = { tier: smogon.tier, ...(smogon.slots ? { covered: smogon.covered, slots: smogon.slots } : {}) };
     }

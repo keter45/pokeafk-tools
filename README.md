@@ -12,7 +12,8 @@ Ferramentas para o [pokeAFK](https://pokeafk.io/): uma **tier list on-line** com
 
 | Aba | O que mostra |
 |---|---|
-| **PvE (caça)** | Dano por segundo na caça, com área contra o bando e vantagem de tipo. Cada Pokémon mostra o moveset, a natureza, os IVs que importam e **contra quais tipos caçar**, com exemplos de hunts. |
+| **Hunt (XP/h)** | Abates por hora numa hunt com vários selvagens ao mesmo tempo: área, dano que sobra perdido e o ritmo em que os selvagens aparecem (até 3 mil por hora). Cada Pokémon mostra o moveset, a natureza, os IVs que importam e **contra quais tipos caçar**. |
+| **Boss** | Dano por segundo contra um alvo só com muita vida (raid Gigantamax, Invasão Lendária). |
 | **Competitivo** | Duelos 1 contra 1 com desvio (golpes com preparo longo erram mais), somados à referência da Gen 3 (Smogon). |
 | **Sem TMs / Com TMs** | A lista original usa golpes por nível e as HMs da Loja de Celadon; a outra também conta as TMs. |
 | **Farms de shiny** | Onde caçar o shiny de cada linha que chega a tier S ou A, por região, com o nível recomendado e o tempo médio até capturar com AFK Ball. |
@@ -43,10 +44,10 @@ A lista se atualiza sozinha todo dia com a Poképédia do jogo: um patch de bala
 **Só leitura.** Desde a versão 2.0.0 o script não clica nem aperta teclas no jogo: ele só lê a tela e acrescenta informação. Mesmo assim, o jogo consegue perceber que um script está instalado. Use por sua conta.
 
 O que ele acrescenta:
-- **Mercado:** selo de tier PvE e Competitivo em cada espécie; filtros por espécie, tier, potencial, natureza e IV mínimo; destaque dos IVs que contam em cada anúncio (verde atinge o mínimo, vermelho fica abaixo) e da natureza (▲/▼); painel com natureza, IVs, moveset recomendado e contra quais tipos caçar; base de preços com as vendas e os preços que você viu.
+- **Mercado:** selo de tier Hunt, Boss e Competitivo em cada espécie; filtros por espécie, tier, potencial, natureza e IV mínimo; destaque dos IVs que contam em cada anúncio (verde atinge o mínimo, vermelho fica abaixo) e da natureza (▲/▼); painel com natureza, IVs, moveset recomendado e contra quais tipos caçar; base de preços com as vendas e os preços que você viu.
 - **PC:** os 3 IVs que contam para a build de cada Pokémon com contorno verde ou vermelho, a tag **POT** em quem passa nos mínimos que você escolhe, e o efeito da natureza no texto de ajuda.
 - **MAPA:** selo de tier e gasto médio para capturar o Pokémon principal de cada hunt.
-- **Ficha do Pokémon:** selo de tier, seção **Moveset recomendado** (caça e competitivo, com avisos como o custo do Belly Drum) e o link **Simular hunts deste Pokémon ↗**.
+- **Ficha do Pokémon:** selo de tier, seção **Moveset recomendado** (hunt, boss e competitivo, com avisos como o custo do Belly Drum) e o link **Simular hunts deste Pokémon ↗**.
 - **Monitor de contas** (para quem joga com várias abas): título e ícone de cada aba com a conta, o estado e as bolas e poções; painel **Contas** com todas as contas abertas (HP, XP por hora, o selvagem caçado, bolas, poções, dinheiro), os diários de cada conta (Liga Indigo, raid da guilda e doação, voto no TopIdle) e um aviso sonoro 5 min antes da raid. Funciona entre contêineres do Firefox.
 
 No menu do Tampermonkey dá para ligar e desligar **Tiers, filtros do mercado e ficha** e **Monitor de contas** (vale ao recarregar).

@@ -7,7 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { INTERNALS, battleStats, buildGuide } from './rank-pokemon.mjs';
 
-const { simulatePve, simulatePvp, classify, typeKey } = INTERNALS;
+const { simulatePve, simulatePvp, simulateBoss, classify, typeKey } = INTERNALS;
 const withTm = process.argv[2] === 'tm';
 const snapshot = JSON.parse(await readFile(new URL('./pokepedia-data.json', import.meta.url), 'utf8'));
 const competitive = JSON.parse(await readFile(new URL('./competitive-data.json', import.meta.url), 'utf8'));
@@ -20,34 +20,36 @@ for (const machine of machines) byName.set(machine.move.name, machine.move);
 const forms = new Map([...snapshot.species, ...snapshot.megaForms].map(species => [String(species.id), species]));
 const total = stats => Object.values(stats).reduce((sum, value) => sum + value, 0);
 const pct = value => `${Math.round(value * 100)}%`;
+const LABEL = { pve: 'Hunt', pvp: 'PvP', boss: 'Boss' };
 
 console.log(`Auditoria da lista ${withTm ? 'com TMs' : 'sem TMs'}.\n`);
 
-// 1. Synergy (PvE only): the result without each move, and that move alone. The duel score is win or
-// lose (not additive), so leaving out the main attack always looks like 100% there.
+// 1. Synergy (hunt and boss): the result without each move, and that move alone. The duel score is win or
+// lose (not additive), so leaving out the main attack always looks like 100% there. The hunt uses the
+// knockout capacity (before the spawn cap, which would hide everything).
 const synergy = [];
 for (const profile of Object.values(guide.profiles)) {
   const species = forms.get(String(profile.id));
   const types = new Set(species.types.map(typeKey));
   const stats = battleStats(species.stats);
-  for (const mode of ['pve']) {
-    const simulate = simulatePve;
+  for (const mode of ['pve', 'boss']) {
+    const target = mode === 'pve' ? profile.pve.targets?.[0]?.types ?? [] : [];
+    const simulate = (list) => mode === 'pve' ? simulatePve(stats, list, [...types], target).capacity : simulateBoss(stats, list, [...types]).value;
     const moves = profile[mode].moves.map(name => classify(byName.get(name), types, rules)).filter(Boolean);
-    const target = profile.pve.targets?.[0]?.types ?? [];
-    const full = simulate(stats, moves, [...types], target).value;
+    const full = simulate(moves);
     if (!full) continue;
     for (const move of moves) {
-      const without = simulate(stats, moves.filter(other => other !== move), [...types], target).value;
-      const alone = simulate(stats, [move], [...types], target).value;
+      const without = simulate(moves.filter(other => other !== move));
+      const alone = simulate([move]);
       const extra = (full - without - alone) / full;
       if ((move.kind !== 'damage' && (full - without) / full > 0.4) || (move.kind === 'damage' && extra > 0.25)) {
-        synergy.push({ text: `${profile.name}: ${move.name} soma ${pct((full - without) / full)} do resultado, sozinho ${pct(alone / full)}`, score: (full - without) / full });
+        synergy.push({ text: `${profile.name} (${mode === 'pve' ? 'Hunt' : 'Boss'}): ${move.name} soma ${pct((full - without) / full)} do resultado, sozinho ${pct(alone / full)}`, score: (full - without) / full });
       }
     }
   }
 }
 synergy.sort((a, b) => b.score - a.score);
-console.log(`Caça: golpes que valem muito mais junto com os outros (${synergy.length}; confira os do topo):`);
+console.log(`Hunt e boss: golpes que valem muito mais junto com os outros (${synergy.length}; confira os do topo):`);
 for (const row of synergy.slice(0, 30)) console.log('- ' + row.text);
 
 // 2. The shown moveset must earn the score: simulate it and compare (Marowak, 2026-12-02: coverage
@@ -58,13 +60,13 @@ for (const profile of Object.values(guide.profiles)) {
   const species = forms.get(String(profile.id));
   const types = new Set(species.types.map(typeKey));
   const stats = battleStats(species.stats);
-  for (const [mode, simulate, field] of [['pve', simulatePve, 'dps'], ['pvp', simulatePvp, 'duel']]) {
+  for (const [mode, simulate, field] of [['pve', simulatePve, 'kph'], ['pvp', simulatePvp, 'duel'], ['boss', simulateBoss, 'dps']]) {
     const moves = profile[mode].moves.map(name => classify(byName.get(name), types, rules)).filter(Boolean);
     // PvE: the score is the average over the best hunt targets (huntTargetsFrom).
     const targets = mode === 'pve' && profile.pve.targets?.length ? profile.pve.targets.map(target => target.types) : [[]];
     const shown = targets.reduce((sum, target) => sum + simulate(stats, moves, [...types], target).value, 0) / targets.length;
     const scored = profile[mode][field];
-    if (scored && Math.abs(shown - scored) / scored > 0.05) mismatch.push({ text: `${profile.name} (${mode === 'pve' ? 'PvE' : 'PvP'}): nota de ${scored.toFixed(1)}, o moveset mostrado dá ${shown.toFixed(1)} (${profile[mode].moves.join(' / ')})`, gap: Math.abs(shown - scored) / scored });
+    if (scored && Math.abs(shown - scored) / scored > 0.05) mismatch.push({ text: `${profile.name} (${LABEL[mode]}): nota de ${scored.toFixed(1)}, o moveset mostrado dá ${shown.toFixed(1)} (${profile[mode].moves.join(' / ')})`, gap: Math.abs(shown - scored) / scored });
   }
 }
 mismatch.sort((a, b) => b.gap - a.gap);
@@ -76,9 +78,9 @@ for (const row of mismatch.slice(0, 30)) console.log('- ' + row.text);
 console.log('\nEspécies com total de atributos abaixo de 430 em S ou A:');
 for (const profile of Object.values(guide.profiles)) {
   const species = forms.get(String(profile.id));
-  for (const mode of ['pve', 'pvp']) {
+  for (const mode of ['pve', 'pvp', 'boss']) {
     if (['S', 'A'].includes(profile[mode].tier) && total(species.stats) < 430) {
-      console.log(`- ${profile.name} (${mode === 'pve' ? 'PvE' : 'PvP'}): ${profile[mode].tier} ${profile[mode].score}, total ${total(species.stats)}, ${profile[mode].moves.join(' / ')}`);
+      console.log(`- ${profile.name} (${LABEL[mode]}): ${profile[mode].tier} ${profile[mode].score}, total ${total(species.stats)}, ${profile[mode].moves.join(' / ')}`);
     }
   }
 }
@@ -89,7 +91,7 @@ for (const mega of snapshot.megaForms) {
   const a = guide.profiles[mega.id];
   const b = guide.profiles[mega.baseId];
   if (!a || !b) continue;
-  for (const mode of ['pve', 'pvp']) {
-    if (a[mode].score < b[mode].score) console.log(`- ${mega.name} (${mode === 'pve' ? 'PvE' : 'PvP'}): ${a[mode].score} < ${b[mode].score}; Vel ${forms.get(String(mega.baseId)).stats.spe} → ${mega.stats.spe}`);
+  for (const mode of ['pve', 'pvp', 'boss']) {
+    if (a[mode].score < b[mode].score) console.log(`- ${mega.name} (${LABEL[mode]}): ${a[mode].score} < ${b[mode].score}; Vel ${forms.get(String(mega.baseId)).stats.spe} → ${mega.stats.spe}`);
   }
 }

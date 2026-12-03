@@ -48,9 +48,11 @@ const CATEGORIES = { normal: 'Espécies normais', special: 'Lendários e Megas',
 function profileCategory(profile) {
   return profile.isMega || LEGENDARY_DEX.has(Number(profile.id)) ? 'special' : 'normal';
 }
-// Two tier lists: hunting damage (PvE) and a longer competitive duel.
+// Three tier lists (pedido do usuário, 2026-12-02): the hunt (XP per hour, several wild ones at once),
+// a single-target boss (damage per second) and a competitive duel.
 const MODES = {
-  pve: { label: 'PvE (caça)', short: 'PvE', title: 'PvE' },
+  pve: { label: 'Hunt (XP/h)', short: 'Hunt', title: 'Hunt' },
+  boss: { label: 'Boss (dano)', short: 'Boss', title: 'Boss' },
   pvp: { label: 'Competitivo', short: 'Comp', title: 'Competitivo' },
 };
 const MODE_KEY = 'pokeafk-market-filtros:mode';
@@ -130,9 +132,5 @@ function dexFromAsset(url) {
 const HUNT_TYPE_NAMES = { normal: 'Normal', fighting: 'Lutador', flying: 'Voador', poison: 'Venenoso', ground: 'Terrestre', rock: 'Pedra', bug: 'Inseto', ghost: 'Fantasma', steel: 'Aço', fire: 'Fogo', water: 'Água', grass: 'Planta', electric: 'Elétrico', psychic: 'Psíquico', ice: 'Gelo', dragon: 'Dragão', dark: 'Sombrio', fairy: 'Fada' };
 function huntTargetsText(build) {
   if (!build?.targets?.length) return '';
-  const types = build.targets.map(target => target.types.map(type => HUNT_TYPE_NAMES[type] ?? type).join('/')).join(', ');
-  // One example hunt per target type (the lowest recommended level).
-  const hunts = build.targets.filter(target => target.hunts.length)
-    .map(target => target.hunts[0].name + ' (Nv. ' + target.hunts[0].recLv + ')').join('; ');
-  return types + (hunts ? ' · ex.: ' + hunts : '');
+  return build.targets.map(target => target.types.map(type => HUNT_TYPE_NAMES[type] ?? type).join('/')).join(', ');
 }

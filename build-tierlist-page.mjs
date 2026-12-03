@@ -1,4 +1,4 @@
-// Generates tierlist.html: a standalone personal page with both tier lists (PvE and competitive).
+// Generates tierlist.html: a standalone personal page with the tier lists (hunt, boss and competitive).
 // Two move sets: the original one (level-up moves + Celadon HMs) and a separate list that also counts
 // the TMs (they only drop at random from the TM Box, so the original list leaves them out).
 // Sprites load from pokeafk.io; each card links to the species page on the Poképédia.
@@ -42,8 +42,8 @@ const entries = Object.values(guide.profiles).map(profile => {
     stats: profile.stats, mega: Boolean(profile.isMega), legendary: LEGENDARY.has(dex),
     sprite: `https://pokeafk.io/assets/mon/front/${profile.id}.png`,
     wiki: `https://pokeafk.io/pokepedia/pokemon/${key}`,
-    pve: mode(profile.pve), pvp: mode(profile.pvp),
-    tm: { pve: mode(tmGuide.profiles[profile.id].pve), pvp: mode(tmGuide.profiles[profile.id].pvp) },
+    pve: mode(profile.pve), pvp: mode(profile.pvp), boss: mode(profile.boss),
+    tm: { pve: mode(tmGuide.profiles[profile.id].pve), pvp: mode(tmGuide.profiles[profile.id].pvp), boss: mode(tmGuide.profiles[profile.id].boss) },
   };
 });
 
@@ -273,6 +273,10 @@ const html = `<!doctype html>
   .hunt-table tr.risky td { color: var(--muted); }
   .hunt-table td:nth-child(n+2):nth-child(-n+7) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   @media (max-width: 600px) { .hunt-form .ivs { grid-template-columns: repeat(3, 1fr); } }
+  .hunt-vs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .hunt-vs .vs { display: inline-flex; border-radius: 5px; overflow: hidden; }
+  .hunt-vs .vs-t { padding: 1px 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--fill-ink); background: color-mix(in srgb, var(--t) var(--fill), var(--deep)); }
+  .hunt-vs .vs-t + .vs-t { border-left: 1px solid color-mix(in srgb, var(--fill-ink) 35%, transparent); }
   .hunt-mon { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
   .hunt-mon img { width: 96px; height: 96px; image-rendering: pixelated; flex: none; }
   .hunt-mon h2 { margin: 0 0 4px; font-size: 18px; font-weight: 800; }
@@ -336,7 +340,8 @@ const html = `<!doctype html>
   <div class="bar">
     <h1>Tier list pokeAFK <small id="count"></small></h1>
     <div class="seg tabs" role="group" aria-label="Lista">
-      <button type="button" data-mode="pve" aria-pressed="true">PvE (caça)</button>
+      <button type="button" data-mode="pve" aria-pressed="true">Hunt (XP/h)</button>
+      <button type="button" data-mode="boss" aria-pressed="false">Boss</button>
       <button type="button" data-mode="pvp" aria-pressed="false">Competitivo</button>
       <button type="button" data-mode="farm" aria-pressed="false">Farms de shiny</button>
       <button type="button" data-mode="moves" aria-pressed="false">Golpes</button>
@@ -417,22 +422,24 @@ const TYPE_NAMES = { normal: 'Normal', fighting: 'Lutador', flying: 'Voador', po
 const ROLES = { physical: 'Físico', special: 'Especial', mixed: 'Misto', support: 'Suporte' };
 const STATS = { hp: 'HP', atk: 'Atq', def: 'Def', spa: 'Atq. Esp.', spd: 'Def. Esp.', spe: 'Vel' };
 const HELP = {
-  pve: 'Dano por segundo numa caça de 60 s, como o AUTO joga: golpe pronto mais forte, recargas e preparo, área pelo tamanho (quantos do bando de 3 cada forma alcança, 75% em cada) e reforços renovados quando acabam. Os golpes de dano seguem o ataque principal do Pokémon (Atq ou Atq. Esp.; com menos de 15% de diferença, os dois). Cada Pokémon caça onde é forte: entre os tipos dos selvagens principais das hunts, os 3 em que os seus 2 melhores golpes batem mais (recarga e intervalo impedem repetir um golpe só) e que menos batem nele. O moveset é escolhido contra o melhor desses alvos, com a vantagem de tipo, e a nota é a média do dano nos 3. Nota 100 = espécie normal com mais dano.',
+  pve: 'XP por hora numa hunt do nível do Pokémon. O XP de cada abate depende da hunt, não do Pokémon, então a nota conta abates por hora. Simula 60 s como o AUTO joga (golpe pronto mais forte, recargas e preparo, reforços renovados quando acabam) contra 5 selvagens de pé ao mesmo tempo, cada um com a vida e as defesas de um selvagem típico das hunts do nível dele. Golpe em área acerta quantos a área alcança (Earthquake pega os 5, Surf uns 3, Thunderbolt 2), com 75% do dano em cada; o dano que passa da vida do selvagem se perde, então derrubar com 1 golpe vale mais que bater forte num só. Os abates param no ritmo em que os selvagens aparecem: do Nv. rec. 36 em diante, bandos de 2 ou 3 a cada 3 s, até 3 mil abates por hora (um Tyranitar do jogador fez 2.929 por hora no Magby). Cada Pokémon caça onde é forte: os 3 tipos de selvagem em que os seus golpes batem mais e que menos batem nele; o moveset é escolhido contra o melhor e a nota é a média nos 3. Os golpes de dano seguem o ataque principal (Atq ou Atq. Esp.). Nota 100 = espécie normal com mais abates por hora.',
+  boss: 'Dano por segundo contra um alvo só, com muita vida (raid Gigantamax da guilda, Invasão Lendária): 120 s como o AUTO joga, sem área e sem vantagem de tipo, porque o boss muda todo dia. Recargas, preparo, confusão de Outrage e Thrash, e reforços como Swords Dance, Dragon Dance e Calm Mind, renovados quando o efeito acaba (a luta é longa, então eles valem muito). Os golpes seguem o ataque principal. Não conta a vida do Pokémon nem o desvio dos golpes do boss. Nota 100 = espécie normal com mais dano por segundo.',
   pvp: 'Duelos 1 contra 1 de até 180 s, sem troca, contra atacantes físico e especial de referência (80%): o Pokémon precisa ganhar sozinho. Golpe com preparo longo é desviado com mais facilidade, área grande quase não, e corpo a corpo e golpes que seguem o alvo sempre acertam. Atacar de longe afasta o atacante corpo a corpo, estágio de Velocidade (Agility, Dragon Dance) dobra a velocidade do passo e a esquiva, e quem prepara um golpe não desvia. Os golpes seguem o ataque principal. Somada a isso, a referência competitiva da Gen 3 ajustada ao que a espécie aprende (20%).',
   moves: 'Todos os golpes do jogo (por nível, HM e TM), com a descrição do próprio jogo: clique num golpe. Caça = poder por segundo × área (quantos do bando de 3 a forma alcança, 75% em cada). PvP = poder por segundo × chance de não ser desviado × alcance (de longe, o atacante corpo a corpo não chega). Poder por segundo = poder × acertos × precisão ÷ o maior entre 1,2 s, recarga e preparo. Nota 100 = o melhor golpe; as letras usam os cortes das espécies (S = 8% melhores). Não contam atributos nem mesmo tipo: servem para comparar golpes. Dano fixo e poder variável ficam sem nota.',
-  farm: 'Para caçar shiny: cada linha evolutiva cuja evolução final é tier S ou A (PvE ou Competitivo), com as hunts de todas as regiões onde aparece algum Pokémon da linha. A fileira mostra a melhor tier entre as evoluções. As hunts ficam separadas por região; fechado, o cartão mostra a melhor de cada região. O número em destaque é o tempo médio até capturar o shiny, e as hunts vêm da mais rápida para a mais lenta. Shinies: aparecem cerca de ${String(SHINY_PER_HOUR).replace('.', ',')} shinies por hora numa hunt (de qualquer espécie, estimativa do jogador); a espécie recebe a fatia dela na hunt, e em Outland a chance dobra. Nightmare fica de fora: lá a captura dá um Pokémon que não é shiny. Captura com AFK Ball (vale 2 Ultra Balls, ₽${snapshot.capture?.balls?.afk ?? 260} na Sorte acumulada) e VIP: cada selvagem derrotado aceita uma bola só, e em média a captura gasta o preço do shiny dividido por ${String(1 + captureMargin(snapshot.capture?.profitSchedule)).replace('.', ',')} (o shiny tem preço fixo pela tabela do jogo, ₽65 mil a ₽130 mil). AFK Balls = preço ÷ ${String(1 + captureMargin(snapshot.capture?.profitSchedule)).replace('.', ',')} ÷ ${snapshot.capture?.balls?.afk ?? 260}, uma por shiny encontrado; tempo até capturar = AFK Balls × horas por shiny. Sem VIP não há Sorte acumulada e leva cerca do dobro. Boosts de shiny não entram. O nível recomendado é o da própria hunt, no jogo.',
+  farm: 'Para caçar shiny: cada linha evolutiva cuja evolução final é tier S ou A (Hunt ou Competitivo), com as hunts de todas as regiões onde aparece algum Pokémon da linha. A fileira mostra a melhor tier entre as evoluções. As hunts ficam separadas por região; fechado, o cartão mostra a melhor de cada região. O número em destaque é o tempo médio até capturar o shiny, e as hunts vêm da mais rápida para a mais lenta. Shinies: aparecem cerca de ${String(SHINY_PER_HOUR).replace('.', ',')} shinies por hora numa hunt (de qualquer espécie, estimativa do jogador); a espécie recebe a fatia dela na hunt, e em Outland a chance dobra. Nightmare fica de fora: lá a captura dá um Pokémon que não é shiny. Captura com AFK Ball (vale 2 Ultra Balls, ₽${snapshot.capture?.balls?.afk ?? 260} na Sorte acumulada) e VIP: cada selvagem derrotado aceita uma bola só, e em média a captura gasta o preço do shiny dividido por ${String(1 + captureMargin(snapshot.capture?.profitSchedule)).replace('.', ',')} (o shiny tem preço fixo pela tabela do jogo, ₽65 mil a ₽130 mil). AFK Balls = preço ÷ ${String(1 + captureMargin(snapshot.capture?.profitSchedule)).replace('.', ',')} ÷ ${snapshot.capture?.balls?.afk ?? 260}, uma por shiny encontrado; tempo até capturar = AFK Balls × horas por shiny. Sem VIP não há Sorte acumulada e leva cerca do dobro. Boosts de shiny não entram. O nível recomendado é o da própria hunt, no jogo.',
 };
 // One line above the list; the full explanation (HELP) opens below it.
 const HELP_LEAD = {
-  pve: 'Dano por segundo numa caça de 60 s, como o AUTO joga. Nota 100 = espécie normal com mais dano.',
+  pve: 'XP por hora numa hunt com vários selvagens ao mesmo tempo: abates por hora, com área e o ritmo em que os selvagens aparecem. Nota 100 = espécie normal com mais abates.',
+  boss: 'Dano por segundo contra um alvo só, com muita vida (raid e Invasão Lendária). Nota 100 = espécie normal com mais dano.',
   pvp: 'Duelos 1 contra 1 de até 180 s, sem troca: o Pokémon precisa ganhar sozinho.',
   moves: 'Todos os golpes do jogo, com a descrição do próprio jogo: clique num golpe para ver os detalhes.',
   farm: 'Onde caçar o shiny de cada linha evolutiva que chega a tier S ou A, por região, com o nível recomendado de cada hunt e o tempo até capturar com AFK Ball.',
 };
-const HELP_MORE = { pve: 'Como a nota é calculada', pvp: 'Como a nota é calculada', moves: 'Como as notas dos golpes são calculadas', farm: 'Como a lista é montada', hunt: 'Como a simulação funciona' };
-HELP.hunt = 'Simula o seu Pokémon (espécie, nível, natureza, IVs, shiny e golpes) contra todas as hunts, com as mesmas contas da aba Caças do jogo (Mecânicas): atributos no nível, intervalo entre golpes pela Velocidade e pelo nível, dano da Gen 3 × 0,6 com mesmo tipo, vantagem de tipo e sorteio médio, o golpe mais forte usado sempre que a recarga deixa e os outros no tempo que sobra; área contra o bando (até 6 selvagens, pelo nível da hunt); tempo por abate = 1,4 s + 1,2 × vida ÷ dano por segundo, no mínimo 1,8 s (2,6 s com bando); XP por abate = XP base do selvagem × nível ÷ 7 × 0,25; dano recebido = golpes dos selvagens × tamanho do bando. Shiny multiplica os atributos por 1,5; IVs perto de 31 em tudo dão até +5%. O jogo só sugere hunts com selvagens 20 níveis abaixo do seu Pokémon (1 sem bando), até 14 s por abate e até 25% da vida por abate: "Jogo" marca as que ele mostraria. Ainda não entram: loot e ₽ por hora, custo das poções, os ajustes de vida e defesa de algumas hunts. O bônus de XP é o que você tem ativo (VIP, boosts); o nível do treinador acima do Pokémon dá +10% a cada 10 níveis, até +200%.';
+const HELP_MORE = { pve: 'Como a nota é calculada', boss: 'Como a nota é calculada', pvp: 'Como a nota é calculada', moves: 'Como as notas dos golpes são calculadas', farm: 'Como a lista é montada', hunt: 'Como a simulação funciona' };
+HELP.hunt = 'Simula o seu Pokémon (espécie, nível, natureza, IVs, shiny e golpes) contra todas as hunts, com as mesmas contas da aba Caças do jogo (Mecânicas): atributos no nível, intervalo entre golpes pela Velocidade e pelo nível, dano da Gen 3 × 0,6 com mesmo tipo, vantagem de tipo e sorteio médio, o golpe mais forte usado sempre que a recarga deixa e os outros no tempo que sobra; área contra o bando (até 6 selvagens, pelo nível da hunt); abates por hora = o ritmo em que os selvagens aparecem (do Nv. rec. 36 em diante, bandos de 2 ou 3 a cada 3 s: até 3 mil por hora; antes, um a cada 1,5 s), ou menos se o seu Pokémon não der conta (cada golpe vale vida ÷ golpes para derrubar, e golpe em área acerta vários do bando); a aba Caças do jogo usa 1,4 s + 1,2 × vida ÷ dano por segundo, no mínimo 2,6 s com bando, e por isso mostra cerca da metade; XP por abate = XP base do selvagem × nível ÷ 7 × 0,25; dano recebido = golpes dos selvagens × tamanho do bando. Shiny multiplica os atributos por 1,5; IVs perto de 31 em tudo dão até +5%. O jogo só sugere hunts com selvagens 20 níveis abaixo do seu Pokémon (1 sem bando), até 14 s por abate e até 25% da vida por abate: "Jogo" marca as que ele mostraria. Ainda não entram: loot e ₽ por hora, custo das poções, os ajustes de vida e defesa de algumas hunts. O bônus de XP é o que você tem ativo (VIP, boosts); o nível do treinador acima do Pokémon dá +10% a cada 10 níveis, até +200%.';
 HELP_LEAD.hunt = 'Informe o seu Pokémon e veja todas as hunts com XP por hora, tempo por abate e dano recebido, pelas contas do próprio jogo.';
-const PVP_NAME = { pve: 'PvE', pvp: 'Comp' };
+const PVP_NAME = { pve: 'Hunt', pvp: 'Comp', boss: 'Boss' };
 const ON = { land: '', surf: 'Surf', old: 'Vara velha', good: 'Vara boa', super: 'Super vara' };
 const REGIONS = ${JSON.stringify(REGION_NAMES)};
 const money = new Intl.NumberFormat('pt-BR');
@@ -553,11 +560,11 @@ function openMove(name) {
   fact('Origem', originText(move));
   const users = document.createElement('div'); users.className = 'users';
   const list = state.moves === 'tm' ? 'tm' : 'base';
-  for (const mode of ['pve', 'pvp']) {
+  for (const mode of ['pve', 'boss', 'pvp']) {
     const names = DATA.entries.filter(entry => (list === 'tm' ? entry.tm : entry)[mode].moves.includes(move.name))
       .sort((a, b) => (list === 'tm' ? b.tm : b)[mode].score - (list === 'tm' ? a.tm : a)[mode].score).map(entry => entry.name);
     const title = document.createElement('b');
-    title.textContent = 'Nos movesets recomendados ' + (mode === 'pve' ? 'de PvE' : 'do Competitivo') + (list === 'tm' ? ' (com TMs)' : ' (sem TMs)') + ': ' + names.length;
+    title.textContent = 'Nos movesets recomendados ' + ({ pve: 'da Hunt', boss: 'de Boss', pvp: 'do Competitivo' })[mode] + (list === 'tm' ? ' (com TMs)' : ' (sem TMs)') + ': ' + names.length;
     const text = document.createElement('span'); text.className = 'muted';
     text.textContent = names.length ? names.slice(0, 12).join(', ') + (names.length > 12 ? ' e mais ' + (names.length - 12) : '') : 'nenhum';
     users.append(title, text);
@@ -641,15 +648,21 @@ function card(entry) {
   meta.children[0].textContent = nature || '—';
   meta.children[1].textContent = (build.priority || []).map(stat => STATS[stat] || stat).join(' → ') || '—';
   // PvE: the hunts it is best at (the score averages these targets).
-  const hunt = document.createElement('div'); hunt.className = 'meta';
+  const hunt = document.createElement('div'); hunt.className = 'meta hunt-vs';
   if (state.mode === 'pve' && build.targets && build.targets.length) {
     const typesText = target => target.types.map(type => TYPE_NAMES[type] || type).join('/');
-    hunt.innerHTML = 'Caçar contra <b></b>';
-    hunt.firstElementChild.textContent = build.targets.map(typesText).join(', ');
-    // One example hunt per target type (the lowest recommended level).
-    const examples = build.targets.filter(target => target.hunts.length).map(target => target.hunts[0].name + ' (Nv. ' + target.hunts[0].recLv + ')');
-    if (examples.length) hunt.append(' · ex.: ' + examples.join('; '));
-    hunt.title = build.targets.map(target => typesText(target) + ': recebe ' + String(target.incoming).replace('.', ',') + '× do dano deles; ' + target.hunts.map(h => h.name).join('; ')).join(' | ');
+    hunt.append('Caçar contra ');
+    // One group of type chips (in the type colors) per target; the hunts go in the hint.
+    for (const target of build.targets) {
+      const group = document.createElement('span'); group.className = 'vs';
+      for (const type of target.types) {
+        const chip = document.createElement('span'); chip.className = 'vs-t'; chip.textContent = TYPE_NAMES[type] || type;
+        chip.style.setProperty('--t', TYPE_COLORS[type] || '#888');
+        group.append(chip);
+      }
+      group.title = typesText(target) + ': recebe ' + String(target.incoming).replace('.', ',') + '× do dano deles' + (target.hunts.length ? '. Hunts: ' + target.hunts.map(h => h.name).join('; ') : '');
+      hunt.append(group);
+    }
   }
   link.append(pic, top, tags, role, moves, meta);
   if (hunt.childNodes.length) link.append(hunt);

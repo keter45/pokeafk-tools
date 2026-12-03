@@ -35,7 +35,27 @@
 `
 `A margem de 20 níveis tira hunts que rendem muito mais. Exemplo (simulação, Tyranitar Nv. 134, Adamant, IVs 31, Bite/Crunch/Earthquake/Rock Slide): Espeon · Mt. Mortar (Nv. 136) dá ~1,2 mi XP/h sem dano (Psíquico não acerta Sombrio), 50% a mais que a melhor que o jogo mostraria (Dragonite · Sevault Canyon, ~0,79 mi). Nas hunts que o jogo sugeriu na captura do usuário (National Park, Pattern Bush, Icefall Cave), a proporção entre elas bate com a simulação; os números absolutos do jogo são ~1,7× maiores pelos bônus de XP da conta.
 `
-`## O que a Sugestão de hunt faz
+`## O ritmo real é o dos selvagens que aparecem (2026-12-02)
+
+Medido pelo usuário: Tyranitar shiny Nv. 134 (Bite, Crunch, Earthquake, Rock Slide) no Magby · Burned Tower (Nv. rec. 114) fez **2.929 abates por hora** (Atividade da sessão: 3.364 abates), com 5 selvagens de pé por vez, juntos. A aba Caças do jogo estima ~1.385 (piso de 2,6 s por abate com bando).
+
+O limite é o guia "Faixas das caças" (tabela em `shell-*.js`, valores em `socialLinks-*.js`, coletados em `hunting.spawn`):
+
+| Faixa | Nv. rec. | Selvagens de pé por treinador | Como aparecem | Esquiva | Dano de cada um |
+|---|---|---|---|---|---|
+| 1 | até 15 | 4 | um a cada 1,5 s | — | 100% |
+| 2–3 | 16–35 | 5–6 | um a cada 1,5 s | — | 50%, 33% |
+| 4 | 36–45 | 7 | bandos de 2 ou 3 a cada 3 s | 30% | 25% |
+| 5 | 46–55 | 8 | bandos de 2 ou 3 a cada 3 s | 40% | 20% |
+| 6 | 56+ | 9 | bandos de 2 ou 3 a cada 3 s | 50% | 17% |
+
+De pé = `max(instanceWildsPerPlayer 4, faixa + quotaPlus 3)`. Teto: **3.000 abates por hora** da faixa 4 em diante, 2.400 antes. O Tyranitar ficou a 98% do teto.
+
+`hunt-sim.mjs` (`killCapacity`, `spawnRate`): capacidade de abate = rodízio do G3, com cada golpe valendo vida ÷ golpes para derrubar (golpe que sobra não vale mais que um abate) e golpe em área acertando `min(de pé, 1 + 0,65 × (faixa − 1))` selvagens; ritmo = `(aparição^−4 + capacidade^−4)^(−1/4)` (o 4 ajustado à medida do usuário: capacidade ~5.300/h → 2.927/h). A conta do jogo (`gamePerKill`, `gameHurt`) fica só para "o jogo sugeriria". A esquiva dos selvagens não entra (premissa do usuário: selvagens não desviam). O XP por abate bate com o jogo: 803 medido contra 476 calculado, a mesma proporção (~1,7×) dos bônus da conta.
+
+Consequência: um Pokémon que derruba com 1 ou 2 golpes, e com golpe em área, chega ao teto; daí em diante o que separa as hunts é o XP por abate.
+
+## O que a Sugestão de hunt faz
 `
 `- O usuário informa espécie, nível, natureza, IVs, shiny e até 4 golpes (por nível na linha evolutiva, HM e TM compatíveis), o nível do treinador e o bônus de XP ativo.
 `- Todas as hunts até N níveis acima (padrão 8, como o jogo) são simuladas com as contas acima, ordenadas por XP/h, menos dano ou abate mais rápido, com filtro de região. "Jogo: sugere" marca as que passariam no filtro do jogo.

@@ -489,6 +489,22 @@
       "perLevels": 10,
       "bonus": 0.1,
       "max": 2
+    },
+    "spawn": {
+      "packFrom": 4,
+      "packSize": [
+        2,
+        3
+      ],
+      "packEveryMs": 3000,
+      "everyMs": 1500,
+      "wildsPerPlayer": 4,
+      "quotaPlus": 3,
+      "dodge": {
+        "4": 0.3,
+        "5": 0.4,
+        "6": 0.5
+      }
     }
   },
   "species": [

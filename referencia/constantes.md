@@ -40,6 +40,11 @@ Gerado por `build-reference.mjs` a partir de `MODEL` em `rank-pokemon.mjs`. O qu
     "A": 0.25,
     "B": 0.5,
     "C": 0.8
-  }
+  },
+  "HUNT_STANDING": 5,
+  "SPAWN_PER_SECOND": 0.8333333333333334,
+  "PACE_SOFT": 4,
+  "DAMAGE_ROLL": 0.925,
+  "BOSS_SECONDS": 120
 }
 ```

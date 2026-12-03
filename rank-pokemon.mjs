@@ -32,6 +32,23 @@ const AREA_FACTOR = 0.75;
 // PACK_SPREAD_TILES tiles, so a radius-2 circle or a 4-tile cone hits the whole pack.
 const PACK_SIZE = 3;
 const PACK_SPREAD_TILES = 12;
+// Hunt score (pedido do usuário, 2026-12-02): XP per hour. The XP of a knockout depends on the hunt, not
+// on the Pokémon, so the score is knockouts per hour. About HUNT_STANDING wild ones stand together (user:
+// "em média 4-5"); each has the HP and defenses of a typical hunt wild (typicalWild); an area move hits as
+// many as its tiles reach (huntTargets with HUNT_STANDING); a knocked-out one is replaced right away, and
+// damage past its HP is lost. Knockouts are capped by how fast wild ones appear (bands 4–6, "Faixas das
+// caças": groups of 2–3 every 3 s, at most 3,000 an hour), with a soft minimum
+// (spawn^-p + capacity^-p)^(-1/p), p fitted to the user's Tyranitar at Burned Tower (2,929 an hour).
+const HUNT_STANDING = 5;
+const SPAWN_PER_SECOND = 2.5 / 3;
+const PACE_SOFT = 4;
+const DAMAGE_ROLL = 0.925;
+// A typical hunt wild when no hunts are given: base 80 in every stat, level 95, IVs 15.
+const DEFAULT_WILD = { hp: 271, def: 171, spd: 171 };
+let huntWild = DEFAULT_WILD;
+// Boss score (raid Gigantamax, Invasão Lendária): one target with a lot of HP, no area, a long fight;
+// the score is damage per second against a neutral target.
+const BOSS_SECONDS = 120;
 // PvP (decided with the user): wild Pokémon do not dodge, players do. Moves that mark the ground
 // before landing can be dodged; melee and target-following moves always land. A cast under ~0.4 s
 // arrives before anyone can react: in the hunt, 0.3 s cones never left time and 0.6 s moves did
@@ -92,7 +109,7 @@ export function discTiles(radius) {
   return tiles;
 }
 // Expected wild Pokémon hit by one use during a hunt, from the move's shape and size.
-export function huntTargets(move) {
+export function huntTargets(move, pack = PACK_SIZE) {
   const radius = Math.max(1, Math.round(move.radius ?? 1));
   let extraTiles;
   switch (move.target) {
@@ -102,7 +119,8 @@ export function huntTargets(move) {
     case 'beam': extraTiles = (move.range ?? 6) * (move.width ?? 1) - 1; break;   // everyone in the strip (Psychic: 3 wide)
     default: return 1;                                                            // melee, homing, projectile, dash, rampage
   }
-  return 1 + (PACK_SIZE - 1) * clamp(0, 1, extraTiles / PACK_SPREAD_TILES);
+  // More wild ones cover more ground: PACK_SPREAD_TILES for a pack of 3, in proportion for more.
+  return 1 + (pack - 1) * clamp(0, 1, extraTiles / (PACK_SPREAD_TILES * (pack - 1) / (PACK_SIZE - 1)));
 }
 // Damage multiplier for that many targets: up to 2 targets it grows from 100% (alone) to 2 × 75%.
 export function areaMultiplier(targets) {
@@ -319,6 +337,8 @@ function classify(move, types, rules = {}) {
       stab: types.has(base.type) ? 1.5 : 1,
       targets: huntTargets(move),
       pveMult: areaMultiplier(huntTargets(move)),
+      // Wild ones one use reaches when HUNT_STANDING stand together (hunt score).
+      huntHits: Math.max(1, Math.round(huntTargets(move, HUNT_STANDING))),
       lock: move.effect === 'EFFECT_RECHARGE' ? RECHARGE_SECONDS : 0,
       recoil: move.effect === 'EFFECT_DOUBLE_EDGE' ? 1 / 3 : move.effect === 'EFFECT_RECOIL' ? 1 / 4 : 0,
       // Jump Kick, Hi Jump Kick: "Se errar, o seu Pokémon perde 1/8 da vida".
@@ -466,8 +486,21 @@ function hitDamage(move, user, foe, now, coverage = 1, cap = 6) {
 // Hunting: continuous damage against packs. Follows the game's AUTO choice (strongest ready move by
 // power × STAB × accuracy) and keeps self buffs and weather up when no damage move is ready.
 // Chance effects (Metal Claw's 10% Attack boost, AncientPower) are rolled, so the result is averaged.
+// Knockouts per hour: the Pokémon's own pace blended with the spawn rate (soft minimum).
+function huntPace(capacity) {
+  return capacity > 0 ? (SPAWN_PER_SECOND ** -PACE_SOFT + capacity ** -PACE_SOFT) ** (-1 / PACE_SOFT) : 0;
+}
 function simulatePve(stats, moves, types, target = []) {
-  const runs = SEEDS.map(seed => huntRun(stats, moves, types, rng(seed), target));
+  const runs = SEEDS.map(seed => huntRun(stats, moves, types, rng(seed), target, { wild: huntWild }));
+  const capacity = runs.reduce((sum, run) => sum + run.kills, 0) / runs.length / PVE_SECONDS;
+  const result = collectRuns(runs, moves);
+  return { ...result, value: huntPace(capacity) * 3600, capacity: capacity * 3600 };
+}
+// Boss: damage per second against one neutral target that does not go down.
+function simulateBoss(stats, moves, types) {
+  return collectRuns(SEEDS.map(seed => huntRun(stats, moves, types, rng(seed), [], { boss: true })), moves);
+}
+function collectRuns(runs, moves) {
   const byCategory = { physical: 0, special: 0 };
   const uses = moves.map(() => 0);
   for (const run of runs) {
@@ -478,17 +511,21 @@ function simulatePve(stats, moves, types, target = []) {
   return { value: runs.reduce((sum, run) => sum + run.value, 0) / runs.length, byCategory, uses };
 }
 
-function huntRun(stats, moves, types, random, target = []) {
+function huntRun(stats, moves, types, random, target = [], { wild = null, boss = false } = {}) {
   const user = makeFighter(stats, moves, types);
-  // The wild one being hit, with the types of the hunt chosen for this Pokémon (favorableTarget).
-  const dummy = makeFighter({ hp: Infinity, atk: 1, def: 100, spa: 1, spd: 100, spe: 1 }, [], target);
+  // The wild one being hit, with the types of the hunt chosen for this Pokémon (favorableTarget). In the
+  // hunt score it has a typical wild's defenses, and the HP of each wild one standing is tracked apart.
+  const dummy = makeFighter({ hp: Infinity, atk: 1, def: wild?.def ?? 100, spa: 1, spd: wild?.spd ?? 100, spe: 1 }, [], target);
+  const wilds = wild ? Array.from({ length: HUNT_STANDING }, () => wild.hp) : null;
+  const seconds = boss ? BOSS_SECONDS : PVE_SECONDS;
+  let kills = 0;
   const usedStats = new Set(moves.filter(move => move.kind === 'damage').map(move => move.category === 'physical' ? 'atk' : 'spa'));
   let now = 0;
   let total = 0;
   const byCategory = { physical: 0, special: 0 };
   const uses = moves.map(() => 0);
   let failures = 0;
-  while (now < PVE_SECONDS) {
+  while (now < seconds) {
     const gcd = gcdFor(user.stats.spe * stageMult(stage(user, 'spe', now)));
     let choice = -1;
     let best = -1;
@@ -525,8 +562,22 @@ function huntRun(stats, moves, types, random, target = []) {
       now += move.offGcd ? 0.2 : gcd;
       continue;
     }
-    if (move.kind === 'damage') {
-      const damage = hitDamage(move, user, dummy, now) * move.accuracy * move.pveMult * (move.land ?? 1);
+    if (move.kind === 'damage' && wilds) {
+      // Hunt score: the move lands or misses; an area move hits the first huntHits wild ones (75% each
+      // with 2 or more), the one in front first; a knocked-out one is replaced at full HP.
+      if (random() < move.accuracy * (move.land ?? 1)) {
+        const reach = Math.min(wilds.length, move.huntHits);
+        const each = hitDamage(move, user, dummy, now) * (reach >= 2 ? AREA_FACTOR : 1) * DAMAGE_ROLL;
+        for (let index = 0; index < reach; index++) wilds[index] -= each;
+        total += each * reach;
+        byCategory[move.category] += each * reach;
+        for (let index = 0; index < wilds.length; index++) {
+          if (wilds[index] <= 0) { kills++; wilds[index] = wild.hp; }
+        }
+        wilds.sort((a, b) => a - b);
+      }
+    } else if (move.kind === 'damage') {
+      const damage = hitDamage(move, user, dummy, now) * move.accuracy * (boss ? 1 : move.pveMult) * (move.land ?? 1);
       total += damage;
       byCategory[move.category] += damage;
     }
@@ -536,7 +587,7 @@ function huntRun(stats, moves, types, random, target = []) {
     // Hyper Beam: "Depois de acertar, o seu Pokémon fica 1,5 s sem agir" (only when it hits).
     now += (move.offGcd ? 0.2 : Math.max(gcd, move.cast)) + (move.lock ?? 0) * move.accuracy;
   }
-  return { value: total / PVE_SECONDS, byCategory, uses, failures };
+  return { value: total / seconds, byCategory, uses, failures, kills };
 }
 
 function coverageFactor(moves) {
@@ -783,7 +834,7 @@ function simulatePvp(stats, moves, types) {
   return { value: total / (OPPONENTS.length * DUEL_SEEDS.length), byCategory: dealt, uses };
 }
 
-const SIMULATORS = { pve: simulatePve, pvp: simulatePvp };
+const SIMULATORS = { pve: simulatePve, pvp: simulatePvp, boss: simulateBoss };
 
 // A strong move with a cost: confusion after a rampage, recharge, recoil, HP lost on a miss, a stat
 // drop on the user, a long cast, Focus Punch or an HP cost (Belly Drum). The loadout search also tries the set without it.
@@ -803,9 +854,9 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
   const gcd = gcdFor(stats.spe);
   const versus = move => (mode === 'pve' && target.length && !move.fixed ? effectiveness(move.type, target) : 1);
   const standalone = move => (move.fixed ?? move.power) * move.stab * move.accuracy * move.hits * versus(move)
-    * (mode === 'pve' ? move.pveMult : 1 - move.dodge) * (move.land ?? 1)
+    * (mode === 'pve' ? move.pveMult : mode === 'boss' ? 1 : 1 - move.dodge) * (move.land ?? 1)
     * (move.fixed ? 1 : stats[move.category === 'physical' ? 'atk' : 'spa'] / 100)
-    / Math.max(gcd, move.cast, mode === 'pve' ? move.cooldown : move.battleCooldown);
+    / Math.max(gcd, move.cast, mode === 'pvp' ? move.battleCooldown : move.cooldown);
   const ranked = [...damage].sort((a, b) => standalone(b) - standalone(a));
   const byPower = [...damage].sort((a, b) => b.power * b.stab * versus(b) - a.power * a.stab * versus(a));
   const typeBest = new Map();
@@ -818,8 +869,8 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
   for (const move of others) {
     const keys = move.kind === 'heal' ? ['heal'] : statusGroup(move);
     for (const key of keys) {
-      if (mode === 'pve' && !(key.startsWith('self-') && ['self-atk', 'self-spa', 'self-spe'].includes(key)) && !key.startsWith('weather-')) continue;
-      if (mode === 'pve' && key.startsWith('weather-') && !['weather-sun', 'weather-rain'].includes(key)) continue;
+      if (mode !== 'pvp' && !(key.startsWith('self-') && ['self-atk', 'self-spa', 'self-spe'].includes(key)) && !key.startsWith('weather-')) continue;
+      if (mode !== 'pvp' && key.startsWith('weather-') && !['weather-sun', 'weather-rain'].includes(key)) continue;
       const current = groups.get(key);
       const strength = move.kind === 'heal' ? move.heal : statusStrength(move);
       if (!current || strength > current.strength) groups.set(key, { move, strength });
@@ -1106,7 +1157,7 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
     const empty = { value: 0, role: 'support', priority: ['hp', 'def', 'spd'], natures: [], moves: names, status: true };
     return {
       id: species.id, name: species.name, types: species.types, stats: species.stats, unmeasured: true,
-      pve: { ...empty, dps: 0 }, pvp: { ...empty, duel: 0, ...(reference ? { smogon: reference } : {}) },
+      pve: { ...empty, kph: 0 }, pvp: { ...empty, duel: 0, ...(reference ? { smogon: reference } : {}) }, boss: { ...empty, dps: 0 },
       ...(species.baseId ? { baseId: species.baseId, isMega: true } : {}),
     };
   }
@@ -1126,16 +1177,20 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
     }));
   }
   const pvp = recommend('pvp', species.stats, moves, types);
+  const boss = recommend('boss', species.stats, moves, types);
   // Moves that come only from an HM or a TM for this species (a level-up move with the same name is not one).
   const machineNames = new Set(moves.filter(move => move.machine).map(move => move.name));
   pve.machine = pve.moves.filter(name => machineNames.has(name));
   pvp.machine = pvp.moves.filter(name => machineNames.has(name));
+  boss.machine = boss.moves.filter(name => machineNames.has(name));
   // Warnings shown with the moveset (decisão do usuário, 2026-12-02): Belly Drum stays in the hunt list,
   // but the hunt does not simulate HP, and each use costs half of it.
-  for (const [mode, build] of [['pve', pve], ['pvp', pvp]]) {
+  for (const [mode, build] of [['pve', pve], ['pvp', pvp], ['boss', boss]]) {
     const warn = moves.filter(move => move.hpCost && build.moves.includes(move.name)).map(move => mode === 'pve'
       ? `${move.name} gasta ${Math.round(move.hpCost * 100)}% da vida a cada uso (recarga de ${move.cooldown} s; o Ataque fica no máximo por ${STAGE_SECONDS} s). Na caça, conte com poções a cada uso.`
-      : `${move.name} gasta ${Math.round(move.hpCost * 100)}% da vida a cada uso; na luta, só rende com a vida acima da metade.`);
+      : mode === 'boss'
+        ? `${move.name} gasta ${Math.round(move.hpCost * 100)}% da vida a cada uso, e na Invasão Lendária as poções não funcionam.`
+        : `${move.name} gasta ${Math.round(move.hpCost * 100)}% da vida a cada uso; na luta, só rende com a vida acima da metade.`);
     // Fewer than 4 moves: every other move it can use makes the AUTO do worse (fillSlots).
     if (build.moves.length < 4 && moves.length > build.moves.length) {
       const count = build.moves.length === 1 ? '1 golpe' : `${build.moves.length} golpes`;
@@ -1147,8 +1202,9 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
     id: species.id, name: species.name, types: species.types, stats: species.stats,
     // keepPools: every move the species can use (keys), for build-reference.mjs.
     ...(rules.keepPools ? { pool: moves.map(move => move.key) } : {}),
-    pve: { ...pve, dps: Math.round(pve.value * 10) / 10 },
+    pve: { ...pve, kph: Math.round(pve.value) },
     pvp: { ...pvp, duel: Math.round(pvp.value * 10) / 10, ...(reference ? { smogon: reference } : {}) },
+    boss: { ...boss, dps: Math.round(boss.value * 10) / 10 },
     ...(species.baseId ? { baseId: species.baseId, isMega: true } : {}),
   };
 }
@@ -1165,15 +1221,17 @@ function quantile(sorted, share) {
 
 function finishScores(profiles) {
   const normal = profiles.filter(profile => !profile.isMega && !LEGENDARY_DEX.has(Number(profile.id)));
-  const topDps = Math.max(...normal.map(profile => profile.pve.dps));
+  const topKph = Math.max(...normal.map(profile => profile.pve.kph));
+  const topBoss = Math.max(...normal.map(profile => profile.boss.dps));
   for (const profile of profiles) {
-    profile.pve.score = Math.round(1000 * profile.pve.dps / topDps) / 10;
+    profile.pve.score = Math.round(1000 * profile.pve.kph / topKph) / 10;
+    profile.boss.score = Math.round(1000 * profile.boss.dps / topBoss) / 10;
     const smogon = profile.pvp.smogon?.points;
     profile.pvp.score = Math.round((smogon === undefined ? profile.pvp.duel
       : PVP_DUEL_WEIGHT * profile.pvp.duel + (1 - PVP_DUEL_WEIGHT) * smogon) * 10) / 10;
   }
   const thresholds = {};
-  for (const mode of ['pve', 'pvp']) {
+  for (const mode of ['pve', 'pvp', 'boss']) {
     const scores = normal.map(profile => profile[mode].score).sort((a, b) => b - a);
     thresholds[mode] = Object.fromEntries(Object.entries(tierShares)
       .map(([tier, share]) => [tier, quantile(scores, share)]));
@@ -1188,13 +1246,18 @@ function finishScores(profiles) {
     if (profile.unmeasured) {
       pve.note = pvp_unmeasured;
       profile.pvp.note = pvp_unmeasured;
+      profile.boss.note = pvp_unmeasured;
       delete pve.value;
       delete profile.pvp.value;
+      delete profile.boss.value;
       continue;
     }
-    pve.note = `Dano estimado por segundo na caça: ${pve.dps.toLocaleString('pt-BR')}`
+    pve.note = `Abates estimados por hora na caça: ${pve.kph.toLocaleString('pt-BR')} (no máximo ${Math.round(SPAWN_PER_SECOND * 3600).toLocaleString('pt-BR')}, o ritmo em que os selvagens aparecem)`
       + (pve.status ? ', com golpe de reforço mantido ativo.' : '.')
       + (pve.role === 'mixed' ? ' Usa dano físico e especial.' : '');
+    const boss = profile.boss;
+    boss.note = `Dano estimado por segundo contra um alvo só (boss): ${boss.dps.toLocaleString('pt-BR')}`
+      + (boss.status ? ', com golpe de reforço mantido ativo.' : '.');
     const pvp = profile.pvp;
     const smogon = pvp.smogon;
     let note = `Duelo de referência: ${pvp.duel.toLocaleString('pt-BR')}/100 (perfil ${ROLE_NAMES[pvp.role]}).`;
@@ -1207,8 +1270,9 @@ function finishScores(profiles) {
       note += '.';
     }
     pvp.note = note;
-    for (const mode of [pve, pvp]) {
+    for (const mode of [pve, pvp, boss]) {
       delete mode.value;
+      delete mode.capacity;
       delete mode.share;
       delete mode.physicalShare;
     }
@@ -1220,8 +1284,29 @@ function finishScores(profiles) {
 // focusPunchFails: Focus Punch fails when hit during its concentration (used by the TM list).
 // exclude: move keys left out of every pool; only: profile ids to build (both used to price a move:
 // the same Pokémon with and without it, see build-reference.mjs). With only, tiers are not meaningful.
+// The typical hunt wild for the hunt score: the median HP and defenses of the main species of the hardest
+// hunts a level-LEVEL Pokémon would farm (recommended level from 2 below to 8 above: the XP of a knockout
+// grows with the wild one's level, so a Pokémon that keeps up goes as high as it can), mid level, IVs 15.
+export function typicalWild(rows, hunts) {
+  const byId = new Map(rows.map(row => [row.id, row]));
+  const picked = [];
+  for (const hunt of hunts ?? []) {
+    if (!(hunt.recLv >= LEVEL - 2 && hunt.recLv <= LEVEL + 8)) continue;
+    const main = byId.get(hunt.main);
+    const slot = hunt.slots?.find(entry => entry.dex === hunt.main);
+    if (!main?.stats || !slot?.lv) continue;
+    const level = Math.round((slot.lv[0] + slot.lv[1]) / 2);
+    const stat = base => Math.floor((2 * base + 15) * level / 100);
+    picked.push({ hp: stat(main.stats.hp) + level + 10, def: stat(main.stats.def) + 5, spd: stat(main.stats.spd) + 5 });
+  }
+  if (picked.length < 5) return DEFAULT_WILD;
+  const median = key => { const sorted = picked.map(entry => entry[key]).sort((a, b) => a - b); return sorted[Math.floor(sorted.length / 2)]; };
+  return { hp: median('hp'), def: median('def'), spd: median('spd'), hunts: picked.length };
+}
+
 export function buildGuide(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false, exclude = null, only = null, keepPools = false, hunts = null } = {}) {
   const rules = { focusPunchFails, keepPools, huntTargets: hunts ? huntTargetsFrom(rows, hunts) : null };
+  huntWild = hunts ? typicalWild(rows, hunts) : DEFAULT_WILD;
   const machineMoves = dex => machines.filter(entry => entry.dex.includes(Number(dex)))
     .map(entry => ({ ...entry.move, level: 0, machine: true }));
   const poolFor = (dex, byIdMap, predecessorMap) => {
@@ -1291,12 +1376,12 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
   const tierThresholds = finishScores(Object.values(profiles));
   return {
     sourceUrl, competitiveSources: competitive?.sources ?? null,
-    tierThresholds, species, profiles, missingProfiles,
+    tierThresholds, species, profiles, missingProfiles, huntWild,
   };
 }
 
 // Simulators for auditar-tierlist.mjs (looks for moves that add far more together than alone).
-export const INTERNALS = { simulatePve, simulatePvp, classify, typeKey, CHART };
+export const INTERNALS = { simulatePve, simulatePvp, simulateBoss, classify, typeKey, CHART };
 
 // Model constants, listed in referencia/ by build-reference.mjs.
 export const MODEL = {
@@ -1305,4 +1390,5 @@ export const MODEL = {
   CONFUSION_FAIL: STATUS.conf.selfHit, CONFUSION_SECONDS: 4, CRASH_HP: 1 / 8,
   MAIN_STAT_RATIO, PVP_DUEL_WEIGHT, WILD_ATTACK_SECONDS, HM_MIN_GAIN, NEW_TYPE_BONUS,
   PVE_SECONDS, DUEL_SECONDS, OPPONENT_POWER, tierShares,
+  HUNT_STANDING, SPAWN_PER_SECOND, PACE_SOFT, DAMAGE_ROLL, BOSS_SECONDS,
 };

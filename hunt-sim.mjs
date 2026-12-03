@@ -29,6 +29,10 @@ export const ESTIMATE = {
   above: 8,                                 // and at most 8 levels above the Pokémon
   calmGap: 1, mobGap: 20,                   // wild ones at least this many levels below (no pack / pack)
   rand: 92.5,                               // average damage roll
+  // Real pace (not the game's page): knockouts are capped by how fast wild ones appear. The two rates are
+  // blended with a soft minimum, (spawn^-p + capacity^-p)^(-1/p), p fitted to the user's Tyranitar at Burned
+  // Tower (2026-12-02): capacity ~5,300 an hour, 2,929 knockouts an hour measured of 3,000 spawned.
+  paceSoft: 4,
 };
 // Hoenn levels are shown remapped (Fr in selectStyle-*.js): 175–275 → 200–300.
 const HOENN = { from: 175, to: 275, low: 200, high: 300 };
@@ -139,6 +143,44 @@ export function sustainedDps(data, attacker, defender, moveKeys, { pack = 1, are
   return { dps: total * 1000, best: rows[0]?.move ?? null };
 }
 
+// Knockouts per second the Pokémon can deal: each move's hit counts as HP ÷ hits needed (a hit that
+// overkills is worth one knockout, two hits of 60% are worth one), area moves reach "targets" wild ones,
+// and the rotation is filled like G3 (best value first, one move per interval).
+export function killCapacity(data, attacker, defender, moveKeys, targets = 1) {
+  const gcd = gcdMs(data.config, attacker.stats.spe, attacker.lv);
+  const hp = Math.max(1, defender.stats.hp);
+  const rows = moveKeys.map(key => data.moves[key]).filter(move => move && (move.power > 0 || ['EFFECT_LEVEL_DAMAGE', 'EFFECT_DRAGON_RAGE', 'EFFECT_SONICBOOM'].includes(move.effect)))
+    .map(move => {
+      const reach = targets > 1 && AREA_SHAPES.has(move.shape) ? targets : 1;
+      const blows = HITS[move.effect] ?? 1;
+      const hit = hitDamage(data, move, attacker, defender, { targets: reach }) * blows;
+      const kills = hit > 0 ? 1 / Math.ceil(hp / hit) : 0;
+      return { move, value: kills * reach * landChance(data, move), cooldown: Math.max(gcd, Math.round((move.cd ?? 0) * 1000)) };
+    })
+    .sort((a, b) => b.value - a.value);
+  let free = 1 / gcd;
+  let total = 0;
+  for (const row of rows) {
+    const rate = Math.min(free, 1 / row.cooldown);
+    total += rate * row.value;
+    free -= rate;
+    if (free <= 0) break;
+  }
+  return total * 1000;
+}
+
+// Wild ones appearing per second for one trainer ("Faixas das caças"): from band packFrom on, groups of
+// packSize every packEveryMs; before that, one every everyMs.
+export function spawnRate(config, band) {
+  const spawn = config.spawn;
+  if (!spawn) return Infinity;
+  if (band >= spawn.packFrom) return (spawn.packSize.reduce((a, b) => a + b, 0) / spawn.packSize.length) / (spawn.packEveryMs / 1000);
+  return 1 / (spawn.everyMs / 1000);
+}
+
+// Wild ones standing for one trainer at once: max(wildsPerPlayer, band + quotaPlus).
+const standing = (config, band) => config.spawn ? Math.max(config.spawn.wildsPerPlayer, band + config.spawn.quotaPlus) : band;
+
 // Pack size by the hunt's recommended level (xy): 1 to 6, one more every 10 levels from level 5.
 export const packSize = recLv => clamp(1, 6, Math.ceil((recLv - 5) / 10));
 
@@ -182,6 +224,8 @@ export function estimateHunt(data, mon, hunt) {
   let incoming = 0;
   let xpKill = 0;
   let offense = 0;
+  let capacityTime = 0;
+  const targets = pack > 1 ? Math.min(standing(data.config, pack), areaGain) : 1;
   const bestMoves = new Map();
   for (const slot of slots) {
     const share = slot.w / totalWeight;
@@ -195,6 +239,8 @@ export function estimateHunt(data, mon, hunt) {
     const area = pack > 1 ? sustainedDps(data, mon, wild, mon.moves, { area: true }).dps * areaGain : 0;
     const dps = Math.max(single.dps, area);
     ttkSum += share * (dps > 0 ? wild.stats.hp / dps : Infinity);
+    const capacity = killCapacity(data, mon, wild, mon.moves, targets);
+    capacityTime += share * (capacity > 0 ? 1 / capacity : Infinity);
     incoming += share * sustainedDps(data, wild, mon, wildMoves(data, species, level, hunt.id), { pack: 1 / Math.max(1, pack) }).dps;
     xpKill += share * xpOf(data, species, middle, hunt.region, hunt.id);
     // Type edge of the best move against it, like the game's notes (LMe): effectiveness × STAB.
@@ -212,19 +258,27 @@ export function estimateHunt(data, mon, hunt) {
     if (edgeMove) bestMoves.set(edgeMove, (bestMoves.get(edgeMove) ?? 0) + share);
     offense += share * edge;
   }
+  // The game's page (qMe): its own time per knockout, used only for "the game would suggest".
   const floor = pack >= data.config.packFrom ? ESTIMATE.floorPackS : ESTIMATE.floorS;
-  const perKill = Number.isFinite(ttkSum) ? Math.max(floor, ESTIMATE.setupS + ESTIMATE.perTtk * ttkSum) : Infinity;
-  const killsHour = Number.isFinite(perKill) ? 3600 / perKill : 0;
+  const gamePerKill = Number.isFinite(ttkSum) ? Math.max(floor, ESTIMATE.setupS + ESTIMATE.perTtk * ttkSum) : Infinity;
+  const gameHurt = Number.isFinite(gamePerKill) ? ESTIMATE.mob[Math.min(pack, 6)] * incoming * gamePerKill / mon.stats.hp : Infinity;
+  // Real pace: the spawn rate, or less when the Pokémon can't keep up.
+  const spawn = spawnRate(data.config, pack);
+  const capacity = Number.isFinite(capacityTime) && capacityTime > 0 ? 1 / capacityTime : 0;
+  const p = ESTIMATE.paceSoft;
+  const rate = capacity > 0 ? (Number.isFinite(spawn) ? (spawn ** -p + capacity ** -p) ** (-1 / p) : capacity) : 0;
+  const perKill = rate > 0 ? 1 / rate : Infinity;
+  const killsHour = rate * 3600;
   const hurt = Number.isFinite(perKill) ? ESTIMATE.mob[Math.min(pack, 6)] * incoming * perKill / mon.stats.hp : Infinity;
   const maxWild = Math.max(0, ...slots.map(slot => displayLevel(hunt.region, slot.lv[1])));
   const gap = displayLevel(hunt.region, hunt.recLv) - mon.lv;
   return {
-    hunt, pack, ttk: ttkSum, perKill, killsHour, hurt, xpKill, xpHour: killsHour * xpKill * (mon.xpBonus ?? 1),
+    hunt, pack, ttk: ttkSum, perKill, killsHour, hurt, spawnHour: spawn * 3600, capacityHour: capacity * 3600, gamePerKill, gameHurt, xpKill, xpHour: killsHour * xpKill * (mon.xpBonus ?? 1),
     offense, move: [...bestMoves].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, gap, maxWild,
     // Would the game's own page suggest it? (level, pace and damage limits of qMe)
     gameWouldShow: gap <= ESTIMATE.above
       && maxWild - mon.lv <= -(pack >= data.config.packFrom ? ESTIMATE.mobGap : ESTIMATE.calmGap)
-      && perKill <= ESTIMATE.maxTtkS && hurt <= ESTIMATE.maxHurt,
+      && gamePerKill <= ESTIMATE.maxTtkS && gameHurt <= ESTIMATE.maxHurt,
   };
 }
 

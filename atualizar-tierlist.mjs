@@ -36,7 +36,7 @@ function tiersAtHead() {
   if (!guide) return null;
   const pick = build => ({ tier: build.tier, score: build.score, moves: build.moves, natures: build.natures, priority: build.priority });
   return Object.fromEntries(Object.values(JSON.parse(guide).profiles)
-    .map(profile => [profile.id, { name: profile.name, pve: pick(profile.pve), pvp: pick(profile.pvp) }]));
+    .map(profile => [profile.id, { name: profile.name, pve: pick(profile.pve), pvp: pick(profile.pvp), ...(profile.boss ? { boss: pick(profile.boss) } : {}) }]));
 }
 const readJson = async path => JSON.parse(await readFile(file(path), 'utf8'));
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());

@@ -44,6 +44,7 @@ export function buildHuntData(snapshot) {
       gcd: { base: 1200, min: 700, max: 2000 }, dmgScale: 0.6, areaFactor: 0.75, dodgeSoften: 0.5, packFrom: 4,
       shinyStats: hunting.shinyStats ?? 1.5, koExpMult: hunting.koExpMult ?? 0.25,
       koExpCut: hunting.koExpCut ?? {}, koExpFloor: hunting.koExpFloor ?? {}, veteran: hunting.veteran ?? null,
+      spawn: hunting.spawn ?? null,
     },
     overrides: {},
   };

@@ -151,7 +151,7 @@ const guideOptions = { megaForms: snapshot.megaForms ?? [], competitive, machine
 const guide = buildGuide(snapshot.species, { ...guideOptions, keepPools: true });
 const pickBuild = build => ({ tier: build.tier, score: build.score, moves: build.moves, natures: build.natures, priority: build.priority });
 const tierTable = profiles => Object.fromEntries(Object.values(profiles).map(profile => [profile.id, {
-  name: profile.name, pve: pickBuild(profile.pve), pvp: pickBuild(profile.pvp),
+  name: profile.name, pve: pickBuild(profile.pve), pvp: pickBuild(profile.pvp), boss: pickBuild(profile.boss),
 }]));
 const tiers = tierTable(guide.profiles);
 // The TM list of the page too (tiers-tm.json), so a change that only shows there is reported.
@@ -246,7 +246,7 @@ function drawbackReport() {
     lines.push('');
     for (const key of keys) {
       const row = byName.get(key);
-      const users = profiles.filter(profile => profile.pve.moves.includes(row.name) || profile.pvp.moves.includes(row.name));
+      const users = profiles.filter(profile => ['pve', 'pvp', 'boss'].some(mode => profile[mode].moves.includes(row.name)));
       const learners = profiles.filter(profile => profile.pool?.includes(key) && !users.includes(profile));
       if (!users.length && !learners.length) continue;
       lines.push(`### ${row.name}`, '');
@@ -255,14 +255,14 @@ function drawbackReport() {
         lines.push('| Pokémon | Lista | Com | Sem | Vale | Substituto |', '|---|---|---:|---:|---:|---|');
         for (const profile of users) {
           const other = without.profiles[profile.id];
-          for (const mode of ['pve', 'pvp']) {
+          for (const mode of ['pve', 'pvp', 'boss']) {
             if (!profile[mode].moves.includes(row.name) || !other) continue;
-            const field = mode === 'pve' ? 'dps' : 'duel';
+            const field = { pve: 'kph', pvp: 'duel', boss: 'dps' }[mode];
             const a = profile[mode][field];
             const b = other[mode][field];
-            const worth = mode === 'pve' ? (a ? `${fmt((a - b) / a * 100, 0)}%` : '—') : `${fmt(a - b)} pts`;
+            const worth = mode !== 'pvp' ? (a ? `${fmt((a - b) / a * 100, 0)}%` : '—') : `${fmt(a - b)} pts`;
             const added = other[mode].moves.filter(name => !profile[mode].moves.includes(name));
-            lines.push(`| ${profile.name} | ${mode === 'pve' ? 'PvE' : 'PvP'} | ${fmt(a)} | ${fmt(b)} | ${worth} | ${added.join(', ') || '—'} |`);
+            lines.push(`| ${profile.name} | ${{ pve: 'Hunt', pvp: 'PvP', boss: 'Boss' }[mode]} | ${fmt(a)} | ${fmt(b)} | ${worth} | ${added.join(', ') || '—'} |`);
           }
         }
         lines.push('');
