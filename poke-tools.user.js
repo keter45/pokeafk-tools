@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.6.0
+// @version      2.7.0
 // @description  Ferramentas para o pokeAFK só de leitura: filtros e base de preços no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -5373,6 +5373,10 @@
     // analyzer sessions: each reading adds what changed since the last one, and a session that
     // restarted (its clock or kills went down) counts from zero. Kept in the manager's storage
     // (obs:hunts:<account>), so they survive reloads and new sessions.
+    //
+    // Balls on the hunt's shiny from before the module counted (pedido do usuário, 2026-12-03): read
+    // from the game's "Gerenciar captura" window, tab "Bolas lançadas em shinies", whenever it is open
+    // (see readCapman), and kept per species in obs:capman:<account>.
     const OBS_PORT_KEY = 'obs:port';
     const OBS_DEFAULT_PORT = 8790;
     const SEND_EVERY = 2000;
@@ -5531,17 +5535,87 @@
     let hunts = {};
     let prev = {};
     let events = [];
+    let capman = {};
 
     function load(name) {
       account = name;
       hunts = store.get(`obs:hunts:${name}`, {}) || {};
       prev = store.get(`obs:prev:${name}`, {}) || {};
       events = store.get(`obs:events:${name}`, []) || [];
+      capman = store.get(`obs:capman:${name}`, {}) || {};
     }
     function persist() {
       store.set(`obs:hunts:${account}`, hunts);
       store.set(`obs:prev:${account}`, prev);
       store.set(`obs:events:${account}`, events);
+      store.set(`obs:capman:${account}`, capman);
+    }
+
+    // ---- Gerenciar captura: balls thrown at each species' shiny, counted by the game's server ----
+    // Read from the window (main-*.js, functions a4e/VAe, read on 2026-12-03) only while it is open on
+    // the tab "Bolas lançadas em shinies" (.cmg.is-shiny):
+    // - the list: one row per species, button.cmg-tr.shiny[data-cmg-dex], the exact total in the title
+    //   of .cmg-total and "Capturado" (.cmg-pill.ok) if a shiny of it was ever caught. 25 per page;
+    //   only the rows on screen are read.
+    // - a species' detail (needs a calculator from Celadon): "Falhas desde a última captura shiny",
+    //   the balls since the last shiny caught (the list's total counts every capture since 28/10/2026).
+    // Balls thrown later are added from the HUD's AFK Ball count while hunting that species (extra),
+    // until the window is read again. A capture of that shiny starts the count over.
+    function readCapman() {
+      const root = $('.cmg.is-shiny');
+      if (!root) return null;
+      const found = {};
+      for (const row of $$('button.cmg-tr.shiny[data-cmg-dex]', root)) {
+        const dex = Number(row.dataset.cmgDex);
+        const thrown = parseNum($('.cmg-total', row)?.getAttribute('title'));
+        if (dex > 0 && thrown !== null) found[dex] = { thrown, caught: Boolean($('.cmg-pill.ok', row)), run: null };
+      }
+      const hero = $('.cmg-calc-hero.shiny', root);
+      const dex = hero ? Number(text($('.cmg-calc-number', hero)).replace('#', '')) : 0;
+      if (dex > 0) {
+        const metric = label => {
+          const box = $$('.cmg-calc-metric', root).find(el => text($('.cmg-metric-label', el)) === label);
+          return box ? parseNum(text($('strong', box))) : null; // "Indisponível" → null
+        };
+        const thrown = metric('Bolas lançadas');
+        const caught = metric('Capturados');
+        if (thrown !== null) found[dex] = { thrown, caught: caught === null ? null : caught > 0, run: metric('Falhas desde a última captura shiny') };
+      }
+      return Object.keys(found).length ? found : null;
+    }
+
+    function mergeCapman(found, now) {
+      let changed = false;
+      for (const [dex, read] of Object.entries(found)) {
+        const old = capman[dex];
+        const caught = read.caught ?? old?.caught ?? false;
+        // The list has no streak: keep the one read in the detail, moved by the balls thrown since.
+        let run = read.run;
+        if (run === null && old?.run !== null && old?.run !== undefined && old.caught === caught && read.thrown >= old.thrown) {
+          run = old.run + (read.thrown - old.thrown);
+        }
+        const next = { thrown: read.thrown, caught, run: run ?? null, extra: 0, at: now };
+        if (!old || old.thrown !== next.thrown || old.caught !== next.caught || old.run !== next.run || old.extra) {
+          capman[dex] = next;
+          changed = true;
+        } else {
+          old.at = now;
+        }
+      }
+      return changed;
+    }
+
+    // What the widget shows for the hunt's shiny: balls since the last one caught (all of them if
+    // never caught), or the total when the streak is unknown.
+    function targetBalls(dex) {
+      const entry = dex ? capman[dex] : null;
+      if (!entry) return null;
+      const streak = entry.caught ? entry.run : entry.thrown;
+      const known = streak !== null && streak !== undefined;
+      return {
+        balls: (known ? streak : entry.thrown) + (entry.extra ?? 0),
+        streak: known, caught: Boolean(entry.caught), estimated: (entry.extra ?? 0) > 0, at: entry.at,
+      };
     }
 
     function addEvent(event) {
@@ -5563,6 +5637,8 @@
       if (hud.afk !== null) {
         if (hunt && prev.afkHud !== undefined && prev.afkHud !== null && hud.afk < prev.afkHud) {
           hunt.afk += prev.afkHud - hud.afk;
+          const target = capman[dexOf(place)];
+          if (target) target.extra = (target.extra ?? 0) + prev.afkHud - hud.afk;
           changed = true;
         }
         prev.afkHud = hud.afk;
@@ -5591,6 +5667,13 @@
           const extra = plus(n, restarted ? 0 : base.shinyCaps?.[dex]);
           hunt.shinyCaps[dex] = (hunt.shinyCaps[dex] ?? 0) + extra;
           for (let i = 0; i < extra; i++) caughtSpecies.push(Number(dex));
+        }
+        // A shiny caught after the last reading of Gerenciar captura starts its streak over. Captures
+        // of a first reading are older, and in a reading taken in the meantime they are already counted.
+        for (const dex of last ? caughtSpecies : []) {
+          const entry = capman[dex];
+          if (!entry || entry.at > (prev.analyzerAt ?? 0)) continue;
+          Object.assign(entry, { thrown: entry.thrown + (entry.extra ?? 0), extra: 0, caught: true, run: 0, at: now });
         }
 
         // Pair shinies seen with captures; a shiny not caught within SHINY_WAIT escaped. A first
@@ -5665,6 +5748,7 @@
           since: hunt.since,
           lastShinyAt: hunt.lastShinyAt,
           shinyCaps: hunt.shinyCaps,
+          target: targetBalls(targetDex),
         } : null,
         session: an ? {
           ms: an.ms, kills: an.kills, caps: an.caps, seen: an.seen, caught: an.caught,
@@ -5834,7 +5918,9 @@
       }
       const now = Date.now();
       const an = readAnalyzer();
-      if (update(hud, an, now)) persist();
+      const cm = readCapman();
+      const fromCapman = cm ? mergeCapman(cm, now) : false;
+      if (update(hud, an, now) || fromCapman) persist();
       else store.set(`obs:prev:${account}`, prev);
       send(payload(hud, an, now));
     }

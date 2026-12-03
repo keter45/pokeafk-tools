@@ -25,6 +25,8 @@
   <div class="ha-item" data-ha-cap="246s" title="80 × Larvitar ★ · ₽1"></div>
   <div class="ha-item" data-ha-cap="247s" title="7 × Pupitar ★ · ₽1"></div>
 </section>
+<!-- Gerenciar captura, aba "Bolas lançadas em shinies" (montada por sim.capList / sim.capDetail). -->
+<div class="modal" id="capman"></div>
 <script>
   const s = { ms: 67 * 3600e3 + 53 * 60e3 + 22e3, kills: 185421, caps: 331, seen: 101, caught: 87, afk: 220, cap: { 246: 80, 247: 7 } };
   const pad = n => String(n).padStart(2, '0');
@@ -45,6 +47,19 @@
     restart() { Object.assign(s, { ms: 5000, kills: 3, caps: 0, seen: 0, caught: 0, cap: { 246: 0, 247: 0 } }); paint(); },
     close() { document.querySelector('.ha-pane').hidden = true; },
     open() { document.querySelector('.ha-pane').hidden = false; },
+    // Lista: [[dex, total, capturado?], ...]
+    capList(rows) {
+      document.getElementById('capman').innerHTML = '<div class="cmg is-shiny"><div class="cmg-table">' + rows.map(([dex, total, ok]) =>
+        `<button type="button" class="cmg-tr shiny" data-cmg-dex="${dex}"><span class="cmg-pill${ok ? ' ok' : ''}">${ok ? 'Capturado' : 'Ainda não'}</span>`
+        + `<span class="cmg-n cmg-total" title="${fmt(total)}">${total >= 1000 ? (total / 1000).toFixed(1).replace('.', ',') + ' mil' : total}</span></button>`).join('') + '</div></div>';
+    },
+    // Detalhe de uma espécie shiny (com calculadora).
+    capDetail(dex, thrown, run, caught) {
+      const metric = (label, value) => `<div class="cmg-calc-metric"><span class="cmg-metric-label"><span class="cmg-metric-icon"></span>${label}</span><strong>${value}</strong><small>x</small></div>`;
+      document.getElementById('capman').innerHTML = `<div class="cmg is-shiny has-calc-detail"><header class="cmg-calc-heading"><div class="cmg-calc-hero shiny"><span class="cmg-calc-number">#${String(dex).padStart(3, '0')}</span></div></header>`
+        + `<details class="cmg-calc-more"><summary>Histórico</summary><div class="cmg-calc-history">${metric('Vistos', 5)}${metric('Capturados', caught)}${metric('Bolas lançadas', fmt(thrown))}${metric('Bolas que falharam', fmt(thrown - caught))}${metric('Falhas desde a última captura shiny', run === null ? 'Indisponível' : fmt(run))}</div></details></div>`;
+    },
+    capClose() { document.getElementById('capman').innerHTML = ''; },
   };
   // Substitutos de GM_*: armazenamento em memória e envio por fetch.
   const mem = new Map();

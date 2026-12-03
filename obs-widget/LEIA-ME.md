@@ -13,6 +13,7 @@ O passo a passo completo, com o gerador do endereço e uma prévia, está em **h
 3. **Na página do passo a passo:** escolha o visual e copie o endereço e o tamanho.
 4. **No OBS:** **Fontes → + → Navegador**, cole o endereço em **URL**, use a largura e a altura da página, OK. Arraste para o canto.
 5. **No jogo:** deixe o **Analisador de caça** aberto (tecla H), com o bloco **Atividade da sessão** aberto.
+6. **Bolas de antes da hunt (opcional):** abra uma vez **Gerenciar captura → Bolas lançadas em shinies** com o shiny da hunt na tela. O widget passa a mostrar as bolas que o jogo contou nesse shiny (ainda não capturado, ou desde o último capturado) e soma as AFK Balls gastas depois. Com a janela fechada, ele mostra as AFK Balls gastas na hunt desde que o módulo foi ligado.
 
 **Widget do OBS: testar conexão** no menu do Tampermonkey diz se os dados estão chegando ao OBS.
 

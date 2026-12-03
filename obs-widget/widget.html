@@ -264,6 +264,24 @@ const PIN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15s5-5.2 5-
 let data = { accounts: {}, now: Date.now() };
 let skew = 0; // relógio do servidor − relógio daqui
 
+// Bolas no shiny da hunt: a contagem do próprio jogo (Gerenciar captura → Bolas lançadas em shinies,
+// lida pelo script quando a janela está aberta) com as AFK Balls gastas depois; sem ela, as AFK Balls
+// gastas nesta hunt desde que o módulo começou a contar.
+function shinyBalls(hunt) {
+  const t = hunt.target;
+  if (!t) {
+    return { n: hunt.afk, label: 'AFK Balls', short: 'AFK Balls gastas',
+      title: 'AFK Balls gastas nesta hunt. Para contar também as de antes, abra no jogo Gerenciar captura → Bolas lançadas em shinies.' };
+  }
+  const name = hunt.targetName || 'alvo';
+  const what = !t.streak ? 'no total, desde 28/10' : t.caught ? 'desde o último capturado' : 'ainda não capturado';
+  return {
+    n: t.balls, label: 'no shiny', short: `Bolas no shiny de ${name}`,
+    title: `Bolas lançadas no shiny de ${name}: ${fmt(t.balls)} (${what}), pela contagem do jogo em Gerenciar captura`
+      + `${t.estimated ? ', mais as AFK Balls gastas nesta hunt depois da última leitura' : ''}.`,
+  };
+}
+
 function lastEventHtml(acc, now, short = false) {
   const hunt = acc.hunt;
   const ev = (acc.events || []).filter(e => !hunt || !e.place || e.place === hunt.place).at(-1);
@@ -305,7 +323,7 @@ function rowHtml(acc, now, stale, huntMs) {
     <b class="rn">${esc(acc.account)}${h ? ` <small>· ${esc(h.name)}${h.shiny ? ' ★' : ''}</small>` : ''}</b>
     <b class="rt num" data-live="huntS" title="Tempo total nesta hunt">${hunt ? shortTime(huntMs) : ''}</b>
     <small class="rp">${hunt ? esc(hunt.place) : 'abra o Analisador de caça'}</small>
-    <div class="rr">${hunt ? `<div class="rs" title="Shinies vistos, capturados e AFK Balls gastas nesta hunt"><span>✨<b class="num">${fmt(hunt.seen)}</b></span><span>✓<b class="num">${fmt(hunt.caught)}</b></span><span><img src="${GAME}/assets/items/afk-ball.png" alt=""><b class="num">${fmt(hunt.afk)}</b></span></div>${last}` : ''}</div>
+    <div class="rr">${hunt ? `<div class="rs" title="Shinies vistos e capturados nesta hunt. ${esc(shinyBalls(hunt).title)}"><span>✨<b class="num">${fmt(hunt.seen)}</b></span><span>✓<b class="num">${fmt(hunt.caught)}</b></span><span><img src="${GAME}/assets/items/afk-ball.png" alt=""><b class="num">${fmt(shinyBalls(hunt).n)}</b></span></div>${last}` : ''}</div>
   </div>`;
 }
 
@@ -338,7 +356,7 @@ function cardHtml(acc, now) {
         <div class="trio">
           <span title="Shinies vistos"><b class="num">${fmt(hunt.seen)}</b> vistos</span>
           <span title="Shinies capturados"><b class="num">${fmt(hunt.caught)}</b> ✓</span>
-          <span title="AFK Balls gastas"><img src="${GAME}/assets/items/afk-ball.png" alt=""><b class="num">${fmt(hunt.afk)}</b></span>
+          <span title="${esc(shinyBalls(hunt).title)}"><img src="${GAME}/assets/items/afk-ball.png" alt=""><b class="num">${fmt(shinyBalls(hunt).n)}</b></span>
         </div>
         <div class="last">${lastEventHtml(acc, now, true)}</div>
       </div>
@@ -367,7 +385,7 @@ function cardHtml(acc, now) {
         <div class="counts">
           <div class="count"><b class="num">${fmt(hunt.seen)}</b><span>vistos</span></div>
           <div class="count"><b class="num">${fmt(hunt.caught)}</b><span>capturados</span></div>
-          <div class="count"><b class="num">${fmt(hunt.afk)}</b><span><img src="${GAME}/assets/items/afk-ball.png" alt=""> AFK Balls</span></div>
+          <div class="count" title="${esc(shinyBalls(hunt).title)}"><b class="num">${fmt(shinyBalls(hunt).n)}</b><span><img src="${GAME}/assets/items/afk-ball.png" alt=""> ${shinyBalls(hunt).label}</span></div>
         </div>
         <div class="last">${lastEventHtml(acc, now)}</div>
       </div>
@@ -506,7 +524,8 @@ if (DEMO) {
       v: 1, account: name, at: start, receivedAt: start, state: 'hunting', analyzer: true,
       hunter: { name: NAMES[dex], level: 115 + i * 7, dex, shiny: false, front: `/assets/mon/front/${dex}.png`, color: '#6890f0' },
       afkLeft: 200, foeDex: target,
-      hunt: { place, targetDex: target, targetName: NAMES[target], ms: (20 + i * 23) * 3600e3 + 17 * 60e3, kills: 40000 + i * 51000, caps: 120 + i * 40, seen, caught, afk: seen, since: start - (2 + i) * 86400e3, lastShinyAt: start - agoMin * 60e3 },
+      hunt: { place, targetDex: target, targetName: NAMES[target], ms: (20 + i * 23) * 3600e3 + 17 * 60e3, kills: 40000 + i * 51000, caps: 120 + i * 40, seen, caught, afk: seen, since: start - (2 + i) * 86400e3, lastShinyAt: start - agoMin * 60e3,
+        target: { balls: seen + 37 + i * 12, streak: true, caught: i % 2 === 0, estimated: false, at: start } },
       session: { ms: (5 + i) * 3600e3, kills: 9000, caps: 30, seen: 4, caught: 1, netH: '+₽141 mil', xpMonH: '3,1 mi' },
       events: [{ at: start - agoMin * 60e3, kind: i % 2 ? 'escaped' : 'caught', dex: i % 2 ? null : target, name: i % 2 ? null : NAMES[target], place }],
     };
@@ -517,7 +536,7 @@ if (DEMO) {
     const list = Object.values(accounts);
     const acc = list[n % list.length];
     const caught = n % 3 !== 2;
-    acc.hunt.seen++; acc.hunt.afk++;
+    acc.hunt.seen++; acc.hunt.afk++; if (acc.hunt.target) acc.hunt.target.balls++;
     if (caught) acc.hunt.caught++;
     acc.hunt.lastShinyAt = Date.now();
     acc.events.push({ at: Date.now(), kind: caught ? 'caught' : 'escaped', dex: caught ? acc.hunt.targetDex : null, name: caught ? acc.hunt.targetName : null, place: acc.hunt.place });
