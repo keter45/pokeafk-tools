@@ -4,30 +4,36 @@ Um cartão por conta para a live: o Pokémon que está caçando (animado), a hun
 
 Não precisa instalar nada além do OBS (versão 28 ou mais nova) e do PokeAFK Tools no Tampermonkey.
 
-## Como ligar (uma vez só)
+## Como ligar
+
+O passo a passo completo, com o gerador do endereço e uma prévia, está em **https://keter45.github.io/pokeafk-tools/obs-widget/** (no jogo: menu do Tampermonkey → **Widget do OBS: como colocar na live**, que já abre com a conta preenchida). Em resumo:
 
 1. **No OBS:** menu **Ferramentas → Configurações do servidor WebSocket**. Marque **Ativar servidor WebSocket**, clique em **Mostrar informações de conexão** e copie a **senha do servidor**. Clique em OK.
-2. **No jogo:** clique no ícone do Tampermonkey → **PokeAFK Tools**:
-   - ligue **Widget do OBS (live)** e deixe a página recarregar;
-   - clique em **Widget do OBS: senha do OBS** e cole a senha do passo 1.
-3. **Ainda no menu do Tampermonkey:** clique em **Widget do OBS: endereço para o OBS** e copie o endereço que aparece.
-4. **No OBS:** em **Fontes**, clique em **+ → Navegador**, cole o endereço em **URL**, largura **420**, altura **360**, OK.
-5. **No jogo:** deixe o **Analisador de caça** aberto (tecla H), com o bloco **Atividade da sessão** aberto. É dali que vêm o tempo, os abates e os shinies.
+2. **Em cada aba do jogo:** ícone do Tampermonkey → **PokeAFK Tools** → ligue **Widget do OBS (live)** e deixe a página recarregar. Depois **Widget do OBS: senha do OBS** e cole a senha.
+3. **Na página do passo a passo:** escolha o visual e copie o endereço e o tamanho.
+4. **No OBS:** **Fontes → + → Navegador**, cole o endereço em **URL**, use a largura e a altura da página, OK. Arraste para o canto.
+5. **No jogo:** deixe o **Analisador de caça** aberto (tecla H), com o bloco **Atividade da sessão** aberto.
 
-Para conferir: **Widget do OBS: testar conexão** no menu do Tampermonkey diz se os dados estão chegando ao OBS. Com várias contas, faça os passos 2 a 4 em cada aba do jogo (cada endereço já vem com o nome da conta).
+**Widget do OBS: testar conexão** no menu do Tampermonkey diz se os dados estão chegando ao OBS.
 
-## Opções no endereço
+## Visuais
 
-Acrescente no fim do endereço, separando com `&` (ou `?` se for a primeira):
+| `modo=` | Para quê | Tamanho da fonte no OBS |
+|---|---|---|
+| `lista` | Todas as contas num painel pequeno (uma linha por conta: Pokémon animado, hunt, tempo na hunt, shinies vistos/capturados, AFK Balls, último shiny). Feito para um canto da tela. | 350 × (52 + 45 por conta) |
+| `compacto` | Uma faixa por conta, com o shiny do alvo em destaque. | 540 × 95 por conta |
+| (nenhum) | Cartão completo de uma conta (XP/h, ₽/h, abates por shiny, taxa de captura). | 400 × 352 por conta |
+
+## Outras opções no endereço
 
 | Opção | Efeito |
 |---|---|
-| `conta=Nome` ou `conta=A,B` | Só essas contas (o endereço do menu já vem com a conta da aba). |
-| `modo=compacto` | Versão compacta: uma faixa de 520×87 com o Pokémon caçando, a hunt, o tempo na hunt, shinies vistos e capturados, AFK Balls e o último shiny. Na fonte do OBS, use 540×100. |
-| `layout=linha` | Cartões lado a lado (padrão: um embaixo do outro). |
-| `escala=1.3` | Aumenta ou diminui o cartão. |
+| `conta=Nome` ou `conta=A,B` | Só essas contas. |
+| `titulo=Texto` | Título do painel no modo lista (padrão "Shiny hunt"). |
+| `layout=linha` | Cartões lado a lado (faixa e cartão). |
+| `escala=1.3` | Aumenta ou diminui. |
 | `festa=0` | Sem a comemoração de shiny. |
-| `demo=1` | Dados de exemplo (para posicionar no OBS sem o jogo aberto). |
+| `demo=1` | Dados de exemplo. |
 
 ## Problemas comuns
 

@@ -317,7 +317,7 @@ function payload(hud, an, now) {
 //   Pages) listens for it. The socket opens from the game page (the CSP has no connect-src).
 // - "node" (advanced): POST to obs-widget/server.mjs through the userscript manager.
 const OBS_EVENT = 'pokeafk-state';
-const WIDGET_URL = 'https://keter45.github.io/pokeafk-tools/obs-widget/widget.html';
+const SETUP_URL = 'https://keter45.github.io/pokeafk-tools/obs-widget/';
 const transport = () => (store.get('obs:transport', 'obs') === 'node' ? 'node' : 'obs');
 const wsPort = () => Number(store.get('obs:wsPort', 4455)) || 4455;
 const wsPassword = () => String(store.get('obs:wsPassword', '') ?? '');
@@ -478,11 +478,12 @@ setInterval(tick, SEND_EVERY);
 tick();
 
 if (typeof GM_registerMenuCommand === 'function') {
-  GM_registerMenuCommand('Widget do OBS: endereço para o OBS', () => {
-    const url = `${WIDGET_URL}${account ? `?conta=${encodeURIComponent(account)}` : ''}`;
-    prompt('No OBS: Fontes → + → Navegador, cole este endereço (largura 420, altura 360).\n'
-      + 'Versão compacta: acrescente &modo=compacto no fim (540 × 100).', transport() === 'node'
-      ? `http://127.0.0.1:${port()}/${account ? `?conta=${encodeURIComponent(account)}` : ''}` : url);
+  GM_registerMenuCommand('Widget do OBS: como colocar na live', () => {
+    // The setup page: steps, address generator (with this account filled in) and a preview.
+    const query = account ? `?conta=${encodeURIComponent(account)}` : '';
+    const url = transport() === 'node' ? `http://127.0.0.1:${port()}/${query}` : `${SETUP_URL}${query}`;
+    if (typeof GM_openInTab === 'function') GM_openInTab(url, { active: true });
+    else prompt('Abra este endereço no navegador:', url);
   });
   GM_registerMenuCommand('Widget do OBS: senha do OBS', () => {
     const answer = prompt('Senha do servidor WebSocket do OBS (Ferramentas → Configurações do servidor WebSocket → '

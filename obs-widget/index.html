@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Widget do OBS · PokeAFK Tools</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  /* Mesma linguagem do widget: azul-marinho, borda azul, sombra dura. Passos numerados à esquerda,
+     prévia fixa à direita (no celular, a prévia vai para baixo do passo 3). */
+  :root { --navy: #14206b; --muted: #55638f; --line: #2f4fb8; --soft: #eef2ff; --gold: #f5b400; --gold-soft: #fff6d6; --good: #1f9d55; --bad: #d6336c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 600 16px/1.55 Nunito, system-ui, sans-serif; color: var(--navy); background: #f4f6fd; }
+  a { color: var(--line); }
+  header.top { background: var(--navy); color: #fff; padding: 26px 20px 22px; }
+  header.top .in, main { max-width: 1180px; margin: 0 auto; }
+  header.top h1 { margin: 0; font: 700 30px/1.15 "Pixelify Sans", Nunito, sans-serif; letter-spacing: .02em; }
+  header.top p { margin: 8px 0 0; max-width: 720px; opacity: .9; }
+  header.top nav { margin-top: 10px; font-size: 14px; }
+  header.top nav a { color: #c9d6ff; margin-right: 14px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 28px; padding: 26px 20px 60px; align-items: start; }
+  .need { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; padding: 0; list-style: none; }
+  .need li { background: #fff; border: 2px solid #c9d3f5; border-radius: 99px; padding: 4px 12px; font-size: 14px; }
+  .need li b { color: var(--line); }
+  ol.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 16px; }
+  ol.steps > li { counter-increment: step; position: relative; background: #fff; border: 3px solid var(--line); border-radius: 12px; box-shadow: 3px 4px 0 rgba(20, 32, 107, .35); padding: 16px 18px 16px 66px; }
+  ol.steps > li::before { content: counter(step); position: absolute; left: 16px; top: 14px; width: 36px; height: 36px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font: 900 19px Nunito, sans-serif; }
+  ol.steps h2 { margin: 2px 0 6px; font-size: 20px; line-height: 1.25; }
+  ol.steps p { margin: 6px 0; }
+  ol.clicks { margin: 8px 0 4px; padding-left: 22px; }
+  ol.clicks li { margin: 4px 0; }
+  .ui { display: inline-block; padding: 0 7px; border-radius: 6px; background: var(--soft); border: 1.5px solid #c9d3f5; font-weight: 800; white-space: nowrap; }
+  .tip { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: var(--gold-soft); border: 2px solid #f0d27a; font-size: 14.5px; }
+  .warn { background: #ffe3ec; border-color: #f8b4c8; }
+
+  /* Gerador do endereço */
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0 14px; }
+  .modes label { position: relative; display: block; cursor: pointer; padding: 10px 12px; border: 2px solid #c9d3f5; border-radius: 10px; background: #fff; font-size: 14px; line-height: 1.35; }
+  .modes label:hover { border-color: var(--line); }
+  .modes input { position: absolute; opacity: 0; }
+  .modes label:has(input:checked) { border-color: var(--line); background: var(--soft); box-shadow: inset 0 0 0 1px var(--line); }
+  .modes label:has(input:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .modes b { display: block; font-size: 16px; }
+  .modes .rec { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 99px; background: var(--good); color: #fff; font-size: 11px; vertical-align: 2px; }
+  .modes small { color: var(--muted); }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+  .fields label { display: grid; gap: 4px; font-size: 14px; font-weight: 800; }
+  .fields small { font-weight: 600; color: var(--muted); }
+  .fields input[type="text"] { font: inherit; font-weight: 700; padding: 7px 10px; border: 2px solid #c9d3f5; border-radius: 8px; color: var(--navy); }
+  .fields input[type="text"]:focus { outline: none; border-color: var(--line); }
+  .fields .check { display: flex; align-items: center; gap: 8px; grid-template-columns: none; }
+  .fields .check input { width: 18px; height: 18px; accent-color: var(--line); }
+  .scale { display: flex; align-items: center; gap: 10px; }
+  .scale input { flex: 1; accent-color: var(--line); }
+  .result { margin-top: 16px; padding: 14px; border-radius: 10px; background: var(--navy); color: #fff; }
+  .result .label { font-size: 13px; text-transform: uppercase; letter-spacing: .07em; opacity: .8; }
+  .url { display: flex; gap: 8px; margin: 6px 0 10px; }
+  .url input { flex: 1; min-width: 0; font: 700 14px ui-monospace, Consolas, monospace; padding: 9px 10px; border-radius: 8px; border: 0; color: var(--navy); }
+  button.copy { font: 800 15px Nunito, sans-serif; padding: 0 18px; border: 0; border-radius: 8px; background: var(--gold); color: var(--navy); cursor: pointer; box-shadow: 0 3px 0 #b88700; }
+  button.copy:active { transform: translateY(2px); box-shadow: 0 1px 0 #b88700; }
+  .size { display: flex; gap: 18px; flex-wrap: wrap; font-size: 15px; }
+  .size b { font-size: 20px; color: var(--gold); }
+
+  /* Prévia */
+  aside.preview { position: sticky; top: 16px; }
+  aside.preview h3 { margin: 0 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  .stage { position: relative; height: 420px; border-radius: 12px; overflow: hidden; border: 3px solid var(--navy);
+    background: linear-gradient(135deg, #2b4a2b, #1d3523 45%, #3b2a1f 46%, #2a1e16); }
+  .stage::after { content: "sua cena do OBS"; position: absolute; right: 10px; bottom: 8px; font-size: 12px; color: #ffffff80; }
+  .stage iframe { position: absolute; left: 8px; top: 8px; border: 0; background: transparent; transform-origin: 0 0; }
+  aside.preview p { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }
+
+  details { background: #fff; border: 2px solid #c9d3f5; border-radius: 10px; padding: 10px 14px; margin-top: 10px; }
+  details summary { cursor: pointer; font-weight: 800; }
+  details[open] summary { margin-bottom: 6px; }
+  section.help { margin-top: 26px; }
+  section.help h2 { font-size: 22px; margin: 0 0 6px; }
+
+  @media (max-width: 960px) {
+    main { grid-template-columns: 1fr; }
+    aside.preview { position: static; order: 2; }
+    .modes { grid-template-columns: 1fr; }
+    .fields { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <h1>Widget do OBS · PokeAFK Tools</h1>
+    <p>Mostre na live, para cada conta, o Pokémon que está caçando, o tempo total na hunt, os shinies vistos e capturados e as AFK Balls gastas. Quando sai um shiny, o widget comemora. Não precisa instalar nenhum programa nem abrir o terminal.</p>
+    <nav><a href="../tierlist.html">Tier list</a><a href="https://github.com/keter45/pokeafk-tools">GitHub</a></nav>
+  </div>
+</header>
+
+<main>
+  <div>
+    <ul class="need" aria-label="O que você precisa">
+      <li><b>OBS Studio 28</b> ou mais novo</li>
+      <li><b>PokeAFK Tools</b> no Tampermonkey (<a href="https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js">instalar</a>)</li>
+      <li>uns <b>5 minutos</b>, uma vez só</li>
+    </ul>
+
+    <ol class="steps">
+      <li>
+        <h2>Ligue o servidor WebSocket do OBS</h2>
+        <p>É por ele que o jogo manda os números para a live. Já vem no OBS, só está desligado.</p>
+        <ol class="clicks">
+          <li>No OBS, abra o menu <span class="ui">Ferramentas</span> e clique em <span class="ui">Configurações do servidor WebSocket</span>.</li>
+          <li>Marque <span class="ui">Ativar servidor WebSocket</span>.</li>
+          <li>Clique em <span class="ui">Mostrar informações de conexão</span> e depois em <span class="ui">Copiar</span> ao lado de <b>Senha do servidor</b>.</li>
+          <li>Clique em <span class="ui">OK</span> nas duas janelas.</li>
+        </ol>
+        <p class="tip">A senha protege o seu OBS. Ela fica só no seu computador: no OBS e no Tampermonkey.</p>
+      </li>
+
+      <li>
+        <h2>Ligue o widget no jogo e cole a senha</h2>
+        <p>Faça isto em <b>cada aba do jogo</b> (cada conta), com o jogo aberto:</p>
+        <ol class="clicks">
+          <li>Clique no ícone do <b>Tampermonkey</b> na barra do navegador (se não aparecer, procure no ícone de peça de quebra-cabeça).</li>
+          <li>Embaixo de <b>PokeAFK Tools</b>, clique em <span class="ui">⬜ Widget do OBS (live)</span> e aceite recarregar a página. Ele vira <span class="ui">✅ Widget do OBS (live)</span>.</li>
+          <li>Abra o menu de novo e clique em <span class="ui">Widget do OBS: senha do OBS</span>. Cole a senha (<b>Ctrl+V</b>) e clique em <span class="ui">OK</span>.</li>
+          <li>Para conferir, clique em <span class="ui">Widget do OBS: testar conexão</span>. Deve aparecer <b>"Conectado ao OBS"</b>.</li>
+        </ol>
+        <p class="tip">Contas em contêineres diferentes do Firefox usam o mesmo Tampermonkey: a senha colada numa aba já vale nas outras. O widget só precisa estar ligado.</p>
+      </li>
+
+      <li id="gerador">
+        <h2>Escolha o visual e copie o endereço</h2>
+        <div class="modes" role="radiogroup" aria-label="Visual do widget">
+          <label><input type="radio" name="modo" value="lista" aria-label="Lista: todas as contas" checked><b>Lista <span class="rec">recomendado</span></b><small>Todas as contas num painel pequeno, para um canto da tela.</small></label>
+          <label><input type="radio" name="modo" value="compacto" aria-label="Faixa: uma faixa por conta"><b>Faixa</b><small>Uma faixa por conta, com o shiny do alvo em destaque.</small></label>
+          <label><input type="radio" name="modo" value="cartao" aria-label="Cartão: uma conta completa"><b>Cartão</b><small>Uma conta com tudo: XP/h, ₽/h, abates por shiny.</small></label>
+        </div>
+        <div class="fields">
+          <label>Contas
+            <input type="text" id="contas" placeholder="todas" autocomplete="off" spellcheck="false">
+            <small>Vazio mostra todas as contas abertas. Para escolher, escreva os nomes separados por vírgula, como aparecem no jogo.</small>
+          </label>
+          <label id="titulo-campo">Título do painel
+            <input type="text" id="titulo" value="Shiny hunt" autocomplete="off">
+            <small>Aparece no alto da lista.</small>
+          </label>
+          <label>Tamanho
+            <span class="scale"><input type="range" id="escala" min="0.6" max="1.6" step="0.05" value="1"><b id="escala-v">100%</b></span>
+            <small>Também dá para redimensionar a fonte no OBS, mas aqui o texto fica mais nítido.</small>
+          </label>
+          <label class="check"><input type="checkbox" id="festa" checked> Comemorar quando sair um shiny</label>
+        </div>
+        <div class="result" aria-live="polite">
+          <div class="label">Endereço para o OBS</div>
+          <div class="url"><input type="text" id="url" readonly aria-label="Endereço para o OBS"><button type="button" class="copy" id="copiar">Copiar</button></div>
+          <div class="size"><span>Largura <b id="largura">350</b></span><span>Altura <b id="altura">230</b></span></div>
+        </div>
+      </li>
+
+      <li>
+        <h2>Adicione a fonte no OBS</h2>
+        <ol class="clicks">
+          <li>No OBS, na caixa <b>Fontes</b> da sua cena, clique em <span class="ui">+</span> e escolha <span class="ui">Navegador</span>.</li>
+          <li>Dê um nome (por exemplo, <b>PokeAFK</b>) e clique em <span class="ui">OK</span>.</li>
+          <li>Em <b>URL</b>, apague o que estiver lá e cole o endereço do passo 3 (<b>Ctrl+V</b>).</li>
+          <li>Em <b>Largura</b> e <b>Altura</b>, use os números do passo 3.</li>
+          <li>Clique em <span class="ui">OK</span> e arraste o widget para o canto da tela.</li>
+        </ol>
+        <p class="tip">O fundo já é transparente, não precisa de filtro. Para mudar o visual depois, clique duas vezes na fonte e troque a URL.</p>
+      </li>
+
+      <li>
+        <h2>Deixe o Analisador de caça aberto no jogo</h2>
+        <p>Os números vêm da janela <b>ANÁLISE DA CAÇA</b> do próprio jogo. Em cada conta:</p>
+        <ol class="clicks">
+          <li>Aperte <span class="ui">H</span> (ou clique em <span class="ui">ANALISADOR</span>) para abrir.</li>
+          <li>Deixe aberto o bloco <span class="ui">Atividade da sessão</span>. É ele que conta os shinies.</li>
+        </ol>
+        <p class="tip">A contagem da hunt começa quando o widget é ligado e soma a sessão atual do Analisador. Daí em diante ela continua de uma sessão para a outra. Para recomeçar uma hunt, use <span class="ui">Widget do OBS: zerar a hunt atual</span> no menu do Tampermonkey.</p>
+      </li>
+    </ol>
+
+    <section class="help">
+      <h2>Algo não apareceu?</h2>
+      <p>Comece pelo <span class="ui">Widget do OBS: testar conexão</span> no menu do Tampermonkey. Ele diz o que falta.</p>
+      <details><summary>O widget mostra "Esperando o jogo"</summary>
+        <p>O jogo ainda não mandou nada. Confira se o widget está ligado (<b>✅ Widget do OBS</b> no menu) na aba do jogo, se a página foi recarregada depois de ligar e se o teste de conexão diz "Conectado ao OBS".</p></details>
+      <details><summary>"O OBS está fechado ou o servidor WebSocket dele está desligado"</summary>
+        <p>Abra o OBS antes do jogo, ou recarregue a aba do jogo depois de abrir o OBS. Confira o passo 1: <b>Ativar servidor WebSocket</b> precisa estar marcado. A porta padrão é 4455.</p></details>
+      <details><summary>"Senha do OBS errada"</summary>
+        <p>Copie de novo em <b>Ferramentas → Configurações do servidor WebSocket → Mostrar informações de conexão</b> e cole em <b>Widget do OBS: senha do OBS</b>. Se você clicar em "Gerar senha" no OBS, a senha muda e precisa ser colada de novo.</p></details>
+      <details><summary>Os números não mudam</summary>
+        <p>O Analisador de caça precisa estar aberto no jogo, com o bloco "Atividade da sessão" aberto (passo 5). Com a janela fechada, só o tempo continua contando.</p></details>
+      <details><summary>Uma conta antiga continua aparecendo</summary>
+        <p>O widget guarda o último estado de cada conta. Escreva no campo <b>Contas</b> (passo 3) só as que você quer mostrar e troque a URL da fonte no OBS.</p></details>
+      <details><summary>"O OBS recusou o envio"</summary>
+        <p>O OBS é anterior à versão 28. Atualize em <a href="https://obsproject.com/pt-br/download">obsproject.com</a>.</p></details>
+    </section>
+  </div>
+
+  <aside class="preview" aria-label="Prévia">
+    <h3>Prévia (dados de exemplo)</h3>
+    <div class="stage"><iframe id="previa" title="Prévia do widget" scrolling="no"></iframe></div>
+    <p>É assim que aparece na live. Os números aqui são de exemplo e um shiny de mentira sai a cada 14 segundos.</p>
+  </aside>
+</main>
+
+<script>
+'use strict';
+const BASE = new URL('widget.html', location.href).href;
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+if (params.get('conta')) $('contas').value = params.get('conta');
+if (params.get('modo')) {
+  const radio = document.querySelector(`input[name="modo"][value="${CSS.escape(params.get('modo'))}"]`);
+  if (radio) radio.checked = true;
+}
+
+// Tamanho da fonte do OBS: o widget mais 10 px de margem em volta.
+const SIZE = { lista: [350, n => 52 + 45 * n], compacto: [540, n => 20 + 95 * n], cartao: [400, n => 20 + 352 * n] };
+
+function build() {
+  const modo = document.querySelector('input[name="modo"]:checked').value;
+  const contas = $('contas').value.split(',').map(s => s.trim()).filter(Boolean);
+  const escala = Number($('escala').value);
+  const q = new URLSearchParams();
+  if (contas.length) q.set('conta', contas.join(','));
+  if (modo !== 'cartao') q.set('modo', modo);
+  if (modo === 'lista' && $('titulo').value.trim() && $('titulo').value.trim() !== 'Shiny hunt') q.set('titulo', $('titulo').value.trim());
+  if (escala !== 1) q.set('escala', String(escala));
+  if (!$('festa').checked) q.set('festa', '0');
+  const query = q.toString();
+  const url = BASE + (query ? `?${query}` : '');
+  $('url').value = url;
+  $('escala-v').textContent = `${Math.round(escala * 100)}%`;
+  $('titulo-campo').hidden = modo !== 'lista';
+
+  // Sem contas escolhidas: lista para 4 contas, faixa e cartão para 1.
+  const n = contas.length || (modo === 'lista' ? 4 : 1);
+  const [w, h] = SIZE[modo];
+  const width = Math.ceil(w * escala), height = Math.ceil(h(n) * escala);
+  $('largura').textContent = width;
+  $('altura').textContent = height;
+
+  const preview = $('previa');
+  const demo = new URLSearchParams(q);
+  demo.set('demo', '1');
+  const src = `${BASE}?${demo}`;
+  if (preview.dataset.src !== src) {
+    preview.dataset.src = src;
+    preview.src = src;
+  }
+  const stage = preview.parentElement.getBoundingClientRect();
+  const fit = Math.min(1, (stage.width - 16) / width, (stage.height - 16) / height);
+  preview.style.width = `${width}px`;
+  preview.style.height = `${height}px`;
+  preview.style.transform = `scale(${fit})`;
+}
+
+document.querySelectorAll('input').forEach(input => input.addEventListener('input', build));
+addEventListener('resize', build);
+$('copiar').addEventListener('click', async () => {
+  const button = $('copiar');
+  try {
+    await navigator.clipboard.writeText($('url').value);
+  } catch {
+    $('url').select();
+    document.execCommand('copy');
+  }
+  button.textContent = 'Copiado!';
+  setTimeout(() => { button.textContent = 'Copiar'; }, 1800);
+});
+$('url').addEventListener('focus', event => event.target.select());
+build();
+</script>
+</body>
+</html>

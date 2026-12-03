@@ -141,6 +141,37 @@
   body[data-mode="compacto"] .stack { gap: 8px; }
   body[data-mode="compacto"] .empty { width: 520px; }
 
+  /* Modo lista (?modo=lista): todas as contas num painel pequeno, uma linha por conta */
+  .panel { width: 330px; background: var(--panel); border: 3px solid var(--line); border-radius: 10px; box-shadow: 3px 4px 0 rgba(20, 32, 107, .55); overflow: hidden; }
+  .panel > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 9px; background: var(--navy); color: #fff; font-size: 11.5px; }
+  .panel > header b { font: 700 13px "Pixelify Sans", Nunito, monospace; letter-spacing: .04em; }
+  .panel > header span { opacity: .9; white-space: nowrap; }
+  .row { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 7px; row-gap: 1px; align-items: center; padding: 4px 8px 4px 4px; border-top: 2px solid var(--soft); overflow: hidden; }
+  .rows > .row:first-child { border-top: 0; }
+  .row[data-stale] { opacity: .5; }
+  .row .ico { grid-row: 1 / 3; position: relative; width: 32px; height: 32px; background: no-repeat 0 0 / 32px 64px; image-rendering: pixelated; animation: ico .6s steps(2) infinite; }
+  .row .dot { position: absolute; right: -1px; bottom: 1px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid #fff; background: var(--c, #868e96); }
+  .row[data-s="hunting"] .dot { --c: #1f9d55; }
+  .row[data-s="battle"] .dot { --c: #e8590c; }
+  .rn { min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rn small { font-size: 11px; color: var(--muted); }
+  .rt { font-size: 14px; font-weight: 900; text-align: right; white-space: nowrap; }
+  .rp { min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rr { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .rs { display: flex; gap: 6px; align-items: baseline; padding: 0 6px; border-radius: 6px; background: var(--gold-soft); border: 1.5px solid #f0d27a; font-size: 10.5px; color: var(--gold-ink); white-space: nowrap; }
+  .rs b { font-size: 13px; font-weight: 900; color: var(--navy); margin-left: 1px; }
+  .rs img { width: 11px; height: 11px; image-rendering: pixelated; vertical-align: -1px; }
+  .rl { min-width: 34px; font-size: 11px; text-align: right; white-space: nowrap; color: var(--muted); }
+  .rl.ok { color: var(--good); }
+  .rl.no { color: var(--bad); }
+  .row .party { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .row .party .ico { animation-duration: .3s; }
+  .row .party .big { font-size: 15px; text-shadow: 1px 2px 0 rgba(20, 32, 107, .2); }
+  .row .party .sub { font-size: 12px; margin: 0; }
+  .row .party .spark { font-size: 14px; }
+  body[data-mode="lista"] .empty { width: 330px; font-size: 12.5px; padding: 10px 12px; }
+  @keyframes ico { to { background-position: 0 -64px; } }
+
   .empty { padding: 14px; width: 380px; background: var(--panel); border: 3px solid var(--line); border-radius: 10px; box-shadow: 3px 4px 0 rgba(20, 32, 107, .55); color: var(--muted); font-size: 14px; }
   .empty b { color: var(--navy); }
 
@@ -162,8 +193,11 @@ const ONLY = (params.get('conta') || '').split(',').map(s => s.trim().toLowerCas
 const DEMO = params.has('demo');
 const FROM_SERVER = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && !params.has('obs');
 const PARTY = params.get('festa') !== '0';
-const MINI = /^compact/i.test(params.get('modo') || '');
-document.body.dataset.mode = MINI ? 'compacto' : 'completo';
+const MODE = (params.get('modo') || '').toLowerCase();
+const LIST = MODE.startsWith('lista');
+const MINI = !LIST && MODE.startsWith('compact');
+const TITLE = params.get('titulo') || 'Shiny hunt';
+document.body.dataset.mode = LIST ? 'lista' : MINI ? 'compacto' : 'completo';
 document.body.dataset.layout = params.get('layout') === 'linha' ? 'linha' : 'coluna';
 if (params.get('escala')) document.documentElement.style.setProperty('--scale', params.get('escala'));
 
@@ -243,6 +277,38 @@ function lastEventHtml(acc, now, short = false) {
   return `<span class="no">✗ Escapou</span><small>${ago(now - ev.at)}</small>`;
 }
 
+function iconUrl(dex, shiny, front) {
+  if (front && /\/front\//.test(front)) return (front.startsWith('http') ? '' : GAME) + front.replace('/front/', '/icon/');
+  return dex ? `${GAME}/assets/mon/icon/${dex}${shiny ? 's' : ''}.png` : '';
+}
+function shortTime(ms) {
+  const m = Math.floor((ms || 0) / 60000);
+  const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  if (d) return `${d}d ${h}h`;
+  if (h) return `${h}h ${String(m % 60).padStart(2, '0')}m`;
+  return `${m % 60}m`;
+}
+const shortAgo = ms => ago(ms).replace('há ', '').replace(' min', 'm').replace(' dias', 'd');
+
+function rowHtml(acc, now, stale, huntMs) {
+  const h = acc.hunter;
+  const hunt = acc.hunt;
+  const state = stale ? 'idle' : acc.state;
+  const ev = hunt ? (acc.events || []).filter(e => !e.place || e.place === hunt.place).at(-1) : null;
+  const last = ev
+    ? `<div class="rl ${ev.kind === 'caught' ? 'ok' : 'no'}" title="Último shiny">${ev.kind === 'caught' ? '✓' : '✗'} ${shortAgo(now - ev.at)}</div>`
+    : `<div class="rl">${hunt?.lastShinyAt ? `✨ ${shortAgo(now - hunt.lastShinyAt)}` : ''}</div>`;
+  const icon = h ? iconUrl(h.form ? null : h.dex, h.shiny, h.front) : '';
+  return `
+  <div class="row" data-acc="${esc(acc.account)}" data-s="${esc(state)}"${stale ? ' data-stale' : ''}>
+    <span class="ico" style="${icon ? `background-image:url('${esc(icon)}')` : ''}"><i class="dot"></i></span>
+    <b class="rn">${esc(acc.account)}${h ? ` <small>· ${esc(h.name)}${h.shiny ? ' ★' : ''}</small>` : ''}</b>
+    <b class="rt num" data-live="huntS" title="Tempo total nesta hunt">${hunt ? shortTime(huntMs) : ''}</b>
+    <small class="rp">${hunt ? esc(hunt.place) : 'abra o Analisador de caça'}</small>
+    <div class="rr">${hunt ? `<div class="rs" title="Shinies vistos, capturados e AFK Balls gastas nesta hunt"><span>✨<b class="num">${fmt(hunt.seen)}</b></span><span>✓<b class="num">${fmt(hunt.caught)}</b></span><span><img src="${GAME}/assets/items/afk-ball.png" alt=""><b class="num">${fmt(hunt.afk)}</b></span></div>${last}` : ''}</div>
+  </div>`;
+}
+
 function cardHtml(acc, now) {
   const h = acc.hunter;
   const hunt = acc.hunt;
@@ -254,6 +320,7 @@ function cardHtml(acc, now) {
   const drought = hunt?.lastShinyAt ? now - hunt.lastShinyAt : null;
   const sessionMs = acc.session ? acc.session.ms + (acc.state === 'hunting' && !stale ? now - acc.at : 0) : null;
   const huntMs = hunt ? hunt.ms + (acc.state === 'hunting' && !stale ? now - acc.at : 0) : 0;
+  if (LIST) return rowHtml(acc, now, stale, huntMs);
   if (MINI) {
     // Versão compacta: uma faixa só, com o Pokémon que caça, a hunt, o tempo e os shinies.
     return `
@@ -323,16 +390,30 @@ function render() {
   const list = Object.values(data.accounts || {})
     .filter(acc => !ONLY.length || ONLY.includes(String(acc.account).toLowerCase()))
     .sort((a, b) => String(a.account).localeCompare(String(b.account), 'pt-BR'));
-  const root = document.getElementById('root');
+  let root = document.getElementById('root');
   if (!list.length) {
-    root.innerHTML = `<div class="empty"><b>Widget do PokeAFK Tools</b><br>Esperando o jogo${ONLY.length ? ` (${esc(ONLY.join(', '))})` : ''}.<br>1. OBS: Ferramentas → Configurações do servidor WebSocket → Ativar.<br>2. Tampermonkey: ligue "Widget do OBS" e cole a senha em "Widget do OBS: senha do OBS".<br>3. No jogo, abra o Analisador de caça (tecla H).</div>`;
+    root.innerHTML = `<div class="empty"><b>Widget do PokeAFK Tools</b><br>Esperando o jogo${ONLY.length ? ` (${esc(ONLY.join(', '))})` : ''}.<br>1. OBS: Ferramentas → Configurações do servidor WebSocket → Ativar.<br>2. Tampermonkey: ligue "Widget do OBS" e cole a senha em "Widget do OBS: senha do OBS".<br>3. No jogo, abra o Analisador de caça (tecla H).<br>Passo a passo: keter45.github.io/pokeafk-tools/obs-widget</div>`;
     return;
+  }
+  root.querySelector('.empty')?.remove();
+  if (LIST) {
+    // Um painel só: cabeçalho com os totais e uma linha por conta.
+    let panel = root.querySelector('.panel');
+    if (!panel) {
+      panel = document.createElement('section');
+      panel.className = 'panel';
+      panel.innerHTML = '<header><b></b><span></span></header><div class="rows"></div>';
+      root.append(panel);
+    }
+    const sum = key => list.reduce((total, acc) => total + (acc.hunt?.[key] ?? 0), 0);
+    panel.querySelector('header b').textContent = `✨ ${TITLE}`;
+    panel.querySelector('header span').textContent = `${fmt(sum('seen'))} vistos · ${fmt(sum('caught'))} capturados`;
+    root = panel.querySelector('.rows');
   }
   // Mantém os sprites (GIFs não recomeçam) trocando só o que mudou.
   const html = list.map(acc => cardHtml(acc, now));
   // O cartão continua o mesmo elemento: a comemoração por cima dele não recomeça a cada dado novo.
-  root.querySelector('.empty')?.remove();
-  const keep = new Map([...root.querySelectorAll('.card')].map(card => [card.dataset.acc, card]));
+  const keep = new Map([...root.querySelectorAll(':scope > [data-acc]')].map(card => [card.dataset.acc, card]));
   const cards = list.map((acc, i) => {
     const tmp = document.createElement('div');
     tmp.innerHTML = html[i].trim();
@@ -366,7 +447,7 @@ function celebrate(list, now) {
       if (shown.has(key)) continue;
       shown.add(key);
       if (!primed || !PARTY || now - ev.at > 60000) continue;
-      const card = document.querySelector(`.card[data-acc="${CSS.escape(String(acc.account))}"]`);
+      const card = document.querySelector(`[data-acc="${CSS.escape(String(acc.account))}"]`);
       if (!card) continue;
       card.querySelector('.party')?.remove();
       const div = document.createElement('div');
@@ -374,7 +455,10 @@ function celebrate(list, now) {
       const sparks = ev.kind === 'caught'
         ? Array.from({ length: 10 }, (_, i) => `<span class="spark" style="left:${8 + (i * 37) % 84}%;top:${10 + (i * 53) % 75}%;animation-delay:${(i * .17).toFixed(2)}s">✦</span>`).join('')
         : '';
-      div.innerHTML = `${sparks}<div>${spriteImg(ev.dex || acc.hunt?.targetDex, true, null, ev.name)}<div class="txt"><div class="big px">${ev.kind === 'caught' ? 'SHINY CAPTURADO!' : 'O shiny escapou…'}</div><div class="sub">${ev.kind === 'caught' ? `${esc(ev.name || 'Shiny')} ★ · ${esc(acc.account)}` : `${esc(acc.account)} · fica pra próxima`}</div></div></div>`;
+      if (LIST) {
+        const icon = iconUrl(ev.dex || acc.hunt?.targetDex, true);
+        div.innerHTML = `${sparks}${icon ? `<span class="ico" style="background-image:url('${esc(icon)}')"></span>` : ''}<div class="txt"><div class="big px">${ev.kind === 'caught' ? 'SHINY CAPTURADO!' : 'O shiny escapou…'}</div><div class="sub">${esc(acc.account)}${ev.kind === 'caught' && ev.name ? ` · ${esc(ev.name)} ★` : ''}</div></div>`;
+      } else div.innerHTML = `${sparks}<div>${spriteImg(ev.dex || acc.hunt?.targetDex, true, null, ev.name)}<div class="txt"><div class="big px">${ev.kind === 'caught' ? 'SHINY CAPTURADO!' : 'O shiny escapou…'}</div><div class="sub">${ev.kind === 'caught' ? `${esc(ev.name || 'Shiny')} ★ · ${esc(acc.account)}` : `${esc(acc.account)} · fica pra próxima`}</div></div></div>`;
       card.append(div);
       setTimeout(() => { div.classList.add('out'); setTimeout(() => div.remove(), 600); }, PARTY_MS);
     }
@@ -385,12 +469,13 @@ function celebrate(list, now) {
 // Relógios andando entre uma atualização e outra.
 setInterval(() => {
   const now = Date.now() + skew;
-  for (const card of document.querySelectorAll('.card')) {
+  for (const card of document.querySelectorAll('[data-acc]')) {
     const acc = data.accounts[card.dataset.acc];
     if (!acc?.hunt) continue;
     const live = acc.state === 'hunting' && now - (acc.receivedAt || acc.at) <= STALE_MS ? now - acc.at : 0;
     const set = (k, v) => { const el = card.querySelector(`[data-live="${k}"]`); if (el && el.textContent !== v) el.textContent = v; };
     set('hunt', longTime(acc.hunt.ms + live));
+    set('huntS', shortTime(acc.hunt.ms + live));
     if (acc.session) set('session', clock(acc.session.ms + live));
     if (acc.hunt.lastShinyAt) set('drought', ago(now - acc.hunt.lastShinyAt).replace('há ', ''));
   }
@@ -404,27 +489,39 @@ function receive(next) {
 }
 
 if (DEMO) {
+  // Dados de exemplo (?demo=1): quatro contas; com ?conta=, usa os nomes pedidos.
   const start = Date.now();
-  const DEMO_NAMES = { 149: 'Dragonite', 71: 'Victreebel', 123: 'Scyther', 246: 'Larvitar' };
-  const demo = (name, dex, hunt, target, shinyHunter) => ({
-    v: 1, account: name, at: Date.now(), receivedAt: Date.now(), state: 'hunting', analyzer: true,
-    hunter: { name: (DEMO_NAMES[dex] || 'Pokémon'), level: 115, dex, shiny: shinyHunter, front: `/assets/mon/front/${dex}.png`, color: '#c03028' },
-    afkLeft: 220, foeDex: target,
-    hunt: { place: hunt, targetDex: target, targetName: DEMO_NAMES[target], ms: 67 * 3600e3 + 53 * 60e3, kills: 185421, caps: 331, seen: 101, caught: 87, afk: 101, since: start - 4 * 86400e3, lastShinyAt: start - 23 * 60e3 },
-    session: { ms: 12 * 3600e3 + 4 * 60e3, kills: 22000, caps: 40, seen: 12, caught: 10, netH: '+₽141 mil', xpMonH: '3,1 mi' },
-    events: [{ at: start - 23 * 60e3, kind: 'caught', dex: target, name: DEMO_NAMES[target], place: hunt }],
+  const NAMES = { 94: 'Gengar', 121: 'Starmie', 248: 'Tyranitar', 240: 'Magby', 71: 'Victreebel', 246: 'Larvitar', 149: 'Dragonite', 123: 'Scyther' };
+  const SETS = [
+    ['Red', 149, 'Scyther · Safari Zone', 123, 51, 2, 41],
+    ['Blue', 71, 'Larvitar · Dark Cave', 246, 110, 9, 18],
+    ['Leaf', 248, 'Magby · Burned Tower', 240, 21, 3, 96],
+    ['Gold', 94, 'Starmie · Outcast Island', 121, 7, 0, 53],
+  ];
+  const names = ONLY.length ? ONLY.map(n => n.charAt(0).toUpperCase() + n.slice(1)) : LIST ? SETS.map(set => set[0]) : [SETS[1][0]];
+  const accounts = {};
+  names.forEach((name, i) => {
+    const [, dex, place, target, seen, caught, agoMin] = SETS[i % SETS.length];
+    accounts[name] = {
+      v: 1, account: name, at: start, receivedAt: start, state: 'hunting', analyzer: true,
+      hunter: { name: NAMES[dex], level: 115 + i * 7, dex, shiny: false, front: `/assets/mon/front/${dex}.png`, color: '#6890f0' },
+      afkLeft: 200, foeDex: target,
+      hunt: { place, targetDex: target, targetName: NAMES[target], ms: (20 + i * 23) * 3600e3 + 17 * 60e3, kills: 40000 + i * 51000, caps: 120 + i * 40, seen, caught, afk: seen, since: start - (2 + i) * 86400e3, lastShinyAt: start - agoMin * 60e3 },
+      session: { ms: (5 + i) * 3600e3, kills: 9000, caps: 30, seen: 4, caught: 1, netH: '+₽141 mil', xpMonH: '3,1 mi' },
+      events: [{ at: start - agoMin * 60e3, kind: i % 2 ? 'escaped' : 'caught', dex: i % 2 ? null : target, name: i % 2 ? null : NAMES[target], place }],
+    };
   });
-  const accounts = { 'MC Ket': demo('MC Ket', 149, 'Scyther', 123, false), Keterz: demo('Keterz', 71, 'Larvitar', 246, false) };
   receive({ accounts, now: Date.now() });
   let n = 0;
   setInterval(() => {
-    const acc = accounts[n % 2 ? 'Keterz' : 'MC Ket'];
+    const list = Object.values(accounts);
+    const acc = list[n % list.length];
     const caught = n % 3 !== 2;
     acc.hunt.seen++; acc.hunt.afk++;
     if (caught) acc.hunt.caught++;
     acc.hunt.lastShinyAt = Date.now();
     acc.events.push({ at: Date.now(), kind: caught ? 'caught' : 'escaped', dex: caught ? acc.hunt.targetDex : null, name: caught ? acc.hunt.targetName : null, place: acc.hunt.place });
-    for (const a of Object.values(accounts)) { a.at = a.receivedAt = Date.now(); a.hunt.kills += 600; }
+    for (const a of list) { a.at = a.receivedAt = Date.now(); a.hunt.kills += 600; }
     n++;
     receive({ accounts, now: Date.now() });
   }, 14000);

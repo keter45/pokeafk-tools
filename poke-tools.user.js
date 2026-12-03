@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.4.0
+// @version      2.5.0
 // @description  Ferramentas para o pokeAFK só de leitura: filtros e base de preços no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -17,6 +17,7 @@
 // @grant        GM_addValueChangeListener
 // @grant        GM_registerMenuCommand
 // @grant        GM_xmlhttpRequest
+// @grant        GM_openInTab
 // @connect      127.0.0.1
 // @noframes
 // ==/UserScript==
@@ -5697,7 +5698,7 @@
     //   Pages) listens for it. The socket opens from the game page (the CSP has no connect-src).
     // - "node" (advanced): POST to obs-widget/server.mjs through the userscript manager.
     const OBS_EVENT = 'pokeafk-state';
-    const WIDGET_URL = 'https://keter45.github.io/pokeafk-tools/obs-widget/widget.html';
+    const SETUP_URL = 'https://keter45.github.io/pokeafk-tools/obs-widget/';
     const transport = () => (store.get('obs:transport', 'obs') === 'node' ? 'node' : 'obs');
     const wsPort = () => Number(store.get('obs:wsPort', 4455)) || 4455;
     const wsPassword = () => String(store.get('obs:wsPassword', '') ?? '');
@@ -5858,11 +5859,12 @@
     tick();
 
     if (typeof GM_registerMenuCommand === 'function') {
-      GM_registerMenuCommand('Widget do OBS: endereço para o OBS', () => {
-        const url = `${WIDGET_URL}${account ? `?conta=${encodeURIComponent(account)}` : ''}`;
-        prompt('No OBS: Fontes → + → Navegador, cole este endereço (largura 420, altura 360).\n'
-          + 'Versão compacta: acrescente &modo=compacto no fim (540 × 100).', transport() === 'node'
-          ? `http://127.0.0.1:${port()}/${account ? `?conta=${encodeURIComponent(account)}` : ''}` : url);
+      GM_registerMenuCommand('Widget do OBS: como colocar na live', () => {
+        // The setup page: steps, address generator (with this account filled in) and a preview.
+        const query = account ? `?conta=${encodeURIComponent(account)}` : '';
+        const url = transport() === 'node' ? `http://127.0.0.1:${port()}/${query}` : `${SETUP_URL}${query}`;
+        if (typeof GM_openInTab === 'function') GM_openInTab(url, { active: true });
+        else prompt('Abra este endereço no navegador:', url);
       });
       GM_registerMenuCommand('Widget do OBS: senha do OBS', () => {
         const answer = prompt('Senha do servidor WebSocket do OBS (Ferramentas → Configurações do servidor WebSocket → '
