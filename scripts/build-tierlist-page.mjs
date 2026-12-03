@@ -1,7 +1,7 @@
 // Generates tierlist.html: a standalone personal page with the tier lists (hunt, boss and competitive).
 // Two move sets: the original one (level-up moves + Celadon HMs) and a separate list that also counts
 // the TMs (they only drop at random from the TM Box, so the original list leaves them out).
-// Sprites load from pokeafk.io; each card links to the species page on the Poképédia.
+// Pokémon images load from PokeAPI/sprites (GitHub); each card links to the species page on the Poképédia.
 // The "Golpes" tab lists every move of the game with the game's description and a ranking
 // (moves-info.mjs); clicking a move anywhere on the page opens its details.
 import { readFile, writeFile } from 'node:fs/promises';
@@ -11,6 +11,18 @@ import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
+
+// Pokémon images from PokeAPI/sprites (pedido do usuário, 2026-12-03), not from the game: the art
+// (shiny in shiny/) and the Gen 7 icons. PokeAPI numbers the Megas apart: this table comes from
+// pokeapi.co/api/v2/pokemon/{name}-{form} (all 36 Megas of the game, checked on 2026-12-03).
+// A new Mega in the game needs its number here, or it shows the base form.
+const SPRITES = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
+const POKEAPI_MEGA = {"3-mega":10033,"6-mega-x":10034,"6-mega-y":10035,"9-mega":10036,"15-mega":10090,"18-mega":10073,"65-mega":10037,"80-mega":10071,"94-mega":10038,"115-mega":10039,"127-mega":10040,"130-mega":10041,"142-mega":10042,"181-mega":10045,"208-mega":10072,"212-mega":10046,"214-mega":10047,"229-mega":10048,"248-mega":10049,"254-mega":10065,"257-mega":10050,"260-mega":10064,"282-mega":10051,"302-mega":10066,"303-mega":10052,"306-mega":10053,"308-mega":10054,"310-mega":10055,"319-mega":10070,"323-mega":10087,"334-mega":10067,"354-mega":10056,"359-mega":10057,"362-mega":10074,"373-mega":10089,"376-mega":10076};
+for (const mega of snapshot.megaForms ?? []) {
+  if (!POKEAPI_MEGA[mega.id]) console.warn(`Sem imagem do PokeAPI para ${mega.id} (${mega.name}): acrescente em POKEAPI_MEGA.`);
+}
+const pokeapiId = id => POKEAPI_MEGA[id] ?? String(id).split('-')[0];
+const artUrl = id => `${SPRITES}${pokeapiId(id)}.png`;
 const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
 // Last balance update (atualizar-tierlist.mjs), shown in the footer with the update button.
 const lastUpdate = await readFile(new URL('../referencia/patches/ultima.json', import.meta.url), 'utf8')
@@ -55,7 +67,7 @@ const entries = Object.values(guide.profiles).map(profile => {
   return {
     id: String(profile.id), dex, name: profile.name, types: profile.types.map(type => type.toLowerCase()),
     stats: profile.stats, mega: Boolean(profile.isMega), legendary: LEGENDARY.has(dex), regions: lineRegions(dex),
-    sprite: `https://pokeafk.io/assets/mon/front/${profile.id}.png`,
+    sprite: artUrl(profile.id),
     wiki: `https://pokeafk.io/pokepedia/pokemon/${key}`,
     pve: mode(profile.pve), pvp: mode(profile.pvp), boss: mode(profile.boss), general: general(profile),
     tm: { pve: mode(tmGuide.profiles[profile.id].pve), pvp: mode(tmGuide.profiles[profile.id].pvp), boss: mode(tmGuide.profiles[profile.id].boss), general: general(tmGuide.profiles[profile.id]) },
@@ -64,7 +76,7 @@ const entries = Object.values(guide.profiles).map(profile => {
 
 const farms = buildFarms(snapshot, guide).map(line => ({
   ...line,
-  sprite: `https://pokeafk.io/assets/mon/front/${line.dex}.png`,
+  sprite: artUrl(line.dex),
   wiki: `https://pokeafk.io/pokepedia/pokemon/${byId.get(line.dex)?.key ?? line.dex}`,
   hunts: line.hunts.map(({ perHour, ...hunt }) => ({
     ...hunt, hours: Math.round(hunt.hours * 10) / 10,
@@ -221,8 +233,12 @@ const html = `<!doctype html>
   .tip { position: fixed; z-index: 100; max-width: min(300px, calc(100vw - 16px)); padding: 6px 9px; border-radius: 6px; font-size: 12px; font-weight: 500; line-height: 1.4; text-wrap: pretty; color: var(--fill-ink); background: var(--deep); box-shadow: 0 0 0 1px rgb(255 255 255 / .08), 0 6px 16px rgb(0 0 0 / .28); pointer-events: none; white-space: pre-line; }
   .tip[hidden] { display: none; }
   .card { display: grid; grid-template-columns: 68px 1fr; gap: 4px 10px; align-content: start; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; text-decoration: none; min-width: 0; }
-  .sprite { grid-row: span 3; width: 68px; height: 68px; image-rendering: pixelated; object-fit: contain; align-self: start; }
-  .sprite img { display: block; width: 68px; height: 68px; image-rendering: pixelated; object-fit: contain; }
+  .sprite { grid-row: span 3; width: 68px; height: 68px; align-self: start; }
+  /* PokeAPI sprites are 96 px with a wide empty border, and the drawing goes from ~30 px (Pichu) to the whole
+     file (Mega Charizard X). fitSprite measures the drawing: 1:1 when it fits the box, scaled down when not. */
+  .pic { position: relative; display: block; overflow: hidden; }
+  .pic img { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px; max-width: none; image-rendering: pixelated; pointer-events: none; }
+  .pic img.fit { margin: 0; }
   a.name { color: inherit; text-decoration: none; }
   a.name:hover, a.name:focus-visible { text-decoration: underline; }
   .top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
@@ -297,10 +313,10 @@ const html = `<!doctype html>
   .strong .lv-types + .lv-types { border-left: 1px solid var(--line); }
   .strong .lv-types i { width: 10px; height: 10px; }
   .lv-rows { display: grid; gap: 1px; margin-top: 3px; }
-  .lv-row { display: grid; grid-template-columns: 24px 44px 1fr auto; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+  .lv-row { display: grid; grid-template-columns: 36px 44px 1fr auto; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
   .lv-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lv-xp { color: var(--text, inherit); font-weight: 700; font-variant-numeric: tabular-nums; }
-  .mon-ic { display: inline-block; flex: none; width: 24px; height: 24px; background: no-repeat 0 0 / 24px 48px; image-rendering: pixelated; }
+  .mon-ic { display: inline-block; flex: none; width: 40px; height: 30px; margin: -4px -2px; background: no-repeat center / 40px 30px; image-rendering: pixelated; }
   [data-mode] svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
   .meta b { color: var(--ink); }
   .evo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
@@ -311,7 +327,6 @@ const html = `<!doctype html>
   .price b { color: var(--ink); font-size: 13px; }
   .farm { grid-template-columns: 56px 1fr; }
   .farm .sprite { width: 56px; height: 56px; grid-row: span 2; }
-  .farm .sprite img { width: 56px; height: 56px; }
   .hunts { grid-column: 1 / -1; display: grid; gap: 3px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 12px; }
   .hunts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 3px 6px; border-radius: 5px; background: color-mix(in srgb, var(--line) 45%, transparent); }
   .hunts li:first-child { background: color-mix(in srgb, var(--accent) 16%, transparent); }
@@ -338,7 +353,7 @@ const html = `<!doctype html>
   .hunt-side { position: sticky; top: calc(var(--head-h, 0px) + 12px); max-height: calc(100vh - var(--head-h, 0px) - 24px); overflow: auto; display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
   .hunt-main { min-width: 0; }
   .hunt-mon { display: grid; grid-template-columns: 80px 1fr; gap: 2px 12px; align-items: center; }
-  .hunt-mon img { width: 80px; height: 80px; image-rendering: pixelated; grid-row: span 2; }
+  .hunt-mon .hm-pic { width: 80px; height: 80px; grid-row: span 2; }
   .hunt-mon h2 { margin: 0 0 4px; font-size: 17px; font-weight: 800; }
   .hunt-mon .hm-types { display: flex; gap: 4px; }
   .hunt-mon .type { font-size: 10px; }
@@ -401,7 +416,7 @@ const html = `<!doctype html>
   .btn-soft:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .hunt-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 0 0 16px; }
   .hunt-pick { position: relative; display: grid; grid-template-columns: 72px 1fr; gap: 2px 12px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
-  .hunt-pick img { grid-row: span 3; width: 72px; height: 72px; image-rendering: pixelated; align-self: center; }
+  .hunt-pick .hp-pic { grid-row: span 3; width: 72px; height: 72px; align-self: center; }
   .hunt-pick .hp-tag { grid-column: 1 / -1; justify-self: start; margin-bottom: 4px; border-radius: 6px; padding: 1px 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: #fff; background: var(--accent); }
   .hunt-pick h3 { margin: 0; font-size: 15px; font-weight: 800; }
   .hunt-pick .hp-place { margin: 0; font-size: 12px; color: var(--muted); }
@@ -411,7 +426,7 @@ const html = `<!doctype html>
   .hunt-pick .hp-why { grid-column: 1 / -1; margin: 6px 0 0; font-size: 12px; color: var(--muted); }
   .hunt-h { margin: 0 0 8px; font-size: 14px; font-weight: 800; }
   .hunt-table .hunt-name { display: flex; align-items: center; gap: 8px; }
-  .hunt-table .hunt-name img { width: 32px; height: 32px; image-rendering: pixelated; flex: none; }
+  .hunt-table .hunt-name img { width: 40px; height: 30px; image-rendering: pixelated; flex: none; }
   .update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; color: var(--ink); }
   .update .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 12px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; }
   .update .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -546,6 +561,46 @@ const html = `<!doctype html>
   <p>Gerado em ${data.generated} com dados da Poképédia e referências da Smogon (Gen 3). Sem TMs (lista original): golpes por nível da linha evolutiva e HMs da Loja de Celadon (em azul). Com TMs (lista à parte): também as TMs compatíveis (em verde). Uma HM ou TM só entra no moveset quando ganha mais de 3% do melhor golpe gratuito. Regras e dados do modelo na pasta referencia/ do repositório. Clique no nome de um Pokémon para abrir a página dele na Poképédia e num golpe para ver a descrição.</p></footer>
 <script>
 const DATA = ${JSON.stringify(data)};
+// Pokémon images from PokeAPI/sprites: art (shiny apart) and the Gen 7 icons (40×30).
+const SPRITES = ${JSON.stringify(SPRITES)};
+const POKEAPI_MEGA = ${JSON.stringify(POKEAPI_MEGA)};
+const pokeapiId = id => POKEAPI_MEGA[id] || String(id).split('-')[0];
+const sprite = (id, shiny) => SPRITES + (shiny ? 'shiny/' : '') + pokeapiId(id) + '.png';
+const iconUrl = id => SPRITES + 'versions/generation-vii/icons/' + pokeapiId(id) + '.png';
+// Fits a sprite's drawing into its box (.pic, size px): reads the pixels once per file (GitHub sends
+// Access-Control-Allow-Origin: *), keeps 1:1 when the drawing fits and scales it down when it does not.
+const spriteBoxes = new Map();
+const fitCanvas = document.createElement('canvas');
+function measureSprite(img) {
+  if (spriteBoxes.has(img.src)) return spriteBoxes.get(img.src);
+  const w = img.naturalWidth, h = img.naturalHeight;
+  fitCanvas.width = w; fitCanvas.height = h;
+  const g = fitCanvas.getContext('2d', { willReadFrequently: true });
+  g.clearRect(0, 0, w, h); g.drawImage(img, 0, 0);
+  let data;
+  try { data = g.getImageData(0, 0, w, h).data; } catch { return null; } // pixels not readable: keep it centered
+  let left = w, top = h, right = -1, bottom = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (data[(y * w + x) * 4 + 3] < 16) continue;
+    if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > bottom) bottom = y;
+  }
+  const box = right < 0 ? null : { w, h, left, top, width: right - left + 1, height: bottom - top + 1 };
+  spriteBoxes.set(img.src, box);
+  return box;
+}
+function fitSprite(img, size) {
+  img.crossOrigin = 'anonymous';
+  img.addEventListener('load', () => {
+    const box = measureSprite(img);
+    if (!box) return;
+    const scale = Math.min(1, size / Math.max(box.width, box.height));
+    const place = value => (scale === 1 ? Math.round(value) : value) + 'px';
+    img.style.width = place(box.w * scale); img.style.height = place(box.h * scale);
+    img.style.left = place(size / 2 - (box.left + box.width / 2) * scale);
+    img.style.top = place(size / 2 - (box.top + box.height / 2) * scale);
+    img.classList.add('fit');
+  });
+}
 const TYPE_COLORS = { normal: '#9a9a6e', fighting: '#c63129', flying: '#8e78e8', poison: '#a542a5', ground: '#d4ad4c', rock: '#a8922e', bug: '#93a51a', ghost: '#735a9c', steel: '#8f8fb3', fire: '#ef7a28', water: '#4f7fee', grass: '#5fb53c', electric: '#e7b800', psychic: '#f0507f', ice: '#5fc4c4', dragon: '#6a35f0', dark: '#6b5444', fairy: '#d474ad' };
 const TYPE_NAMES = { normal: 'Normal', fighting: 'Lutador', flying: 'Voador', poison: 'Venenoso', ground: 'Terrestre', rock: 'Pedra', bug: 'Inseto', ghost: 'Fantasma', steel: 'Aço', fire: 'Fogo', water: 'Água', grass: 'Planta', electric: 'Elétrico', psychic: 'Psíquico', ice: 'Gelo', dragon: 'Dragão', dark: 'Sombrio', fairy: 'Fada' };
 const ROLES = { physical: 'Físico', special: 'Especial', mixed: 'Misto', support: 'Suporte' };
@@ -588,10 +643,10 @@ function shortNumber(value) {
   if (value >= 1e3) return number.format(Math.round(value / 1e3)) + ' mil';
   return number.format(value);
 }
-// The hunt's main wild one, as the game's small icon (two 32 px frames stacked; Megas are dex-form).
+// The hunt's main wild one, as a small icon (Megas are dex-form).
 function monIcon(level) {
   const icon = document.createElement('span'); icon.className = 'mon-ic';
-  icon.style.backgroundImage = 'url(https://pokeafk.io/assets/mon/icon/' + level.dex + (level.form ? '-' + level.form : '') + '.png)';
+  icon.style.backgroundImage = 'url(' + iconUrl(level.dex + (level.form ? '-' + level.form : '')) + ')';
   icon.title = level.hunt.split(' · ')[0];
   return icon;
 }
@@ -911,9 +966,9 @@ function card(entry) {
   const link = document.createElement('article');
   link.className = 'card';
   const pic = document.createElement('a');
-  pic.className = 'sprite'; pic.href = entry.wiki; pic.target = '_blank'; pic.rel = 'noopener noreferrer'; pic.tabIndex = -1; pic.setAttribute('aria-hidden', 'true');
+  pic.className = 'sprite pic'; pic.href = entry.wiki; pic.target = '_blank'; pic.rel = 'noopener noreferrer'; pic.tabIndex = -1; pic.setAttribute('aria-hidden', 'true');
   const img = document.createElement('img');
-  img.src = entry.sprite; img.alt = ''; img.loading = 'lazy'; img.width = 68; img.height = 68;
+  fitSprite(img, 68); img.src = entry.sprite; img.alt = ''; img.loading = 'lazy'; img.width = 96; img.height = 96;
   pic.append(img);
   const top = document.createElement('div'); top.className = 'top';
   top.innerHTML = '<a class="name" target="_blank" rel="noopener noreferrer"></a><span class="dex"></span><span class="score"></span>';
@@ -1164,9 +1219,9 @@ function farmCard(line, hunts) {
   const card = document.createElement('article');
   card.className = 'card farm';
   const link = document.createElement('a');
-  link.className = 'sprite'; link.href = line.wiki; link.target = '_blank'; link.rel = 'noopener noreferrer';
+  link.className = 'sprite pic'; link.href = line.wiki; link.target = '_blank'; link.rel = 'noopener noreferrer';
   link.setAttribute('aria-label', line.name + ' na Poképédia');
-  const img = document.createElement('img'); img.src = line.sprite; img.alt = ''; img.loading = 'lazy'; img.width = 56; img.height = 56;
+  const img = document.createElement('img'); fitSprite(img, 56); img.src = line.sprite; img.alt = ''; img.loading = 'lazy'; img.width = 96; img.height = 96;
   link.append(img);
   const top = document.createElement('div'); top.className = 'top';
   const name = document.createElement('a');
@@ -1263,7 +1318,6 @@ try { Object.assign(huntForm, JSON.parse(localStorage.getItem('pafk-hunt') || '{
 const saveHunt = () => { try { localStorage.setItem('pafk-hunt', JSON.stringify(huntForm)); } catch {} };
 const short = value => (value >= 1e6 ? number.format(Math.round(value / 1e5) / 10) + ' mi' : value >= 1e3 ? number.format(Math.round(value / 100) / 10) + ' mil' : number.format(Math.round(value)));
 const huntMoveByUpper = new Map(Object.entries(HUNT.moves).map(([moveKey, move]) => [move.name.toUpperCase(), moveKey]));
-const sprite = (dex, shiny) => 'https://pokeafk.io/assets/mon/front/' + dex + (shiny ? 's' : '') + '.png';
 const SITE = 'https://keter45.github.io/pokeafk-tools/tierlist.html';
 // Shiny S/A in each hunt (pedido do usuário, 2026-12-03: hunt for XP and farm a good shiny at the same time).
 // From the Farms de shiny data: lines whose final form is S or A (Hunt or Comp), with the time to catch the
@@ -1695,8 +1749,8 @@ function renderHuntMon(species, mon) {
   const box = document.getElementById('hunt-mon');
   if (!box) return;
   if (!species) { box.innerHTML = '<p class="empty">Escolha um Pokémon da lista.</p>'; return; }
-  box.innerHTML = '<img alt="" width="80" height="80"><h2></h2><div class="hm-types"></div><dl class="hm-stats"></dl><p class="hm-gcd"></p><p class="hm-note"></p>';
-  const img = box.querySelector('img'); img.src = sprite(species.id, huntForm.shiny);
+  box.innerHTML = '<span class="pic hm-pic"><img alt="" width="96" height="96"></span><h2></h2><div class="hm-types"></div><dl class="hm-stats"></dl><p class="hm-gcd"></p><p class="hm-note"></p>';
+  const img = box.querySelector('img'); fitSprite(img, 80); img.src = sprite(species.id, huntForm.shiny);
   box.querySelector('h2').textContent = species.name + ' · Nv. ' + mon.lv + (huntForm.shiny ? ' ★' : '');
   for (const type of species.types) { const chip = document.createElement('span'); chip.className = 'type'; chip.textContent = TYPE_NAMES[type] || type; chip.style.setProperty('--t', TYPE_COLORS[type]); box.querySelector('.hm-types').append(chip); }
   for (const [stat, label] of HUNT_IVS) {
@@ -1709,9 +1763,9 @@ function renderHuntMon(species, mon) {
 }
 function huntPick(title, row, why) {
   const card = document.createElement('article'); card.className = 'hunt-pick';
-  card.innerHTML = '<span class="hp-tag"></span><img alt="" width="72" height="72"><h3></h3><p class="hp-place"></p><dl></dl><p class="hp-why"></p>';
+  card.innerHTML = '<span class="hp-tag"></span><span class="pic hp-pic"><img alt="" width="96" height="96"></span><h3></h3><p class="hp-place"></p><dl></dl><p class="hp-why"></p>';
   card.querySelector('.hp-tag').textContent = title;
-  card.querySelector('img').src = sprite(row.hunt.main, false);
+  const pickImg = card.querySelector('img'); fitSprite(pickImg, 72); pickImg.src = sprite(row.hunt.main, false);
   const [who, ...where] = row.hunt.name.split(' · ');
   card.querySelector('h3').textContent = where.length ? where.join(' · ') : row.hunt.name;
   card.querySelector('.hp-place').textContent = (where.length ? who + ' · ' : '') + (REGIONS[row.hunt.region] || row.hunt.region) + ' · Nv. ' + displayLevel(row.hunt.region, row.hunt.recLv);
@@ -1767,7 +1821,7 @@ function renderHuntResult() {
   for (const row of rows.slice(0, huntForm.shown)) {
     const line = document.createElement('tr');
     const first = document.createElement('td'); first.dataset.label = 'Hunt'; first.className = 'hunt-name';
-    const icon = document.createElement('img'); icon.src = sprite(row.hunt.main, false); icon.alt = ''; icon.width = 32; icon.height = 32; icon.loading = 'lazy';
+    const icon = document.createElement('img'); icon.src = iconUrl(row.hunt.main); icon.alt = ''; icon.width = 40; icon.height = 30; icon.loading = 'lazy';
     const [who, ...where] = row.hunt.name.split(' · ');
     const name = document.createElement('span'); name.innerHTML = '<b></b><small></small>';
     name.firstChild.textContent = where.length ? where.join(' · ') : row.hunt.name;
