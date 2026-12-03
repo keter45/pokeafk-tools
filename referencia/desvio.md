@@ -45,7 +45,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Psycho Boost | Área no ponto mirado | 140 | 0,8 s | — | 0,8 s | 2 | 19% | C | — |
 | Double-Edge | Investida | 120 | 0,5 s | — | 0,5 s | 1 | 14% | S | 5 |
 | Low Kick | Investida | 60 | 0,3 s | 0,19 s | 0,49 s | 1 | 12% | B | 3 |
-| Wing Attack | Investida | 60 | 0,3 s | 0,19 s | 0,49 s | 1 | 12% | B | 3 |
+| Wing Attack | Investida | 60 | 0,3 s | 0,19 s | 0,49 s | 1 | 12% | B | 4 |
 | Whirlwind | Cone | 30 | 0,9 s | — | 0,9 s | 3 | — | D | — |
 | Earthquake | Círculo em volta do usuário | 100 | 0,6 s | — | 0,6 s | 2 | — | C | 12 |
 | Eruption | Círculo em volta do usuário | — | 0,6 s | — | 0,6 s | 2 | — | — | — |
@@ -60,7 +60,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Comet Punch | Feixe | 18×3 | 0,4 s | — | 0,4 s | 1 | — | C | — |
 | Dark Pulse | Feixe | 80 | 0,4 s | — | 0,4 s | 1 | — | B | — |
 | Dazzling Gleam | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 2 |
-| Dragon Rage | Feixe | — | 0,4 s | — | 0,4 s | 1 | — | — | 2 |
+| Dragon Rage | Feixe | — | 0,4 s | — | 0,4 s | 1 | — | — | 3 |
 | Ice Beam | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | C | 6 |
 | Magnitude | Círculo em volta do usuário | — | 0,4 s | — | 0,4 s | 2 | — | — | — |
 | Psybeam | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 11 |
@@ -76,7 +76,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Acid | Cone | 40 | 0,3 s | — | 0,3 s | 1 | — | B | 1 |
 | Aerial Ace | Investida | 60 | 0,3 s | — | 0,3 s | 1 | — | A | 1 |
 | Air Cutter | Cone | 55 | 0,3 s | — | 0,3 s | 2 | — | B | — |
-| Bubble | Cone | 20 | 0,3 s | — | 0,3 s | 2 | — | C | — |
+| Bubble | Cone | 20 | 0,3 s | — | 0,3 s | 2 | — | C | 1 |
 | Disarming Voice | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | C | 3 |
 | Doom Desire | Área no ponto mirado | 120 | 0,3 s | — | 0,3 s | 1 | — | — | — |
 | DragonBreath | Cone | 60 | 0,3 s | — | 0,3 s | 2 | — | B | 3 |
@@ -90,7 +90,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Icy Wind | Cone | 55 | 0,3 s | — | 0,3 s | 2 | — | C | 3 |
 | Jump Kick | Investida | 70 | 0,3 s | — | 0,3 s | 1 | — | S | — |
 | Muddy Water | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | C | — |
-| Pin Missile | Cone | 14×3 | 0,3 s | — | 0,3 s | 3 | — | C | — |
+| Pin Missile | Cone | 14×3 | 0,3 s | — | 0,3 s | 3 | — | C | 1 |
 | Powder Snow | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | C | 2 |
 | Razor Leaf | Cone | 55 | 0,3 s | — | 0,3 s | 2 | — | B | 2 |
 | Rolling Kick | Cone | 60 | 0,3 s | — | 0,3 s | 1 | — | C | 2 |
@@ -98,7 +98,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Silver Wind | Cone | 60 | 0,3 s | — | 0,3 s | 2 | — | D | 5 |
 | Snore | Cone | 40 | 0,3 s | — | 0,3 s | 1 | — | — | — |
 | Surf | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | B | 32 |
-| Take Down | Investida | 90 | 0,3 s | — | 0,3 s | 1 | — | S | 6 |
+| Take Down | Investida | 90 | 0,3 s | — | 0,3 s | 1 | — | S | 7 |
 | Twister | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | C | — |
 | Uproar | Cone | 50 | 0,3 s | — | 0,3 s | 2 | — | D | 2 |
 | ViceGrip | Cone | 55 | 0,3 s | — | 0,3 s | 1 | — | B | 2 |

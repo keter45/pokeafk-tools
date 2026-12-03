@@ -981,8 +981,11 @@ function fillSlots(mode, best, pool, stats, types, target = []) {
   // A backup is not harmless: the AUTO uses any ready move that hits harder, so a fourth move can take
   // over the rotation (Superpower lowering Regirock's Attack), and in the duel an unused move still adds
   // type coverage. Each swap or extra move is simulated and kept only when the result does not drop
-  // (auditoria de 2026-12-02: the shown moveset must earn the score). Otherwise the slot stays as it was
-  // or empty.
+  // (auditoria de 2026-12-02: the shown moveset must earn the score). A used slot stays as it was; an empty
+  // slot is always filled (decisão do usuário, 2026-12-02: "pokémons devem ter 4 golpes"), with the backup
+  // that costs the least, and the score is that of the full moveset. Without a damage backup, any other
+  // free move (status, heal, fixed damage) fills it.
+  const spare = pool.filter(move => !move.machine && !best.moves.includes(move) && !backups.includes(move));
   let current = [...best.moves];
   let value = best.value;
   const slots = [
@@ -992,15 +995,24 @@ function fillSlots(mode, best, pool, stats, types, target = []) {
   for (const slot of slots) {
     const covered = new Set(current.filter((move, index) => index !== slot && move.kind === 'damage').map(move => move.type));
     const score = move => worth(move) * (covered.has(move.type) ? 1 : NEW_TYPE_BONUS);
-    const ranked = backups.filter(move => !current.includes(move)).sort((a, b) => score(b) - score(a)).slice(0, 5);
+    let ranked = backups.filter(move => !current.includes(move)).sort((a, b) => score(b) - score(a)).slice(0, 5);
+    if (!ranked.length && slot === null) ranked = spare.filter(move => !current.includes(move)).slice(0, 8);
+    let fallback = null;
+    let accepted = false;
     for (const move of ranked) {
       const trial = slot === null ? [...current, move] : current.map((other, index) => (index === slot ? move : other));
       const result = simulate(stats, trial, types, target).value;
       if (result >= value * 0.995) {
         current = trial;
         value = Math.max(value, result);
+        accepted = true;
         break;
       }
+      if (!fallback || result > fallback.result) fallback = { trial, result };
+    }
+    if (!accepted && slot === null && fallback) {
+      current = fallback.trial;
+      value = fallback.result;
     }
   }
   return { moves: current.map(move => move.name), value };
@@ -1177,7 +1189,10 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
     }));
   }
   const pvp = recommend('pvp', species.stats, moves, types);
-  const boss = recommend('boss', species.stats, moves, types);
+  // Boss (decisão do usuário, 2026-12-02): no move that costs HP (Belly Drum) until the model has a way
+  // to heal it back (a teammate that heals, or the user healing itself); in the Invasão Lendária potions
+  // do not work, and the boss fight does not simulate HP.
+  const boss = recommend('boss', species.stats, moves.filter(move => !move.hpCost), types);
   // Moves that come only from an HM or a TM for this species (a level-up move with the same name is not one).
   const machineNames = new Set(moves.filter(move => move.machine).map(move => move.name));
   pve.machine = pve.moves.filter(name => machineNames.has(name));
@@ -1191,10 +1206,10 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
       : mode === 'boss'
         ? `${move.name} gasta ${Math.round(move.hpCost * 100)}% da vida a cada uso, e na Invasão Lendária as poções não funcionam.`
         : `${move.name} gasta ${Math.round(move.hpCost * 100)}% da vida a cada uso; na luta, só rende com a vida acima da metade.`);
-    // Fewer than 4 moves: every other move it can use makes the AUTO do worse (fillSlots).
-    if (build.moves.length < 4 && moves.length > build.moves.length) {
+    // Fewer than 4 moves: only when the species has nothing else free to use (fillSlots fills every slot).
+    if (build.moves.length < 4) {
       const count = build.moves.length === 1 ? '1 golpe' : `${build.moves.length} golpes`;
-      warn.push(`Só ${count}: os outros golpes de dano testados fazem o AUTO render menos, porque ele passa a usá-los e atrasa os melhores.`);
+      warn.push(`Só ${count}: a espécie não tem outros golpes por nível (HMs e TMs só entram quando rendem).`);
     }
     if (warn.length) build.warn = warn;
   }
