@@ -60,13 +60,14 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes d
 | Stun Spore | grass | Status | — | 75% | 4 s | 0,3 s | 2 | 2 | — | — | — | — | — | — | nível (21) | Paralisa o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
 | Tail Whip | normal | Status | — | 100% | 4 s | 0,3 s | 3 | 3 | — | — | — | — | — | — | nível (47) | Baixa a DEFESA do alvo por 10 s. |
 
-## Círculo em volta do usuário (16)
+## Círculo em volta do usuário (17)
 
 | Golpe | Tipo | Cat. | Poder | Prec. | Recarga | Preparo | Alcance | Raio | Alvos na caça | Dano na caça | Desvio PvP | Poder/s | Caça | PvP | Origem | Descrição do jogo |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:-:|:-:|---|---|
 | Spark | electric | Físico | 65 | 100% | 3 s | 0,4 s | — | 2 | 2,83 | 213% | — | 21,7 | S | B | nível (11) | Uma descarga elétrica atinge os inimigos até 2 passos ao redor do seu Pokémon. 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
 | Stomp | normal | Físico | 65 | 100% | 3 s | 0,4 s | — | 2 | 2,83 | 213% | — | 21,7 | S | B | nível (16) | Um pisão atinge os inimigos até 2 passos ao redor do seu Pokémon. 30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
-| Earthquake | ground | Físico | 100 | 100% | 6 s | 0,6 s | — | 3 | 3 | 225% | — | 16,7 | A | C | nível (20) + TM |  |
+| Earthquake | ground | Físico | 100 | 100% | 6 s | 0,6 s | — | 3 | 3 | 225% | — | 16,7 | S | C | nível (20) + TM |  |
+| Psychic | psychic | Especial | 90 | 100% | 6 s | 0,6 s | — | 3 | 3 | 225% | — | 15 | A | C | nível (32) + TM | 10% de chance de baixar a DEF. ESP. do alvo por 10 s. |
 | Dazzling Gleam | fairy | Especial | 80 | 100% | 6 s | 0,4 s | — | 3 | 3 | 225% | — | 13,3 | B | C | nível (5) |  |
 | Rapid Spin | normal | Físico | 20 | 100% | 1,5 s | 0,4 s | — | 1 | 1,5 | 125% | — | 13,3 | C | C | nível (11) |  |
 | Perish Song | normal | Especial | 120 | 100% | 30 s | 1,5 s | — | 4 | 3 | 225% | 70% | 4 | D | D | nível (9) | Demora 1,5 s para sair. |
@@ -130,11 +131,10 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes d
 | Fly | flying | Físico | 70 | 95% | 8 s | 1 s | 5 | 1 | 1,67 | 133% | 70% | 8,3 | D | D | nível (2) + HM | No meio do salto, quase nenhum golpe acerta o seu Pokémon. Demora 1 s para sair. |
 | Dive | water | Físico | 60 | 100% | 8 s | 1 s | 5 | 1 | 1,67 | 133% | 70% | 7,5 | D | D | HM | No meio do salto, quase nenhum golpe acerta o seu Pokémon. Demora 1 s para sair. |
 
-## Feixe (linha reta) (18)
+## Feixe (linha reta) (17)
 
 | Golpe | Tipo | Cat. | Poder | Prec. | Recarga | Preparo | Alcance | Raio | Alvos na caça | Dano na caça | Desvio PvP | Poder/s | Caça | PvP | Origem | Descrição do jogo |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:-:|:-:|---|---|
-| Psychic | psychic | Especial | 90 | 100% | 5 s | 0,4 s | 7 | — | 3 | 225% | — | 18 | S | B | nível (32) + TM | 10% de chance de baixar a DEF. ESP. do alvo por 10 s. |
 | Thunderbolt | electric | Especial | 95 | 100% | 4 s | 0,4 s | 8 | — | 2,17 | 163% | — | 23,8 | S | A | nível (4) + TM | 10% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
 | SolarBeam | grass | Especial | 120 | 100% | 6 s | 1,5 s | 8 | — | 2,17 | 163% | 70% | 20 | A | D | nível (12) + TM | Demora 1,5 s para sair; no sol, sai na hora. |
 | Aurora Beam | ice | Especial | 65 | 100% | 3 s | 0,4 s | 7 | — | 2 | 150% | — | 21,7 | A | B | nível (11) | 10% de chance de baixar o ATAQUE do alvo por 10 s. |
@@ -143,7 +143,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes d
 | Dark Pulse | dark | Especial | 80 | 100% | 4 s | 0,4 s | 7 | — | 2 | 150% | — | 20 | B | B | nível (5) | 20% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
 | Tri Attack | normal | Especial | 80 | 100% | 6 s | 0,4 s | 4 | — | 2,83 | 213% | — | 13,3 | B | C | nível (6) | Dispara três faixas paralelas até 4 passos à frente; cada inimigo é atingido uma vez. 20% de chance de queimar, congelar ou paralisar o alvo. |
 | Signal Beam | bug | Especial | 75 | 100% | 4 s | 0,4 s | 7 | — | 2 | 150% | — | 18,8 | B | B | nível (1) | 10% de chance de confundir o alvo por 4 s: às vezes ele bate em si mesmo. |
-| Ice Beam | ice | Especial | 95 | 100% | 6 s | 0,4 s | 8 | — | 2,17 | 163% | — | 15,8 | B | C | nível (10) + TM | 10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela). |
+| Ice Beam | ice | Especial | 95 | 100% | 6 s | 0,4 s | 8 | — | 2,17 | 163% | — | 15,8 | B | B | nível (10) + TM | 10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela). |
 | Water Gun | water | Especial | 40 | 100% | 2,4 s | 0,4 s | 6 | — | 1,83 | 142% | — | 16,7 | B | B | nível (51) + TM |  |
 | Hyper Beam | normal | Especial | 150 | 90% | 10 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 13,5 | B | C | nível (22) + TM | Depois de acertar, o seu Pokémon fica 1,5 s sem agir. |
 | Comet Punch | normal | Físico | 18×3 | 85% | 4 s | 0,4 s | 3 | — | 1,33 | 117% | — | 11,5 | C | C | nível (4) | Uma sequência de socos atinge os inimigos numa faixa de 3 passos à frente. Acerta de 2 a 5 vezes seguidas. |
@@ -197,7 +197,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes d
 | Golpe | Tipo | Cat. | Poder | Prec. | Recarga | Preparo | Alcance | Raio | Alvos na caça | Dano na caça | Desvio PvP | Poder/s | Caça | PvP | Origem | Descrição do jogo |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:-:|:-:|---|---|
 | Double-Edge | normal | Físico | 120 | 100% | 3 s | 0,5 s | 5 | — | 1 | 100% | 14% | 40 | S | S | nível (34) | O seu Pokémon perde 1/3 do dano que causar. |
-| Flame Wheel | fire | Físico | 60 | 100% | 1,6 s | 0,3 s | 3 | — | 1 | 100% | — | 37,5 | A | S | nível (4) | 10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
+| Flame Wheel | fire | Físico | 60 | 100% | 1,6 s | 0,3 s | 3 | — | 1 | 100% | — | 37,5 | S | S | nível (4) | 10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
 | Skull Bash | normal | Físico | 100 | 100% | 2,7 s | 1 s | 4 | — | 1 | 100% | 70% | 37 | A | C | nível (4) | Sobe a DEFESA do seu Pokémon por 10 s. Demora 1 s para sair. |
 | Jump Kick | fighting | Físico | 70 | 95% | 1,8 s | 0,3 s | 4 | — | 1 | 100% | — | 36,9 | A | S | nível (1) | Se errar, o seu Pokémon perde 1/8 da vida. |
 | Hi Jump Kick | fighting | Físico | 85 | 90% | 2,1 s | 0,3 s | 4 | — | 1 | 100% | — | 36,4 | A | S | nível (3) | Se errar, o seu Pokémon perde 1/8 da vida. |
@@ -220,7 +220,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes d
 | Double Kick | fighting | Físico | 30×2 | 100% | 1,3 s | — | 1 | — | 1 | 100% | — | 46,2 | S | S | nível (10) | Acerta 2 vezes seguidas. |
 | Horn Attack | normal | Físico | 65 | 100% | 1,6 s | — | 1 | — | 1 | 100% | — | 40,6 | S | S | nível (10) |  |
 | Drill Peck | flying | Físico | 80 | 100% | 2 s | — | 1 | — | 1 | 100% | — | 40 | S | S | nível (5) |  |
-| Bite | dark | Físico | 60 | 100% | 1,6 s | — | 1 | — | 1 | 100% | — | 37,5 | A | S | nível (53) | 30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
+| Bite | dark | Físico | 60 | 100% | 1,6 s | — | 1 | — | 1 | 100% | — | 37,5 | S | S | nível (53) | 30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
 | Metal Claw | steel | Físico | 50 | 95% | 1,3 s | — | 1 | — | 1 | 100% | — | 36,5 | A | S | nível (11) + TM | 10% de chance de subir o ATAQUE do seu Pokémon por 10 s. |
 | Slash | normal | Físico | 70 | 100% | 2 s | — | 1 | — | 1 | 100% | — | 35 | A | A | nível (35) | Mais chance de acerto crítico. |
 | Steel Wing | steel | Físico | 70 | 90% | 1,8 s | — | 1 | — | 1 | 100% | — | 35 | A | A | nível (1) | 10% de chance de subir a DEFESA do seu Pokémon por 10 s. |

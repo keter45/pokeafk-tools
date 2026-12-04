@@ -41,7 +41,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Sludge Bomb | Área no ponto mirado | 90 | 0,6 s | — | 0,6 s | 1 | 28% | C | 4 |
 | Water Pulse | Área no ponto mirado | 60 | 0,6 s | — | 0,6 s | 1 | 28% | C | 4 |
 | Whirlpool | Área no ponto mirado | 15 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
-| Blizzard | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | — |
+| Blizzard | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | 1 |
 | Psycho Boost | Área no ponto mirado | 140 | 0,8 s | — | 0,8 s | 2 | 19% | C | — |
 | Double-Edge | Investida | 120 | 0,5 s | — | 0,5 s | 1 | 14% | S | 5 |
 | Low Kick | Investida | 60 | 0,3 s | 0,19 s | 0,49 s | 1 | 12% | B | 3 |
@@ -49,6 +49,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Whirlwind | Cone | 30 | 0,9 s | — | 0,9 s | 3 | — | D | — |
 | Earthquake | Círculo em volta do usuário | 100 | 0,6 s | — | 0,6 s | 2 | — | C | 12 |
 | Eruption | Círculo em volta do usuário | — | 0,6 s | — | 0,6 s | 2 | — | — | — |
+| Psychic | Círculo em volta do usuário | 90 | 0,6 s | — | 0,6 s | 2 | — | C | 20 |
 | Water Spout | Círculo em volta do usuário | — | 0,6 s | — | 0,6 s | 2 | — | — | — |
 | Cross Chop | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | D | — |
 | Heat Wave | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | C | 1 |
@@ -59,12 +60,11 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | BubbleBeam | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 7 |
 | Comet Punch | Feixe | 18×3 | 0,4 s | — | 0,4 s | 1 | — | C | — |
 | Dark Pulse | Feixe | 80 | 0,4 s | — | 0,4 s | 1 | — | B | — |
-| Dazzling Gleam | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 2 |
+| Dazzling Gleam | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 3 |
 | Dragon Rage | Feixe | — | 0,4 s | — | 0,4 s | 1 | — | — | 3 |
-| Ice Beam | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | C | 6 |
+| Ice Beam | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | B | 6 |
 | Magnitude | Círculo em volta do usuário | — | 0,4 s | — | 0,4 s | 2 | — | — | — |
 | Psybeam | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 11 |
-| Psychic | Feixe | 90 | 0,4 s | — | 0,4 s | 1 | — | B | 20 |
 | Rapid Spin | Círculo em volta do usuário | 20 | 0,4 s | — | 0,4 s | 1 | — | C | — |
 | Signal Beam | Feixe | 75 | 0,4 s | — | 0,4 s | 1 | — | B | — |
 | Smog | Feixe | 20 | 0,4 s | — | 0,4 s | 1 | — | D | 3 |
@@ -97,12 +97,12 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Rollout | Investida | 30 | 0,3 s | — | 0,3 s | 1 | — | C | — |
 | Silver Wind | Cone | 60 | 0,3 s | — | 0,3 s | 2 | — | D | 5 |
 | Snore | Cone | 40 | 0,3 s | — | 0,3 s | 1 | — | — | — |
-| Surf | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | B | 32 |
+| Surf | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | B | 31 |
 | Take Down | Investida | 90 | 0,3 s | — | 0,3 s | 1 | — | S | 7 |
 | Twister | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | C | — |
 | Uproar | Cone | 50 | 0,3 s | — | 0,3 s | 2 | — | D | 2 |
 | ViceGrip | Cone | 55 | 0,3 s | — | 0,3 s | 1 | — | B | 2 |
-| AncientPower | Projétil | 60 | 0,2 s | — | 0,2 s | 1 | — | D | 5 |
+| AncientPower | Projétil | 60 | 0,2 s | — | 0,2 s | 1 | — | D | 4 |
 | Barrage | Projétil | 15×3 | 0,2 s | — | 0,2 s | 1 | — | B | — |
 | Bone Club | Projétil | 65 | 0,2 s | — | 0,2 s | 1 | — | A | — |
 | Bone Rush | Projétil | 25×3 | 0,2 s | — | 0,2 s | 1 | — | C | — |

@@ -133,9 +133,9 @@ Perde 1/4 (Take Down, Submission) ou 1/3 (Double-Edge) do dano causado. Não mud
 | Relicanth | Boss | 82,8 | 67,7 | 18% | Dive |
 | Salamence | Hunt | 1.274 | 1.209 | 5% | Bite |
 | Salamence | Boss | 162,5 | 139,8 | 14% | Headbutt |
-| Jirachi | Hunt | 1.197 | 976 | 18% | Wish |
-| Jirachi | PvP | 83 | 79,4 | 3,6 pts | Swift, Cosmic Power |
-| Jirachi | Boss | 107,8 | 65,2 | 40% | Wish |
+| Jirachi | Hunt | 1.223 | 1.041 | 15% | Wish |
+| Jirachi | PvP | 78,7 | 76,4 | 2,3 pts | Confusion, Cosmic Power |
+| Jirachi | Boss | 102,1 | 68 | 33% | Wish |
 | Mega Steelix | Hunt | 731 | 707 | 3% | Rock Throw |
 | Mega Steelix | Boss | 104,1 | 86,3 | 17% | Crunch |
 | Mega Aggron | Hunt | 881 | 828 | 6% | Iron Tail |
@@ -299,7 +299,7 @@ Demora para sair. Na caça só ocupa tempo; no PvP o Pokémon fica parado (o opo
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Jynx | Hunt | 2.044 | 1.814 | 11% | Draining Kiss |
+| Jynx | Hunt | 1.904 | 1.864 | 2% | Draining Kiss |
 | Misdreavus | Hunt | 413 | 349 | 15% | — |
 | Misdreavus | PvP | 18,5 | 17,2 | 1,3 pts | — |
 | Misdreavus | Boss | 27,1 | 22,9 | 15% | — |

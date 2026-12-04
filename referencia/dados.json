@@ -1,6 +1,6 @@
 {
  "source": "https://pokeafk.io/pokepedia/",
- "catalogSha256": "b01ed30c6ea3f0a67bc2bdb52b432ddd3d43237c38f9be61a4d961f1b3635d46",
+ "catalogSha256": "47ce464685581d70370f82f2d8b37dca3c03f6654d88642b7a6a418df38cea5b",
  "model": {
   "GCD": {
    "base": 1.2,
@@ -738,7 +738,7 @@
    "levelUp": 53,
    "machine": null,
    "description": "30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde.",
-   "huntTier": "A",
+   "huntTier": "S",
    "pvpTier": "S"
   },
   {
@@ -2420,7 +2420,7 @@
    "levelUp": 20,
    "machine": "TM",
    "description": "",
-   "huntTier": "A",
+   "huntTier": "S",
    "pvpTier": "C"
   },
   {
@@ -3058,7 +3058,7 @@
    "levelUp": 4,
    "machine": null,
    "description": "10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco.",
-   "huntTier": "A",
+   "huntTier": "S",
    "pvpTier": "S"
   },
   {
@@ -4161,7 +4161,7 @@
    "machine": "TM",
    "description": "10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela).",
    "huntTier": "B",
-   "pvpTier": "C"
+   "pvpTier": "B"
   },
   {
    "key": "ICE_PUNCH",
@@ -6430,29 +6430,29 @@
    "name": "Psychic",
    "type": "psychic",
    "category": "special",
-   "shape": "beam",
+   "shape": "circle",
    "power": 90,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 5,
-   "cast": 0.4,
-   "range": 7,
-   "radius": null,
-   "reach": 7,
+   "cooldown": 6,
+   "cast": 0.6,
+   "range": null,
+   "radius": 3,
+   "reach": 3,
    "huntTargets": 3,
    "huntDamage": 2.25,
-   "escapeTiles": 1,
+   "escapeTiles": 2,
    "pvpDodge": 0,
-   "powerPerSecond": 18,
-   "hunt": 40.5,
-   "pvp": 20.7,
+   "powerPerSecond": 15,
+   "hunt": 33.75,
+   "pvp": 15.75,
    "kind": "damage",
    "effect": "EFFECT_SPECIAL_DEFENSE_DOWN_HIT",
    "levelUp": 32,
    "machine": "TM",
    "description": "10% de chance de baixar a DEF. ESP. do alvo por 10 s.",
-   "huntTier": "S",
-   "pvpTier": "B"
+   "huntTier": "A",
+   "pvpTier": "C"
   },
   {
    "key": "PSYCHO_BOOST",
