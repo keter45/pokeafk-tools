@@ -1,6 +1,6 @@
-// Sincronização com a tela do jogo: um único MutationObserver para mercado, MAPA e ficha.
+// Sincronização com a tela do jogo: um único MutationObserver para mercado, MAPA, ficha e PC.
 function syncAll() {
-  if (document.querySelector('.mk, .modal .mx-row, .modal .mx-card, .lab[data-lab-dex]')) ensureStyles();
+  if (document.querySelector('.mk, .modal .mx-row, .modal .mx-card, .lab[data-lab-dex], .t5-pc')) ensureStyles();
   decorateMap();
   decorateSheet();
   decorateNatures();
@@ -9,29 +9,52 @@ function syncAll() {
 }
 
 // O jogo redesenha a janela inteira (`modal.innerHTML`) a cada atualização, inclusive a cada
-// Pokémon derrotado na hunt em segundo plano, e devolve o scroll de `.mk-main` na mesma hora
-// (funções HAe/zAe de main-*.js, vistas em 2026-11-30), já sem o painel do script. Sem o painel a
-// lista fica mais curta, e perto do fim o navegador corta o scroll. Por isso: o observador
-// sincroniza na hora quando a lista foi trocada (antes de a tela ser pintada), a ancoragem de
-// scroll fica desligada em `.mk-main` (styles.js) e o scroll cortado volta ao último valor do jogador.
-let syncedMarketMain = null;
-let marketScroll = null;
+// Pokémon derrotado na hunt em segundo plano. Antes guarda o scroll de cada `[data-scroll-key]` e
+// `.body` e, depois, devolve o mesmo valor (wEe/yEe em main-*.js, vistas em 2026-12-05), já sem o
+// conteúdo do script. Sem ele a janela fica mais curta, e o navegador corta o scroll: perto do fim
+// da ficha, do mercado ou do PC a tela voltava para cima a cada kill. Por isso: quando uma dessas
+// áreas foi trocada, o observador sincroniza na hora (antes de a tela ser pintada) e o scroll cortado
+// volta ao último valor do jogador; a ancoragem de scroll do navegador fica desligada nelas (styles.js),
+// senão pôr o conteúdo de volta acima do ponto visível empurraria a tela.
+const SCROLLERS = ':is(.modal, .mk) :is([data-scroll-key], .body)';
+const scrollMemory = new Map(); // área de scroll já sincronizada -> { key, top }
+const scrollerKey = element => element.dataset.scrollKey ?? 'body';
 document.addEventListener('scroll', ({ target }) => {
-  if (target === syncedMarketMain && target.isConnected) {
-    marketScroll = { key: target.dataset.scrollKey, top: target.scrollTop };
-  }
+  const memory = scrollMemory.get(target);
+  if (memory && target.isConnected) memory.top = target.scrollTop;
 }, { capture: true, passive: true });
 
-function syncMarket() {
-  const main = document.querySelector('.mk > .mk-main');
-  const fresh = Boolean(main) && main !== syncedMarketMain;
-  const restored = fresh ? main.scrollTop : 0;
-  const clamped = fresh && restored >= main.scrollHeight - main.clientHeight - 1;
-  syncMarketView(main);
-  syncedMarketMain = main;
-  if (clamped && marketScroll?.key === main.dataset.scrollKey && marketScroll.top > restored) {
-    main.scrollTop = marketScroll.top;
+function scrollerReplaced() {
+  for (const element of scrollMemory.keys()) if (!element.isConnected) return true;
+  return false;
+}
+
+function syncKeepingScroll() {
+  const replaced = [...scrollMemory].filter(([element]) => !element.isConnected);
+  const rescue = [];
+  if (replaced.length) {
+    for (const element of document.querySelectorAll(SCROLLERS)) {
+      if (scrollMemory.has(element)) continue;
+      const key = scrollerKey(element);
+      const index = replaced.findIndex(([, memory]) => memory.key === key);
+      if (index < 0) continue;
+      const [[, memory]] = replaced.splice(index, 1);
+      const restored = element.scrollTop;
+      if (restored < memory.top && restored >= element.scrollHeight - element.clientHeight - 1) {
+        rescue.push([element, memory.top]);
+      }
+    }
   }
+  syncAll();
+  for (const [element, top] of rescue) element.scrollTop = top;
+  for (const element of scrollMemory.keys()) if (!element.isConnected) scrollMemory.delete(element);
+  for (const element of document.querySelectorAll(SCROLLERS)) {
+    if (!scrollMemory.has(element)) scrollMemory.set(element, { key: scrollerKey(element), top: element.scrollTop });
+  }
+}
+
+function syncMarket() {
+  syncMarketView(document.querySelector('.mk > .mk-main'));
 }
 
 function syncMarketView(main) {
@@ -106,20 +129,20 @@ const observer = new MutationObserver(records => {
       && (node.matches(WATCHED) || node.querySelector(WATCHED)));
   });
   if (!relevant) return;
-  // The game replaced the market window: put the panel back before the next paint.
-  if (syncedMarketMain && !syncedMarketMain.isConnected) {
-    syncAll();
+  // O jogo trocou uma área de scroll: pôr o conteúdo do script de volta antes de a tela ser pintada.
+  if (scrollerReplaced()) {
+    syncKeepingScroll();
     return;
   }
   if (pending) return;
   pending = true;
   requestAnimationFrame(() => {
     pending = false;
-    syncAll();
+    syncKeepingScroll();
   });
 });
 observer.observe(document.body, {
   subtree: true, childList: true, characterData: true, attributes: true,
   attributeFilter: ['aria-pressed', 'data-page'],
 });
-syncAll();
+syncKeepingScroll();

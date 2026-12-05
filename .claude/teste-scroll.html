@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Teste do scroll</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  .modal { position: fixed; inset: 20px; display: flex; flex-direction: column; border: 1px solid #888; }
+  .lab, .mk { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .lab-scroll, .mk-main { overflow: auto; flex: 1; }
+  .lab-hero { height: 120px; background: #def; }
+  .lab-panel { height: 260px; border-bottom: 1px solid #ccc; }
+  .mk-offer { height: 60px; border-bottom: 1px solid #ccc; }
+</style>
+</head>
+<body>
+<div class="hud world-hud"><div class="modal open"></div></div>
+<script>
+  const mem = {};
+  window.GM_getValue = (k, d) => (k in mem ? mem[k] : d);
+  window.GM_setValue = (k, v) => { mem[k] = v; };
+  window.GM_deleteValue = k => { delete mem[k]; };
+  window.GM_listValues = () => Object.keys(mem);
+  window.GM_addValueChangeListener = () => 0;
+  window.GM_registerMenuCommand = () => 0;
+  window.__errors = [];
+  addEventListener('error', e => window.__errors.push(String(e.message)));
+
+  // Imita o jogo: a ficha e o mercado (lista de anúncios) redesenhados por innerHTML.
+  const modal = document.querySelector('.modal');
+  const sheet = () => `<div class="lab" data-lab-dex="71"><div class="lab-scroll" data-scroll-key="lab-sheet" tabindex="-1">
+    <div class="lab-hero"><div class="lab-tags"></div></div><div class="lab-main">
+    <section class="lab-panel" data-lab-section="atributos">Atributos</section>
+    <section class="lab-panel" data-lab-section="golpes"><span class="mv-name">RAZOR LEAF</span> <span class="mv-name">VINE WHIP</span></section>
+    <section class="lab-panel" data-lab-section="xp">Experiência ${Date.now()}</section>
+    <section class="lab-panel" data-lab-section="linha">Linha evolutiva (fim)</section></div></div></div>`;
+  const offer = '<article class="mk-offer"><img class="mk-front" src="/assets/mon/front/63.png" alt=""><span class="mk-tier">Tier 1</span><div class="mk-ivs"><span><small>HP</small><b>30</b></span><span><small>ATQ</small><b>10</b></span><span><small>DEF</small><b>12</b></span><span><small>AT.E</small><b>31</b></span><span><small>DF.E</small><b>20</b></span><span><small>VEL</small><b>29</b></span></div></article>';
+  const market = () => `<div class="mk" data-page="mons" style="--mk-t:${Date.now()}"><div class="mk-side"><div class="mk-navs"><button type="button" data-tkind="mons" aria-pressed="true">Pokémon</button><button type="button" data-grouped aria-pressed="false">Agrupar</button></div></div>
+    <div class="mk-main" data-scroll-key="market-mons"><div class="mk-tools-bar"></div><div class="mk-offers">${offer.repeat(25)}</div><p class="fim">fim do mercado</p></div></div>`;
+  let view = sheet;
+  // Como wEe/yEe de main-*.js: guarda o scroll de [data-scroll-key], troca o HTML e devolve o valor;
+  // depois a âncora (primeiro filho visível, mesma chave e mesmo índice).
+  window.gameRender = () => {
+    const saved = new Map();
+    modal.querySelectorAll('[data-scroll-key]').forEach(el => {
+      const top = el.getBoundingClientRect().top;
+      const kids = [...el.children];
+      const i = kids.findIndex(k => k.getBoundingClientRect().bottom > top + 1);
+      saved.set(el.dataset.scrollKey, { top: el.scrollTop, i, key: kids[i]?.className, dy: i >= 0 ? kids[i].getBoundingClientRect().top - top : 0 });
+    });
+    modal.innerHTML = view();
+    modal.querySelectorAll('[data-scroll-key]').forEach(el => {
+      const s = saved.get(el.dataset.scrollKey);
+      if (!s) return;
+      el.scrollTop = s.top;
+      const kid = el.children[s.i];
+      if (s.top && kid && kid.className === s.key) el.scrollTop += kid.getBoundingClientRect().top - el.getBoundingClientRect().top - s.dy;
+    });
+  };
+  window.show = name => { view = name === 'mk' ? market : sheet; modal.innerHTML = view(); };
+  modal.innerHTML = view();
+</script>
+<script src="/poke-tools.user.js"></script>
+</body>
+</html>

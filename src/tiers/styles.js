@@ -3,9 +3,9 @@ function installStyles() {
   const style = document.createElement('style');
   style.textContent = `
     [data-pafk-filtered] { display: none !important; }
-    /* O jogo redesenha o mercado e devolve o scroll antes de o painel voltar; com a ancoragem
-       do navegador, pôr o painel de volta acima da lista empurrava a tela para baixo. */
-    .mk > .mk-main { overflow-anchor: none; }
+    /* O jogo redesenha as janelas e devolve o scroll antes de o conteúdo do script voltar; com a
+       ancoragem do navegador, pô-lo de volta acima do ponto visível empurrava a tela (observer.js). */
+    :is(.modal, .mk) :is([data-scroll-key], .body) { overflow-anchor: none; }
     #pafk-market-filters {
       box-sizing: border-box;
       margin: 0 0 8px;
