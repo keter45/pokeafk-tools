@@ -431,7 +431,7 @@
 <footer>
   <div class="update">
     <span>Dados do jogo: <code>selectStyle-CB2XySxf.js</code>, recalculado em 2026-12-05. Última atualização de balanceamento: <a href="https://github.com/keter45/pokeafk-tools/blob/main/referencia/patches/2026-12-04.md">2026-12-04</a> (97 mudanças de tier ou moveset). Regras: <a href="https://github.com/keter45/pokeafk-tools/blob/main/referencia/regras.md">como a lista é feita</a>.</span>
-    <a class="btn" href="https://github.com/keter45/pokeafk-tools/actions/workflows/atualizar-tierlist.yml" title="Abre o GitHub Actions: Run workflow baixa a Poképédia, compara com a versão atual e recalcula a lista. Só quem mantém o repositório pode rodar; a lista também se atualiza sozinha todo dia." target="_blank" rel="noopener">↻ Atualizar com a Poképédia</a>
+    <a class="btn" href="https://github.com/keter45/pokeafk-tools/actions/workflows/atualizar-tierlist.yml" title="Abre o GitHub Actions (botão Run workflow)&#10;Baixa a Poképédia e recalcula a lista&#10;Só quem mantém o repositório pode rodar&#10;A lista já se atualiza sozinha todo dia" target="_blank" rel="noopener">↻ Atualizar com a Poképédia</a>
   </div>
   <p>Gerado em 2026-12-05 com dados da Poképédia e referências da Smogon (Gen 3). Sem TMs (lista original): golpes por nível da linha evolutiva e HMs da Loja de Celadon (em azul). Com TMs (lista à parte): também as TMs compatíveis (em verde). Uma HM ou TM só entra no moveset quando ganha mais de 3% do melhor golpe gratuito. Regras e dados do modelo na pasta referencia/ do repositório. Clique no nome de um Pokémon para abrir a página dele na Poképédia e num golpe para ver a descrição.</p></footer>
 <script>
@@ -603,6 +603,19 @@ function tierBadge(tier, value, label) {
   return span;
 }
 // Tooltip: type, category, base power and, for status moves, what it does (buff, debuff...).
+// The model's note (rank-pokemon.mjs) as short lines for the score's hint: one fact per line.
+function noteLines(note) {
+  const text = String(note || '');
+  const general = text.match(/^Média das três notas: (.*)\.$/);
+  if (general) return 'Média das três notas\n' + general[1].replace(/(\d)\.(\d)/g, '$1,$2').split(', ').join(' · ');
+  return text
+    .replace(/^Dano estimado por segundo contra um alvo só \(boss\): /, 'Dano por segundo num alvo só: ')
+    .replace(/, com golpe de reforço/, '\nCom golpe de reforço')
+    .replace(/^Duelo de referência: /, 'Duelo: ')
+    .replace(/; set ("[^"]*") com (\d+\/\d+) golpes por nível/, '\nSet $1: $2 golpes por nível')
+    .replace(/ \(faltam ([^)]*)\)/, '\nFaltam: $1')
+    .replace(/\. (?=\S)/g, '\n').replace(/\.$/, '');
+}
 function moveTip(name, extraClass, info) {
   if (!info) return name + ' Clique para ver os detalhes.';
   const facts = [TYPE_NAMES[info.type] || info.type, CATEGORIES[info.category] || info.category];
@@ -853,8 +866,8 @@ function card(entry) {
   top.querySelector('.dex').textContent = '#' + String(entry.dex).padStart(3, '0');
   top.querySelector('.score').textContent = number.format(build.score);
   // The note lives on the score, not on the whole card (a hint over the whole card got in the way).
-  top.querySelector('.score').title = 'Nota ' + number.format(build.score) + ' de 100 (100 = a melhor espécie normal). '
-    + (state.mode === 'pve' ? 'XP por hora em cada nível: abra "Caçar contra".' : build.note || '');
+  top.querySelector('.score').title = 'Nota ' + number.format(build.score) + ' de 100\n(100 = a melhor espécie normal)\n'
+    + (state.mode === 'pve' ? 'XP/h em cada nível: abra "Caçar contra"' : noteLines(build.note));
   const tags = document.createElement('div'); tags.className = 'tags';
   for (const type of entry.types) {
     const t = document.createElement('span'); t.className = 'type'; t.style.setProperty('--t', TYPE_COLORS[type] || '#888');
@@ -864,7 +877,7 @@ function card(entry) {
     const hit = bestAgainst(entry, state.vs);
     const t = document.createElement('span'); t.className = 'hit';
     t.textContent = String(hit).replace('.', ',') + '× ' + typeNames(state.vs);
-    t.title = 'Melhor golpe do moveset contra ' + typeNames(state.vs) + ': ' + String(hit).replace('.', ',') + '× de dano';
+    t.title = 'Contra ' + typeNames(state.vs) + ': ' + String(hit).replace('.', ',') + '× de dano\n(o melhor golpe do moveset)';
     tags.append(t);
   }
   if (entry.mega || entry.legendary) {
@@ -874,7 +887,7 @@ function card(entry) {
   if (state.moves === 'tm' && original.tier !== build.tier) {
     const t = document.createElement('span'); t.className = 'was'; t.style.setProperty('--tier', 'var(--' + original.tier + ')');
     t.textContent = 'sem TMs ' + original.tier;
-    t.title = 'Na lista original (sem TMs): tier ' + original.tier + ', nota ' + number.format(original.score);
+    t.title = 'Na lista sem TMs\nTier ' + original.tier + ' · nota ' + number.format(original.score);
     tags.append(t);
   }
   if (state.mode === 'general') {
@@ -885,7 +898,7 @@ function card(entry) {
       cell.style.setProperty('--tier', 'var(--' + list[mode].tier + ')');
       cell.innerHTML = SECTION_ICONS[mode] + '<span class="sec-tier"></span>';
       cell.querySelector('.sec-tier').textContent = list[mode].tier;
-      cell.title = SECTION_NAMES[mode] + ': tier ' + list[mode].tier + ', nota ' + number.format(list[mode].score) + '. Clique para abrir a lista.';
+      cell.title = SECTION_NAMES[mode] + ': tier ' + list[mode].tier + ' · nota ' + number.format(list[mode].score) + '\nClique para abrir a lista';
       cell.setAttribute('aria-label', SECTION_NAMES[mode] + ' tier ' + list[mode].tier);
       cell.addEventListener('click', () => { state.mode = mode; render(); });
       sections.append(cell);
@@ -921,7 +934,7 @@ function card(entry) {
         chip.style.setProperty('--t', TYPE_COLORS[type] || '#888');
         group.append(chip);
       }
-      group.title = typesText(target) + (target.hunts.length ? '. Hunts: ' + target.hunts.map(h => h.name + ' (Nv. rec. ' + h.recLv + ')').join('; ') : '');
+      group.title = typesText(target) + (target.hunts.length ? '\nHunts:\n' + target.hunts.map(h => '• ' + h.name + ' (Nv. rec. ' + h.recLv + ')').join('\n') : '');
       hunt.append(group);
     }
   }
@@ -946,7 +959,8 @@ function card(entry) {
       // The target's types as small color marks (names in the hint).
       row.querySelector('.lv-types').replaceWith(typeMarks(level.types));
       row.querySelector('.lv-xp').textContent = shortNumber(level.xph) + ' XP/h';
-      row.title = level.hunt + ' (' + typeNames(level.types) + ', Nv. rec. ' + level.recLv + '): ' + money.format(level.kph) + ' abates por hora, ' + money.format(level.xph) + ' XP por hora sem bônus.';
+      row.title = level.hunt + '\n' + typeNames(level.types) + ' · Nv. rec. ' + level.recLv
+        + '\n' + money.format(level.kph) + ' abates/h · ' + money.format(level.xph) + ' XP/h\n(sem bônus de XP)';
       table.append(row);
     }
     levels.append(table);
@@ -1072,8 +1086,9 @@ function huntItem(hunt) {
   const rate = document.createElement('span'); rate.className = 'rate';
   // Hours until the shiny is caught with AFK Balls (one per shiny met), the main number.
   rate.textContent = hunt.catchHours ? '~' + number.format(hunt.catchHours) + ' h' : '';
-  rate.title = 'Tempo médio até capturar o shiny com AFK Ball e VIP: ' + (hunt.afk ? '~' + hunt.afk + ' AFK Balls (uma por shiny encontrado)' : '')
-    + (hunt.catchHours >= 48 ? ', cerca de ' + number.format(Math.round(hunt.catchHours / 24 * 10) / 10) + ' dias de caça' : '');
+  rate.title = 'Tempo médio até capturar o shiny'
+    + (hunt.catchHours >= 48 ? '\n~' + number.format(Math.round(hunt.catchHours / 24 * 10) / 10) + ' dias de caça' : '')
+    + (hunt.afk ? '\n~' + hunt.afk + ' AFK Balls (uma por shiny encontrado)' : '') + '\nCom AFK Ball e VIP';
   const meta = document.createElement('small');
   const levels = hunt.levels[0] === hunt.levels[1] ? hunt.levels[0] : hunt.levels[0] + '–' + hunt.levels[1];
   // Recommended level of the hunt (the game's recLv): the level to farm there.
@@ -1085,7 +1100,7 @@ function huntItem(hunt) {
     + (hunt.share < 100 ? ' · ' + hunt.share + '% ' + (hunt.on === 'land' || hunt.on === 'surf' ? 'da hunt' : 'da pesca') : '')
     + ' · 1 shiny a cada ~' + number.format(hunt.hours) + ' h'
     + (hunt.afk ? ' · ~' + hunt.afk + ' AFK Balls (₽' + money.format(hunt.shinyPrice) + ')' : ''));
-  item.title = hunt.name + ' em ' + huntName(hunt) + ' (' + REGIONS[hunt.region] + ')';
+  item.title = hunt.name + '\n' + huntName(hunt) + ' · ' + REGIONS[hunt.region];
   item.append(place, rate, meta);
   return item;
 }
@@ -1631,12 +1646,15 @@ function shinyOf(hunt) {
   const pace = list.reduce((sum, farm) => sum + (farm.catchHours ? SHINY_TIER_WEIGHT[farm.tier] / farm.catchHours : 0), 0);
   return { list, pace };
 }
+// One fact per line (pedido do usuário, 2026-12-04: dicas curtas, com quebra de linha).
 function shinyTip(farm) {
   const final = farm.final;
-  return 'Shiny de ' + farm.name + (final && final.id !== farm.dex ? ' (evolui para ' + final.name + ')' : '') + ': linha ' + farm.tier
-    + (final ? ' (' + final.name + ': Hunt ' + final.pve + ', Comp ' + final.pvp + ')' : '')
-    + '. ' + farm.share + '% da hunt, 1 shiny a cada ~' + number.format(farm.hours) + ' h'
-    + (farm.catchHours ? '; ~' + farm.afk + ' AFK Balls (₽' + money.format(farm.shinyPrice) + '), ~' + number.format(farm.catchHours) + ' h até capturar com AFK Ball e VIP' : '') + '.';
+  return ['Shiny de ' + farm.name + ' · linha ' + farm.tier,
+    final ? (final.id !== farm.dex ? 'Evolui para ' : '') + final.name + ': Hunt ' + final.pve + ' · Comp ' + final.pvp : '',
+    'Aparece: 1 a cada ~' + number.format(farm.hours) + ' h (' + farm.share + '% da hunt)',
+    farm.catchHours ? 'Captura: ~' + number.format(farm.catchHours) + ' h, ~' + farm.afk + ' AFK Balls' : '',
+    farm.catchHours ? 'Preço do shiny ₽' + money.format(farm.shinyPrice) + ' · com AFK Ball e VIP' : '',
+  ].filter(Boolean).join('\n');
 }
 // "✨ Larvitar S ~120 h · Pupitar A ~200 h": at most "max" of them, the rest as "+N".
 function shinyLine(shiny, max) {
@@ -1650,7 +1668,7 @@ function shinyLine(shiny, max) {
     item.append(chip, name, farm.catchHours ? ' ~' + number.format(farm.catchHours) + ' h' : '');
     box.append(item);
   }
-  if (shiny.list.length > max) { const rest = document.createElement('span'); rest.textContent = '+' + (shiny.list.length - max); rest.title = shiny.list.slice(max).map(shinyTip).join('\n'); box.append(rest); }
+  if (shiny.list.length > max) { const rest = document.createElement('span'); rest.textContent = '+' + (shiny.list.length - max); rest.title = shiny.list.slice(max).map(shinyTip).join('\n\n'); box.append(rest); }
   return box;
 }
 
@@ -1755,7 +1773,7 @@ function huntFormElement() {
   const tools = document.createElement('div'); tools.className = 'hunt-tools';
   const file = input('file', '', { accept: 'image/*', name: 'shot', hidden: '' });
   const read = document.createElement('button'); read.type = 'button'; read.className = 'btn-soft'; read.textContent = '📷 Ler print';
-  read.title = 'Escolha (ou cole com Ctrl+V) um print do cartão do PC ou da ficha do Pokémon: o texto é lido no seu navegador e preenche o que der. Confira os números.';
+  read.title = 'Print do cartão do PC ou da ficha do Pokémon\nEscolha o arquivo ou cole com Ctrl+V\nA leitura é feita no seu navegador\nConfira os números depois';
   read.addEventListener('click', () => file.click());
   file.addEventListener('change', () => { if (file.files[0]) readHuntImage(file.files[0]); file.value = ''; });
   const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn-soft'; copy.textContent = '🔗 Copiar link';
@@ -2398,8 +2416,8 @@ function syncStatInputs(mon) {
 }
 // "1", "1,4", "3+": hits each wild one takes before falling, in the pack fight.
 const hitsText = row => (Number.isFinite(row.hits) ? number.format(Math.round(row.hits * 10) / 10) : '—');
-const hitsTip = row => row.bySpecies.filter(one => one.share >= 0.05).map(one => HUNT.species[one.dex].name + ' Nv. ' + one.level + ': '
-  + (Number.isFinite(one.hits) ? number.format(Math.round(one.hits * 10) / 10) : '—') + ' golpes (' + Math.round(one.share * 100) + '% da hunt)').join('\n');
+const hitsTip = row => 'Golpes até cair:\n' + row.bySpecies.filter(one => one.share >= 0.05).map(one => HUNT.species[one.dex].name + ' Nv. ' + one.level + ': '
+  + (Number.isFinite(one.hits) ? number.format(Math.round(one.hits * 10) / 10) : '—') + ' (' + Math.round(one.share * 100) + '% da hunt)').join('\n');
 // Share of the Pokémon's HP lost per minute with the pack hitting.
 const hurtText = row => (Number.isFinite(row.hurtMinute) ? number.format(Math.round(row.hurtMinute * 100)) + '%' : '—');
 function huntPick(title, row, why) {
@@ -2470,7 +2488,7 @@ function renderHuntResult() {
   if (safest && safest !== best) picks.append(huntPick('Mais segura', safest, 'Menos vida perdida por minuto entre as que dão pelo menos metade da XP da melhor.'));
   if (gameBest && gameBest !== best) picks.append(huntPick('O jogo sugeriria', gameBest, 'A melhor em XP entre as que passam no filtro do jogo (selvagens 20 níveis abaixo com bando).' + (gameBest.fewHits ? '' : ' Pede mais de ' + PACK.maxHits + ' golpes por abate.')));
   const table = document.createElement('table'); table.className = 'mvt hunt-table';
-  table.innerHTML = '<thead><tr><th>Hunt</th><th>Nv. rec.</th><th title="Golpes que cada selvagem leva até cair, contra o bando de 3 a 5">Golpes por abate</th><th>Por abate</th><th>Abates/h</th><th>XP/h</th><th title="Vida perdida por minuto com o bando batendo junto, em % da vida do seu Pokémon">Vida perdida/min</th><th>Melhor golpe</th></tr></thead>';
+  table.innerHTML = '<thead><tr><th>Hunt</th><th>Nv. rec.</th><th title="Golpes até cada selvagem cair\nContra o bando de 3 a 5">Golpes por abate</th><th>Por abate</th><th>Abates/h</th><th>XP/h</th><th title="% da vida do seu Pokémon perdida por minuto\nCom o bando batendo junto">Vida perdida/min</th><th>Melhor golpe</th></tr></thead>';
   const body = document.createElement('tbody');
   let separated = false;
   for (const row of rows.slice(0, huntForm.shown)) {
@@ -2488,7 +2506,7 @@ function renderHuntResult() {
     const name = document.createElement('span'); name.innerHTML = '<b></b><small></small>';
     name.firstChild.textContent = where.length ? where.join(' · ') : row.hunt.name;
     name.lastChild.textContent = (where.length ? who + ' · ' : '') + (REGIONS[row.hunt.region] || row.hunt.region);
-    if (row.gameWouldShow) { const tag = document.createElement('span'); tag.className = 'game'; tag.textContent = 'jogo sugere'; tag.title = 'Passa no filtro do jogo (selvagens 20 níveis abaixo com bando)'; name.firstChild.after(tag); }
+    if (row.gameWouldShow) { const tag = document.createElement('span'); tag.className = 'game'; tag.textContent = 'jogo sugere'; tag.title = 'Passa no filtro do jogo\nSelvagens 20 níveis abaixo, com bando'; name.firstChild.after(tag); }
     const shiny = shinyLine(row.shiny, 2);
     if (shiny) name.append(shiny);
     first.append(icon, name); line.append(first);
@@ -2503,7 +2521,7 @@ function renderHuntResult() {
     ];
     for (const [text, label, tip] of cells) { const cell = document.createElement('td'); cell.textContent = text; cell.dataset.label = label; if (tip) cell.title = tip; line.append(cell); }
     if (!row.fewHits) line.className = 'risky';
-    line.title = 'Selvagens até o Nv. ' + row.maxWild + '; vantagem dos golpes contra eles: ' + number.format(Math.round(row.offense * 100) / 100) + '× (com mesmo tipo)';
+    line.title = 'Selvagens até o Nv. ' + row.maxWild + '\nVantagem dos golpes: ' + number.format(Math.round(row.offense * 100) / 100) + '×\n(tipo e mesmo tipo)';
     body.append(line);
   }
   table.append(body);
