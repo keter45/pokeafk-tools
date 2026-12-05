@@ -180,6 +180,18 @@ export function diffCatalog(before, after) {
   }
   section('Hunts e captura', huntRows);
 
+  // Legendary bosses of BOSSES → BOSS (each has its own list on the page's Boss tab).
+  const bossText = boss => `${boss.id} (Nv. ${boss.level}${boss.hp ? `, ${boss.hp} de vida` : ''})`;
+  const bossesBefore = new Map((before.bosses ?? []).map(boss => [boss.id, boss]));
+  const bossRows = [];
+  for (const boss of after.bosses ?? []) {
+    const old = bossesBefore.get(boss.id);
+    if (!old) bossRows.push(`- novo: ${bossText(boss)}`);
+    else if (!same(old, boss)) bossRows.push(`- ${bossText(old)} → ${bossText(boss)}`);
+  }
+  for (const [id, boss] of bossesBefore) if (!(after.bosses ?? []).some(entry => entry.id === id)) bossRows.push(`- removido: ${bossText(boss)}`);
+  section('Chefes (BOSSES)', bossRows);
+
   return { lines, notes };
 }
 

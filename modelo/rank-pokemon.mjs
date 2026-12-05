@@ -66,6 +66,16 @@ let huntWild = DEFAULT_WILD;
 // Boss score (raid Gigantamax, Invasão Lendária): one target with a lot of HP, no area, a long fight;
 // the score is damage per second against a neutral target.
 const BOSS_SECONDS = 120;
+// Each legendary boss of BOSSES → BOSS (pedido do usuário, 2026-12-05): the same fight against the boss's
+// own types and the balance of its Defense and Sp. Def (base stats, scaled so their geometric mean is the
+// neutral 100: only which side is weaker matters). Assumption: the game hits the boss with the type chart
+// of its species (the client gives no types to these bosses; Crystal Onix has them, capped at 2×). The
+// boss's attacks take a share of the Pokémon's HP and are dodged by moving, so bulk and type defense do not
+// change who is best: the list is damage per second.
+export function bossTarget(row) {
+  const ratio = Math.sqrt(row.stats.def / row.stats.spd);
+  return Object.assign(row.types.map(typeKey), { def: 100 * ratio, spd: 100 / ratio });
+}
 // PvP (decided with the user): wild Pokémon do not dodge, players do. Moves that mark the ground
 // before landing can be dodged; melee and target-following moves always land. A cast under ~0.4 s
 // arrives before anyone can react: in the hunt, 0.3 s cones never left time and 0.6 s moves did
@@ -555,9 +565,11 @@ function targetMult(target, type) {
   return target.phases.reduce((sum, phase) => sum + phase.weight
     * phase.hunts.reduce((total, hunt) => total + effectiveness(type, hunt.types), 0) / phase.hunts.length, 0);
 }
-// Boss: damage per second against one neutral target that does not go down.
-function simulateBoss(stats, moves, types) {
-  return collectRuns(SEEDS.map(seed => huntRun(stats, moves, types, rng(seed), [], { boss: true })), moves);
+// Boss: damage per second against one target that does not go down: neutral, or a legendary boss
+// (bossTarget: its types, Defense and Sp. Def).
+function simulateBoss(stats, moves, types, target = []) {
+  const foe = Array.isArray(target) ? target : [];
+  return collectRuns(SEEDS.map(seed => huntRun(stats, moves, types, rng(seed), foe, { boss: true })), moves);
 }
 function collectRuns(runs, moves) {
   const byCategory = { physical: 0, special: 0 };
@@ -575,7 +587,7 @@ function huntRun(stats, moves, types, random, target = [], { wild = null, boss =
   user.level = level;
   // The wild one being hit, with the types of the hunt chosen for this Pokémon (favorableTarget). In the
   // hunt score it has a typical wild's defenses, and the HP of each wild one standing is tracked apart.
-  const dummy = makeFighter({ hp: Infinity, atk: 1, def: wild?.def ?? 100, spa: 1, spd: wild?.spd ?? 100, spe: 1 }, [], target);
+  const dummy = makeFighter({ hp: Infinity, atk: 1, def: wild?.def ?? target.def ?? 100, spa: 1, spd: wild?.spd ?? target.spd ?? 100, spe: 1 }, [], target);
   const wilds = wild ? Array.from({ length: HUNT_STANDING }, () => wild.hp) : null;
   const seconds = boss ? BOSS_SECONDS : PVE_SECONDS;
   let kills = 0;
@@ -912,10 +924,11 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
   const simulate = SIMULATORS[mode];
   const damage = pool.filter(move => move.kind === 'damage' && (mode === 'pvp' || (!move.fixed && !move.superFang && !move.needsSleep)));
   const gcd = gcdFor(stats.spe);
-  const versus = move => (mode === 'pve' && !move.fixed ? targetMult(target, move.type) : 1);
+  const versus = move => ((mode === 'pve' || mode === 'boss') && !move.fixed ? targetMult(target, move.type) : 1);
   const standalone = move => (move.fixed ?? move.power) * move.stab * move.accuracy * move.hits * versus(move)
     * (mode === 'pve' ? move.pveMult : mode === 'boss' ? 1 : 1 - move.dodge) * (move.land ?? 1)
-    * (move.fixed ? 1 : stats[move.category === 'physical' ? 'atk' : 'spa'] / 100)
+    * (move.fixed ? 1 : stats[move.category === 'physical' ? 'atk' : 'spa'] / 100
+      / ((move.category === 'physical' ? target.def : target.spd) ?? 100) * 100)
     / Math.max(gcd, move.cast, mode === 'pvp' ? move.battleCooldown : move.cooldown);
   const ranked = [...damage].sort((a, b) => standalone(b) - standalone(a));
   const byPower = [...damage].sort((a, b) => b.power * b.stab * versus(b) - a.power * a.stab * versus(a));
@@ -1033,7 +1046,8 @@ function fillSlots(mode, best, pool, stats, types, target = []) {
   const worth = move => (move.fixed
     ? move.fixed * move.hits * 0.6 * 100 / LEVEL
     : move.power * move.stab * move.hits * stats[move.category === 'physical' ? 'atk' : 'spa'] / 100) * move.accuracy
-    * (mode === 'pve' && !move.fixed ? targetMult(target, move.type) : 1);
+    * ((mode === 'pve' || mode === 'boss') && !move.fixed ? targetMult(target, move.type) : 1)
+    / (move.fixed ? 1 : ((move.category === 'physical' ? target.def : target.spd) ?? 100) / 100);
   // HMs cost money and are single use, so a backup slot never suggests one; an HM only shows up
   // when the simulation actually used it.
   const backups = pool.filter(move => move.kind === 'damage' && !best.moves.includes(move) && !move.machine
@@ -1309,12 +1323,24 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
   // Boss (decisão do usuário, 2026-12-02): no move that costs HP (Belly Drum) until the model has a way
   // to heal it back (a teammate that heals, or the user healing itself); in the Invasão Lendária potions
   // do not work, and the boss fight does not simulate HP.
-  const boss = recommend('boss', species.stats, moves.filter(move => !move.hpCost), types);
+  const bossPool = moves.filter(move => !move.hpCost);
+  const boss = recommend('boss', species.stats, bossPool, types);
+  // Against each legendary boss (rules.bosses): its own moveset search, without the nature and IV
+  // sensitivity (those stay the general boss ones).
+  if (rules.bosses) {
+    const neutral = battleStats(species.stats);
+    boss.vs = Object.fromEntries(rules.bosses.map(({ id, target }) => {
+      const searched = bestLoadout('boss', neutral, bossPool, types, 2, target);
+      const filled = fillSlots('boss', searched.best, bossPool, neutral, types, target);
+      return [id, { dps: filled.value, moves: filled.moves }];
+    }));
+  }
   // Moves that come only from an HM or a TM for this species (a level-up move with the same name is not one).
   const machineNames = new Set(moves.filter(move => move.machine).map(move => move.name));
   pve.machine = pve.moves.filter(name => machineNames.has(name));
   pvp.machine = pvp.moves.filter(name => machineNames.has(name));
   boss.machine = boss.moves.filter(name => machineNames.has(name));
+  for (const versus of Object.values(boss.vs ?? {})) versus.machine = versus.moves.filter(name => machineNames.has(name));
   // Warnings shown with the moveset (decisão do usuário, 2026-12-02): Belly Drum stays in the hunt list,
   // but the hunt does not simulate HP, and each use costs half of it.
   for (const [mode, build] of [['pve', pve], ['pvp', pvp], ['boss', boss]]) {
@@ -1365,6 +1391,27 @@ function finishScores(profiles) {
     profile.general = { score: Math.round((profile.pve.score + profile.boss.score + profile.pvp.score) / 3 * 10) / 10 };
   }
   const thresholds = {};
+  // Each legendary boss: 100 = the normal species with the most damage against it; tiers by percentile.
+  const bossIds = Object.keys(normal.find(profile => profile.boss.vs)?.boss.vs ?? {});
+  if (bossIds.length) thresholds.bossVs = {};
+  for (const id of bossIds) {
+    const top = Math.max(...normal.map(profile => profile.boss.vs?.[id]?.dps ?? 0));
+    for (const profile of profiles) {
+      const versus = profile.boss.vs?.[id];
+      if (versus) versus.score = Math.round(1000 * versus.dps / top) / 10;
+    }
+    const scores = normal.map(profile => profile.boss.vs?.[id]?.score ?? 0).sort((a, b) => b - a);
+    const cut = Object.fromEntries(Object.entries(tierShares).map(([tier, share]) => [tier, quantile(scores, share)]));
+    cut.D = 0;
+    thresholds.bossVs[id] = cut;
+    for (const profile of profiles) {
+      const versus = profile.boss.vs?.[id];
+      if (versus) {
+        versus.tier = ['S', 'A', 'B', 'C'].find(tier => versus.score >= cut[tier]) ?? 'D';
+        versus.dps = Math.round(versus.dps * 10) / 10;
+      }
+    }
+  }
   for (const mode of ['pve', 'pvp', 'boss', 'general']) {
     const scores = normal.map(profile => profile[mode].score).sort((a, b) => b - a);
     thresholds[mode] = Object.fromEntries(Object.entries(tierShares)
@@ -1444,9 +1491,12 @@ export function typicalWild(rows, hunts) {
   return { hp: median('hp'), def: median('def'), spd: median('spd'), hunts: picked.length };
 }
 
-export function buildGuide(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false, exclude = null, only = null, keepPools = false, hunts = null, hunting = null } = {}) {
+// bosses: the legendary bosses (snapshot.bosses, { id, dex }); each profile gets boss.vs[id] (moveset,
+// damage per second, score and tier against that boss). Only the page uses it (slow: one search per boss).
+export function buildGuide(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false, exclude = null, only = null, keepPools = false, hunts = null, hunting = null, bosses = null } = {}) {
   const rules = { focusPunchFails, keepPools, huntPhases: hunts ? huntPhases(rows, hunts, megaForms, hunting) : null,
-    huntCombos: hunts ? huntCombos(rows, hunts, megaForms) : null };
+    huntCombos: hunts ? huntCombos(rows, hunts, megaForms) : null,
+    bosses: bosses ? bosses.map(boss => ({ id: boss.id, target: bossTarget(rows.find(row => row.id === boss.dex)) })) : null };
   huntWild = hunts ? typicalWild(rows, hunts) : DEFAULT_WILD;
   const machineMoves = dex => machines.filter(entry => entry.dex.includes(Number(dex)))
     .map(entry => ({ ...entry.move, level: 0, machine: true }));

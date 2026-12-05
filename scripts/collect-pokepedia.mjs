@@ -241,6 +241,29 @@ function collectConfig(config) {
   };
 }
 
+// The legendary bosses of BOSSES → BOSS (guia "Arena, duelos e chefes", pedido do usuário, 2026-12-05):
+// the catalog lists them as calls like w("regirock",377,250,"hoenn") (id, dex, level, region), and the HP
+// grows in a straight line between two points ([[250,1e4],[1e3,25e3]]: 10 mil no Nv. 250, 25 mil no 1000).
+function collectBosses(catalog, ids) {
+  const call = /[\w$]+\("([a-z-]+)",(\d+),([\d.e]+),"([a-z]+)"\)/g;
+  const start = catalog.search(/=\[[\w$]+\("[a-z-]+",\d+,[\d.e]+,"[a-z]+"\)/);
+  if (start < 0) return null;
+  const list = catalog.slice(start, catalog.indexOf(']', start));
+  const bosses = [...list.matchAll(call)].map(([, id, dex, level, region]) => ({ id, dex: Number(dex), level: Number(level), region }));
+  if (bosses.length < 10 || bosses.some(boss => !ids.has(boss.dex) || !Number.isFinite(boss.level))) {
+    throw new Error('Lista de chefes (BOSSES) inválida no catálogo.');
+  }
+  const hp = catalog.match(/\[\[([\d.e]+),([\d.e]+)\],\[([\d.e]+),([\d.e]+)\]\],[\w$]+=[\w$]+=>Math\.round\(/);
+  if (hp) {
+    const [from, fromHp, to, toHp] = hp.slice(1).map(Number);
+    for (const boss of bosses) {
+      const share = Math.min(1, Math.max(0, (boss.level - from) / (to - from)));
+      boss.hp = Math.round(fromHp + (toHp - fromHp) * share);
+    }
+  }
+  return bosses;
+}
+
 export function collectCatalog(catalog, assetUrl, config) {
   const { root: catchTiers } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*0\s*:\s*\[\s*144\s*,\s*145\s*,)/, 'tiers de captura');
   const catchTierOf = new Map(Object.entries(catchTiers).flatMap(([tier, dexes]) => dexes.map(dex => [dex, Number(tier)])));
@@ -327,6 +350,7 @@ export function collectCatalog(catalog, assetUrl, config) {
   };
 
   const { capture, hunts, shiny, hunting } = collectConfig(config);
+  const bosses = collectBosses(catalog, ids);
   return {
     sourceUrl: WIKI,
     assets: [assetUrl],
@@ -335,6 +359,7 @@ export function collectCatalog(catalog, assetUrl, config) {
     ...(capture ? { capture } : {}),
     ...(shiny ? { shiny } : {}),
     ...(hunting ? { hunting } : {}),
+    ...(bosses ? { bosses } : {}),
     species,
     megaForms,
     hms,
