@@ -190,7 +190,9 @@ export function diffCatalog(before, after) {
     else if (!same(old, boss)) bossRows.push(`- ${bossText(old)} → ${bossText(boss)}`);
   }
   for (const [id, boss] of bossesBefore) if (!(after.bosses ?? []).some(entry => entry.id === id)) bossRows.push(`- removido: ${bossText(boss)}`);
-  section('Chefes (BOSSES)', bossRows);
+  if (!same(before.invasion, after.invasion)) bossRows.push(`- Invasão Lendária: ${JSON.stringify(before.invasion ?? null)} → ${JSON.stringify(after.invasion ?? null)}`);
+  if (!same(before.gigantamax, after.gigantamax)) bossRows.push(`- Raid Gigantamax: ${(before.gigantamax ?? []).map(entry => entry.dex).join(', ') || 'nenhum'} → ${(after.gigantamax ?? []).map(entry => entry.dex).join(', ') || 'nenhum'}`);
+  section('Chefes (BOSSES, Invasão, Gigantamax)', bossRows);
 
   return { lines, notes };
 }

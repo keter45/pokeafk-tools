@@ -263,6 +263,26 @@ function collectBosses(catalog, ids) {
   }
   return bosses;
 }
+// Invasão Lendária (guia "Eventos"): the legendaries that can invade ({dex:145,terrain:"mountain",
+// element:"electric"}, …; only revealed when it opens) and the fight (displayLevel 1e3, maxHp 1e7).
+function collectInvasion(catalog, ids) {
+  const start = catalog.search(/=\[\{dex:\d+,terrain:"[a-z]+",element:"[a-z]+"/);
+  if (start < 0) return null;
+  const list = catalog.slice(start, catalog.indexOf(']', start));
+  const dex = [...list.matchAll(/\{dex:(\d+),terrain:/g)].map(match => Number(match[1]));
+  const fight = catalog.match(/\{dex:\d+,displayLevel:([\d.e]+),[^}]*?maxHp:([\d.e]+)/);
+  if (dex.length < 5 || dex.some(id => !ids.has(id))) throw new Error('Lista da Invasão Lendária inválida no catálogo.');
+  return { ...(fight ? { level: Number(fight[1]), hp: Number(fight[2]) } : {}), dex };
+}
+// Raid Gigantamax da guilda (guia "Guildas"): one of these shiny Gigantamax a day ("3-gmax":G(3,"3-mega"):
+// the boss has the species' types; kit = whose moves it uses, the Mega's when the species has one).
+function collectGigantamax(catalog, ids) {
+  const found = [...catalog.matchAll(/"(\d+)-gmax":[\w$]+\((\d+),"([\w-]+)"\)/g)]
+    .map(([, key, dex, kit]) => ({ dex: Number(dex), kit }));
+  if (!found.length) return null;
+  if (found.some(entry => !ids.has(entry.dex))) throw new Error('Lista de Gigantamax inválida no catálogo.');
+  return found;
+}
 
 export function collectCatalog(catalog, assetUrl, config) {
   const { root: catchTiers } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*0\s*:\s*\[\s*144\s*,\s*145\s*,)/, 'tiers de captura');
@@ -351,6 +371,8 @@ export function collectCatalog(catalog, assetUrl, config) {
 
   const { capture, hunts, shiny, hunting } = collectConfig(config);
   const bosses = collectBosses(catalog, ids);
+  const invasion = collectInvasion(catalog, ids);
+  const gigantamax = collectGigantamax(catalog, ids);
   return {
     sourceUrl: WIKI,
     assets: [assetUrl],
@@ -360,6 +382,8 @@ export function collectCatalog(catalog, assetUrl, config) {
     ...(shiny ? { shiny } : {}),
     ...(hunting ? { hunting } : {}),
     ...(bosses ? { bosses } : {}),
+    ...(invasion ? { invasion } : {}),
+    ...(gigantamax ? { gigantamax } : {}),
     species,
     megaForms,
     hms,

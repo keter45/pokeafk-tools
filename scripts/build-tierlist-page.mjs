@@ -32,8 +32,12 @@ const REPO = 'https://github.com/keter45/pokeafk-tools';
 const huntData = buildHuntData(snapshot);
 const huntSim = (await readFile(new URL('../modelo/hunt-sim.mjs', import.meta.url), 'utf8')).replace(/^export /gm, '');
 if (/[`]|\$\{/.test(huntSim)) throw new Error('hunt-sim.mjs não pode ter crase nem ${: vai dentro de uma template string.');
-// Boss tab: the best against each legendary boss of BOSSES → BOSS (pedido do usuário, 2026-12-05).
-const bosses = snapshot.bosses ?? null;
+// Boss tab (pedido do usuário, 2026-12-05): the best against each boss of three groups: BOSSES → BOSS (17
+// legendaries), the Invasão Lendária (legendaries, Deoxys included) and the guild's Raid Gigantamax (11).
+// Each species is one target, simulated once (Regirock is in BOSS and in the Invasão); ids are dex numbers.
+const bossTargetDex = [...new Set([...(snapshot.bosses ?? []).map(boss => boss.dex), ...(snapshot.invasion?.dex ?? []),
+  ...(snapshot.gigantamax ?? []).map(entry => entry.dex)])];
+const bosses = bossTargetDex.length ? bossTargetDex.map(dex => ({ id: String(dex), dex })) : null;
 const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null, bosses });
 const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null, bosses,
   machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true });
@@ -125,7 +129,7 @@ for (const field of ['hunt', 'pvp']) {
   }
 }
 moveRows.sort((a, b) => a.name.localeCompare(b.name, 'en'));
-// Against each boss, packed (17 bosses × 2 lists): [score, tier, move indexes in DATA.moves, mask of the
+// Against each boss, packed (29 targets × 2 lists): [score, tier, move indexes in DATA.moves, mask of the
 // moves that come from an HM/TM for this species, damage per second].
 const moveIndex = new Map(moveRows.map((row, index) => [row.name, index]));
 const packVs = build => {
@@ -140,13 +144,25 @@ const packVs = build => {
 for (const entry of entries) { packVs(entry.boss); packVs(entry.tm.boss); }
 const bossRows = (bosses ?? []).map(boss => {
   const row = byId.get(boss.dex);
-  return { id: boss.id, dex: boss.dex, name: row.name, level: boss.level, hp: boss.hp ?? null, region: boss.region,
-    types: row.types.map(type => type.toLowerCase()), def: row.stats.def, spd: row.stats.spd };
+  return { id: boss.id, dex: boss.dex, name: row.name, types: row.types.map(type => type.toLowerCase()), def: row.stats.def, spd: row.stats.spd };
 });
+// The three groups of the picker. The Invasão follows the BOSS tab's order; the ones only there (Deoxys) go last.
+const bossOrder = (snapshot.bosses ?? []).map(boss => boss.dex);
+const invasionDex = [...(snapshot.invasion?.dex ?? [])]
+  .sort((a, b) => (bossOrder.includes(a) ? bossOrder.indexOf(a) : 999) - (bossOrder.includes(b) ? bossOrder.indexOf(b) : 999));
+const bossGroups = [
+  { key: 'boss', name: 'Chefes (BOSS)', lead: 'Duelo 1 contra 1 em BOSSES, aba BOSS, com Boss Token.',
+    items: (snapshot.bosses ?? []).map(boss => ({ id: String(boss.dex), level: boss.level, hp: boss.hp ?? null })) },
+  { key: 'invasion', name: 'Invasão Lendária', lead: 'Quarta às 20h, todos juntos contra um lendário que só se revela quando a invasão abre.'
+      + (snapshot.invasion?.level ? ' Nv. ' + snapshot.invasion.level.toLocaleString('pt-BR') + ', ' + snapshot.invasion.hp.toLocaleString('pt-BR') + ' de vida.' : ''),
+    items: invasionDex.map(dex => ({ id: String(dex), level: snapshot.invasion.level ?? null, hp: snapshot.invasion.hp ?? null })) },
+  { key: 'gmax', name: 'Raid Gigantamax', lead: 'Raid da guilda: um Gigantamax brilhante por dia, sorteado à meia-noite, nunca o mesmo do dia anterior.',
+    items: (snapshot.gigantamax ?? []).map(entry => ({ id: String(entry.dex) })) },
+].filter(group => group.items.length);
 
 const data = {
   generated: new Date().toISOString().slice(0, 10), thresholds: guide.tierThresholds, tmThresholds: tmGuide.tierThresholds,
-  hms: [...hmNames], tms: [...tmNames], entries, farms, moves: moveRows, bosses: bossRows,
+  hms: [...hmNames], tms: [...tmNames], entries, farms, moves: moveRows, bosses: bossRows, bossGroups,
 };
 
 const html = `<!doctype html>
@@ -340,7 +356,9 @@ const html = `<!doctype html>
   /* Boss tab: which legendary boss (pedido do usuário, 2026-12-05). */
   .boss-pick { margin: 0 0 14px; max-width: 1100px; }
   .boss-pick-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 8px; }
-  .boss-pick-head span { color: var(--muted); font-size: 12px; }
+  .boss-pick-head > span { color: var(--muted); font-size: 12px; }
+  #boss-groups button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--accent); }
+  @media (max-width: 600px) { #boss-groups { width: 100%; } #boss-groups button { flex: 1; padding: 8px 6px; white-space: normal; } }
   .boss-list { display: flex; flex-wrap: wrap; gap: 6px; }
   .boss-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 3px 10px 3px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
   .boss-btn:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
@@ -592,7 +610,7 @@ const html = `<!doctype html>
 <main>
   <p class="notice" id="notice" hidden>Lista à parte, com as TMs: os movesets também contam as TMs que cada espécie aprende (em verde), que só saem ao acaso da TM Box. Notas e tiers são calculados só entre as builds com TMs; o selo "sem TMs" mostra a tier da lista original quando ela muda.</p>
   <section class="boss-pick" id="boss-pick" aria-labelledby="boss-pick-title" hidden>
-    <div class="boss-pick-head"><b id="boss-pick-title">Contra qual chefe?</b><span>Os lendários de BOSSES, aba BOSS. Escolha um para ver os melhores contra ele.</span></div>
+    <div class="boss-pick-head"><b id="boss-pick-title">Contra qual chefe?</b><div class="seg" role="group" aria-label="Tipo de luta" id="boss-groups"></div><span id="boss-group-lead"></span></div>
     <div class="boss-list" id="boss-list" role="group" aria-labelledby="boss-pick-title"></div>
     <div class="boss-info" id="boss-info" hidden></div>
   </section>
@@ -661,7 +679,7 @@ const STATS = { hp: 'HP', atk: 'Atq', def: 'Def', spa: 'Atq. Esp.', spd: 'Def. E
 const HELP = {
   general: 'A nota geral é a média simples das três notas (Hunt, Boss e Competitivo), cada uma de 0 a 100, e a tier sai do mesmo corte por percentil das outras listas (S = 8% melhores das espécies normais, A até 25%, B até 50%, C até 80%). Bom em tudo fica no topo; quem só brilha numa lista cai. Veja como cada nota é calculada na aba dela.',
   pve: 'XP por hora nas hunts de verdade, em duas fases do jogo: leveling (Pokémon no Nv. 100 e no Nv. 150, 30% da nota) e late game (Nv. 300 e Nv. 520, as primeiras hunts de Orre, 70%). Em cada nível o Pokémon (IV 31) caça nas hunts com nível recomendado de 10 abaixo a 8 acima, contra o selvagem principal de cada uma (no nível do meio, IVs 15, com os tipos dele) e com o XP de cada abate (XP base × nível ÷ 7 × 0,25). Simula 60 s como o AUTO joga (golpe pronto mais forte, com vantagem de tipo; recargas e preparo; reforços renovados quando acabam) contra 5 selvagens de pé ao mesmo tempo. Golpe em área acerta quantos a área alcança (Earthquake pega os 5, Surf uns 3, Thunderbolt 2), com 75% do dano em cada; o dano que passa da vida do selvagem se perde. Os abates param no ritmo em que os selvagens aparecem: bandos de 2 ou 3 a cada 3 s, até 3 mil abates por hora (um Tyranitar do jogador fez 2.929 por hora no Magby). Em cada nível vale a melhor hunt (o cartão mostra qual), dividida pelo melhor XP por hora possível ali; o moveset é escolhido para as quatro. Os golpes de dano seguem o ataque principal (Atq ou Atq. Esp.). Nota 100 = espécie normal com mais XP por hora.',
-  boss: 'Dano por segundo contra um alvo só, com muita vida: 120 s como o AUTO joga, sem área. Em Todos, o alvo é neutro (sem tipo, Def e Def. Esp. iguais), para a raid Gigantamax da guilda e a Invasão Lendária, cujo chefe muda. Escolhendo um lendário de BOSSES (aba BOSS), a luta é contra os tipos dele (o golpe usado pelo AUTO e o moveset já contam a vantagem de tipo) e contra a defesa mais baixa dele: os atributos base de Def e Def. Esp. do próprio lendário (Regirock tem Def 200 e Def. Esp. 100, então golpes especiais rendem o dobro). Cada chefe tem o próprio moveset e a própria nota (100 = espécie normal com mais dano contra ele); natureza e IVs ficam os da lista geral. Suposição: o jogo não mostra os tipos desses chefes na luta, e o modelo usa os da espécie. No código do cliente, os ataques do chefe tiram uma parte fixa da vida e são desviados andando: iguais para todos, então a defesa do seu Pokémon não muda quem é o melhor. Recargas, preparo, confusão de Outrage e Thrash, e reforços como Swords Dance, Dragon Dance e Calm Mind, renovados quando o efeito acaba (a luta é longa, então eles valem muito). Os golpes seguem o ataque principal. Não conta a vida do Pokémon nem o desvio dos golpes do boss. Nota 100 = espécie normal com mais dano por segundo.',
+  boss: 'Dano por segundo contra um alvo só, com muita vida: 120 s como o AUTO joga, sem área. Em Todos, o alvo é neutro (sem tipo, Def e Def. Esp. iguais), para a raid Gigantamax da guilda e a Invasão Lendária, cujo chefe muda. Escolhendo um chefe (dos Chefes de BOSSES, da Invasão Lendária ou da Raid Gigantamax da guilda), a luta é contra os tipos dele (o golpe usado pelo AUTO e o moveset já contam a vantagem de tipo) e contra a defesa mais baixa dele: os atributos base de Def e Def. Esp. da espécie do chefe (Regirock tem Def 200 e Def. Esp. 100, então golpes especiais rendem o dobro). Cada chefe tem o próprio moveset e a própria nota (100 = espécie normal com mais dano contra ele); natureza e IVs ficam os da lista geral. Na Raid Gigantamax o jogo mostra a fraqueza do chefe, então a vantagem de tipo vale; nos lendários o jogo não mostra os tipos na luta, e o modelo usa os da espécie (suposição). Na Invasão, o Nv. 1000 e os 10 milhões de vida não mudam a ordem: a contribuição é o dano, e o dano depende do seu Pokémon, não do nível do chefe. No código do cliente, os ataques do chefe tiram uma parte fixa da vida e são desviados andando: iguais para todos, então a defesa do seu Pokémon não muda quem é o melhor. Recargas, preparo, confusão de Outrage e Thrash, e reforços como Swords Dance, Dragon Dance e Calm Mind, renovados quando o efeito acaba (a luta é longa, então eles valem muito). Os golpes seguem o ataque principal. Não conta a vida do Pokémon nem o desvio dos golpes do boss. Nota 100 = espécie normal com mais dano por segundo.',
   pvp: 'Duelos 1 contra 1 de até 180 s, sem troca, contra atacantes físico e especial de referência (80%): o Pokémon precisa ganhar sozinho. Golpe com preparo longo é desviado com mais facilidade, área grande quase não, e corpo a corpo e golpes que seguem o alvo sempre acertam. Atacar de longe afasta o atacante corpo a corpo, estágio de Velocidade (Agility, Dragon Dance) dobra a velocidade do passo e a esquiva, e quem prepara um golpe não desvia. Os golpes seguem o ataque principal. Somada a isso, a referência competitiva da Gen 3 ajustada ao que a espécie aprende (20%).',
   moves: 'Todos os golpes do jogo (por nível, HM e TM), com a descrição do próprio jogo: clique num golpe. Caça = poder por segundo × área (quantos do bando de 3 a forma alcança, 75% em cada). PvP = poder por segundo × chance de não ser desviado × alcance (de longe, o atacante corpo a corpo não chega). Poder por segundo = poder × acertos × precisão ÷ o maior entre 1,2 s, recarga e preparo. Nota 100 = o melhor golpe; as letras usam os cortes das espécies (S = 8% melhores). Não contam atributos nem mesmo tipo: servem para comparar golpes. Dano fixo e poder variável ficam sem nota.',
   farm: 'Para caçar shiny: cada linha evolutiva cuja evolução final é tier S ou A (Hunt ou Competitivo), com as hunts de todas as regiões onde aparece algum Pokémon da linha. A fileira mostra a melhor tier entre as evoluções. As hunts ficam separadas por região; fechado, o cartão mostra a melhor de cada região. O número em destaque é o tempo médio até capturar o shiny, e as hunts vêm da mais rápida para a mais lenta. Shinies: aparecem cerca de ${String(SHINY_PER_HOUR).replace('.', ',')} shinies por hora numa hunt (de qualquer espécie, estimativa do jogador); a espécie recebe a fatia dela na hunt, e em Outland a chance dobra. Nightmare fica de fora: lá a captura dá um Pokémon que não é shiny. Captura com AFK Ball (vale 2 Ultra Balls, ₽${snapshot.capture?.balls?.afk ?? 260} na Sorte acumulada) e VIP: cada selvagem derrotado aceita uma bola só, e em média a captura gasta o preço do shiny dividido por ${String(1 + captureMargin(snapshot.capture?.profitSchedule)).replace('.', ',')} (o shiny tem preço fixo pela tabela do jogo, ₽65 mil a ₽130 mil). AFK Balls = preço ÷ ${String(1 + captureMargin(snapshot.capture?.profitSchedule)).replace('.', ',')} ÷ ${snapshot.capture?.balls?.afk ?? 260}, uma por shiny encontrado; tempo até capturar = AFK Balls × horas por shiny. Sem VIP não há Sorte acumulada e leva cerca do dobro. Boosts de shiny não entram. O nível recomendado é o da própria hunt, no jogo.',
@@ -670,7 +688,7 @@ const HELP = {
 const HELP_LEAD = {
   general: 'Média das notas de Hunt, Boss e Competitivo, com o mesmo peso. O cartão mostra a tier de cada lista; clique numa para abrir a lista.',
   pve: 'XP por hora nas hunts de verdade: leveling (Nv. 100 e 150, 30%) e late game (Nv. 300 e 520, Orre, 70%). Nota 100 = espécie normal com mais XP por hora.',
-  boss: 'Dano por segundo contra um alvo só, com muita vida. Escolha um chefe de BOSSES para ver os melhores contra ele, com o moveset para aquela luta. Nota 100 = espécie normal com mais dano.',
+  boss: 'Dano por segundo contra um alvo só, com muita vida. Escolha um chefe (BOSS, Invasão Lendária ou Raid Gigantamax) para ver os melhores contra ele, com o moveset para aquela luta. Nota 100 = espécie normal com mais dano.',
   pvp: 'Duelos 1 contra 1 de até 180 s, sem troca: o Pokémon precisa ganhar sozinho.',
   moves: 'Todos os golpes do jogo, com a descrição do próprio jogo: clique num golpe para ver os detalhes.',
   farm: 'Onde caçar o shiny de cada linha evolutiva que chega a tier S ou A, por região, com o nível recomendado de cada hunt e o tempo até capturar com AFK Ball.',
@@ -717,17 +735,24 @@ const money = new Intl.NumberFormat('pt-BR');
 const HM = new Set(DATA.hms);
 const TM = new Set(DATA.tms);
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-const state = { mode: 'general', moves: 'base', category: 'normal', role: '', query: '', types: new Set(), mvSort: 'hunt', mvDir: 'desc', mvKind: '', mvOrigin: '', region: '', vs: [], boss: '' };
+const state = { mode: 'general', moves: 'base', category: 'normal', role: '', query: '', types: new Set(), mvSort: 'hunt', mvDir: 'desc', mvKind: '', mvOrigin: '', region: '', vs: [], boss: '', bossGroup: 'boss' };
 try { Object.assign(state, JSON.parse(localStorage.getItem('pafk-tierlist') || '{}'), { types: new Set(), vs: [] }); } catch {}
 if (!HELP[state.mode]) state.mode = 'general';
 if (state.moves !== 'tm') state.moves = 'base';
 const BOSSES = new Map(DATA.bosses.map(boss => [boss.id, boss]));
+const BOSS_GROUPS = new Map(DATA.bossGroups.map(group => [group.key, group]));
+if (!BOSS_GROUPS.has(state.bossGroup)) state.bossGroup = DATA.bossGroups.length ? DATA.bossGroups[0].key : '';
 if (!BOSSES.has(state.boss)) state.boss = '';
+// The boss picked in the open group (none: the general Boss list).
+const pickedBoss = () => {
+  const group = BOSS_GROUPS.get(state.bossGroup);
+  return group && group.items.some(item => item.id === state.boss) ? BOSSES.get(state.boss) : null;
+};
 // The build shown: in the Boss tab with a boss picked, the moveset, score and tier against that boss
 // (packed: [score, tier, move indexes, HM/TM mask, damage per second]); nature and IVs stay the general ones.
 function pickBuild(list, mode) {
   const build = list[mode];
-  const boss = mode === 'boss' && BOSSES.get(state.boss);
+  const boss = mode === 'boss' && pickedBoss();
   if (!boss) return build;
   const versus = build.vs && build.vs[boss.id];
   if (!versus) return { ...build, score: 0, tier: 'D' };
@@ -751,7 +776,7 @@ function bestAgainst(entry, types) {
 const save = () => {
   try {
     localStorage.setItem('pafk-tierlist', JSON.stringify({ mode: state.mode, moves: state.moves, category: state.category, role: state.role,
-      mvSort: state.mvSort, mvDir: state.mvDir, mvKind: state.mvKind, mvOrigin: state.mvOrigin, region: state.region, boss: state.boss }));
+      mvSort: state.mvSort, mvDir: state.mvDir, mvKind: state.mvKind, mvOrigin: state.mvOrigin, region: state.region, boss: state.boss, bossGroup: state.bossGroup }));
   } catch {}
 };
 const MOVES = new Map(DATA.moves.map(move => [move.name, move]));
@@ -2320,33 +2345,57 @@ function renderHunt() {
   renderHuntResult();
 }
 
-// Boss tab: one button per legendary boss (icon, name, level), "Todos" for the general list, and a line
+// Boss tab (pedido do usuário, 2026-12-05): three groups (BOSSES → BOSS, Invasão Lendária, Raid Gigantamax),
+// one button per boss in the open group (icon, name, level), "Todos" for the general list, and a line
 // with the picked boss's level, HP, types, weaknesses and which defense is lower.
 function renderBossPick() {
   const box = document.getElementById('boss-pick');
-  box.hidden = state.mode !== 'boss' || !DATA.bosses.length;
+  box.hidden = state.mode !== 'boss' || !DATA.bossGroups.length;
   if (box.hidden) return;
+  const group = BOSS_GROUPS.get(state.bossGroup) || DATA.bossGroups[0];
+  const groups = document.getElementById('boss-groups');
+  if (!groups.children.length) {
+    for (const entry of DATA.bossGroups) {
+      const button = document.createElement('button'); button.type = 'button'; button.dataset.bossGroup = entry.key;
+      button.textContent = entry.name;
+      groups.append(button);
+    }
+    groups.addEventListener('click', event => {
+      const button = event.target.closest('[data-boss-group]');
+      if (!button || button.dataset.bossGroup === state.bossGroup) return;
+      state.bossGroup = button.dataset.bossGroup;
+      // A boss in both groups (Regirock in BOSS and in the Invasão) stays picked; otherwise back to Todos.
+      if (!BOSS_GROUPS.get(state.bossGroup).items.some(item => item.id === state.boss)) state.boss = '';
+      render();
+    });
+  }
+  for (const button of groups.children) button.setAttribute('aria-pressed', String(button.dataset.bossGroup === group.key));
+  document.getElementById('boss-group-lead').textContent = group.lead;
   const list = document.getElementById('boss-list');
-  if (!list.children.length) {
+  if (list.dataset.group !== group.key) {
+    list.dataset.group = group.key;
     const all = document.createElement('button'); all.type = 'button'; all.className = 'boss-btn all'; all.dataset.boss = '';
     all.innerHTML = '<span><b>Todos</b><small>alvo neutro</small></span>';
     all.title = 'Lista Boss geral\\nAlvo sem tipo, com defesas iguais';
-    list.append(all);
-    for (const boss of DATA.bosses) {
-      const button = document.createElement('button'); button.type = 'button'; button.className = 'boss-btn'; button.dataset.boss = boss.id;
+    list.replaceChildren(all, ...group.items.map(item => {
+      const boss = BOSSES.get(item.id);
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'boss-btn'; button.dataset.boss = item.id;
       button.innerHTML = '<span class="mon-ic"></span><span><b></b><small></small></span>';
       button.querySelector('.mon-ic').style.backgroundImage = 'url(' + iconUrl(boss.dex) + ')';
       button.querySelector('b').textContent = boss.name;
-      button.querySelector('small').textContent = 'Nv. ' + boss.level;
-      button.title = boss.name + ' · Nv. ' + boss.level + '\\nTipo: ' + typeNames(boss.types);
-      list.append(button);
+      button.querySelector('small').textContent = item.level ? 'Nv. ' + item.level : TYPE_NAMES[boss.types[0]] + (boss.types[1] ? '/' + TYPE_NAMES[boss.types[1]] : '');
+      button.title = boss.name + (item.level ? ' · Nv. ' + item.level : '') + '\\nTipo: ' + typeNames(boss.types);
+      return button;
+    }));
+    if (!list.dataset.bound) {
+      list.dataset.bound = '1';
+      list.addEventListener('click', event => {
+        const button = event.target.closest('[data-boss]');
+        if (!button) return;
+        state.boss = button.dataset.boss;
+        render();
+      });
     }
-    list.addEventListener('click', event => {
-      const button = event.target.closest('[data-boss]');
-      if (!button) return;
-      state.boss = button.dataset.boss;
-      render();
-    });
   }
   for (const button of list.children) button.setAttribute('aria-pressed', String(button.dataset.boss === state.boss));
   // On a phone the strip scrolls sideways: bring the picked boss into view.
@@ -2357,8 +2406,9 @@ function renderBossPick() {
   }
   const info = document.getElementById('boss-info');
   const boss = BOSSES.get(state.boss);
-  info.hidden = !boss;
-  if (!boss) return;
+  const item = boss && group.items.find(entry => entry.id === boss.id);
+  info.hidden = !item;
+  if (!item) return;
   const chip = type => {
     const t = document.createElement('span'); t.className = 'type'; t.style.setProperty('--t', TYPE_COLORS[type] || '#888');
     t.textContent = TYPE_NAMES[type] || type; return t;
@@ -2370,7 +2420,7 @@ function renderBossPick() {
   };
   const who = document.createElement('span'); who.className = 'who';
   const icon = document.createElement('span'); icon.className = 'mon-ic'; icon.style.backgroundImage = 'url(' + iconUrl(boss.dex) + ')';
-  who.append(icon, boss.name + ' · Nv. ' + boss.level, ...boss.types.map(chip));
+  who.append(icon, boss.name + (group.key === 'gmax' ? ' Gigantamax' : '') + (item.level ? ' · Nv. ' + number.format(item.level) : ''), ...boss.types.map(chip));
   const weak = Object.keys(TYPE_NAMES).map(type => [type, effectiveness(HUNT.chart, type, boss.types)])
     .filter(([, mult]) => mult >= 2).sort((a, b) => b[1] - a[1]);
   const weakParts = weak.length ? weak.map(([type, mult]) => {
@@ -2379,7 +2429,7 @@ function renderBossPick() {
   const bold = text => { const b = document.createElement('b'); b.textContent = text; return b; };
   const lower = boss.def === boss.spd ? 'Def e Def. Esp. iguais' : boss.def < boss.spd ? 'golpes físicos rendem mais' : 'golpes especiais rendem mais';
   info.replaceChildren(who,
-    ...(boss.hp ? [fact('Vida', bold(number.format(boss.hp)))] : []),
+    ...(item.hp ? [fact('Vida', bold(number.format(item.hp)))] : []),
     fact('Fraco a', ...weakParts),
     fact('Def', bold(String(boss.def)), '· Def. Esp.', bold(String(boss.spd)), '→ ' + lower));
 }
@@ -2450,7 +2500,7 @@ function render() {
   }).sort((a, b) => buildOf(b).score - buildOf(a).score || a.name.localeCompare(b.name, 'pt-BR'));
   document.getElementById('count').textContent = list.length + ' Pokémon' + (state.moves === 'tm' ? ' · com TMs' : '');
   const allThresholds = state.moves === 'tm' ? DATA.tmThresholds : DATA.thresholds;
-  const thresholds = state.mode === 'boss' && state.boss ? allThresholds.bossVs[state.boss] : allThresholds[state.mode];
+  const thresholds = state.mode === 'boss' && pickedBoss() ? allThresholds.bossVs[state.boss] : allThresholds[state.mode];
   const rows = document.getElementById('rows');
   rows.replaceChildren(...['S', 'A', 'B', 'C', 'D'].map(tier => {
     const row = document.createElement('section'); row.className = 'row'; row.setAttribute('aria-label', 'Tier ' + tier);

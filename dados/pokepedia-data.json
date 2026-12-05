@@ -628,6 +628,75 @@
       "hp": 25000
     }
   ],
+  "invasion": {
+    "level": 1000,
+    "hp": 10000000,
+    "dex": [
+      145,
+      244,
+      245,
+      243,
+      249,
+      382,
+      383,
+      384,
+      250,
+      377,
+      378,
+      379,
+      380,
+      381,
+      386,
+      146,
+      144
+    ]
+  },
+  "gigantamax": [
+    {
+      "dex": 3,
+      "kit": "3-mega"
+    },
+    {
+      "dex": 6,
+      "kit": "6-mega-y"
+    },
+    {
+      "dex": 9,
+      "kit": "9-mega"
+    },
+    {
+      "dex": 12,
+      "kit": "12-gmax"
+    },
+    {
+      "dex": 25,
+      "kit": "25-gmax"
+    },
+    {
+      "dex": 52,
+      "kit": "52-gmax"
+    },
+    {
+      "dex": 68,
+      "kit": "68-gmax"
+    },
+    {
+      "dex": 94,
+      "kit": "94-mega"
+    },
+    {
+      "dex": 131,
+      "kit": "131-gmax"
+    },
+    {
+      "dex": 133,
+      "kit": "133-gmax"
+    },
+    {
+      "dex": 143,
+      "kit": "143-gmax"
+    }
+  ],
   "species": [
     {"id":1,"key":"bulbasaur","name":"Bulbasaur","types":["grass","poison"],"stats":{"hp":45,"atk":49,"def":49,"spa":65,"spd":65,"spe":45},"expYield":64,"evolutions":[2],"catchTier":3,"moves":[{"id":33,"key":"TACKLE","name":"Tackle","type":"normal","category":"physical","power":35,"powerMode":"standard","accuracy":95,"cooldown":1.1,"target":"melee","range":1,"dodge":false,"effect":"EFFECT_HIT","implemented":true,"level":1},{"id":45,"key":"GROWL","name":"Growl","type":"normal","category":"status","power":null,"powerMode":"status","accuracy":100,"cooldown":3,"target":"cone","range":3,"radius":3,"cast":0.3,"dodge":true,"effect":"EFFECT_ATTACK_DOWN","effects":[{"kind":"stage","on":"foe","chance":100,"ms":10000,"stages":{"atk":-1}}],"implemented":true,"level":4},{"id":73,"key":"LEECH_SEED","name":"Leech Seed","type":"grass","category":"status","power":null,"powerMode":"status","accuracy":90,"cooldown":12,"target":"projectile","range":5,"cast":0.2,"speed":5,"dodge":true,"effect":"EFFECT_LEECH_SEED","effects":[{"kind":"seed","on":"foe","chance":100,"ms":10000}],"implemented":true,"level":7},{"id":22,"key":"VINE_WHIP","name":"Vine Whip","type":"grass","category":"physical","power":45,"powerMode":"standard","accuracy":100,"cooldown":3,"target":"melee","range":1,"dodge":false,"effect":"EFFECT_HIT","implemented":true,"level":10},{"id":77,"key":"POISON_POWDER","name":"PoisonPowder","type":"poison","category":"status","power":null,"powerMode":"status","accuracy":75,"cooldown":3.4,"target":"cone","range":2,"radius":2,"cast":0.3,"dodge":true,"effect":"EFFECT_POISON","effects":[{"kind":"psn","on":"foe","chance":100,"ms":10000}],"implemented":true,"level":15},{"id":79,"key":"SLEEP_POWDER","name":"Sleep Powder","type":"grass","category":"status","power":null,"powerMode":"status","accuracy":75,"cooldown":10,"target":"cone","range":2,"radius":2,"cast":0.3,"dodge":true,"effect":"EFFECT_SLEEP","effects":[{"kind":"slp","on":"foe","chance":100,"ms":2500}],"implemented":true,"level":15},{"id":402,"key":"SEED_BOMB","name":"Seed Bomb","type":"grass","category":"physical","power":80,"powerMode":"standard","accuracy":100,"cooldown":4,"target":"area","range":6,"radius":1,"cast":0.6,"dodge":true,"effect":"EFFECT_HIT","implemented":true,"level":18},{"id":75,"key":"RAZOR_LEAF","name":"Razor Leaf","type":"grass","category":"physical","power":55,"powerMode":"standard","accuracy":95,"cooldown":2.4,"target":"cone","range":3,"radius":3,"cast":0.3,"dodge":true,"effect":"EFFECT_HIGH_CRITICAL","implemented":true,"level":20},{"id":230,"key":"SWEET_SCENT","name":"Sweet Scent","type":"normal","category":"status","power":null,"powerMode":"status","accuracy":100,"cooldown":6,"target":"circle","range":null,"radius":3,"cast":0.4,"dodge":true,"effect":"EFFECT_EVASION_DOWN","effects":[{"kind":"stage","on":"foe","chance":100,"ms":10000,"stages":{"eva":-1}}],"implemented":true,"level":25},{"id":74,"key":"GROWTH","name":"Growth","type":"normal","category":"status","power":null,"powerMode":"status","accuracy":100,"alwaysHits":true,"cooldown":3,"target":"self","range":null,"dodge":false,"effect":"EFFECT_SPECIAL_ATTACK_UP","effects":[{"kind":"stage","on":"self","chance":100,"ms":10000,"stages":{"atk":1,"spa":1}}],"implemented":true,"level":32},{"id":438,"key":"POWER_WHIP","name":"Power Whip","type":"grass","category":"physical","power":120,"powerMode":"standard","accuracy":85,"cooldown":4,"target":"melee","range":1,"dodge":false,"effect":"EFFECT_HIT","implemented":true,"level":33},{"id":235,"key":"SYNTHESIS","name":"Synthesis","type":"grass","category":"status","power":null,"powerMode":"status","accuracy":100,"alwaysHits":true,"cooldown":20,"target":"self","range":null,"dodge":false,"effect":"EFFECT_SYNTHESIS","implemented":true,"level":39},{"id":76,"key":"SOLAR_BEAM","name":"SolarBeam","type":"grass","category":"special","power":120,"powerMode":"standard","accuracy":100,"cooldown":6,"target":"beam","range":8,"cast":1.5,"dodge":true,"effect":"EFFECT_SOLAR_BEAM","implemented":true,"level":46}]},
     {"id":2,"key":"ivysaur","name":"Ivysaur","types":["grass","poison"],"stats":{"hp":60,"atk":62,"def":63,"spa":80,"spd":80,"spe":60},"expYield":141,"evolutions":[3],"catchTier":3,"moves":[{"id":33,"key":"TACKLE","name":"Tackle","type":"normal","category":"physical","power":35,"powerMode":"standard","accuracy":95,"cooldown":1.1,"target":"melee","range":1,"dodge":false,"effect":"EFFECT_HIT","implemented":true,"level":1},{"id":45,"key":"GROWL","name":"Growl","type":"normal","category":"status","power":null,"powerMode":"status","accuracy":100,"cooldown":3,"target":"cone","range":3,"radius":3,"cast":0.3,"dodge":true,"effect":"EFFECT_ATTACK_DOWN","effects":[{"kind":"stage","on":"foe","chance":100,"ms":10000,"stages":{"atk":-1}}],"implemented":true,"level":1},{"id":73,"key":"LEECH_SEED","name":"Leech Seed","type":"grass","category":"status","power":null,"powerMode":"status","accuracy":90,"cooldown":12,"target":"projectile","range":5,"cast":0.2,"speed":5,"dodge":true,"effect":"EFFECT_LEECH_SEED","effects":[{"kind":"seed","on":"foe","chance":100,"ms":10000}],"implemented":true,"level":1},{"id":22,"key":"VINE_WHIP","name":"Vine Whip","type":"grass","category":"physical","power":45,"powerMode":"standard","accuracy":100,"cooldown":3,"target":"melee","range":1,"dodge":false,"effect":"EFFECT_HIT","implemented":true,"level":10},{"id":77,"key":"POISON_POWDER","name":"PoisonPowder","type":"poison","category":"status","power":null,"powerMode":"status","accuracy":75,"cooldown":3.4,"target":"cone","range":2,"radius":2,"cast":0.3,"dodge":true,"effect":"EFFECT_POISON","effects":[{"kind":"psn","on":"foe","chance":100,"ms":10000}],"implemented":true,"level":15},{"id":79,"key":"SLEEP_POWDER","name":"Sleep Powder","type":"grass","category":"status","power":null,"powerMode":"status","accuracy":75,"cooldown":10,"target":"cone","range":2,"radius":2,"cast":0.3,"dodge":true,"effect":"EFFECT_SLEEP","effects":[{"kind":"slp","on":"foe","chance":100,"ms":2500}],"implemented":true,"level":15},{"id":402,"key":"SEED_BOMB","name":"Seed Bomb","type":"grass","category":"physical","power":80,"powerMode":"standard","accuracy":100,"cooldown":4,"target":"area","range":6,"radius":1,"cast":0.6,"dodge":true,"effect":"EFFECT_HIT","implemented":true,"level":20},{"id":75,"key":"RAZOR_LEAF","name":"Razor Leaf","type":"grass","category":"physical","power":55,"powerMode":"standard","accuracy":95,"cooldown":2.4,"target":"cone","range":3,"radius":3,"cast":0.3,"dodge":true,"effect":"EFFECT_HIGH_CRITICAL","implemented":true,"level":22},{"id":230,"key":"SWEET_SCENT","name":"Sweet Scent","type":"normal","category":"status","power":null,"powerMode":"status","accuracy":100,"cooldown":6,"target":"circle","range":null,"radius":3,"cast":0.4,"dodge":true,"effect":"EFFECT_EVASION_DOWN","effects":[{"kind":"stage","on":"foe","chance":100,"ms":10000,"stages":{"eva":-1}}],"implemented":true,"level":29},{"id":74,"key":"GROWTH","name":"Growth","type":"normal","category":"status","power":null,"powerMode":"status","accuracy":100,"alwaysHits":true,"cooldown":3,"target":"self","range":null,"dodge":false,"effect":"EFFECT_SPECIAL_ATTACK_UP","effects":[{"kind":"stage","on":"self","chance":100,"ms":10000,"stages":{"atk":1,"spa":1}}],"implemented":true,"level":38},{"id":438,"key":"POWER_WHIP","name":"Power Whip","type":"grass","category":"physical","power":120,"powerMode":"standard","accuracy":85,"cooldown":4,"target":"melee","range":1,"dodge":false,"effect":"EFFECT_HIT","implemented":true,"level":45},{"id":235,"key":"SYNTHESIS","name":"Synthesis","type":"grass","category":"status","power":null,"powerMode":"status","accuracy":100,"alwaysHits":true,"cooldown":20,"target":"self","range":null,"dodge":false,"effect":"EFFECT_SYNTHESIS","implemented":true,"level":47},{"id":76,"key":"SOLAR_BEAM","name":"SolarBeam","type":"grass","category":"special","power":120,"powerMode":"standard","accuracy":100,"cooldown":6,"target":"beam","range":8,"cast":1.5,"dodge":true,"effect":"EFFECT_SOLAR_BEAM","implemented":true,"level":56}]},
