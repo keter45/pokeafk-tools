@@ -14,6 +14,10 @@ export function buildHuntData(snapshot) {
       ...(move.accuracy ? { accuracy: move.accuracy } : {}),
       ...(move.alwaysHits ? { alwaysHits: true } : {}),
       cd: move.cooldown ?? 0, ...(move.cast ? { cast: move.cast } : {}), shape: move.target ?? '',
+      // Geometry for the pack fight (groupFight in hunt-sim.mjs).
+      ...(move.range ? { range: move.range } : {}), ...(move.radius ? { radius: move.radius } : {}),
+      ...(move.width ? { width: move.width } : {}), ...(move.pierce ? { pierce: true } : {}),
+      ...(move.hits > 1 ? { hits: move.hits } : {}), ...(move.hitSpan ? { hitSpan: move.hitSpan } : {}),
       ...(move.dodge ? { dodge: true } : {}), ...(move.effect ? { effect: move.effect } : {}),
     };
   };

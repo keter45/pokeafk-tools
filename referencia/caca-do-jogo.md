@@ -51,9 +51,25 @@ O limite é o guia "Faixas das caças" (tabela em `shell-*.js`, valores em `soci
 
 De pé = `max(instanceWildsPerPlayer 4, faixa + quotaPlus 3)`. Teto: **3.000 abates por hora** da faixa 4 em diante, 2.400 antes. O Tyranitar ficou a 98% do teto.
 
-`hunt-sim.mjs` (`killCapacity`, `spawnRate`): capacidade de abate = rodízio do G3, com cada golpe valendo vida ÷ golpes para derrubar (golpe que sobra não vale mais que um abate) e golpe em área acertando `min(de pé, 1 + 0,65 × (faixa − 1))` selvagens; ritmo = `(aparição^−4 + capacidade^−4)^(−1/4)` (o 4 ajustado à medida do usuário: capacidade ~5.300/h → 2.927/h). A conta do jogo (`gamePerKill`, `gameHurt`) fica só para "o jogo sugeriria". A esquiva dos selvagens não entra (premissa do usuário: selvagens não desviam). O XP por abate bate com o jogo: 803 medido contra 476 calculado, a mesma proporção (~1,7×) dos bônus da conta.
+`hunt-sim.mjs` (`groupFight`, `spawnRate`): capacidade de abate = abates ÷ tempo da luta contra o bando (veja abaixo); ritmo = `(aparição^−p + capacidade^−p)^(−1/p)`, com p = 3,1 ajustado à medida do usuário (Tyranitar no Magby: capacidade ~6.800/h → 2.928/h; com a conta antiga, `killCapacity`, a capacidade era ~5.300/h e p = 4). A conta do jogo (`gamePerKill`, `gameHurt`) fica só para "o jogo sugeriria". A esquiva dos selvagens não entra (premissa do usuário: selvagens não desviam). O XP por abate bate com o jogo: 803 medido contra 476 calculado, a mesma proporção (~1,7×) dos bônus da conta.
 
 Consequência: um Pokémon que derruba com 1 ou 2 golpes, e com golpe em área, chega ao teto; daí em diante o que separa as hunts é o XP por abate.
+
+## Luta contra o bando (2026-12-04)
+
+Pedido do usuário: "numa hunt ficam 3 a 5 selvagens ao mesmo tempo, em volta do Pokémon ou aglomerados (3 de um lado, 2 do outro); matar o alvo com 1 ou 2 golpes é crucial, senão os 5 batem juntos por um tempo indeterminado. É quase improvável recomendar uma hunt que demora mais de 2 golpes."
+
+Antes, a capacidade de abate supunha que golpe em área acertava sempre `1 + 0,65 × (faixa − 1)` selvagens, e o dano recebido era o dano de um selvagem × o multiplicador de bando do jogo × o tempo por abate (que, no teto de aparição, ficava curto e escondia o dano). `groupFight` em `hunt-sim.mjs` troca isso por uma luta:
+
+- Bando de 3 e de 5 selvagens (2 e 3 antes do Nv. rec. 36), da espécie de cada slot da hunt, em duas arrumações: **em volta** (cada um numa direção sorteada, a 1–2 quadrados) e **dois grupos** (metade de cada lado, a 2 quadrados, lado a lado). 6 sorteios de cada (`PACK`), com gerador próprio, então a página e o Node dão o mesmo número.
+- O AUTO: alvo = o selvagem mais perto; golpe = o pronto que mais tira dele (dano × golpes × precisão). Intervalo = o do jogo; o golpe ocupa `max(intervalo, preparo + duração dos acertos)` e volta em `max(intervalo, recarga)`. Erro pela precisão e crítico (×2) sorteados.
+- Quem o golpe acerta, pela forma (`target` do catálogo; `range`, `radius`, `width`, `pierce` entraram em `hunt-data.mjs`), com meio quadrado de folga: cone = quarto de disco (90°) na direção do alvo; círculo = em volta do Pokémon; área e salto = em volta do alvo; feixe = linha até o alcance, com a largura; investida que atravessa (Wing Attack, Megahorn) = linha de 1 quadrado; o resto = só o alvo. Com 2+ alvos cada um leva 75% (`areaFactor`).
+- Enquanto um selvagem está de pé, ele bate: dano por segundo dele contra o Pokémon (4 últimos golpes) × 1 ÷ faixa ("Dano de cada um").
+- Resultado por hunt: **golpes por abate** (quantos golpes cada selvagem levou até cair), **vida perdida por minuto** (dano por abate × abates por minuto, em % da vida) e a capacidade de abate.
+
+Efeito, Dragonite shiny Nv. 131 Impish (Wing Attack, Fly, Strength, Slam): Berry Forest 1,2 golpes por abate, ~1,9 mi XP/h, 18% da vida por minuto; Espeon · Mt. Mortar pedia 2,8 golpes e tira ~130% da vida por minuto (antes aparecia como 14% "por abate"). Na página, as hunts com mais de 2 golpes por abate (`PACK.maxHits`, `fewHits`) vão para o fim da tabela, depois de uma linha que explica, e nunca viram destaque (Mais XP, XP + shiny, Mais segura). "O jogo sugeriria" continua sendo o filtro do jogo e diz quando a hunt pede mais de 2 golpes.
+
+Estimativas: os pontos de nascimento reais, o caminho até o bando, o tempo de virar para o alvo e a cura (poções, Leftovers) não entram.
 
 ## O que a Sugestão de hunt faz
 `
@@ -64,8 +80,15 @@ Consequência: um Pokémon que derruba com 1 ou 2 golpes, e com golpe em área, 
 `
 `- **Link da ficha (userscript, v2.0.12):** na ficha do Pokémon (PC → Ver ficha), a seção "Moveset recomendado" tem "Simular hunts deste Pokémon ↗". O link leva os **atributos atuais exatos** (`.lab-stats .lab-stat-n strong`, ordem HP, Atq, Def, At. esp., Def. esp., Vel; já com natureza, shiny, IVs e boost), o nível (`.lab-level`), o shiny (`.lab-shiny`) e os golpes conhecidos (`.mv-name`). Só lê a tela; quem clica é o jogador. O cartão do PC é um `<button>` e não aceita link dentro.
 `- **Endereço:** `tierlist.html#hunt?dex=248&lv=134&shiny=1&stats=…` ou `&ivs=29,23,24,15,27,23&nat=Naughty`, `&moves=ROCK SLIDE|CRUNCH`, `&trainer=134`. "Copiar link" gera o endereço da simulação aberta.
-`- **Print (OCR no navegador, Tesseract.js 5.1.1 da jsdelivr, carregado só ao usar):** botão "Ler print do jogo" ou Ctrl+V. Lê o print 3 vezes (cinza, preto e branco forte para texto vermelho e azul, invertido para texto branco), aceita 1–2 letras erradas no nome da espécie, corrige "1%"→15, "2T"→27, "2324"→23 24, e usa o **Poder** do cartão (soma dos 6 atributos) para descobrir se é shiny e o IV que não foi lido, com o percentual de IV ("76%") para desempatar; se ainda sobrar mais de uma opção, mostra as opções. Testado com o print do usuário (Tyranitar Nv. 134 Naughty, IVs 29/23/24/15/27/23, shiny): tudo certo, com o HP 29 e o Vel 29 empatados (ficou a 1ª opção). O cartão do PC não mostra golpes: ficam os recomendados.
-`- **Conferência da fórmula:** o Poder 2.953 do cartão bate exatamente com a soma dos atributos calculados (shiny ×1,5, Naughty, bônus de IV).
+`- **Print (OCR no navegador, Tesseract.js 5.1.1 da jsdelivr, carregado só ao usar):** botão "Ler print do jogo" ou Ctrl+V. Lê o print 3 vezes (cinza, preto e branco forte, invertido) e usa a **posição de cada palavra** (2026-12-04, depois de prints de um Dragonite shiny que saíam com os atributos errados):
+  - **Ficha ("Atributos e potencial"):** os seis números grandes numa grade 2×3 (HP, Ataque, Defesa / At. esp., Def. esp., Velocidade) viram os **atributos exatos** (`sheetStats`), e o primeiro número pequeno à direita de cada um é o IV. O nível só vale escrito "Nv." (na ficha, "IV 28" era lido "NV 28").
+  - **Cartão do PC:** a linha dos IVs por posição (`cardIvSlots`; "2719" lido como uma palavra vale duas casas). As casas que a leitura geral perdeu (o contorno colorido que o PokeAFK Tools põe nos IVs que contam atrapalhava: HP 12 e Vel 28 sumiam) são lidas de novo uma a uma, recortadas, sem as cores fortes, por um leitor só de dígitos (`readCell`); cada casa ganha mais um voto dele. O número do **Poder** (laranja) também é relido assim quando falta (`powerFromCrop`); o ponto do milhar às vezes vira dígito ("25869"), então as duas leituras são tentadas.
+  - A natureza aceita até 2 letras erradas na linha do Poder, juntando palavras partidas ("Ir gish" → Impish), e o Poder decide quando a natureza lida não fecha a conta.
+  - O **Poder** (soma dos 6 atributos) escolhe, entre os valores lidos de cada IV (qualquer valor para até 2 IVs não lidos), a combinação que fecha a conta, e diz se é shiny; o percentual de IV ("75%") desempata. Sem Poder, o shiny fica como estava e o aviso pede para marcar (o ★ ao lado do nome).
+  - O status diz o que foi lido e o que não foi. Os atributos ficam num bloco editável (abaixo).
+  - Testado com 4 prints do usuário (cartão do PC claro e escuro, ficha clara e escura, Dragonite shiny Nv. 131 Impish, IVs 12/27/19/26/27/28): os quatro dão 592/586/457/405/453/376, iguais à ficha. As fichas recortadas não mostram espécie nem nível: ficam os do formulário, e o status avisa.
+- **Atributos editáveis (pedido do usuário, 2026-12-04):** bloco "Atributos" no painel, com os 6 números em uso. Calculados (nível, natureza, IVs, shiny) por padrão; digitar por cima faz os seis valerem (`statsFrom` = `manual`, borda de destaque e "↺ Calcular pelos IVs" para voltar). Os do link da ficha (`ficha`) e do print da ficha (`print`) entram do mesmo jeito. Mudar espécie, nível, natureza, IVs ou shiny volta a calcular.
+- **Conferência da fórmula:** o Poder 2.953 do cartão bate exatamente com a soma dos atributos calculados (shiny ×1,5, Naughty, bônus de IV).
 `
 `## Ainda falta (próximas fases)
 `

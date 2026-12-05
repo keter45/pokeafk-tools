@@ -31,8 +31,9 @@ export const ESTIMATE = {
   rand: 92.5,                               // average damage roll
   // Real pace (not the game's page): knockouts are capped by how fast wild ones appear. The two rates are
   // blended with a soft minimum, (spawn^-p + capacity^-p)^(-1/p), p fitted to the user's Tyranitar at Burned
-  // Tower (2026-12-02): capacity ~5,300 an hour, 2,929 knockouts an hour measured of 3,000 spawned.
-  paceSoft: 4,
+  // Tower (2026-12-02): 2,929 knockouts an hour measured of 3,000 spawned; the pack fight (2026-12-04) gives
+  // it a capacity of ~6,800 an hour, so p = 3,1 (it was 4 with the old capacity, ~5,300).
+  paceSoft: 3.1,
 };
 // Hoenn levels are shown remapped (Fr in selectStyle-*.js): 175–275 → 200–300.
 const HOENN = { from: 175, to: 275, low: 200, high: 300 };
@@ -143,30 +144,132 @@ export function sustainedDps(data, attacker, defender, moveKeys, { pack = 1, are
   return { dps: total * 1000, best: rows[0]?.move ?? null };
 }
 
-// Knockouts per second the Pokémon can deal: each move's hit counts as HP ÷ hits needed (a hit that
-// overkills is worth one knockout, two hits of 60% are worth one), area moves reach "targets" wild ones,
-// and the rotation is filled like G3 (best value first, one move per interval).
-export function killCapacity(data, attacker, defender, moveKeys, targets = 1) {
-  const gcd = gcdMs(data.config, attacker.stats.spe, attacker.lv);
-  const hp = Math.max(1, defender.stats.hp);
-  const rows = moveKeys.map(key => data.moves[key]).filter(move => move && (move.power > 0 || ['EFFECT_LEVEL_DAMAGE', 'EFFECT_DRAGON_RAGE', 'EFFECT_SONICBOOM'].includes(move.effect)))
-    .map(move => {
-      const reach = targets > 1 && AREA_SHAPES.has(move.shape) ? targets : 1;
-      const blows = HITS[move.effect] ?? 1;
-      const hit = hitDamage(data, move, attacker, defender, { targets: reach }) * blows;
-      const kills = hit > 0 ? 1 / Math.ceil(hp / hit) : 0;
-      return { move, value: kills * reach * landChance(data, move), cooldown: Math.max(gcd, Math.round((move.cd ?? 0) * 1000)) };
-    })
-    .sort((a, b) => b.value - a.value);
-  let free = 1 / gcd;
-  let total = 0;
-  for (const row of rows) {
-    const rate = Math.min(free, 1 / row.cooldown);
-    total += rate * row.value;
-    free -= rate;
-    if (free <= 0) break;
+// ---------- Pack fight (pedido do usuário, 2026-12-04) ----------
+// In a hunt 3 to 5 wild ones stand at once and all of them hit the Pokémon until they fall, either around
+// it or in two groups (3 on one side, 2 on the other). So the number of hits each one takes matters more
+// than the damage per second: 1 or 2 hits clear the pack before it does much; 3 or more leave 5 of them
+// hitting for a long time. groupFight plays one pack: the Pokémon uses the ready move the AUTO picks
+// (most damage on its target), each move reaches the wild ones its shape covers (cone, circle, area
+// around the target, beam, piercing dash), and every wild one still standing deals its share of damage.
+// Positions in tiles; the Pokémon at (0, 0). Estimates: the game's exact spawn spots are not modeled.
+export const PACK = {
+  sizes: [3, 5],          // wild ones at once from the pack band on (user: 3 to 5)
+  calmSizes: [2, 3],      // before it (one appears every 1,5 s; they pile up a little)
+  seeds: 6,               // random layouts per size and arrangement
+  maxS: 60,               // a pack still standing after this counts only its knockouts
+  coneHalf: Math.PI / 4,  // cones are a quarter of a disc (90°)
+  maxHits: 2,             // hunts that need more hits per knockout are not recommended
+};
+const DAMAGING = move => move && (move.power > 0 || ['EFFECT_LEVEL_DAMAGE', 'EFFECT_DRAGON_RAGE', 'EFFECT_SONICBOOM'].includes(move.effect));
+// Small seeded generator (mulberry32), so the page and Node give the same numbers.
+function seeded(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// "around": each one in a random direction, 1 to 2 tiles away. "sides": two groups on opposite sides,
+// 2 tiles away, the members of a group side by side.
+function layout(kind, size, random) {
+  const out = [];
+  if (kind === 'around') {
+    for (let i = 0; i < size; i++) {
+      const angle = random() * 2 * Math.PI, distance = 1 + random();
+      out.push({ x: Math.cos(angle) * distance, y: Math.sin(angle) * distance });
+    }
+    return out;
   }
-  return total * 1000;
+  const angle = random() * 2 * Math.PI;
+  const groups = [Math.ceil(size / 2), Math.floor(size / 2)];
+  groups.forEach((count, side) => {
+    const ux = Math.cos(angle + side * Math.PI), uy = Math.sin(angle + side * Math.PI);
+    for (let i = 0; i < count; i++) {
+      const offset = i - (count - 1) / 2;
+      out.push({ x: ux * 2 - uy * offset, y: uy * 2 + ux * offset });
+    }
+  });
+  return out;
+}
+// Wild ones a move reaches when aimed at "target" (positions in tiles, half a tile of tolerance).
+function reached(move, target, alive) {
+  const radius = (move.radius ?? 1) + 0.5;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const len = Math.hypot(target.x, target.y) || 1;
+  const ux = target.x / len, uy = target.y / len;
+  const along = wild => wild.x * ux + wild.y * uy;
+  const across = wild => Math.abs(-wild.x * uy + wild.y * ux);
+  switch (move.shape) {
+    case 'circle': case 'field':
+      return alive.filter(wild => (move.shape === 'field' && !move.radius) || Math.hypot(wild.x, wild.y) <= radius);
+    case 'cone':
+      return alive.filter(wild => Math.hypot(wild.x, wild.y) <= radius
+        && Math.acos(clamp(-1, 1, along(wild) / (Math.hypot(wild.x, wild.y) || 1))) <= PACK.coneHalf + 1e-9);
+    case 'area': case 'leap':
+      return alive.filter(wild => dist(wild, target) <= radius);
+    case 'beam':
+      return alive.filter(wild => along(wild) > 0 && along(wild) <= (move.range ?? 8) + 0.5 && across(wild) <= (move.width ?? 1) / 2);
+    case 'dash':
+      return move.pierce ? alive.filter(wild => along(wild) > 0 && along(wild) <= (move.range ?? 4) + 0.5 && across(wild) <= 0.5) : [target];
+    default:
+      return [target];
+  }
+}
+// One pack of "size" wild ones of one species: time to clear it, damage taken, hits per knockout.
+function fightPack(data, mon, wild, wildDps, kind, size, seed) {
+  const random = seeded(seed);
+  const gcd = gcdMs(data.config, mon.stats.spe, mon.lv) / 1000;
+  const moves = mon.moves.map(key => data.moves[key]).filter(DAMAGING).map(move => ({
+    move, ready: 0, blows: move.hits ?? HITS[move.effect] ?? 1,
+    busy: Math.max(gcd, (move.cast ?? 0) + (move.hitSpan ?? 0)), cooldown: Math.max(gcd, move.cd ?? 0),
+    land: landChance(data, move), crit: critBonus(move),
+  }));
+  const wilds = layout(kind, size, random).map(spot => ({ ...spot, hp: wild.stats.hp, hits: 0 }));
+  let time = 0, hurt = 0, kills = 0, hitsOnKilled = 0;
+  while (moves.length && time < PACK.maxS) {
+    const alive = wilds.filter(one => one.hp > 0);
+    if (!alive.length) break;
+    // The AUTO: nearest wild one, ready move with the most damage on it.
+    const target = alive.reduce((best, one) => (Math.hypot(one.x, one.y) < Math.hypot(best.x, best.y) ? one : best));
+    const ready = moves.filter(row => row.ready <= time + 1e-9);
+    if (!ready.length) {
+      const next = Math.min(...moves.map(row => row.ready));
+      hurt += alive.length * wildDps * (next - time);
+      time = next;
+      continue;
+    }
+    const pick = ready.reduce((best, row) => {
+      const value = row.blows * row.land * hitDamage(data, row.move, mon, wild);
+      return !best || value > best.value ? { row, value } : best;
+    }, null).row;
+    pick.ready = time + pick.cooldown;
+    if (random() < pick.land) {
+      const hit = reached(pick.move, target, alive);
+      const damage = hitDamage(data, pick.move, mon, wild, { targets: hit.length });
+      for (const one of hit) {
+        one.hits++;
+        for (let blow = 0; blow < pick.blows && one.hp > 0; blow++) one.hp -= damage * (random() < pick.crit ? 2 : 1);
+        if (one.hp <= 0) { kills++; hitsOnKilled += one.hits; }
+      }
+    }
+    // Every wild one standing during the move hits back (the ones that just fell stop).
+    hurt += wilds.filter(one => one.hp > 0).length * wildDps * pick.busy;
+    time += pick.busy;
+  }
+  return { time, hurt, kills, hits: hitsOnKilled };
+}
+// All layouts of one species' pack, summed.
+export function groupFight(data, mon, wild, wildDps, band) {
+  const sizes = band >= (data.config.spawn?.packFrom ?? data.config.packFrom) ? PACK.sizes : PACK.calmSizes;
+  const total = { time: 0, hurt: 0, kills: 0, hits: 0 };
+  let seed = 1;
+  for (const size of sizes) for (const kind of ['around', 'sides']) for (let i = 0; i < PACK.seeds; i++) {
+    const one = fightPack(data, mon, wild, wildDps, kind, size, seed++);
+    for (const key in total) total[key] += one[key];
+  }
+  return total;
 }
 
 // Wild ones appearing per second for one trainer ("Faixas das caças"): from band packFrom on, groups of
@@ -177,9 +280,6 @@ export function spawnRate(config, band) {
   if (band >= spawn.packFrom) return (spawn.packSize.reduce((a, b) => a + b, 0) / spawn.packSize.length) / (spawn.packEveryMs / 1000);
   return 1 / (spawn.everyMs / 1000);
 }
-
-// Wild ones standing for one trainer at once: max(wildsPerPlayer, band + quotaPlus).
-const standing = (config, band) => config.spawn ? Math.max(config.spawn.wildsPerPlayer, band + config.spawn.quotaPlus) : band;
 
 // Pack size by the hunt's recommended level (xy): 1 to 6, one more every 10 levels from level 5.
 export const packSize = recLv => clamp(1, 6, Math.ceil((recLv - 5) / 10));
@@ -225,7 +325,9 @@ export function estimateHunt(data, mon, hunt) {
   let xpKill = 0;
   let offense = 0;
   let capacityTime = 0;
-  const targets = pack > 1 ? Math.min(standing(data.config, pack), areaGain) : 1;
+  let hurtPerKill = 0;
+  let hitsPerKill = 0;
+  const bySpecies = [];
   const bestMoves = new Map();
   for (const slot of slots) {
     const share = slot.w / totalWeight;
@@ -239,9 +341,14 @@ export function estimateHunt(data, mon, hunt) {
     const area = pack > 1 ? sustainedDps(data, mon, wild, mon.moves, { area: true }).dps * areaGain : 0;
     const dps = Math.max(single.dps, area);
     ttkSum += share * (dps > 0 ? wild.stats.hp / dps : Infinity);
-    const capacity = killCapacity(data, mon, wild, mon.moves, targets);
-    capacityTime += share * (capacity > 0 ? 1 / capacity : Infinity);
-    incoming += share * sustainedDps(data, wild, mon, wildMoves(data, species, level, hunt.id), { pack: 1 / Math.max(1, pack) }).dps;
+    // Each wild one deals 1 ÷ band of its damage ("Dano de cada um" of the hunt bands).
+    const wildDps = sustainedDps(data, wild, mon, wildMoves(data, species, level, hunt.id), { pack: 1 / Math.max(1, pack) }).dps;
+    incoming += share * wildDps;
+    const fight = groupFight(data, mon, wild, wildDps, pack);
+    capacityTime += share * (fight.kills > 0 ? fight.time / fight.kills : Infinity);
+    hurtPerKill += share * (fight.kills > 0 ? fight.hurt / fight.kills / mon.stats.hp : Infinity);
+    hitsPerKill += share * (fight.kills > 0 ? fight.hits / fight.kills : Infinity);
+    bySpecies.push({ dex: species.id, share, level, hits: fight.kills > 0 ? fight.hits / fight.kills : Infinity });
     xpKill += share * xpOf(data, species, middle, hunt.region, hunt.id);
     // Type edge of the best move against it, like the game's notes (LMe): effectiveness × STAB.
     let edge = mon.moves.length ? 0 : 1;
@@ -269,11 +376,14 @@ export function estimateHunt(data, mon, hunt) {
   const rate = capacity > 0 ? (Number.isFinite(spawn) ? (spawn ** -p + capacity ** -p) ** (-1 / p) : capacity) : 0;
   const perKill = rate > 0 ? 1 / rate : Infinity;
   const killsHour = rate * 3600;
-  const hurt = Number.isFinite(perKill) ? ESTIMATE.mob[Math.min(pack, 6)] * incoming * perKill / mon.stats.hp : Infinity;
+  // Damage taken: what the pack deals while it stands, per knockout and per minute (share of the HP).
+  const hurt = hurtPerKill;
+  const hurtMinute = Number.isFinite(hurt) ? hurt * rate * 60 : Infinity;
   const maxWild = Math.max(0, ...slots.map(slot => displayLevel(hunt.region, slot.lv[1])));
   const gap = displayLevel(hunt.region, hunt.recLv) - mon.lv;
   return {
-    hunt, pack, ttk: ttkSum, perKill, killsHour, hurt, spawnHour: spawn * 3600, capacityHour: capacity * 3600, gamePerKill, gameHurt, xpKill, xpHour: killsHour * xpKill * (mon.xpBonus ?? 1),
+    hunt, pack, ttk: ttkSum, perKill, killsHour, hurt, hurtMinute, hits: hitsPerKill, bySpecies,
+    fewHits: hitsPerKill <= PACK.maxHits + 0.05, spawnHour: spawn * 3600, capacityHour: capacity * 3600, gamePerKill, gameHurt, xpKill, xpHour: killsHour * xpKill * (mon.xpBonus ?? 1),
     offense, move: [...bestMoves].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, gap, maxWild,
     // Would the game's own page suggest it? (level, pace and damage limits of qMe)
     gameWouldShow: gap <= ESTIMATE.above
@@ -298,7 +408,8 @@ export function makeMon(data, { dex, level, nature = 0, ivs = [31, 31, 31, 31, 3
 // Every hunt, best XP per hour first.
 export function rankHunts(data, mon, { maxAbove = ESTIMATE.above } = {}) {
   return data.hunts
+    .filter(hunt => displayLevel(hunt.region, hunt.recLv) - mon.lv <= maxAbove)
     .map(hunt => estimateHunt(data, mon, hunt))
-    .filter(row => row.gap <= maxAbove && Number.isFinite(row.perKill))
+    .filter(row => Number.isFinite(row.perKill))
     .sort((a, b) => b.xpHour - a.xpHour);
 }

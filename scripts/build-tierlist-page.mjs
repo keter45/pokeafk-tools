@@ -357,10 +357,6 @@ const html = `<!doctype html>
   .hunt-mon h2 { margin: 0 0 4px; font-size: 17px; font-weight: 800; }
   .hunt-mon .hm-types { display: flex; gap: 4px; }
   .hunt-mon .type { font-size: 10px; }
-  .hunt-mon .hm-stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0 0; }
-  .hunt-mon .hm-stats div { display: flex; justify-content: space-between; gap: 6px; padding: 3px 8px; border-radius: 6px; background: var(--bg); font-size: 12px; }
-  .hunt-mon dt { color: var(--muted); }
-  .hunt-mon dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
   .hunt-mon p { grid-column: 1 / -1; margin: 4px 0 0; font-size: 12px; color: var(--muted); }
   .hunt-mon .hm-note:empty { display: none; }
   .hunt-mon .hm-note { color: var(--ink); }
@@ -382,6 +378,13 @@ const html = `<!doctype html>
   .hunt-ivs summary span { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); font-variant-numeric: tabular-nums; }
   .hunt-ivs summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
   .hunt-ivs .ivs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  /* Stats (pedido do usuário, 2026-12-04): editable, for when the print was read wrong. Calculated values
+     look normal; numbers typed or read from the sheet get the accent border, and a button goes back. */
+  .hunt-sec.stats-pick { grid-template-columns: repeat(3, 1fr); }
+  .hunt-sec.stats-pick input { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .hunt-sec.stats-pick.exact input { border-color: var(--accent); }
+  .hunt-sec.stats-pick .stat-note { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }
+  .hunt-sec.stats-pick .btn-soft { grid-column: 1 / -1; justify-self: start; }
   /* Result toolbar: filters on the left, order on the right, the count at the end. */
   .hunt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
   .hunt-sort { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -407,6 +410,8 @@ const html = `<!doctype html>
   .hunt-summary p { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .hunt-summary .hunt-gain { color: var(--ink); font-weight: 700; }
   .hunt-table tr.risky td { color: var(--muted); }
+  .hunt-table tr.hunt-sep td { padding: 14px 8px 6px; font-size: 12px; font-weight: 700; text-align: left; white-space: normal; color: var(--ink); background: transparent; border-bottom: 2px solid var(--line); }
+  .hunt-picks .hunt-none { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; background: color-mix(in srgb, var(--D) 14%, transparent); }
   .hunt-table td:nth-child(n+2):nth-child(-n+7) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .hunt-vs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
   .hunt-vs .vs { display: inline-flex; border-radius: 5px; overflow: hidden; }
@@ -623,8 +628,8 @@ const HELP_LEAD = {
   farm: 'Onde caçar o shiny de cada linha evolutiva que chega a tier S ou A, por região, com o nível recomendado de cada hunt e o tempo até capturar com AFK Ball.',
 };
 const HELP_MORE = { general: 'Como a nota é calculada', pve: 'Como a nota é calculada', boss: 'Como a nota é calculada', pvp: 'Como a nota é calculada', moves: 'Como as notas dos golpes são calculadas', farm: 'Como a lista é montada', hunt: 'Como a simulação funciona' };
-HELP.hunt = 'Simula o seu Pokémon (espécie, nível, natureza, IVs, shiny e golpes) contra todas as hunts, com as mesmas contas da aba Caças do jogo (Mecânicas): atributos no nível, intervalo entre golpes pela Velocidade e pelo nível, dano da Gen 3 × 0,6 com mesmo tipo, vantagem de tipo e sorteio médio, o golpe mais forte usado sempre que a recarga deixa e os outros no tempo que sobra; área contra o bando (até 6 selvagens, pelo nível da hunt); abates por hora = o ritmo em que os selvagens aparecem (do Nv. rec. 36 em diante, bandos de 2 ou 3 a cada 3 s: até 3 mil por hora; antes, um a cada 1,5 s), ou menos se o seu Pokémon não der conta (cada golpe vale vida ÷ golpes para derrubar, e golpe em área acerta vários do bando); a aba Caças do jogo usa 1,4 s + 1,2 × vida ÷ dano por segundo, no mínimo 2,6 s com bando, e por isso mostra cerca da metade; XP por abate = XP base do selvagem × nível ÷ 7 × 0,25; dano recebido = golpes dos selvagens × tamanho do bando. Shiny multiplica os atributos por 1,5; IVs perto de 31 em tudo dão até +5%. O jogo só sugere hunts com selvagens 20 níveis abaixo do seu Pokémon (1 sem bando), até 14 s por abate e até 25% da vida por abate: "Jogo" marca as que ele mostraria. ✨ marca os selvagens da hunt cuja linha evolutiva chega a tier S ou A (Hunt ou Competitivo), com o tempo médio até capturar o shiny com AFK Ball e VIP (as mesmas contas da aba Farms de shiny). A ordem "XP + shiny S/A" soma a fração da XP por hora da melhor hunt com 40% da fração do melhor ritmo de shiny (capturas por hora, shiny S vale 1 e A vale 0,6): uma hunt com o melhor shiny passa uma sem shiny se der mais de 60% da XP dela. Ainda não entram: loot e ₽ por hora, custo das poções, os ajustes de vida e defesa de algumas hunts. O bônus de XP é o que você tem ativo (VIP, boosts); o nível do treinador acima do Pokémon dá +10% a cada 10 níveis, até +200%.';
-HELP_LEAD.hunt = 'Informe o seu Pokémon e veja todas as hunts com XP por hora, tempo por abate e dano recebido, pelas contas do próprio jogo.';
+HELP.hunt = 'Simula o seu Pokémon (espécie, nível, natureza, IVs, shiny e golpes) contra todas as hunts, com as mesmas contas da aba Caças do jogo (Mecânicas): atributos no nível, intervalo entre golpes pela Velocidade e pelo nível, dano da Gen 3 × 0,6 com mesmo tipo, vantagem de tipo e sorteio médio, luta contra o bando: 3 ou 5 selvagens de pé ao mesmo tempo (2 ou 3 antes do Nv. rec. 36), em volta do seu Pokémon ou em dois grupos (3 de um lado, 2 do outro), em várias posições sorteadas; o AUTO usa o golpe pronto que mais tira do selvagem mais perto, e cada golpe acerta quem a forma dele cobre (cone de 90°, círculo em volta, área em volta do alvo, feixe, investida que atravessa); enquanto o bando está de pé, todos batem juntos. Por isso o número de golpes para derrubar cada selvagem conta mais que o dano por segundo: hunts que pedem mais de 2 golpes por abate ficam no fim da lista, separadas, e nunca são destacadas. Abates por hora = o ritmo em que os selvagens aparecem (do Nv. rec. 36 em diante, bandos de 2 ou 3 a cada 3 s: até 3 mil por hora; antes, um a cada 1,5 s), ou menos se o seu Pokémon não der conta do bando; a aba Caças do jogo usa 1,4 s + 1,2 × vida ÷ dano por segundo, no mínimo 2,6 s com bando, e por isso mostra cerca da metade; XP por abate = XP base do selvagem × nível ÷ 7 × 0,25; vida perdida = o dano dos selvagens de pé durante a luta (cada um bate com a fração da faixa da hunt), por minuto, em % da vida do seu Pokémon. Shiny multiplica os atributos por 1,5; IVs perto de 31 em tudo dão até +5%. Os atributos podem ser digitados por cima (os da ficha do jogo valem mais que a conta). O jogo só sugere hunts com selvagens 20 níveis abaixo do seu Pokémon (1 sem bando), até 14 s por abate e até 25% da vida por abate: "Jogo" marca as que ele mostraria. ✨ marca os selvagens da hunt cuja linha evolutiva chega a tier S ou A (Hunt ou Competitivo), com o tempo médio até capturar o shiny com AFK Ball e VIP (as mesmas contas da aba Farms de shiny). A ordem "XP + shiny S/A" soma a fração da XP por hora da melhor hunt com 40% da fração do melhor ritmo de shiny (capturas por hora, shiny S vale 1 e A vale 0,6): uma hunt com o melhor shiny passa uma sem shiny se der mais de 60% da XP dela. Ainda não entram: loot e ₽ por hora, custo das poções, os ajustes de vida e defesa de algumas hunts. O bônus de XP é o que você tem ativo (VIP, boosts); o nível do treinador acima do Pokémon dá +10% a cada 10 níveis, até +200%.';
+HELP_LEAD.hunt = 'Informe o seu Pokémon (ou cole um print da ficha ou do PC) e veja todas as hunts com XP por hora, golpes por abate contra o bando e vida perdida por minuto.';
 const PVP_NAME = { pve: 'Hunt', pvp: 'Comp', boss: 'Boss' };
 // Small squares in the type colors (the names go in the hint).
 function typeMarks(types) {
@@ -1313,7 +1318,7 @@ const huntByName = new Map(huntSpecies.map(species => [key(species.name), specie
 const huntParent = new Map();
 for (const species of huntSpecies) for (const into of species.evolutions) if (!huntParent.has(into)) huntParent.set(into, species.id);
 const huntMoveByName = new Map(Object.entries(HUNT.moves).map(([moveKey, move]) => [move.name, moveKey]));
-let huntForm = { species: 'Tyranitar', level: 100, nature: 3, ivs: [31, 31, 31, 31, 31, 31], shiny: false, moves: [], trainer: 100, bonus: 0, above: 8, sort: 'xp', shown: 30, stats: null, source: '' };
+let huntForm = { species: 'Tyranitar', level: 100, nature: 3, ivs: [31, 31, 31, 31, 31, 31], shiny: false, moves: [], trainer: 100, bonus: 0, above: 8, sort: 'xp', shown: 30, stats: null, statsFrom: '', source: '' };
 try { Object.assign(huntForm, JSON.parse(localStorage.getItem('pafk-hunt') || '{}')); } catch {}
 const saveHunt = () => { try { localStorage.setItem('pafk-hunt', JSON.stringify(huntForm)); } catch {} };
 const short = value => (value >= 1e6 ? number.format(Math.round(value / 1e5) / 10) + ' mi' : value >= 1e3 ? number.format(Math.round(value / 100) / 10) + ' mil' : number.format(Math.round(value)));
@@ -1384,6 +1389,7 @@ function huntFromHash() {
   if (nature >= 0) huntForm.nature = nature;
   const stats = (params.get('stats') || '').split(',').map(Number);
   huntForm.stats = stats.length === 6 && stats.every(value => value > 0) ? stats : null;
+  huntForm.statsFrom = huntForm.stats ? 'ficha' : '';
   const moves = (params.get('moves') || '').split('|').map(name => huntMoveByUpper.get(name.trim().toUpperCase())).filter(Boolean);
   if (moves.length && species) { huntForm.moves = moves.slice(0, 4); huntForm.movesFor = species.id; }
   huntForm.source = params.get('src') || 'link';
@@ -1475,8 +1481,19 @@ function huntFormElement() {
   });
   const status = document.createElement('p'); status.id = 'hunt-status'; status.className = 'hunt-status'; status.setAttribute('role', 'status');
   tools.append(read, copy, file, status);
+  // Stats: calculated from level, nature, IVs and shiny, or typed over (the game's sheet shows them).
+  const statInputs = HUNT_IVS.map(([stat, label], index) => field(label, input('number', '', { min: 1, max: 9999, name: 'st' + index, inputmode: 'numeric' })));
+  const statNote = document.createElement('p'); statNote.className = 'stat-note'; statNote.id = 'hunt-stat-note';
+  const recalc = document.createElement('button'); recalc.type = 'button'; recalc.className = 'btn-soft'; recalc.id = 'hunt-recalc'; recalc.textContent = '↺ Calcular pelos IVs';
+  recalc.addEventListener('click', () => {
+    // A stat field still focused would keep the typed number.
+    if (statsBox.contains(document.activeElement)) document.activeElement.blur();
+    huntForm.stats = null; huntForm.statsFrom = ''; saveHunt(); renderHuntResult();
+  });
+  const statsBox = section('Atributos', 'stats-pick', ...statInputs, statNote, recalc); statsBox.id = 'hunt-stats';
   side.append(mon, tools,
     section('Pokémon', '', field('Espécie', speciesInput, 'wide'), field('Nível', level), shinyLabel, field('Natureza', nature, 'wide')),
+    statsBox,
     section('Golpes que ele sabe', 'moves-pick', ...moveSelects),
     ivs,
     section('Sua conta', '', field('Nível do treinador', trainer), field('Bônus de XP (%)', bonus)));
@@ -1510,7 +1527,7 @@ function huntFormElement() {
 // "31 · 31 · 31 · 31 · 31 · 31", or a note when the exact stats came from the game's sheet.
 function syncIvSummary(root = document) {
   const box = root.querySelector('#hunt-iv-sum');
-  const text = huntForm.stats ? 'atributos da ficha' : huntForm.ivs.every(value => value === 31) ? 'todos 31' : huntForm.ivs.join(' · ');
+  const text = huntForm.stats ? (huntForm.statsFrom === 'manual' ? 'atributos digitados' : 'atributos da ficha') : huntForm.ivs.every(value => value === 31) ? 'todos 31' : huntForm.ivs.join(' · ');
   if (box) box.textContent = text;
   return text;
 }
@@ -1544,7 +1561,13 @@ function readHuntForm(form, changedName) {
   huntForm.above = Math.max(0, Number(value('above')) || 0);
   huntForm.sort = value('sort');
   if (changedName === 'region') { state.region = value('region'); save(); }
-  if (STAT_FIELDS.has(changedName)) huntForm.stats = null;
+  if (STAT_FIELDS.has(changedName)) { huntForm.stats = null; huntForm.statsFrom = ''; }
+  // A stat typed over: the six numbers in the fields become the exact stats (empty or 0 keeps waiting).
+  if (/^st\\d$/.test(changedName || '')) {
+    const typed = HUNT_IVS.map((_, index) => Math.round(Number(value('st' + index))));
+    if (typed.every(number => number >= 1 && number <= 9999)) { huntForm.stats = typed; huntForm.statsFrom = 'manual'; }
+    else { saveHunt(); return; }
+  }
   syncIvSummary(form);
   if (changedName === 'species' || changedName === 'level') fillHuntMoves(form, huntForm.species !== before);
   else huntForm.moves = [0, 1, 2, 3].map(slot => value('move' + slot)).filter(Boolean);
@@ -1583,12 +1606,13 @@ function loadTesseract() {
 }
 // Three versions of the print, bigger: grays, strong black and white (red and blue text turn black),
 // and inverted (white text on dark badges, like the level). Each is read and the texts are combined.
+// The colored canvas stays too (shots.color): the IV cells are read again one by one from it.
 async function prepareShots(blob) {
   const image = await createImageBitmap(blob);
   const scale = Math.max(1, Math.min(4, 1400 / image.width));
   const width = Math.round(image.width * scale), height = Math.round(image.height * scale);
   const base = document.createElement('canvas'); base.width = width; base.height = height;
-  const context = base.getContext('2d');
+  const context = base.getContext('2d', { willReadFrequently: true });
   context.imageSmoothingEnabled = false;
   context.drawImage(image, 0, 0, width, height);
   const pixels = context.getImageData(0, 0, width, height);
@@ -1603,7 +1627,9 @@ async function prepareShots(blob) {
     canvas.getContext('2d').putImageData(out, 0, 0);
     return canvas;
   };
-  return [variant(light => light), variant(light => (light < 150 ? 0 : 255)), variant(light => (light > 170 ? 0 : 255))];
+  const shots = [variant(light => light), variant(light => (light < 150 ? 0 : 255)), variant(light => (light > 170 ? 0 : 255))];
+  shots.color = base;
+  return shots;
 }
 // IV numbers of a line, fixing the pixel font's usual misreads: "1%" → 15, "2T" → 27, "2324" → 23 24.
 function ivNumbers(line) {
@@ -1628,6 +1654,23 @@ function editDistance(a, b) {
   }
   return row[b.length];
 }
+// The nature closest to the words read ("IR GISH" → Impish): every run of 1 to 3 words glued together,
+// at most "most" letters wrong and a third of the name, and only when one nature is the closest.
+function closeNature(words, most) {
+  let best = -1, bestScore = Infinity, tie = false;
+  for (let from = 0; from < words.length; from++) for (let to = from + 1; to <= Math.min(words.length, from + 3); to++) {
+    const word = words.slice(from, to).join('');
+    if (word.length < 4 || word.length > 8) continue;
+    NATURES.forEach((name, index) => {
+      const distance = editDistance(word, name.toUpperCase());
+      if (distance > most || distance > name.length / 3) return;
+      const score = distance / name.length;
+      if (score < bestScore - 1e-9) { best = index; bestScore = score; tie = false; }
+      else if (Math.abs(score - bestScore) < 1e-9 && index !== best) tie = true;
+    });
+  }
+  return tie ? -1 : best;
+}
 // What prints of the PC card or of the sheet tell: species, level, nature, IVs, moves.
 function parseHuntText(texts) {
   const upper = texts.join('\\n').toUpperCase().replace(/[|]/g, 'I');
@@ -1648,15 +1691,32 @@ function parseHuntText(texts) {
     if (best) found.species = best.species;
   }
   // "Nv. 134" is often read as "He. 134": any one or two letters with a dot before a 1–3 digit number.
-  const level = upper.match(/(?:N[VY]|N[IÍ]VEL|LV)\\s*\\.?\\s*(\\d{1,3})/) || upper.match(/\\b[A-Z]{1,2}[.,:]\\s*(\\d{1,3})\\b(?!\\s*%)/);
-  if (level && Number(level[1]) >= 1 && Number(level[1]) <= 300) found.level = Number(level[1]);
+  // "Nv" needs its dot: on the sheet "IV 28" is read as "NV 28".
+  const named = upper.match(/(?:N[VY]\\s*\\.|N[IÍ]VEL|LV)\\s*(\\d{1,3})/);
+  const level = named || upper.match(/\\b[A-Z]{1,2}[.,:]\\s*(\\d{1,3})\\b(?!\\s*%)/);
+  if (level && Number(level[1]) >= 1 && Number(level[1]) <= 300) { found.level = Number(level[1]); found.levelLoose = !named; }
   // "Poder 2.953" on the PC card is the sum of the six stats.
-  const power = upper.match(/P[OA]DER\\s*([\\d.,]{3,})/);
+  const power = upper.match(/P[OA]D[EA]R\\s*(\\d[.,]?\\d{3})\\b/);
   if (power) found.power = Number(power[1].replace(/[.,]/g, ''));
   // "76%": share of the IV potential (sum of the six IVs ÷ 186).
   const percent = upper.match(/\\b(\\d{1,3})\\s*%/);
   if (percent && Number(percent[1]) <= 100) found.ivPercent = Number(percent[1]);
-  const nature = NATURES.findIndex(name => new RegExp('\\\\b' + name.toUpperCase() + '\\\\b').test(upper));
+  let nature = NATURES.findIndex(name => new RegExp('\\\\b' + name.toUpperCase() + '\\\\b').test(upper));
+  if (nature < 0) {
+    // On the PC card the nature closes the "Poder" line ("Poder 2 BHD Ir gish"): up to 2 letters wrong there,
+    // and 1 anywhere else.
+    for (const line of upper.split('\\n')) {
+      const tail = line.match(/P[OA]D[EA]R[\\s\\d.,]*(.*)$/);
+      if (!tail) continue;
+      nature = closeNature(tail[1].split(/\\s+/).map(word => word.replace(/[^A-Z]/g, '')).filter(Boolean), 2);
+      if (nature >= 0) break;
+    }
+    if (nature < 0) for (const word of new Set(flat.split(' ').filter(word => /^[A-Z]{5,7}$/.test(word)))) {
+      nature = closeNature([word], 1);
+      if (nature >= 0) break;
+    }
+    if (nature >= 0) found.natureGuess = true;
+  }
   if (nature >= 0) found.nature = nature;
   // Sheet: "IV 29/31" six times; PC card: a line with the six IV numbers (in any of the readings).
   const sheetIvs = [...upper.matchAll(/IV\\s*(\\d{1,2})\\s*\\/\\s*31/g)].map(match => Number(match[1]));
@@ -1666,45 +1726,289 @@ function parseHuntText(texts) {
     for (const text of texts) {
       for (const line of text.split('\\n')) {
         const numbers = ivNumbers(line);
-        if (numbers.length === 6) { found.ivs = numbers; break; }
+        if (numbers.length === 6) { found.lineIvs = found.lineIvs || []; found.lineIvs.push(numbers); break; }
         if (numbers.length > bestLine.length && numbers.length <= 6) bestLine = numbers;
       }
-      if (found.ivs) break;
     }
-    if (!found.ivs && bestLine.length >= 4) found.partialIvs = bestLine;
+    if (!found.lineIvs && bestLine.length >= 4) found.partialIvs = bestLine;
   }
   const moves = [];
   for (const [name, moveKey] of huntMoveByUpper) if (name.length >= 4 && flat.includes(' ' + name.replace(/[^A-Z0-9 ]+/g, ' ').trim() + ' ')) moves.push(moveKey);
   if (moves.length) found.moves = moves.slice(0, 4);
   return found;
 }
+
+// ---------- Reading by position (2026-12-04: the prints of a shiny Dragonite came out wrong) ----------
+// Tesseract also gives each word's box. Positions say what a number is: the sheet's six big stats sit in a
+// 2×3 grid, and the PC card's six IVs in one row. The same spot read in several versions of the print is
+// one number, the value most read there.
+const mostRead = votes => {
+  const count = new Map();
+  for (const value of votes) count.set(value, (count.get(value) || 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1])[0][0];
+};
+// Groups boxes into rows (centers within half a height), each row left to right, rows top to bottom.
+function rowsOf(boxes) {
+  const rows = [];
+  for (const box of [...boxes].sort((a, b) => a.cy - b.cy)) {
+    const row = rows.find(other => Math.abs(other.cy - box.cy) < box.h / 2);
+    if (row) row.items.push(box); else rows.push({ cy: box.cy, items: [box] });
+  }
+  return rows.map(row => row.items.sort((a, b) => a.cx - b.cx));
+}
+// Same spot in several readings → one box with every value read there.
+function mergeSpots(boxes) {
+  const spots = [];
+  for (const box of boxes) {
+    const spot = spots.find(other => !other.pair === !box.pair && Math.abs(other.cx - box.cx) < Math.max(box.h, other.h) * 0.8 && Math.abs(other.cy - box.cy) < Math.max(box.h, other.h) / 2);
+    if (spot) spot.votes.push(box.value); else spots.push({ ...box, votes: [box.value] });
+  }
+  for (const spot of spots) spot.value = mostRead(spot.votes);
+  return spots;
+}
+const boxOf = (word, value) => ({ value, x0: word.x0, x1: word.x1, y0: word.y0, y1: word.y1, h: word.y1 - word.y0, cx: (word.x0 + word.x1) / 2, cy: (word.y0 + word.y1) / 2 });
+// The sheet's "Atributos e potencial": HP, Ataque, Defesa on top, At. esp., Def. esp., Velocidade below,
+// each a big number with "IV n /31" to its right.
+function sheetStats(pages) {
+  const numbers = [];
+  for (const page of pages) for (const word of page.words) {
+    const text = word.text.replace(/[.,:;]+$/, '');
+    if (/^\\d{2,4}$/.test(text)) numbers.push(boxOf(word, Number(text)));
+  }
+  const heights = numbers.filter(box => box.value >= 100).map(box => box.h).sort((a, b) => a - b);
+  if (heights.length < 6) return null;
+  const tall = heights[Math.floor(heights.length * 0.75)];
+  const rows = rowsOf(mergeSpots(numbers.filter(box => box.h >= tall * 0.7)));
+  let grid = null;
+  for (let a = 0; a < rows.length && !grid; a++) for (let b = a + 1; b < rows.length && !grid; b++) {
+    const pairs = [];
+    for (const top of rows[a]) {
+      const low = rows[b].find(box => Math.abs(box.x0 - top.x0) < top.h * 0.8 || Math.abs(box.x1 - top.x1) < top.h * 0.8);
+      if (low) pairs.push([top, low]);
+    }
+    if (pairs.length >= 3) grid = pairs.slice(-3);
+  }
+  if (!grid) return null;
+  const cells = [...grid.map(pair => pair[0]), ...grid.map(pair => pair[1])];
+  // The IV of each cell: the first small number to the right of the stat, before the next column.
+  const step = grid[1][0].x0 - grid[0][0].x0;
+  const small = [];
+  for (const page of pages) for (const word of page.words) {
+    const text = word.text.replace(/[^0-9]/g, '');
+    if (/^\\d{1,2}$/.test(text) && Number(text) <= 31 && word.y1 - word.y0 < tall * 0.8) small.push({ ...boxOf(word, Number(text)), page });
+  }
+  const ivs = cells.map(cell => {
+    const votes = [];
+    for (const page of pages) {
+      const near = small.filter(box => box.page === page && box.x0 > cell.x1 && box.x0 < cell.x0 + step * 0.95 && box.cy > cell.y0 && box.cy < cell.y1 + cell.h * 0.5)
+        .sort((a, b) => a.x0 - b.x0)[0];
+      if (near) votes.push(near.value);
+    }
+    return votes.length ? mostRead(votes) : null;
+  });
+  return { stats: cells.map(cell => cell.value), ivs: ivs.every(value => value !== null) ? ivs : null };
+}
+// A digits-only reader for single cells (one line of text, only 0–9).
+let digitWorker = null;
+function digitReader(Tesseract) {
+  if (!digitWorker) {
+    digitWorker = (async () => {
+      const worker = await Tesseract.createWorker('eng');
+      await worker.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '7' });
+      return worker;
+    })();
+  }
+  return digitWorker;
+}
+// One cell of the colored print, cleaned: the colored outline PokeAFK Tools draws around the IVs that
+// count (and other bright colors) turns into background, the text turns black on white, twice the size.
+// With keepColor (the orange number of "Poder"), colors stay and the text is what differs from the background.
+function cellCanvas(color, box, keepColor = false) {
+  const x0 = Math.round(box.x0), y0 = Math.round(box.y0), width = Math.round(box.x1 - box.x0), height = Math.round(box.y1 - box.y0);
+  if (x0 < 0 || y0 < 0 || x0 + width > color.width || y0 + height > color.height || width < 6 || height < 6) return null;
+  const data = color.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, width, height).data;
+  const lights = [];
+  const kept = [];
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const light = 0.299 * r + 0.587 * g + 0.114 * b;
+    const bright = !keepColor && Math.max(r, g, b) - Math.min(r, g, b) > 80 && light > 70;
+    kept.push(bright ? -1 : light);
+    if (!bright) lights.push(light);
+  }
+  if (!lights.length) return null;
+  const background = [...lights].sort((a, b) => a - b)[Math.floor(lights.length / 2)];
+  const darkPage = background < 110;
+  const pad = 12, zoom = 2;
+  const canvas = document.createElement('canvas'); canvas.width = width * zoom + pad * 2; canvas.height = height * zoom + pad * 2;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height);
+  const small = document.createElement('canvas'); small.width = width; small.height = height;
+  const out = new ImageData(width, height);
+  kept.forEach((light, index) => {
+    const ink = light >= 0 && (keepColor ? Math.abs(light - background) > 60 : darkPage ? light > 140 : light < 120);
+    out.data[index * 4] = out.data[index * 4 + 1] = out.data[index * 4 + 2] = ink ? 0 : 255; out.data[index * 4 + 3] = 255;
+  });
+  small.getContext('2d').putImageData(out, 0, 0);
+  context.imageSmoothingEnabled = false;
+  context.drawImage(small, pad, pad, width * zoom, height * zoom);
+  return canvas;
+}
+// One cell read with the digits-only reader: an IV (up to 2 digits, 0–31) or, with "digits", a longer number.
+async function readCell(Tesseract, color, box, digits = 2) {
+  const canvas = cellCanvas(color, box, digits > 2);
+  if (!canvas) return null;
+  const worker = await digitReader(Tesseract);
+  const { data } = await worker.recognize(canvas);
+  const text = (data.text || '').replace(/\\D/g, '');
+  if (!text || text.length > digits) return null;
+  return digits === 2 && Number(text) > 31 ? null : { value: Number(text), confidence: data.confidence || 0 };
+}
+// The number after "Poder" on the PC card, read again with the digits-only reader when the full reading
+// missed it ("Poder 2 BHD").
+async function powerFromCrop(Tesseract, pages, color) {
+  for (const page of pages) {
+    const word = page.words.find(one => /^P[OA]D[EA]R$/i.test(one.text.replace(/[^A-Za-z]/g, '')));
+    if (!word) continue;
+    const h = word.y1 - word.y0;
+    // A few widths (a cut number loses digits). The thousands dot may come out as a digit: "25869" is
+    // tried as 2.869 too. The Poder check keeps the one that fits.
+    const guesses = [];
+    for (const width of [5.5, 6.5, 7.5]) {
+      const read = await readCell(Tesseract, color, { x0: word.x1 + h * 0.2, x1: word.x1 + h * width, y0: word.y0 - h * 0.3, y1: word.y1 + h * 0.3 }, 5);
+      if (!read || read.value < 100) continue;
+      const text = String(read.value);
+      guesses.push(read.value);
+      if (text.length >= 5) guesses.push(Number(text.slice(0, -4) + text.slice(-3)));
+    }
+    if (guesses.length) return [...new Set(guesses)];
+  }
+  return [];
+}
+// The PC card's IV row: numbers up to 31 by position ("2719" read as one word splits in two); cells no
+// reading got are read again one by one, and every cell gets one more vote from the digits-only reader.
+// Returns six lists of candidate values (most read first), or null when there is no IV row.
+async function cardIvSlots(Tesseract, pages, color) {
+  const tokens = [];
+  for (const page of pages) for (const word of page.words) {
+    const numbers = ivNumbers(word.text);
+    const digits = word.text.replace(/\\D/g, '');
+    if (!numbers.length || digits.length > 4 || /[.,]\\d{3}/.test(word.text)) continue;
+    // Two cells read as one word ("2719") stay one box until the distance between cells is known.
+    if (numbers.length === 1) tokens.push(boxOf(word, numbers[0]));
+    else if (numbers.length === 2) tokens.push({ ...boxOf(word, numbers[0] * 100 + numbers[1]), pair: true });
+  }
+  const spots = mergeSpots(tokens);
+  const rows = rowsOf(spots).filter(row => row.reduce((count, box) => count + (box.pair ? 2 : 1), 0) >= 3)
+    .sort((a, b) => b.reduce((count, box) => count + (box.pair ? 2 : 1), 0) - a.reduce((count, box) => count + (box.pair ? 2 : 1), 0));
+  if (!rows.length) return null;
+  const singles = rows[0].filter(box => !box.pair), pairs = rows[0].filter(box => box.pair);
+  const median = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+  // Distance between cells: a pair spans two cells (its width = one step + one number's width); two
+  // single numbers are one or more steps apart.
+  const fromPair = pairs.length && singles.length ? median(pairs.map(box => box.x1 - box.x0)) - median(singles.map(box => box.x1 - box.x0)) : 0;
+  const gaps = singles.slice(1).map((box, index) => box.cx - singles[index].cx).filter(gap => gap > 0);
+  let step = gaps.length ? Math.min(...gaps) : fromPair;
+  if (fromPair > 0 && gaps.length && Math.abs(step / fromPair - 2) < 0.3) step /= 2;
+  if (!(step > 0)) return null;
+  const row = [];
+  for (const box of rows[0]) {
+    if (!box.pair) { row.push(box); continue; }
+    row.push({ ...box, cx: box.cx - step / 2, votes: box.votes.map(value => Math.floor(value / 100)) },
+      { ...box, cx: box.cx + step / 2, votes: box.votes.map(value => value % 100) });
+  }
+  row.sort((a, b) => a.cx - b.cx);
+  // Column of each known number, counted from the first one read.
+  const known = new Map();
+  for (const box of row) {
+    const column = Math.round((box.cx - row[0].cx) / step);
+    if (!known.has(column)) known.set(column, box.votes); else known.get(column).push(...box.votes);
+  }
+  const last = Math.max(...known.keys());
+  if (last > 5) return null;
+  const h = [...row].map(box => box.h).sort((a, b) => a - b)[Math.floor(row.length / 2)];
+  const cy = row.reduce((sum, box) => sum + box.cy, 0) / row.length;
+  const cell = column => ({ x0: row[0].cx + (column - 0.45) * step, x1: row[0].cx + (column + 0.45) * step, y0: cy - h * 0.85, y1: cy + h * 0.85 });
+  // The six cells start somewhere from 5 − last columns before the first number read to the first one.
+  const reads = new Map();
+  for (let column = last - 5; column <= 5; column++) reads.set(column, await readCell(Tesseract, color, cell(column)));
+  let best = null;
+  for (let start = last - 5; start <= 0; start++) {
+    let score = 0, ok = true;
+    for (let column = start; column < start + 6; column++) {
+      if (known.has(column)) continue;
+      const read = reads.get(column);
+      if (!read) { ok = false; break; }
+      score += read.confidence;
+    }
+    if (ok && (!best || score > best.score)) best = { start, score };
+  }
+  const start = best ? best.start : Math.max(last - 5, Math.min(0, -Math.floor((5 - last) / 2)));
+  return Array.from({ length: 6 }, (_, index) => {
+    const column = start + index;
+    const votes = [...(known.get(column) || [])];
+    const read = reads.get(column);
+    const count = new Map();
+    for (const value of votes) count.set(value, (count.get(value) || 0) + 1);
+    if (read) count.set(read.value, (count.get(read.value) || 0) + 0.5);
+    return [...count].sort((a, b) => b[1] - a[1] || (read && b[0] === read.value) - (read && a[0] === read.value)).map(([value]) => value);
+  });
+}
 // "Poder" is the sum of the stats: with species, level and nature known, it tells whether the Pokémon is
-// shiny and, when one IV was not read, which value it is (only if a single combination matches).
+// shiny and, among the values read for each IV (any value for up to two IVs not read), which ones match.
 function solveWithPower(found) {
-  if (!found.power || !found.species || !found.level || found.nature === undefined) return;
-  const sum = ivs => Object.values(statsOf(HUNT, found.species, found.level, ivs, found.nature, false)).reduce((a, b) => a + b, 0);
-  const sumShiny = ivs => Object.values(statsOf(HUNT, found.species, found.level, ivs, found.nature, true)).reduce((a, b) => a + b, 0);
+  const slots = found.ivSlots || (found.ivs ? found.ivs.map(value => [value]) : null);
+  if (!slots) return;
+  const first = slots.map(list => (list.length ? list[0] : null));
+  if (first.every(value => value !== null)) found.ivs = first;
+  // The power read in full, or the guesses of the digits-only reader ("25869" may be "2.869").
+  const powers = found.power ? [found.power] : found.powerGuesses || [];
+  if (!powers.length || !found.species || !found.level || found.nature === undefined) return;
+  const open = slots.filter(list => !list.length).length;
+  if (open > 2) return;
+  const lists = slots.map(list => (list.length ? list : Array.from({ length: 32 }, (_, value) => value)));
+  if (lists.reduce((total, list) => total * list.length, 1) > 50000) return;
+  const total = (ivs, shiny) => Object.values(statsOf(HUNT, found.species, found.level, ivs, found.nature, shiny)).reduce((a, b) => a + b, 0);
   const options = [];
-  const tries = found.ivs ? [found.ivs] : [];
-  if (!found.ivs && found.partialIvs && found.partialIvs.length === 5) {
-    for (let at = 0; at <= 5; at++) for (let value = 0; value <= 31; value++) tries.push([...found.partialIvs.slice(0, at), value, ...found.partialIvs.slice(at)]);
+  const walk = (index, ivs, rank) => {
+    if (index === 6) {
+      for (const shiny of [false, true]) {
+        const sum = total(ivs, shiny);
+        if (powers.includes(sum)) options.push({ ivs: [...ivs], shiny, rank, power: sum });
+      }
+      return;
+    }
+    lists[index].forEach((value, at) => { ivs.push(value); walk(index + 1, ivs, rank + at); ivs.pop(); });
+  };
+  walk(0, [], 0);
+  // A nature read with letters wrong may be another one: the Poder decides when only one fits.
+  if (!options.length && found.natureGuess) {
+    const guessed = found.nature;
+    const fits = NATURES.map((_, nature) => nature).filter(nature => {
+      found.nature = nature;
+      const before = options.length;
+      walk(0, [], 0);
+      return options.length > before;
+    });
+    if (fits.length === 1) { found.nature = fits[0]; options.length = 0; walk(0, [], 0); }
+    else { found.nature = guessed; options.length = 0; }
   }
-  for (const ivs of tries) {
-    if (sum(ivs) === found.power) options.push({ ivs, shiny: false });
-    if (sumShiny(ivs) === found.power) options.push({ ivs, shiny: true });
-  }
-  let distinct = [...new Map(options.map(option => [option.ivs.join('/') + (option.shiny ? 's' : ''), option])).values()];
-  if (!distinct.length) return;
-  const shinies = new Set(distinct.map(option => option.shiny));
+  if (!options.length) { if (found.power) found.powerMismatch = true; return; }
+  found.power = options[0].power;
+  const shinies = new Set(options.map(option => option.shiny));
   if (shinies.size === 1) { found.shiny = [...shinies][0]; found.byPower = true; }
-  if (found.ivs) return;
+  let kept = options;
   // The IV percent on the card keeps only the sums that round to it.
   if (found.ivPercent !== undefined) {
-    const kept = distinct.filter(option => Math.round(option.ivs.reduce((a, b) => a + b, 0) / 186 * 100) === found.ivPercent);
-    if (kept.length) distinct = kept;
+    const close = kept.filter(option => Math.round(option.ivs.reduce((a, b) => a + b, 0) / 186 * 100) === found.ivPercent);
+    if (close.length) kept = close;
   }
-  if (distinct.length === 1) { found.ivs = distinct[0].ivs; delete found.partialIvs; }
-  else found.ivChoices = distinct.slice(0, 4).map(option => option.ivs);
+  // Most-read values first.
+  kept.sort((a, b) => a.rank - b.rank);
+  const distinct = [...new Map(kept.map(option => [option.ivs.join('/'), option])).values()];
+  found.ivs = distinct[0].ivs;
+  if (distinct.length > 1 && distinct[1].rank === distinct[0].rank) found.ivChoices = distinct.slice(0, 4).map(option => option.ivs);
+  delete found.partialIvs;
 }
 async function readHuntImage(blob) {
   const status = document.getElementById('hunt-status');
@@ -1712,20 +2016,48 @@ async function readHuntImage(blob) {
   try {
     say('Lendo o print… (na primeira vez baixa o leitor de texto, ~5 MB)');
     const Tesseract = await loadTesseract();
-    const texts = [];
-    for (const canvas of await prepareShots(blob)) texts.push((await Tesseract.recognize(canvas, 'eng')).data.text || '');
-    const found = parseHuntText(texts);
-    solveWithPower(found);
-    const read = [];
-    if (found.species) { huntForm.species = found.species.name; read.push(found.species.name); }
-    if (found.level) { huntForm.level = found.level; huntForm.trainer = Math.max(huntForm.trainer, found.level); read.push('Nv. ' + found.level); }
-    if (found.nature !== undefined) { huntForm.nature = found.nature; read.push(NATURES[found.nature]); }
+    const shots = await prepareShots(blob);
+    const pages = [];
+    for (const canvas of shots) {
+      const data = (await Tesseract.recognize(canvas, 'eng')).data;
+      pages.push({ text: data.text || '', words: (data.words || []).map(word => ({ text: word.text, x0: word.bbox.x0, y0: word.bbox.y0, x1: word.bbox.x1, y1: word.bbox.y1 })) });
+    }
+    const found = parseHuntText(pages.map(page => page.text));
+    const sheet = sheetStats(pages);
+    if (sheet) {
+      found.stats = sheet.stats;
+      // On the sheet "IV 28" looks like "Nv. 28": only a level written as "Nv." counts there.
+      if (found.levelLoose) delete found.level;
+      if (!found.ivs && sheet.ivs) found.ivs = sheet.ivs;
+    } else if (!found.ivs) {
+      say('Lendo os IVs um a um…');
+      const slots = await cardIvSlots(Tesseract, pages, shots.color);
+      if (slots) {
+        // The lines with six numbers vote too.
+        for (const line of found.lineIvs || []) line.forEach((value, index) => { if (!slots[index].includes(value)) slots[index].push(value); });
+        found.ivSlots = slots;
+      } else if (found.lineIvs) found.ivs = found.lineIvs[0];
+      if (!found.power) found.powerGuesses = await powerFromCrop(Tesseract, pages, shots.color);
+    }
+    if (!found.stats) solveWithPower(found);
+    const read = [], missing = [];
+    if (found.species) { huntForm.species = found.species.name; read.push(found.species.name); } else missing.push('espécie');
+    if (found.level) { huntForm.level = found.level; huntForm.trainer = Math.max(huntForm.trainer, found.level); read.push('Nv. ' + found.level); } else missing.push('nível');
+    if (found.nature !== undefined) { huntForm.nature = found.nature; read.push(NATURES[found.nature]); } else if (!found.stats) missing.push('natureza');
     if (found.ivs) { huntForm.ivs = found.ivs; read.push('IVs ' + found.ivs.join('/')); }
-    else if (found.ivChoices) { huntForm.ivs = found.ivChoices[0]; read.push('IVs ' + found.ivChoices.map(ivs => ivs.join('/')).join(' ou ') + ' (um número não foi lido; ficou a 1ª opção, confira)'); }
-    else if (found.partialIvs) read.push('IVs incompletos (' + found.partialIvs.join(' ') + '): confira');
+    if (found.ivChoices) read.push('(ou ' + found.ivChoices.slice(1).map(ivs => ivs.join('/')).join(' ou ') + ')');
+    else if (!found.ivs && found.ivSlots) {
+      const names = HUNT_IVS.filter((_, index) => !found.ivSlots[index].length).map(([, label]) => label);
+      missing.push('IV de ' + names.join(' e '));
+      huntForm.ivs = found.ivSlots.map((list, index) => (list.length ? list[0] : huntForm.ivs[index]));
+    } else if (!found.ivs && !found.stats) missing.push('IVs');
     if (found.shiny !== undefined) { huntForm.shiny = found.shiny; read.push(found.shiny ? 'shiny' : 'não shiny'); }
-    if (found.byPower) read.push('conferido pelo Poder ' + found.power);
-    huntForm.stats = null;
+    if (found.byPower) read.push('conferido pelo Poder ' + number.format(found.power));
+    else if (!found.stats && !found.power) missing.push('Poder');
+    if (found.stats) {
+      huntForm.stats = found.stats; huntForm.statsFrom = 'print';
+      read.push('atributos ' + found.stats.join('/'));
+    } else { huntForm.stats = null; huntForm.statsFrom = ''; }
     const species = huntByName.get(key(huntForm.species));
     if (found.moves && species) { huntForm.moves = found.moves; huntForm.movesFor = species.id; read.push(found.moves.map(moveKey => HUNT.moves[moveKey].name).join(', ')); }
     else if (found.species) { huntForm.moves = []; huntForm.movesFor = null; }
@@ -1733,7 +2065,12 @@ async function readHuntImage(blob) {
     saveHunt();
     syncHuntForm();
     renderHuntResult();
-    say(read.length ? 'Lido do print: ' + read.join(' · ') + (found.shiny === undefined ? '. Confira os números e marque Shiny se for.' : '. Confira os números.') : 'Não consegui ler o print. Tente um recorte maior do cartão do PC ou da ficha.');
+    const notes = [];
+    if (missing.length) notes.push('Não li: ' + missing.join(', ') + (found.stats && !found.species ? ' (ficaram os do formulário)' : '') + '.');
+    if (!found.stats && found.shiny === undefined) notes.push('Não deu para saber se é shiny (o ★ ao lado do nome): marque Shiny se for.');
+    if (found.powerMismatch) notes.push('O Poder ' + number.format(found.power) + ' não bate com o que li: confira natureza e IVs.');
+    say(read.length ? 'Lido do print: ' + read.join(' · ') + '. ' + notes.map(note => note + ' ').join('') + 'Confira os atributos com a ficha do jogo; dá para corrigir digitando.'
+      : 'Não consegui ler o print. Tente um recorte maior do cartão do PC ou da ficha.');
   } catch (error) {
     say('Erro ao ler o print: ' + error.message);
   }
@@ -1749,18 +2086,37 @@ function renderHuntMon(species, mon) {
   const box = document.getElementById('hunt-mon');
   if (!box) return;
   if (!species) { box.innerHTML = '<p class="empty">Escolha um Pokémon da lista.</p>'; return; }
-  box.innerHTML = '<span class="pic hm-pic"><img alt="" width="96" height="96"></span><h2></h2><div class="hm-types"></div><dl class="hm-stats"></dl><p class="hm-gcd"></p><p class="hm-note"></p>';
+  box.innerHTML = '<span class="pic hm-pic"><img alt="" width="96" height="96"></span><h2></h2><div class="hm-types"></div><p class="hm-gcd"></p><p class="hm-note"></p>';
   const img = box.querySelector('img'); fitSprite(img, 80); img.src = sprite(species.id, huntForm.shiny);
   box.querySelector('h2').textContent = species.name + ' · Nv. ' + mon.lv + (huntForm.shiny ? ' ★' : '');
   for (const type of species.types) { const chip = document.createElement('span'); chip.className = 'type'; chip.textContent = TYPE_NAMES[type] || type; chip.style.setProperty('--t', TYPE_COLORS[type]); box.querySelector('.hm-types').append(chip); }
-  for (const [stat, label] of HUNT_IVS) {
-    const pair = document.createElement('div'); const dt = document.createElement('dt'); const dd = document.createElement('dd');
-    dt.textContent = label; dd.textContent = mon.stats[stat]; pair.append(dt, dd); box.querySelector('.hm-stats').append(pair);
-  }
+  syncStatInputs(mon);
   box.querySelector('.hm-gcd').textContent = 'Um golpe a cada ' + number.format(gcdMs(HUNT.config, mon.stats.spe, mon.lv) / 1000) + ' s';
-  box.querySelector('.hm-note').textContent = huntForm.stats ? 'Atributos exatos lidos da ficha do jogo. Mudar nível, natureza, IVs ou shiny volta a calcular pelos IVs.'
-    : huntForm.source === 'print' ? 'Preenchido por um print: confira os números.' : '';
+  box.querySelector('.hm-note').textContent = huntForm.source === 'print' ? 'Preenchido por um print: confira os números com a ficha do jogo.' : '';
 }
+// The six stat fields show the stats in use; the one being typed in is left alone.
+function syncStatInputs(mon) {
+  const form = document.getElementById('hunt-form');
+  if (!form) return;
+  HUNT_IVS.forEach(([stat], index) => {
+    const field = form.elements['st' + index];
+    if (field && field !== document.activeElement) field.value = mon.stats[stat];
+  });
+  const exact = !!huntForm.stats;
+  document.getElementById('hunt-stats').classList.toggle('exact', exact);
+  document.getElementById('hunt-recalc').hidden = !exact;
+  document.getElementById('hunt-stat-note').textContent = !exact
+    ? 'Calculados pelo nível, natureza, IVs e shiny' + (huntForm.shiny ? ' (×' + String(HUNT.config.shinyStats).replace('.', ',') + ')' : '') + '. Se a ficha do jogo mostra outro número, digite por cima.'
+    : huntForm.statsFrom === 'manual' ? 'Valem os números digitados. Mudar nível, natureza, IVs ou shiny volta a calcular.'
+    : huntForm.statsFrom === 'print' ? 'Lidos do print da ficha. Confira; mudar nível, natureza, IVs ou shiny volta a calcular.'
+    : 'Exatos, da ficha do jogo. Mudar nível, natureza, IVs ou shiny volta a calcular.';
+}
+// "1", "1,4", "3+": hits each wild one takes before falling, in the pack fight.
+const hitsText = row => (Number.isFinite(row.hits) ? number.format(Math.round(row.hits * 10) / 10) : '—');
+const hitsTip = row => row.bySpecies.filter(one => one.share >= 0.05).map(one => HUNT.species[one.dex].name + ' Nv. ' + one.level + ': '
+  + (Number.isFinite(one.hits) ? number.format(Math.round(one.hits * 10) / 10) : '—') + ' golpes (' + Math.round(one.share * 100) + '% da hunt)').join('\\n');
+// Share of the Pokémon's HP lost per minute with the pack hitting.
+const hurtText = row => (Number.isFinite(row.hurtMinute) ? number.format(Math.round(row.hurtMinute * 100)) + '%' : '—');
 function huntPick(title, row, why) {
   const card = document.createElement('article'); card.className = 'hunt-pick';
   card.innerHTML = '<span class="hp-tag"></span><span class="pic hp-pic"><img alt="" width="96" height="96"></span><h3></h3><p class="hp-place"></p><dl></dl><p class="hp-why"></p>';
@@ -1770,7 +2126,7 @@ function huntPick(title, row, why) {
   card.querySelector('h3').textContent = where.length ? where.join(' · ') : row.hunt.name;
   card.querySelector('.hp-place').textContent = (where.length ? who + ' · ' : '') + (REGIONS[row.hunt.region] || row.hunt.region) + ' · Nv. ' + displayLevel(row.hunt.region, row.hunt.recLv);
   const facts = card.querySelector('dl');
-  for (const [label, value] of [['XP por hora', '~' + short(row.xpHour)], ['Abates por hora', '~' + short(row.killsHour)], ['Por abate', number.format(Math.round(row.perKill * 10) / 10) + ' s'], ['Dano por abate', number.format(Math.round(row.hurt * 1000) / 10) + '% da vida']]) {
+  for (const [label, value] of [['XP por hora', '~' + short(row.xpHour)], ['Abates por hora', '~' + short(row.killsHour)], ['Golpes por abate', hitsText(row)], ['Vida perdida', hurtText(row) + ' por min']]) {
     const dt = document.createElement('dt'); dt.textContent = label; const dd = document.createElement('dd'); dd.textContent = value; facts.append(dt, dd);
   }
   card.querySelector('.hp-why').textContent = why;
@@ -1790,22 +2146,35 @@ function renderHuntResult() {
   if (!huntForm.moves.length) { box.innerHTML = '<p class="empty">Escolha pelo menos um golpe.</p>'; return; }
   let rows = rankHunts(HUNT, mon, { maxAbove: huntForm.above });
   if (state.region) rows = rows.filter(row => row.hunt.region === state.region);
-  const byXp = [...rows];
+  // Hunts that need more than 2 hits per knockout (pedido do usuário, 2026-12-04): 3 to 5 wild ones hit
+  // together until each falls, so they go last, apart, and are never highlighted.
+  const few = rows.filter(row => row.fewHits);
+  const byXp = [...few];
   // XP + shiny: share of the best XP per hour + SHINY_WEIGHT × share of the best shiny pace (among the hunts shown).
   for (const row of rows) row.shiny = shinyOf(row.hunt);
   const topXp = byXp.length ? byXp[0].xpHour : 0;
-  const topPace = Math.max(0, ...rows.map(row => row.shiny.pace));
+  const topPace = Math.max(0, ...few.map(row => row.shiny.pace));
   for (const row of rows) row.mixed = (topXp > 0 ? row.xpHour / topXp : 0) + (topPace > 0 ? SHINY_WEIGHT * row.shiny.pace / topPace : 0);
-  const byMixed = [...rows].sort((a, b) => b.mixed - a.mixed || b.xpHour - a.xpHour);
-  if (huntForm.sort === 'shiny') rows = byMixed;
-  if (huntForm.sort === 'safe') rows.sort((a, b) => a.hurt - b.hurt || b.xpHour - a.xpHour);
-  if (huntForm.sort === 'fast') rows.sort((a, b) => a.perKill - b.perKill || b.xpHour - a.xpHour);
+  const byMixed = [...few].sort((a, b) => b.mixed - a.mixed || b.xpHour - a.xpHour);
+  const order = list => {
+    if (huntForm.sort === 'shiny') return [...list].sort((a, b) => b.mixed - a.mixed || b.xpHour - a.xpHour);
+    if (huntForm.sort === 'safe') return [...list].sort((a, b) => a.hurtMinute - b.hurtMinute || b.xpHour - a.xpHour);
+    if (huntForm.sort === 'fast') return [...list].sort((a, b) => a.perKill - b.perKill || b.xpHour - a.xpHour);
+    return list;
+  };
+  const many = rows.filter(row => !row.fewHits);
+  rows = [...order(few), ...order(many)];
   // Highlights: most XP, the safest among those with at least half of that XP, and what the game would pick.
   const picks = document.createElement('div'); picks.className = 'hunt-picks';
   const best = byXp[0];
-  const safest = best ? byXp.filter(row => row.xpHour >= best.xpHour * 0.5).sort((a, b) => a.hurt - b.hurt || b.xpHour - a.xpHour)[0] : null;
-  const gameBest = byXp.find(row => row.gameWouldShow);
-  if (best) picks.append(huntPick('Mais XP', best, (best.move ? best.move + ' é o melhor golpe aqui. ' : '') + (gameBest && gameBest !== best ? number.format(Math.round((best.xpHour / gameBest.xpHour - 1) * 100)) + '% a mais que a melhor que o jogo mostraria.' : 'É também a que o jogo mostraria.')));
+  const safest = best ? byXp.filter(row => row.xpHour >= best.xpHour * 0.5).sort((a, b) => a.hurtMinute - b.hurtMinute || b.xpHour - a.xpHour)[0] : null;
+  const gameBest = [...rows].sort((a, b) => b.xpHour - a.xpHour).find(row => row.gameWouldShow);
+  if (!best) {
+    const none = document.createElement('p'); none.className = 'hunt-none';
+    none.textContent = many.length ? 'Com esses golpes, nenhuma hunt derruba os selvagens em até ' + PACK.maxHits + ' golpes. A mais perto pede ' + hitsText([...many].sort((a, b) => a.hits - b.hits)[0]) + ' golpes por abate: troque um golpe por um mais forte ou de área, ou suba de nível.' : 'Nenhuma hunt com esses filtros.';
+    picks.append(none);
+  }
+  if (best) picks.append(huntPick('Mais XP', best, (best.move ? best.move + ' é o melhor golpe aqui. ' : '') + (gameBest && gameBest !== best ? (best.xpHour >= gameBest.xpHour ? number.format(Math.round((best.xpHour / gameBest.xpHour - 1) * 100)) + '% a mais que a melhor que o jogo mostraria.' : 'O jogo mostraria uma com mais XP, mas ela pede mais de ' + PACK.maxHits + ' golpes por abate.') : 'É também a que o jogo mostraria.')));
   // Best mix of XP and a good shiny, when it is another hunt and has one.
   const mixed = byMixed[0];
   if (mixed && mixed !== best && mixed.shiny.list.length) {
@@ -1813,12 +2182,20 @@ function renderHuntResult() {
     picks.append(huntPick('XP + shiny', mixed, number.format(Math.round(mixed.xpHour / topXp * 100)) + '% da XP da melhor, com o shiny de ' + farm.name + ' (linha ' + farm.tier + ')'
       + (farm.catchHours ? ' em ~' + number.format(farm.catchHours) + ' h com AFK Ball.' : '.')));
   }
-  if (safest && safest !== best) picks.append(huntPick('Mais segura', safest, 'Menos dano entre as que dão pelo menos metade da XP da melhor.'));
-  if (gameBest && gameBest !== best) picks.append(huntPick('O jogo sugeriria', gameBest, 'A melhor em XP entre as que passam no filtro do jogo (selvagens 20 níveis abaixo com bando).'));
+  if (safest && safest !== best) picks.append(huntPick('Mais segura', safest, 'Menos vida perdida por minuto entre as que dão pelo menos metade da XP da melhor.'));
+  if (gameBest && gameBest !== best) picks.append(huntPick('O jogo sugeriria', gameBest, 'A melhor em XP entre as que passam no filtro do jogo (selvagens 20 níveis abaixo com bando).' + (gameBest.fewHits ? '' : ' Pede mais de ' + PACK.maxHits + ' golpes por abate.')));
   const table = document.createElement('table'); table.className = 'mvt hunt-table';
-  table.innerHTML = '<thead><tr><th>Hunt</th><th>Nv. rec.</th><th>Bando</th><th>Por abate</th><th>Abates/h</th><th>XP/h</th><th>Dano por abate</th><th>Melhor golpe</th></tr></thead>';
+  table.innerHTML = '<thead><tr><th>Hunt</th><th>Nv. rec.</th><th title="Golpes que cada selvagem leva até cair, contra o bando de 3 a 5">Golpes por abate</th><th>Por abate</th><th>Abates/h</th><th>XP/h</th><th title="Vida perdida por minuto com o bando batendo junto, em % da vida do seu Pokémon">Vida perdida/min</th><th>Melhor golpe</th></tr></thead>';
   const body = document.createElement('tbody');
+  let separated = false;
   for (const row of rows.slice(0, huntForm.shown)) {
+    if (!row.fewHits && !separated) {
+      separated = true;
+      const sep = document.createElement('tr'); sep.className = 'hunt-sep';
+      const cell = document.createElement('td'); cell.colSpan = 8;
+      cell.textContent = 'Pedem mais de ' + PACK.maxHits + ' golpes por abate: com 3 a 5 selvagens batendo juntos até cair, o abate demora e o dano soma. Não recomendadas.';
+      sep.append(cell); body.append(sep);
+    }
     const line = document.createElement('tr');
     const first = document.createElement('td'); first.dataset.label = 'Hunt'; first.className = 'hunt-name';
     const icon = document.createElement('img'); icon.src = iconUrl(row.hunt.main); icon.alt = ''; icon.width = 40; icon.height = 30; icon.loading = 'lazy';
@@ -1832,28 +2209,28 @@ function renderHuntResult() {
     first.append(icon, name); line.append(first);
     const cells = [
       [String(displayLevel(row.hunt.region, row.hunt.recLv)) + (row.gap > 0 ? ' (+' + row.gap + ')' : ''), 'Nv. rec.'],
-      [String(row.pack), 'Bando'],
+      [hitsText(row), 'Golpes por abate', hitsTip(row)],
       [number.format(Math.round(row.perKill * 10) / 10) + ' s', 'Por abate'],
       ['~' + short(row.killsHour), 'Abates/h'],
       ['~' + short(row.xpHour), 'XP/h'],
-      [Number.isFinite(row.hurt) ? number.format(Math.round(row.hurt * 1000) / 10) + '% da vida' : '—', 'Dano por abate'],
+      [hurtText(row), 'Vida perdida/min', Number.isFinite(row.hurt) ? number.format(Math.round(row.hurt * 1000) / 10) + '% da vida por abate' : ''],
       [row.move || '—', 'Melhor golpe'],
     ];
-    for (const [text, label] of cells) { const cell = document.createElement('td'); cell.textContent = text; cell.dataset.label = label; line.append(cell); }
-    if (row.hurt > ESTIMATE.maxHurt) line.className = 'risky';
+    for (const [text, label, tip] of cells) { const cell = document.createElement('td'); cell.textContent = text; cell.dataset.label = label; if (tip) cell.title = tip; line.append(cell); }
+    if (!row.fewHits) line.className = 'risky';
     line.title = 'Selvagens até o Nv. ' + row.maxWild + '; vantagem dos golpes contra eles: ' + number.format(Math.round(row.offense * 100) / 100) + '× (com mesmo tipo)';
     body.append(line);
   }
   table.append(body);
   const heading = document.createElement('h3'); heading.className = 'hunt-h'; heading.textContent = 'Todas as hunts';
-  box.replaceChildren(...(picks.childNodes.length ? [picks] : []), heading, table);
+  box.replaceChildren(picks, heading, table);
   if (rows.length > huntForm.shown) {
     const more = document.createElement('button'); more.type = 'button'; more.className = 'more';
     more.textContent = 'Mostrar mais ' + Math.min(30, rows.length - huntForm.shown) + ' de ' + (rows.length - huntForm.shown);
     more.addEventListener('click', () => { huntForm.shown += 30; renderHuntResult(); });
     box.append(more);
   }
-  const huntsText = rows.length + (rows.length === 1 ? ' hunt' : ' hunts');
+  const huntsText = rows.length + (rows.length === 1 ? ' hunt' : ' hunts') + ' (' + few.length + ' com até ' + PACK.maxHits + ' golpes por abate)';
   document.getElementById('count').textContent = huntsText;
   document.getElementById('hunt-count').textContent = huntsText + (state.region ? ' em ' + REGIONS[state.region] : '') + ', ' + (huntForm.above ? 'até ' + huntForm.above + ' níveis acima do Pokémon' : 'até o nível do Pokémon');
 }
