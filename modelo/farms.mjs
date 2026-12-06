@@ -1,6 +1,6 @@
 // Shiny farms (pedido do usuário, 2026-11-28): for each evolution line whose best final form is S or
-// A tier (PvE or Competitivo), every hunt of every region where a member of the line appears, best
-// first for shiny hunting: the user wants shinies, so the higher the capture rate, the better.
+// A tier (PvE or Competitivo), hunts where a wild form can reach an S/A evolution. Each hunt and
+// encounter method has its own capture rate, summing the rates of its eligible forms.
 //
 // Pace (decisão do usuário, 2026-12-02): about SHINY_PER_HOUR shinies show up per hour in a hunt, of
 // any species there. The config odds (1 in 2.000, Outland 1 in 1.000, Nightmare "1") and the MAPA's
@@ -26,6 +26,7 @@ export function captureMargin(schedule, date = new Date()) {
 }
 const GOOD = new Set(['S', 'A']);
 const LEGENDARY = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386]);
+const faster = (a, b) => (a.catchHours ?? Infinity) - (b.catchHours ?? Infinity);
 export const REGION_NAMES = {
   kanto: 'Kanto', johto: 'Johto', hoenn: 'Hoenn', outland: 'Outland', orre: 'Orre', nightmare: 'Nightmare', castelo: 'Castelo',
 };
@@ -36,10 +37,13 @@ export function buildFarms(snapshot, guide) {
   const byId = new Map(snapshot.species.map(species => [species.id, species]));
   const parent = new Map();
   for (const species of snapshot.species) for (const into of species.evolutions) if (!parent.has(into)) parent.set(into, species.id);
-  const rootOf = dex => {
-    let at = dex;
-    for (const seen = new Set(); parent.has(at) && !seen.has(at);) { seen.add(at); at = parent.get(at); }
-    return at;
+  const ancestry = dex => {
+    const path = new Set([dex]);
+    while (parent.has(dex) && !path.has(parent.get(dex))) {
+      dex = parent.get(dex);
+      path.add(dex);
+    }
+    return { root: dex, path };
   };
   const margin = captureMargin(capture.profitSchedule);
   const afkValue = capture.balls?.afk ?? 260;
@@ -55,12 +59,13 @@ export function buildFarms(snapshot, guide) {
   const lineOf = root => {
     if (lines.has(root)) return lines.get(root);
     const species = byId.get(root);
-    const finals = (guide.species[root]?.finals ?? [root]).filter(id => guide.profiles[id]).map(id => ({
-      id, name: guide.profiles[id].name, pve: tierOf(id, 'pve'), pvp: tierOf(id, 'pvp'),
-    }));
-    const best = bestTier(finals.flatMap(final => [final.pve, final.pvp]));
-    const line = species && !LEGENDARY.has(root) && GOOD.has(best) ? {
-      dex: root, name: species.name, types: species.types.map(type => type.toLowerCase()), best, finals, hunts: [],
+    const finals = (guide.species[root]?.finals ?? [root]).filter(id => guide.profiles[id]).map(id => {
+      const pve = tierOf(id, 'pve');
+      const pvp = tierOf(id, 'pvp');
+      return { id, name: guide.profiles[id].name, pve, pvp, tier: bestTier([pve, pvp]) };
+    }).filter(final => GOOD.has(final.tier)).sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier]);
+    const line = species && !LEGENDARY.has(root) && finals.length ? {
+      dex: root, name: species.name, types: species.types.map(type => type.toLowerCase()), best: finals[0].tier, finals, hunts: new Map(),
     } : null;
     lines.set(root, line);
     return line;
@@ -70,35 +75,45 @@ export function buildFarms(snapshot, guide) {
     if (hunt.region === 'nightmare') continue;   // shinies there are common Pokémon when caught
     const regionMult = hunt.region === 'outland' ? shiny.outlandMult ?? 2 : 1;
     for (const slot of hunt.slots) {
-      if (slot.fm) continue;   // Mega forms: a different Pokémon to catch.
-      const line = lineOf(rootOf(slot.dex));
-      if (!line || line.hunts.some(row => row.hunt === hunt.id && row.dex === slot.dex)) continue;
+      if (slot.fm || slot.w <= 0) continue;
+      const { root, path } = ancestry(slot.dex);
+      const line = lineOf(root);
+      const final = line?.finals.find(form => ancestry(form.id).path.has(slot.dex));
+      if (!final) continue;
+      const key = `${hunt.id}:${slot.on}`;
+      const route = line.hunts.get(key) ?? {
+        hunt: hunt.id, place: (hunt.name.split(' · ').slice(1).join(' · ') || hunt.name).replace(/ \(pesca\)$/i, ''),
+        region: hunt.region, badge: hunt.badge ?? 0, recLv: hunt.recLv, on: slot.on, shinyMult: regionMult, targets: [],
+      };
+      if (route.targets.some(target => target.dex === slot.dex)) continue;
       // Share among the wild ones of the same kind (land, surf, each rod).
       const sameKind = hunt.slots.filter(other => other.on === slot.on);
-      const weight = sameKind.filter(other => other.dex === slot.dex && !other.fm).reduce((sum, other) => sum + other.w, 0);
+      const slots = sameKind.filter(other => other.dex === slot.dex && !other.fm);
+      const weight = slots.reduce((sum, other) => sum + other.w, 0);
       const share = weight / sameKind.reduce((sum, other) => sum + other.w, 0);
-      const levels = sameKind.filter(other => other.dex === slot.dex).flatMap(other => other.lv);
+      const levels = slots.flatMap(other => other.lv);
       const perHour = SHINY_PER_HOUR * share * regionMult;
       const price = shinyPrice(slot.dex);
       const afk = afkPerShiny(price);
-      line.hunts.push({
-        hunt: hunt.id, place: hunt.name.split(' · ').slice(1).join(' · ') || hunt.name, region: hunt.region,
-        badge: hunt.badge ?? 0, recLv: hunt.recLv, on: slot.on, rod: hunt.rod ?? null,
-        dex: slot.dex, name: byId.get(slot.dex)?.name ?? `#${slot.dex}`,
+      route.targets.push({
+        dex: slot.dex, name: byId.get(slot.dex)?.name ?? `#${slot.dex}`, stage: path.size, final,
         levels: [Math.min(...levels), Math.max(...levels)],
-        share: Math.round(share * 100), perHour, hours: 1 / perHour, shinyPrice: price,
-        afk: afk && Math.round(afk), catchHours: afk ? afk / perHour : Infinity,
+        share: Math.round(share * 1000) / 10, hours: 1 / perHour, shinyPrice: price,
+        afk: afk && Math.round(afk), catchHours: afk ? afk / perHour : null,
       });
+      line.hunts.set(key, route);
     }
   }
 
-  const result = [...lines.values()].filter(line => line?.hunts.length);
+  const result = [...lines.values()].filter(line => line?.hunts.size);
   for (const line of result) {
-    // Fastest to catch first (AFK Balls needed ÷ shinies per hour), then the lowest level.
-    line.hunts.sort((a, b) => a.catchHours - b.catchHours || a.recLv - b.recLv || a.place.localeCompare(b.place));
-    line.fastest = line.hunts[0].catchHours;
-    line.easiest = Math.min(...line.hunts.map(row => row.recLv));
+    line.hunts = [...line.hunts.values()];
+    for (const route of line.hunts) {
+      route.targets.sort((a, b) => faster(a, b) || a.stage - b.stage || a.name.localeCompare(b.name));
+      const rate = route.targets.reduce((sum, target) => sum + (target.catchHours ? 1 / target.catchHours : 0), 0);
+      route.catchHours = rate ? 1 / rate : null;
+    }
+    line.hunts.sort((a, b) => faster(a, b) || a.targets[0].stage - b.targets[0].stage || a.recLv - b.recLv || a.place.localeCompare(b.place));
   }
-  return result.sort((a, b) => TIER_RANK[a.best] - TIER_RANK[b.best] || a.fastest - b.fastest || a.easiest - b.easiest
-    || a.name.localeCompare(b.name));
+  return result.sort((a, b) => TIER_RANK[a.best] - TIER_RANK[b.best] || faster(a.hunts[0], b.hunts[0]) || a.name.localeCompare(b.name));
 }

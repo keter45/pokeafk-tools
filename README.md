@@ -12,6 +12,8 @@ Ferramentas para o [pokeAFK](https://pokeafk.io/): uma **tier list on-line** com
 
 ## Tier list on-line
 
+O menu **Tier list** reúne Geral, Hunt, Boss e Competitivo.
+
 | Aba | O que mostra |
 |---|---|
 | **Geral** | A média das três listas abaixo; o cartão mostra a tier de cada uma. |
@@ -19,7 +21,7 @@ Ferramentas para o [pokeAFK](https://pokeafk.io/): uma **tier list on-line** com
 | **Boss** | Dano por segundo contra um alvo só com muita vida (raid Gigantamax, Invasão Lendária). |
 | **Competitivo** | Duelos 1 contra 1 com desvio (golpes com preparo longo erram mais), somados à referência da Gen 3 (Smogon). |
 | **Sem TMs / Com TMs** | A lista original usa golpes por nível e as HMs da Loja de Celadon; a outra também conta as TMs. |
-| **Farms de shiny** | Onde caçar o shiny de cada linha que chega a tier S ou A, por região, com o nível recomendado e o tempo médio até capturar com AFK Ball. |
+| **Farms de shiny** | A melhor hunt por região para linhas que chegam a tier S ou A, com nível recomendado, frequência de cada forma, AFK Balls e tempo médio de captura com VIP. |
 | **Golpes** | Todos os golpes do jogo com a descrição do jogo, poder por segundo, área, preparo, chance de desvio e nota para caça e PvP. |
 | **Sugestão de hunt** | Simula o **seu** Pokémon contra todas as hunts (veja abaixo). |
 
@@ -28,6 +30,8 @@ Tiers por percentil das espécies normais: S = 8% melhores, A até 25%, B até 5
 ### Sugestão de hunt
 
 Informe espécie, nível, natureza, IVs, shiny e golpes, e veja **XP por hora, tempo por abate e dano recebido** em cada hunt, com as mesmas contas da aba Caças do jogo. A aba também mostra quanto você ganha a mais do que a sugestão do jogo, que só considera hunts com selvagens 20 níveis abaixo do seu Pokémon.
+
+Busque a espécie por nome ou número da Pokédex. A página lembra quais seções do painel você deixou abertas.
 
 Três jeitos de preencher:
 - **Pela ficha do jogo:** com o userscript, a ficha do Pokémon tem o botão **Simular hunts deste Pokémon ↗**, que abre a aba com os atributos exatos, o nível e os golpes.

@@ -10,6 +10,7 @@ import { buildFarms, captureMargin, REGION_NAMES, SHINY_PER_HOUR } from '../mode
 import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
 import { captureRules } from '../modelo/capture.mjs';
+import { tierlistHelp } from './tierlist-help.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
 
@@ -29,6 +30,9 @@ const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data
 const lastUpdate = await readFile(new URL('../referencia/patches/ultima.json', import.meta.url), 'utf8')
   .then(JSON.parse).catch(() => null);
 const REPO = 'https://github.com/keter45/pokeafk-tools';
+const helpTemplates = tierlistHelp(REPO, {
+  shinyPerHour: SHINY_PER_HOUR, outlandMult: snapshot.shiny?.outlandMult ?? 2, afkValue: snapshot.capture?.balls?.afk ?? 260,
+});
 // Hunt suggestion tab: the game's hunt estimate (hunt-sim.mjs) runs in the page, on the user's Pokémon.
 const huntData = buildHuntData(snapshot);
 const huntSim = (await readFile(new URL('../modelo/hunt-sim.mjs', import.meta.url), 'utf8')).replace(/^export /gm, '');
@@ -123,12 +127,7 @@ const entries = Object.values(guide.profiles).map(profile => {
 
 const farms = buildFarms(snapshot, guide).map(line => ({
   ...line,
-  sprite: artUrl(line.dex),
   wiki: `https://pokeafk.io/pokepedia/pokemon/${byId.get(line.dex)?.key ?? line.dex}`,
-  hunts: line.hunts.map(({ perHour, ...hunt }) => ({
-    ...hunt, hours: Math.round(hunt.hours * 10) / 10,
-    catchHours: Number.isFinite(hunt.catchHours) ? Math.round(hunt.catchHours) : null,
-  })),
 }));
 // Every move of the game once: level-up (how many species learn it), HM or TM.
 const moveSources = new Map();
@@ -236,7 +235,7 @@ const html = `<!doctype html>
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  /* Only the title and the four lists stay on screen; filters and types scroll with the page. */
+  /* Navigation stays on screen while filters scroll with the page. */
   header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
   header .bar { padding-bottom: 10px; }
   .tools { background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -248,9 +247,13 @@ const html = `<!doctype html>
   .seg button + button { border-left: 1px solid var(--line); }
   .seg button:hover { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
   .seg button:focus-visible, .chip:focus-visible, .clear:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  /* The four lists are the page's navigation: the only filled accent in the header. */
   .tabs button { padding: 9px 14px; font-size: 15px; }
-  .tabs button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .tabs button[aria-pressed="true"] { background: var(--accent); color: var(--panel); }
+  header .subtabs { gap: 6px; padding-top: 0; padding-bottom: 8px; }
+  .subtabs button { padding: 7px 12px; min-height: 38px; border: 1px solid color-mix(in srgb, var(--muted) 60%, var(--line)); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-weight: 750; cursor: pointer; }
+  .subtabs button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+  .subtabs button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 26%, var(--panel)); }
+  .subtabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* Filters and the "Sem TMs / Com TMs" switch: tinted, so they do not compete with the lists. */
   .filters .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--accent); }
   /* Filter toolbar (PatternFly): search and the filters on the left, view settings (TMs, sort) on the right. */
@@ -290,13 +293,28 @@ const html = `<!doctype html>
   .chip[aria-pressed="true"] { color: var(--fill-ink); background: color-mix(in srgb, var(--t) var(--fill), var(--deep)); border-color: var(--t); }
   .clear { font: inherit; font-size: 12px; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 2px 6px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   main { max-width: 1400px; margin: 0 auto; padding: 16px; }
-  .help { color: var(--muted); margin: 0 0 14px; max-width: 900px; }
-  .help p { margin: 0; }
-  .help #help-lead { color: var(--ink); font-weight: 600; }
+  .help { margin: 0 0 14px; max-width: 780px; }
+  .help-lead { margin: 0; font-weight: 600; }
   .help details { margin-top: 4px; }
-  .help summary { cursor: pointer; color: var(--accent); font-weight: 700; width: max-content; max-width: 100%; }
+  .help summary { display: list-item; cursor: pointer; color: var(--accent); font-weight: 700; width: fit-content; max-width: 100%; padding: 4px 2px; }
   .help summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-  .help details p { margin-top: 6px; }
+  .help-body { display: grid; gap: 14px; margin-top: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--muted); }
+  .help-topic { display: grid; gap: 6px; min-width: 0; }
+  .help-topic h2 { margin: 0; color: var(--ink); font-size: 15px; }
+  .help-body p, .help-body ul, .help-body dl { margin: 0; }
+  .help-body ul { display: grid; gap: 4px; padding-left: 20px; }
+  .help-body strong { color: var(--ink); }
+  .help-formulas { padding: 4px 10px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 9%, var(--panel)); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .help-formulas > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.25fr); gap: 8px; padding: 5px 0; }
+  .help-formulas > div + div { border-top: 1px solid var(--line); }
+  .help-formulas dt { font-weight: 750; }
+  .help-formulas dd { margin: 0; }
+  .help-reference { padding-top: 9px; border-top: 1px solid var(--line); font-size: 13px; }
+  .help-reference a { color: var(--accent); text-underline-offset: 2px; }
+  @media (max-width: 600px) {
+    .help-body { padding: 12px; }
+    .help-formulas > div { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+  }
   /* overflow: clip (not hidden) keeps the rounded corners without breaking the sticky tier letter. */
   .row { display: grid; grid-template-columns: 84px 1fr; border: 1px solid var(--line); border-radius: 12px; overflow: clip; background: var(--panel); margin-bottom: 12px; }
   .label { background: var(--tier); color: #1b1b1b; padding: 14px 8px; }
@@ -369,8 +387,8 @@ const html = `<!doctype html>
   .sections { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
   .sec { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 4px 8px; font: inherit; font-size: 11px; font-weight: 700; color: inherit; border: 1px solid var(--line); border-radius: 6px; background: transparent; cursor: pointer; min-width: 0; transition: border-color 150ms ease-out, scale 120ms ease-out; }
   .sec:hover { border-color: var(--muted); }
-  .sec:active, .tabs button:active { scale: 0.96; }
-  .tabs button { transition: background-color 150ms ease-out, color 150ms ease-out, scale 120ms ease-out; }
+  .sec:active, .tabs button:active, .subtabs button:active { scale: 0.96; }
+  .tabs button, .subtabs button { transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, scale 120ms ease-out; }
   .sec:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .sec svg { width: 14px; height: 14px; color: var(--muted); }
   .sec-tier { min-width: 18px; padding: 0 4px; border-radius: 4px; font-weight: 800; text-align: center; color: #1b1b1b; background: var(--tier); }
@@ -420,25 +438,26 @@ const html = `<!doctype html>
   .mon-ic { display: inline-block; flex: none; width: 40px; height: 30px; margin: -4px -2px; background: no-repeat center / 40px 30px; image-rendering: pixelated; }
   [data-mode] svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
   .meta b { color: var(--ink); }
-  .evo { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
-  .evo span { padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, var(--line) 55%, transparent); }
-  .evo b { display: inline-block; min-width: 1.4em; margin-left: 2px; padding: 0 4px; border-radius: 4px; text-align: center; color: #1b1b1b; background: var(--tier); font-weight: 900; }
-  .farm-place { grid-column: 2; font-size: 12px; font-weight: 700; min-width: 0; }
   .price { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .price b { color: var(--ink); font-size: 13px; }
-  .farm { grid-template-columns: 56px 1fr; }
-  .farm .sprite { width: 56px; height: 56px; grid-row: span 2; }
-  .hunts { grid-column: 1 / -1; display: grid; gap: 3px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 12px; }
-  .hunts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding: 3px 6px; border-radius: 5px; background: color-mix(in srgb, var(--line) 45%, transparent); }
-  .hunts li:first-child { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-  .hunts b { font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hunts .rate { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
-  .hunts small { grid-column: 1 / -1; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .regions { grid-column: 1 / -1; display: grid; gap: 6px; margin-top: 2px; }
-  .regions h4 { margin: 0 0 2px; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-  .hunts .rec { color: var(--ink); font-weight: 800; }
-  .more { grid-column: 1 / -1; font: inherit; font-size: 12px; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 2px 0; text-align: left; cursor: pointer; }
-  .more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .farm-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 255px), 1fr)); align-items: start; }
+  .farm { grid-template-columns: 56px minmax(0, 1fr); gap: 10px; padding: 10px; }
+  .farm .sprite { width: 56px; height: 56px; grid-row: auto; }
+  .farm-heading { align-self: center; min-width: 0; }
+  .farm-heading h3 { margin: 0; font-size: 16px; }
+  .farm-evolutions { color: var(--muted); font-size: 12px; }
+  .farm-hunts { grid-column: 1 / -1; display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .farm-hunt { padding: 8px; border-radius: 7px; background: color-mix(in srgb, var(--panel) 55%, var(--card)); line-height: 1.35; }
+  .farm-hunt.best { background: color-mix(in srgb, var(--accent) 13%, var(--card)); }
+  .farm-hunt-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+  .farm-hunt-top strong { font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .farm-meta, .farm-facts { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .farm-meta { margin: 2px 0 5px; }
+  .farm-target { display: grid; gap: 1px; margin-top: 5px; font-size: 12px; }
+  .farm-target small { color: var(--muted); font-size: inherit; }
+  .farm-more { grid-column: 1 / -1; }
+  .farm-more summary { padding: 4px 2px; min-height: 32px; font-size: 12px; font-weight: 700; color: var(--accent); cursor: pointer; }
+  .farm-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
   [hidden] { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   footer { color: var(--muted); font-size: 12px; line-height: 1.5; padding: 4px 16px 24px; max-width: 1400px; margin: 0 auto; }
@@ -451,7 +470,7 @@ const html = `<!doctype html>
   /* Sugestão de hunt (revisão de 2026-12-03, mesmo princípio da barra de filtros): o Pokémon num painel à
      esquerda, preso ao rolar; à direita, a barra do resultado (região, níveis acima, ordem) e as hunts. */
   .hunt-wrap { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
-  .hunt-side { position: sticky; top: calc(var(--head-h, 0px) + 12px); max-height: calc(100vh - var(--head-h, 0px) - 24px); overflow: auto; display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .hunt-side { position: sticky; top: calc(var(--head-h, 0px) + 12px); max-height: calc(100vh - var(--head-h, 0px) - 24px); overflow: auto; display: grid; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
   .hunt-main { min-width: 0; }
   .hunt-mon { display: grid; grid-template-columns: 80px 1fr; gap: 2px 12px; align-items: center; }
   .hunt-mon .hm-pic { width: 80px; height: 80px; grid-row: span 2; }
@@ -465,27 +484,45 @@ const html = `<!doctype html>
   .hunt-tools .btn-soft { flex: 1 1 0; }
   .hunt-status { margin: 0; font-size: 12px; color: var(--muted); flex: 1 1 100%; }
   .hunt-status:empty { display: none; }
-  /* Sections of the panel: a small heading and a separator line, no boxes inside the box. */
-  .hunt-sec { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); min-width: 0; }
-  .hunt-sec legend, .hunt-ivs summary { float: left; width: 100%; padding: 0; margin-bottom: 2px; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-  .hunt-sec legend, .hunt-sec .wide, .hunt-sec.moves-pick select { grid-column: 1 / -1; }
+  .hunt-sec + .hunt-sec { border-top: 1px solid var(--line); }
+  .hunt-sec > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 2px; color: var(--ink); font-size: 13px; font-weight: 750; cursor: pointer; list-style: none; }
+  .hunt-sec > summary::-webkit-details-marker { display: none; }
+  .hunt-sec > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin: 0 4px 0 auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+  .hunt-sec[open] > summary::after { transform: translateY(-2px) rotate(45deg); }
+  .hunt-sec > summary:hover { color: var(--accent); }
+  .hunt-sec > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 5px; }
+  .hunt-sec-meta { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .hunt-sec:not([open]) > summary::after { margin-left: 0; }
+  .hunt-sec[open] > summary .hunt-sec-meta { display: none; }
+  .hunt-sec-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 2px 0 12px; }
+  .hunt-sec-body > .wide, .hunt-sec-body > .hunt-mon, .hunt-sec-body > .hunt-tools, .hunt-sec-body.moves-pick > select { grid-column: 1 / -1; }
   .hf { display: grid; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
   .hunt-side input:not([type="checkbox"]), .hunt-side select { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 36px; width: 100%; min-width: 0; }
   .hunt-side input:focus-visible, .hunt-side select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .hf.check { display: flex; align-items: center; gap: 6px; align-self: end; min-height: 36px; color: var(--ink); font-size: 13px; }
-  /* IVs start closed: the summary shows the six numbers, opening shows the fields. */
-  .hunt-ivs { padding-top: 10px; border-top: 1px solid var(--line); }
-  .hunt-ivs summary { float: none; display: flex; align-items: baseline; gap: 8px; cursor: pointer; margin: 0; }
-  .hunt-ivs summary span { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .hunt-ivs summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-  .hunt-ivs .ivs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .hunt-species-control { display: flex; align-items: center; min-height: 44px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .hunt-species-control:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hunt-species-control img { flex: none; width: 40px; height: 30px; image-rendering: pixelated; }
+  .hunt-side .hunt-species-control input { flex: 1; align-self: stretch; border: 0; padding: 6px 8px; background: transparent; outline: 0; border-radius: 0; }
+  .hunt-species-toggle { align-self: stretch; flex: none; display: grid; place-items: center; width: 42px; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 0 7px 7px 0; background: transparent; color: var(--muted); cursor: pointer; }
+  .hunt-species-toggle:hover { background: var(--panel); color: var(--ink); }
+  .hunt-species-toggle svg { width: 16px; height: 16px; }
+  .hunt-species-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .hunt-species-menu { padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .hunt-species-list { max-height: 216px; overflow: auto; overscroll-behavior: contain; }
+  .hunt-species-option { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-height: 40px; padding: 2px 8px 2px 2px; border-radius: 5px; color: var(--ink); font-size: 14px; cursor: pointer; }
+  .hunt-species-option img { width: 40px; height: 30px; image-rendering: pixelated; }
+  .hunt-species-option small { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .hunt-species-option:hover, .hunt-species-option[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--bg)); }
+  .hunt-species-option[aria-selected="true"] { outline: 1px solid var(--accent); outline-offset: -1px; }
+  .hunt-species-empty { margin: 0; padding: 8px; }
   /* Stats (pedido do usuário, 2026-12-04): editable, for when the print was read wrong. Calculated values
      look normal; numbers typed or read from the sheet get the accent border, and a button goes back. */
-  .hunt-sec.stats-pick { grid-template-columns: repeat(3, 1fr); }
-  .hunt-sec.stats-pick input { font-weight: 800; font-variant-numeric: tabular-nums; }
-  .hunt-sec.stats-pick.exact input { border-color: var(--accent); }
-  .hunt-sec.stats-pick .stat-note { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }
-  .hunt-sec.stats-pick .btn-soft { grid-column: 1 / -1; justify-self: start; }
+  .hunt-sec-body.stats-pick, .hunt-sec-body.ivs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stats-pick input { font-weight: 800; font-variant-numeric: tabular-nums; }
+  #hunt-stats.exact input { border-color: var(--accent); }
+  .stats-pick .stat-note { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }
+  .stats-pick .btn-soft { grid-column: 1 / -1; justify-self: start; }
   /* Result toolbar: filters on the left, order on the right, the count at the end. */
   .hunt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
   .hunt-sort { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -504,6 +541,7 @@ const html = `<!doctype html>
     .hunt-side { position: static; max-height: none; overflow: visible; }
   }
   @media (max-width: 600px) {
+    .hunt-sec > summary, .hunt-species-option { min-height: 44px; }
     .hunt-bar > select { flex: 1 1 140px; min-width: 0; }
     .hunt-sort { margin-left: 0; flex: 1 1 100%; }
     .hunt-sort select { flex: 1; }
@@ -564,10 +602,12 @@ const html = `<!doctype html>
     header { position: static; }
     .bar { padding-top: 10px; }
     h1 { width: 100%; }
-    /* The four lists in a 2×2 grid: all visible, none wrapped. */
     .tabs { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
-    .tabs button { padding: 8px 10px; font-size: 14px; background: var(--panel); }
+    .tabs button { padding: 8px 10px; min-height: 44px; font-size: 14px; background: var(--panel); }
     .tabs button + button { border-left: 0; }
+    .tabs button:last-child { grid-column: 1 / -1; }
+    header .subtabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .subtabs button { min-height: 44px; }
     .filters input[type="search"] { width: 100%; }
     /* Two filters per line, filling the width. */
     .filters > .fbtn, .filters > select { flex: 1 1 140px; }
@@ -585,18 +625,21 @@ const html = `<!doctype html>
 <body>
 <header>
   <div class="bar">
-    <h1>Tier list pokeAFK <small id="count"></small></h1>
-    <div class="seg tabs" role="group" aria-label="Lista">
+    <h1>pokeAFK Tools <small id="count"></small></h1>
+    <nav class="seg tabs" aria-label="Seções">
+      <button type="button" id="tier-tab" aria-controls="tier-tabs" aria-expanded="true" aria-pressed="true">Tier list</button>
+      <button type="button" data-mode="farm" aria-pressed="false">Farms de shiny</button>
+      <button type="button" data-mode="hunt" aria-pressed="false">Sugestão de hunt</button>
+      <button type="button" data-mode="league" aria-pressed="false">Guia da Liga</button>
+      <button type="button" data-mode="moves" aria-pressed="false">Golpes</button>
+    </nav>
+  </div>
+  <nav class="bar subtabs" id="tier-tabs" aria-label="Tier list">
       <button type="button" data-mode="general" aria-pressed="true">Geral</button>
       <button type="button" data-mode="pve" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Hunt (XP/h)</button>
       <button type="button" data-mode="boss" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>Boss</button>
       <button type="button" data-mode="pvp" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4M5 21l-2-2"/></svg>Competitivo</button>
-      <button type="button" data-mode="farm" aria-pressed="false">Farms de shiny</button>
-      <button type="button" data-mode="moves" aria-pressed="false">Golpes</button>
-      <button type="button" data-mode="hunt" aria-pressed="false">Sugestão de hunt</button>
-      <button type="button" data-mode="league" aria-pressed="false">Guia da Liga</button>
-    </div>
-  </div>
+  </nav>
 </header>
 <div class="tools">
   <div class="bar filters">
@@ -671,10 +714,8 @@ const html = `<!doctype html>
     <div class="boss-list" id="boss-list" role="group" aria-labelledby="boss-pick-title"></div>
     <div class="boss-info" id="boss-info" hidden></div>
   </section>
-  <div class="help">
-    <p id="help-lead"></p>
-    <details id="help-more"><summary></summary><p id="help"></p></details>
-  </div>
+  <div class="help"></div>
+  ${helpTemplates}
   <div id="rows"></div>
   <section id="league" aria-label="Guia da Liga" hidden></section>
 </main>
@@ -734,27 +775,7 @@ const TYPE_COLORS = { normal: '#9a9a6e', fighting: '#c63129', flying: '#8e78e8',
 const TYPE_NAMES = { normal: 'Normal', fighting: 'Lutador', flying: 'Voador', poison: 'Venenoso', ground: 'Terrestre', rock: 'Pedra', bug: 'Inseto', ghost: 'Fantasma', steel: 'Aço', fire: 'Fogo', water: 'Água', grass: 'Planta', electric: 'Elétrico', psychic: 'Psíquico', ice: 'Gelo', dragon: 'Dragão', dark: 'Sombrio', fairy: 'Fada' };
 const ROLES = { physical: 'Físico', special: 'Especial', mixed: 'Misto', support: 'Suporte' };
 const STATS = { hp: 'HP', atk: 'Atq', def: 'Def', spa: 'Atq. Esp.', spd: 'Def. Esp.', spe: 'Vel' };
-const HELP = {
-  general: 'A nota geral é a média simples das três notas (Hunt, Boss e Competitivo), cada uma de 0 a 100, e a tier sai do mesmo corte por percentil das outras listas (S = 8% melhores das espécies normais, A até 25%, B até 50%, C até 80%). Bom em tudo fica no topo; quem só brilha numa lista cai. Veja como cada nota é calculada na aba dela.',
-  pve: 'XP por hora nas hunts de verdade, em duas fases do jogo: leveling (Pokémon no Nv. 100 e no Nv. 150, 30% da nota) e late game (Nv. 300 e Nv. 520, as primeiras hunts de Orre, 70%). Em cada nível o Pokémon (IV 31) caça nas hunts com nível recomendado de 10 abaixo a 8 acima, contra o selvagem principal de cada uma (no nível do meio, IVs 15, com os tipos dele) e com o XP de cada abate (XP base × nível ÷ 7 × 0,25). Simula 60 s como o AUTO joga (golpe pronto mais forte, com vantagem de tipo; recargas e preparo; reforços renovados quando acabam) contra 5 selvagens de pé ao mesmo tempo. Golpe em área acerta quantos a área alcança (Earthquake pega os 5, Surf uns 3, Thunderbolt 2), com 75% do dano em cada; o dano que passa da vida do selvagem se perde. Os abates param no ritmo em que os selvagens aparecem: bandos de 2 ou 3 a cada 3 s, até 3 mil abates por hora (um Tyranitar do jogador fez 2.929 por hora no Magby). Em cada nível vale a melhor hunt (o cartão mostra qual), dividida pelo melhor XP por hora possível ali; o moveset é escolhido para as quatro. Os golpes de dano seguem o ataque principal (Atq ou Atq. Esp.). Nota 100 = espécie normal com mais XP por hora.',
-  boss: 'Dano por segundo contra um alvo só, com muita vida: 120 s como o AUTO joga, sem área. Em Todos, o alvo é neutro (sem tipo, Def e Def. Esp. iguais), para a raid Gigantamax da guilda e a Invasão Lendária, cujo chefe muda. Escolhendo um chefe (dos Chefes de BOSSES, da Invasão Lendária ou da Raid Gigantamax da guilda), a luta é contra os tipos dele (o golpe usado pelo AUTO e o moveset já contam a vantagem de tipo) e contra a defesa mais baixa dele: os atributos base de Def e Def. Esp. da espécie do chefe (Regirock tem Def 200 e Def. Esp. 100, então golpes especiais rendem o dobro). Cada chefe tem o próprio moveset e a própria nota (100 = espécie normal com mais dano contra ele); natureza e IVs ficam os da lista geral. Na Raid Gigantamax o jogo mostra a fraqueza do chefe, então a vantagem de tipo vale; nos lendários o jogo não mostra os tipos na luta, e o modelo usa os da espécie (suposição). Na Invasão, o Nv. 1000 e os 10 milhões de vida não mudam a ordem: a contribuição é o dano, e o dano depende do seu Pokémon, não do nível do chefe. No código do cliente, os ataques do chefe tiram uma parte fixa da vida e são desviados andando: iguais para todos, então a defesa do seu Pokémon não muda quem é o melhor. Recargas, preparo, confusão de Outrage e Thrash, e reforços como Swords Dance, Dragon Dance e Calm Mind, renovados quando o efeito acaba (a luta é longa, então eles valem muito). Os golpes seguem o ataque principal. Não conta a vida do Pokémon nem o desvio dos golpes do boss. Nota 100 = espécie normal com mais dano por segundo.',
-  pvp: 'Duelos 1 contra 1 de até 180 s, sem troca, contra atacantes físico e especial de referência (80%): o Pokémon precisa ganhar sozinho. Golpe com preparo longo é desviado com mais facilidade, área grande quase não, e corpo a corpo e golpes que seguem o alvo sempre acertam. Atacar de longe afasta o atacante corpo a corpo; estágio de Velocidade (Agility, Dragon Dance) dobra a velocidade do passo e a esquiva, e com o passo mais rápido o Pokémon mantém o atacante corpo a corpo longe (de longe, bate e se afasta; corpo a corpo, bate e corre): até 60% dos golpes dele não chegam, além da esquiva. Quem prepara um golpe não desvia. Os golpes seguem o ataque principal. Somada a isso, a referência competitiva da Gen 3 ajustada ao que a espécie aprende (20%).',
-  moves: 'Todos os golpes do jogo (por nível, HM e TM), com a descrição do próprio jogo: clique num golpe. Caça = poder por segundo × área (quantos do bando de 3 a forma alcança, 75% em cada). PvP = poder por segundo × chance de não ser desviado × alcance (de longe, o atacante corpo a corpo não chega). Poder por segundo = poder × acertos × precisão ÷ o maior entre 1,2 s, recarga e preparo. Nota 100 = o melhor golpe; as letras usam os cortes das espécies (S = 8% melhores). Não contam atributos nem mesmo tipo: servem para comparar golpes. Dano fixo e poder variável ficam sem nota.',
-  farm: 'Para caçar shiny: cada linha evolutiva cuja evolução final é tier S ou A (Hunt ou Competitivo), com as hunts de todas as regiões onde aparece algum Pokémon da linha. A fileira mostra a melhor tier entre as evoluções. As hunts ficam separadas por região; fechado, o cartão mostra a melhor de cada região. O número em destaque é o tempo médio até capturar o shiny, e as hunts vêm da mais rápida para a mais lenta. Shinies: aparecem cerca de ${String(SHINY_PER_HOUR).replace('.', ',')} shinies por hora numa hunt (de qualquer espécie, estimativa do jogador); a espécie recebe a fatia dela na hunt, e em Outland a chance dobra. Nightmare fica de fora: lá a captura dá um Pokémon que não é shiny. Captura com AFK Ball (vale 2 Ultra Balls, ₽${snapshot.capture?.balls?.afk ?? 260} na Sorte acumulada) e VIP: cada selvagem derrotado aceita uma bola só, e em média a captura gasta o preço do shiny dividido por ${String(1 + captureMargin(snapshot.capture?.profitSchedule)).replace('.', ',')} (o shiny tem preço fixo pela tabela do jogo, ₽65 mil a ₽130 mil). AFK Balls = preço ÷ ${String(1 + captureMargin(snapshot.capture?.profitSchedule)).replace('.', ',')} ÷ ${snapshot.capture?.balls?.afk ?? 260}, uma por shiny encontrado; tempo até capturar = AFK Balls × horas por shiny. Sem VIP não há Sorte acumulada e leva cerca do dobro. Boosts de shiny não entram. O nível recomendado é o da própria hunt, no jogo.',
-};
-// One line above the list; the full explanation (HELP) opens below it.
-const HELP_LEAD = {
-  general: 'Média das notas de Hunt, Boss e Competitivo, com o mesmo peso. O cartão mostra a tier de cada lista; clique numa para abrir a lista.',
-  pve: 'XP por hora nas hunts de verdade: leveling (Nv. 100 e 150, 30%) e late game (Nv. 300 e 520, Orre, 70%). Nota 100 = espécie normal com mais XP por hora.',
-  boss: 'Dano por segundo contra um alvo só, com muita vida. Escolha um chefe (BOSS, Invasão Lendária ou Raid Gigantamax) para ver os melhores contra ele, com o moveset para aquela luta. Nota 100 = espécie normal com mais dano.',
-  pvp: 'Duelos 1 contra 1 de até 180 s, sem troca: o Pokémon precisa ganhar sozinho.',
-  moves: 'Todos os golpes do jogo, com a descrição do próprio jogo: clique num golpe para ver os detalhes.',
-  farm: 'Onde caçar o shiny de cada linha evolutiva que chega a tier S ou A, por região, com o nível recomendado de cada hunt e o tempo até capturar com AFK Ball.',
-};
-const HELP_MORE = { general: 'Como a nota é calculada', pve: 'Como a nota é calculada', boss: 'Como a nota é calculada', pvp: 'Como a nota é calculada', moves: 'Como as notas dos golpes são calculadas', farm: 'Como a lista é montada', hunt: 'Como a simulação funciona' };
-HELP.hunt = 'Simula o seu Pokémon (espécie, nível, natureza, IVs, shiny e golpes) contra todas as hunts, com as mesmas contas da aba Caças do jogo (Mecânicas): atributos no nível, intervalo entre golpes pela Velocidade e pelo nível, dano da Gen 3 × 0,6 com mesmo tipo, vantagem de tipo e sorteio médio, luta contra o bando: 3 ou 5 selvagens de pé ao mesmo tempo (2 ou 3 antes do Nv. rec. 36), em volta do seu Pokémon ou em dois grupos (3 de um lado, 2 do outro), em várias posições sorteadas; o AUTO usa o golpe pronto que mais tira do selvagem mais perto, e cada golpe acerta quem a forma dele cobre (cone de 90°, círculo em volta, área em volta do alvo, feixe, investida que atravessa); enquanto o bando está de pé, todos batem juntos. Por isso o número de golpes para derrubar cada selvagem conta mais que o dano por segundo: hunts que pedem mais de 2 golpes por abate ficam no fim da lista, separadas, e nunca são destacadas. O mesmo vale para as que tiram vida demais: a vida perdida por minuto desconta o que o Pokémon recupera parado esperando o próximo bando (1% da vida por segundo, regra do jogo), e passa do limite da barra (padrão 100% por minuto, cerca de 2,5 Hiperpoções por minuto num Pokémon de 480 PS) ou do que as poções conseguem curar (uma cura a cada 7 s, 200 PS com Hiperpoção) = não recomendada. Abates por hora = o ritmo em que os selvagens aparecem (do Nv. rec. 36 em diante, bandos de 2 ou 3 a cada 3 s: até 3 mil por hora; antes, um a cada 1,5 s), ou menos se o seu Pokémon não der conta do bando; a aba Caças do jogo usa 1,4 s + 1,2 × vida ÷ dano por segundo, no mínimo 2,6 s com bando, e por isso mostra cerca da metade; XP por abate = XP base do selvagem × nível ÷ 7 × 0,25; vida perdida = o dano dos selvagens de pé durante a luta (cada um bate com a fração da faixa da hunt), por minuto, em % da vida do seu Pokémon. Shiny multiplica os atributos por 1,5; IVs perto de 31 em tudo dão até +5%. Os atributos podem ser digitados por cima (os da ficha do jogo valem mais que a conta). "Achar o melhor moveset" testa os golpes que ele pode usar (por nível na linha evolutiva e, se marcados, HMs, as 20 TMs da Mini TM Box e as TMs raras), trocando um golpe por vez enquanto a melhor hunt recomendada (até 2 golpes por abate e vida perdida no limite) dá mais XP; uma HM ou TM rara que ele ainda não tem só entra se der 3% a mais, uma Mini TM, 1%. Depois de Thrash, Outrage e Petal Dance o Pokémon fica confuso 4 s (33% de falhar cada golpe), e Hyper Beam trava 1,5 s depois de acertar. O jogo só sugere hunts com selvagens 20 níveis abaixo do seu Pokémon (1 sem bando), até 14 s por abate e até 25% da vida por abate: "Jogo" marca as que ele mostraria. ✨ marca os selvagens da hunt cuja linha evolutiva chega a tier S ou A (Hunt ou Competitivo), com o tempo médio até capturar o shiny com AFK Ball e VIP (as mesmas contas da aba Farms de shiny). A ordem "XP + shiny S/A" soma a fração da XP por hora da melhor hunt com 40% da fração do melhor ritmo de shiny (capturas por hora, shiny S vale 1 e A vale 0,6): uma hunt com o melhor shiny passa uma sem shiny se der mais de 60% da XP dela. Ainda não entram: loot e ₽ por hora, custo das poções, os ajustes de vida e defesa de algumas hunts. O bônus de XP é o que você tem ativo (VIP, boosts); o nível do treinador acima do Pokémon dá +10% a cada 10 níveis, até +200%.';
-HELP_LEAD.hunt = 'Informe o seu Pokémon (ou cole um print da ficha ou do PC) e veja todas as hunts com XP por hora, golpes por abate contra o bando e vida perdida por minuto.';
-HELP.league = 'A chance é simulada com o time atual em AUTO.';
+const HELP = new Map([...document.querySelectorAll('template[data-help]')].map(template => [template.dataset.help, template]));
 const PVP_NAME = { pve: 'Hunt', pvp: 'Comp', boss: 'Boss' };
 // Small squares in the type colors (the names go in the hint).
 function typeMarks(types) {
@@ -796,7 +817,7 @@ const TM = new Set(DATA.tms);
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const state = { mode: 'general', moves: 'base', category: 'normal', role: '', query: '', types: new Set(), mvSort: 'hunt', mvDir: 'desc', mvKind: '', mvOrigin: '', region: '', vs: [], boss: '', bossGroup: 'boss' };
 try { Object.assign(state, JSON.parse(localStorage.getItem('pafk-tierlist') || '{}'), { types: new Set(), vs: [] }); } catch {}
-if (!HELP[state.mode]) state.mode = 'general';
+if (!HELP.has(state.mode)) state.mode = 'general';
 if (state.moves !== 'tm') state.moves = 'base';
 const BOSSES = new Map(DATA.bosses.map(boss => [boss.id, boss]));
 const BOSS_GROUPS = new Map(DATA.bossGroups.map(group => [group.key, group]));
@@ -1327,11 +1348,9 @@ function renderMoves() {
   for (const move of list) {
     const row = document.createElement('tr');
     const name = document.createElement('span');
-    const type = document.createElement('span'); type.className = 'type'; type.style.setProperty('--t', TYPE_COLORS[move.type] || '#888');
-    type.textContent = TYPE_NAMES[move.type] || move.type;
     const cat = document.createElement('span'); cat.className = 'cat';
     cat.textContent = ' ' + (move.kind === 'damage' ? CATEGORIES[move.category] : KINDS[move.kind] || CATEGORIES[move.category]);
-    name.append(moveButton(move.name, ''), type, cat);
+    name.append(moveButton(move.name, ''), cat);
     moveCell(row, '', name);
     moveCell(row, 'Caça', tierBadge(move.huntTier, move.hunt, 'Caça'));
     moveCell(row, 'PvP', tierBadge(move.pvpTier, move.pvp, 'PvP'));
@@ -1352,32 +1371,46 @@ function renderMoves() {
   document.getElementById('rows').replaceChildren(wrap);
 }
 
-const openLines = new Set();
-const huntName = hunt => hunt.place + (ON[hunt.on] ? ' · ' + ON[hunt.on] : '');
+const farmHours = hours => hours ? '~' + money.format(Math.round(hours)) + ' h' : 'Sem estimativa';
+const farmStage = stage => stage === 1 ? 'Forma base' : stage + 'º estágio';
 
-function huntItem(hunt) {
+function farmHunt(hunt, best) {
   const item = document.createElement('li');
+  item.className = best ? 'farm-hunt best' : 'farm-hunt';
+  const top = document.createElement('div'); top.className = 'farm-hunt-top';
   const place = document.createElement('b');
-  place.textContent = hunt.name + ' · ' + huntName(hunt);
-  const rate = document.createElement('span'); rate.className = 'rate';
-  // Hours until the shiny is caught with AFK Balls (one per shiny met), the main number.
-  rate.textContent = hunt.catchHours ? '~' + number.format(hunt.catchHours) + ' h' : '';
-  rate.title = 'Tempo médio até capturar o shiny'
-    + (hunt.catchHours >= 48 ? '\\n~' + number.format(Math.round(hunt.catchHours / 24 * 10) / 10) + ' dias de caça' : '')
-    + (hunt.afk ? '\\n~' + hunt.afk + ' AFK Balls (uma por shiny encontrado)' : '') + '\\nCom AFK Ball e VIP';
-  const meta = document.createElement('small');
-  const levels = hunt.levels[0] === hunt.levels[1] ? hunt.levels[0] : hunt.levels[0] + '–' + hunt.levels[1];
-  // Recommended level of the hunt (the game's recLv): the level to farm there.
-  const rec = document.createElement('span'); rec.className = 'rec';
-  rec.textContent = 'Nv. recomendado ' + hunt.recLv;
-  rec.title = 'Nível recomendado para caçar nessa hunt (do jogo)';
-  meta.append(rec, ' · selvagens Nv. ' + levels
-    + (hunt.badge ? ' · ' + hunt.badge + (hunt.badge === 1 ? ' insígnia' : ' insígnias') : '')
-    + (hunt.share < 100 ? ' · ' + hunt.share + '% ' + (hunt.on === 'land' || hunt.on === 'surf' ? 'da hunt' : 'da pesca') : '')
-    + ' · 1 shiny a cada ~' + number.format(hunt.hours) + ' h'
-    + (hunt.afk ? ' · ~' + hunt.afk + ' AFK Balls (₽' + money.format(hunt.shinyPrice) + ')' : ''));
-  item.title = hunt.name + '\\n' + huntName(hunt) + ' · ' + REGIONS[hunt.region];
-  item.append(place, rate, meta);
+  place.textContent = hunt.place;
+  const rate = document.createElement('strong');
+  rate.textContent = farmHours(hunt.catchHours);
+  rate.title = hunt.targets.length > 1 ? 'Tempo estimado pelo ritmo de captura das formas somadas' : 'Tempo médio para capturar com AFK Ball e VIP';
+  top.append(place, rate);
+  const meta = document.createElement('p'); meta.className = 'farm-meta';
+  meta.textContent = [REGIONS[hunt.region], 'Nv. rec. ' + hunt.recLv, ON[hunt.on],
+    hunt.badge ? hunt.badge + (hunt.badge === 1 ? ' insígnia' : ' insígnias') : '',
+    hunt.shinyMult > 1 ? number.format(hunt.shinyMult) + '× shinies' : ''].filter(Boolean).join(' · ');
+  item.append(top, meta);
+  if (hunt.targets.length > 1) {
+    const summary = document.createElement('div'); summary.className = 'farm-meta';
+    summary.textContent = hunt.targets.length + ' formas contribuem para a estimativa';
+    item.append(summary);
+  }
+  for (const target of hunt.targets) {
+    const row = document.createElement('div'); row.className = 'farm-target';
+    const label = document.createElement('span');
+    const name = document.createElement('b'); name.textContent = target.name;
+    const stage = document.createElement('small'); stage.textContent = ' · ' + farmStage(target.stage);
+    label.append(name, stage);
+    const facts = document.createElement('span'); facts.className = 'farm-facts';
+    facts.textContent = number.format(target.share) + '% dos encontros'
+      + (target.afk ? ' · ~' + money.format(target.afk) + ' AFK Balls' : '')
+      + (hunt.targets.length > 1 ? ' · ' + farmHours(target.catchHours) : '');
+    const levels = target.levels[0] === target.levels[1] ? target.levels[0] : target.levels.join('–');
+    row.title = 'Selvagens Nv. ' + levels + '\\n1 shiny a cada ~' + number.format(target.hours) + ' h'
+      + (target.shinyPrice ? '\\nPreço de captura ₽' + money.format(target.shinyPrice) : '')
+      + (target.final.id !== target.dex ? '\\nEvolui para ' + target.final.name : '');
+    row.append(label, facts);
+    item.append(row);
+  }
   return item;
 }
 
@@ -1387,55 +1420,40 @@ function farmCard(line, hunts) {
   const link = document.createElement('a');
   link.className = 'sprite pic'; link.href = line.wiki; link.target = '_blank'; link.rel = 'noopener noreferrer';
   link.setAttribute('aria-label', line.name + ' na Poképédia');
-  const img = document.createElement('img'); fitSprite(img, 56); img.src = line.sprite; img.alt = ''; img.loading = 'lazy'; img.width = 96; img.height = 96;
+  const img = document.createElement('img'); fitSprite(img, 56); img.src = sprite(line.dex, true); img.alt = ''; img.loading = 'lazy'; img.width = 96; img.height = 96;
   link.append(img);
-  const top = document.createElement('div'); top.className = 'top';
+  const heading = document.createElement('div'); heading.className = 'farm-heading';
+  const title = document.createElement('h3');
   const name = document.createElement('a');
-  name.className = 'name'; name.href = line.wiki; name.target = '_blank'; name.rel = 'noopener noreferrer';
+  name.className = 'name'; name.href = link.href; name.target = link.target; name.rel = link.rel;
   name.textContent = line.name;
-  const dex = document.createElement('span'); dex.className = 'dex'; dex.textContent = '#' + String(line.dex).padStart(3, '0');
-  top.append(name, dex);
-  const evo = document.createElement('div'); evo.className = 'evo';
-  for (const final of line.finals) {
-    const item = document.createElement('span');
-    item.append((final.id === line.dex ? '' : '→ ') + final.name);
-    for (const mode of ['pve', 'pvp']) {
-      const badge = document.createElement('b');
-      badge.style.setProperty('--tier', 'var(--' + final[mode] + ')');
-      badge.textContent = final[mode];
-      badge.title = PVP_NAME[mode] + ' ' + final[mode];
-      item.append(badge);
+  title.append(name);
+  heading.append(title);
+  const finals = line.finals.filter(final => final.id !== line.dex);
+  if (finals.length) {
+    const evo = document.createElement('div'); evo.className = 'farm-evolutions';
+    evo.textContent = '→ ' + finals.map(final => final.name).join(', ');
+    evo.title = finals.map(final => final.name + ' · Hunt ' + final.pve + ' · Comp ' + final.pvp).join('\\n');
+    heading.append(evo);
+  }
+  const primary = document.createElement('ul'); primary.className = 'farm-hunts';
+  const regions = new Set();
+  const rest = [];
+  for (const hunt of hunts) {
+    if (regions.has(hunt.region)) rest.push(hunt);
+    else {
+      primary.append(farmHunt(hunt, hunt === hunts[0] && Boolean(hunt.catchHours)));
+      regions.add(hunt.region);
     }
-    evo.append(item);
   }
-  evo.style.gridColumn = '2';
-  // Hunts grouped by region (pedido do usuário, 2026-12-02); closed, the best hunt of each region.
-  const open = openLines.has(line.dex);
-  const groups = Object.keys(REGIONS).map(region => [region, hunts.filter(hunt => hunt.region === region)])
-    .filter(([, list]) => list.length);
-  const regions = document.createElement('div'); regions.className = 'regions';
-  let shown = 0;
-  for (const [region, list] of groups) {
-    const group = document.createElement('section');
-    const title = document.createElement('h4'); title.textContent = REGIONS[region];
-    const ul = document.createElement('ul'); ul.className = 'hunts';
-    const visible = open ? list : list.slice(0, 1);
-    shown += visible.length;
-    ul.append(...visible.map(huntItem));
-    group.append(title, ul);
-    regions.append(group);
-  }
-  card.append(link, top, evo, regions);
-  if (hunts.length > shown || open) {
-    const more = document.createElement('button');
-    more.type = 'button'; more.className = 'more';
-    const rest = hunts.length - shown;
-    more.textContent = open ? 'Mostrar menos' : 'Mais ' + rest + (rest === 1 ? ' hunt' : ' hunts');
-    more.setAttribute('aria-expanded', String(open));
-    more.addEventListener('click', () => {
-      if (open) openLines.delete(line.dex); else openLines.add(line.dex);
-      card.replaceWith(farmCard(line, hunts));
-    });
+  card.append(link, heading, primary);
+  if (rest.length) {
+    const more = document.createElement('details'); more.className = 'farm-more';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Mais ' + rest.length + (rest.length === 1 ? ' opção' : ' opções');
+    const options = document.createElement('ul'); options.className = 'farm-hunts';
+    options.append(...rest.map(hunt => farmHunt(hunt, false)));
+    more.append(summary, options);
     card.append(more);
   }
   return card;
@@ -1449,22 +1467,29 @@ function renderFarms() {
     if (state.types.size && !line.types.some(type => state.types.has(type))) continue;
     const named = !query || key(line.name).includes(query) || line.finals.some(final => key(final.name).includes(query));
     const hunts = line.hunts.filter(hunt => (!state.region || hunt.region === state.region)
-      && (named || key(hunt.name).includes(query) || key(hunt.place).includes(query)));
+      && (named || key(hunt.place).includes(query) || hunt.targets.some(target => key(target.name).includes(query))));
     if (!hunts.length) continue;
     lines.push([line, hunts]);
     huntCount += hunts.length;
   }
-  document.getElementById('count').textContent = lines.length + ' Pokémon · ' + huntCount + ' hunts';
-  document.getElementById('rows').replaceChildren(...['S', 'A'].map(tier => {
+  document.getElementById('count').textContent = lines.length + (lines.length === 1 ? ' linha' : ' linhas')
+    + ' · ' + huntCount + (huntCount === 1 ? ' opção' : ' opções');
+  const rows = document.getElementById('rows');
+  if (!lines.length) {
+    const empty = document.createElement('p'); empty.className = 'empty'; empty.textContent = 'Nenhuma hunt com esses filtros.';
+    rows.replaceChildren(empty);
+    return;
+  }
+  lines.sort(([, a], [, b]) => (a[0].catchHours ?? Infinity) - (b[0].catchHours ?? Infinity));
+  rows.replaceChildren(...['S', 'A'].filter(tier => lines.some(([line]) => line.best === tier)).map(tier => {
     const row = document.createElement('section'); row.className = 'row'; row.setAttribute('aria-label', 'Evolução tier ' + tier);
     const label = document.createElement('div'); label.className = 'label'; label.style.setProperty('--tier', 'var(--' + tier + ')');
     label.innerHTML = '<div class="label-in"><b></b><span></span></div>';
     label.querySelector('b').textContent = tier;
     label.querySelector('span').textContent = 'evolui para ' + tier;
-    const cards = document.createElement('div'); cards.className = 'cards';
+    const cards = document.createElement('div'); cards.className = 'cards farm-cards';
     const members = lines.filter(([line]) => line.best === tier);
-    if (members.length) cards.append(...members.map(([line, hunts]) => farmCard(line, hunts)));
-    else cards.innerHTML = '<p class="empty">Nenhuma hunt com esses filtros.</p>';
+    cards.append(...members.map(([line, hunts]) => farmCard(line, hunts)));
     row.append(label, cards);
     return row;
   }));
@@ -1483,11 +1508,17 @@ ${leagueSim}
 const HUNT_IVS = [['hp', 'HP'], ['atk', 'Atq'], ['def', 'Def'], ['spa', 'At. E'], ['spd', 'Df. E'], ['spe', 'Vel']];
 const huntSpecies = Object.values(HUNT.species).sort((a, b) => a.id - b.id);
 const huntByName = new Map(huntSpecies.map(species => [key(species.name), species]));
+const speciesSearchKey = text => key(text).replaceAll('♀', ' f').replaceAll('♂', ' m').replace(/[^a-z0-9]/g, '');
+const speciesDexText = species => String(species.id).padStart(3, '0');
+const speciesOptions = [...huntSpecies].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  .map(species => ({ species, name: speciesSearchKey(species.name), dex: speciesDexText(species) }));
 const huntParent = new Map();
 for (const species of huntSpecies) for (const into of species.evolutions) if (!huntParent.has(into)) huntParent.set(into, species.id);
 const huntMoveByName = new Map(Object.entries(HUNT.moves).map(([moveKey, move]) => [move.name, moveKey]));
 let huntForm = { species: 'Tyranitar', level: 100, nature: 3, ivs: [31, 31, 31, 31, 31, 31], shiny: false, moves: [], trainer: 100, bonus: 0, above: 8, maxLoss: 1, sort: 'xp', shown: 30, stats: null, statsFrom: '', source: '', pool: { hm: true, mini: true, tm: false } };
 try { Object.assign(huntForm, JSON.parse(localStorage.getItem('pafk-hunt') || '{}')); } catch {}
+huntForm.species = huntByName.get(key(String(huntForm.species ?? '').trim()))?.name ?? '';
+huntForm.sections = { overview: true, pokemon: true, stats: false, moves: true, ivs: false, account: false, ...huntForm.sections };
 if (huntForm.maxLoss === null) huntForm.maxLoss = Infinity; // saved as null (JSON has no Infinity): "até as poções darem conta"
 const saveHunt = () => { try { localStorage.setItem('pafk-hunt', JSON.stringify(huntForm)); } catch {} };
 const short = value => (value >= 1e6 ? number.format(Math.round(value / 1e5) / 10) + ' mi' : value >= 1e3 ? number.format(Math.round(value / 100) / 10) + ' mil' : number.format(Math.round(value)));
@@ -1500,18 +1531,16 @@ const SHINY_TIER_WEIGHT = { S: 1, A: 0.6 };
 const SHINY_WEIGHT = 0.4;   // "XP + shiny": the best shiny pace is worth 40% of the best XP per hour
 const huntShinies = new Map();
 for (const line of DATA.farms) {
-  const rank = final => Math.min(...[final.pve, final.pvp].map(tier => (tier ? 'SABCD'.indexOf(tier) : 9)));
-  const final = [...line.finals].sort((a, b) => rank(a) - rank(b))[0];
-  for (const farm of line.hunts) {
-    if (!huntShinies.has(farm.hunt)) huntShinies.set(farm.hunt, []);
-    huntShinies.get(farm.hunt).push({ ...farm, tier: line.best, final });
+  for (const { hunt, on, targets } of line.hunts) {
+    if (!huntShinies.has(hunt)) huntShinies.set(hunt, []);
+    for (const target of targets) huntShinies.get(hunt).push({ ...target, on, tier: target.final.tier });
   }
 }
 // Shinies of the hunt's table, fastest to catch first, and the weighted catch pace (S 1, A 0,6 per hour of catching).
 function shinyOf(hunt) {
   const table = huntTable(hunt);
   const list = (huntShinies.get(hunt.id) || []).filter(farm => farm.on === table)
-    .sort((a, b) => (a.catchHours || Infinity) - (b.catchHours || Infinity) || 'SA'.indexOf(a.tier) - 'SA'.indexOf(b.tier));
+    .sort((a, b) => (a.catchHours ?? Infinity) - (b.catchHours ?? Infinity) || a.stage - b.stage || 'SA'.indexOf(a.tier) - 'SA'.indexOf(b.tier));
   const pace = list.reduce((sum, farm) => sum + (farm.catchHours ? SHINY_TIER_WEIGHT[farm.tier] / farm.catchHours : 0), 0);
   return { list, pace };
 }
@@ -1520,8 +1549,8 @@ function shinyTip(farm) {
   const final = farm.final;
   return ['Shiny de ' + farm.name + ' · linha ' + farm.tier,
     final ? (final.id !== farm.dex ? 'Evolui para ' : '') + final.name + ': Hunt ' + final.pve + ' · Comp ' + final.pvp : '',
-    'Aparece: 1 a cada ~' + number.format(farm.hours) + ' h (' + farm.share + '% da hunt)',
-    farm.catchHours ? 'Captura: ~' + number.format(farm.catchHours) + ' h, ~' + farm.afk + ' AFK Balls' : '',
+    'Aparece: 1 a cada ~' + number.format(farm.hours) + ' h (' + number.format(farm.share) + '% dos encontros)',
+    farm.catchHours ? 'Captura: ' + farmHours(farm.catchHours) + ' · ~' + money.format(farm.afk) + ' AFK Balls' : '',
     farm.catchHours ? 'Preço do shiny ₽' + money.format(farm.shinyPrice) + ' · com AFK Ball e VIP' : '',
   ].filter(Boolean).join('\\n');
 }
@@ -1534,7 +1563,7 @@ function shinyLine(shiny, max) {
     const item = document.createElement('span'); item.title = shinyTip(farm);
     const chip = document.createElement('span'); chip.className = 'tier'; chip.style.setProperty('--tier', 'var(--' + farm.tier + ')'); chip.textContent = farm.tier;
     const name = document.createElement('span'); name.className = 'sh-name'; name.textContent = farm.name;
-    item.append(chip, name, farm.catchHours ? ' ~' + number.format(farm.catchHours) + ' h' : '');
+    item.append(chip, name, farm.catchHours ? ' ' + farmHours(farm.catchHours) : '');
     box.append(item);
   }
   if (shiny.list.length > max) { const rest = document.createElement('span'); rest.textContent = '+' + (shiny.list.length - max); rest.title = shiny.list.slice(max).map(shinyTip).join('\\n\\n'); box.append(rest); }
@@ -1605,6 +1634,114 @@ function huntDefaultMoves(species, level) {
     .slice(0, 4);
 }
 
+function huntSpeciesField(form) {
+  const field = document.createElement('div'); field.className = 'hf wide';
+  field.innerHTML = '<label for="hunt-species-input">Espécie</label>'
+    + '<div class="hunt-species-control"><img id="hunt-species-icon" alt="" width="40" height="30" hidden>'
+    + '<input id="hunt-species-input" name="species" type="text" role="combobox" autocomplete="off" spellcheck="false" autocapitalize="none" '
+    + 'placeholder="Nome ou nº da Pokédex" aria-autocomplete="list" aria-controls="hunt-species-list" aria-expanded="false">'
+    + '<button class="hunt-species-toggle" type="button" tabindex="-1" aria-label="Mostrar espécies" aria-controls="hunt-species-list" aria-expanded="false">'
+    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>'
+    + '<div class="hunt-species-menu" hidden><div id="hunt-species-list" class="hunt-species-list" role="listbox" aria-label="Espécies de Pokémon"></div>'
+    + '<p class="hunt-species-empty" role="status" hidden>Nenhum Pokémon encontrado.</p></div>';
+  const input = field.querySelector('input'); input.value = huntForm.species;
+  const toggle = field.querySelector('button');
+  const menu = field.querySelector('.hunt-species-menu');
+  const list = field.querySelector('.hunt-species-list');
+  const empty = field.querySelector('.hunt-species-empty');
+  let matches = [];
+  let active = -1;
+  let searching = false;
+
+  function setOpen(open) {
+    menu.hidden = !open;
+    input.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Recolher espécies' : 'Mostrar espécies');
+  }
+  function close() {
+    input.value = huntForm.species;
+    input.removeAttribute('aria-activedescendant');
+    searching = false;
+    setOpen(false);
+  }
+  function show() {
+    const query = searching ? speciesSearchKey(input.value) : '';
+    const numeric = /^\\d+$/.test(query);
+    const exact = [], starts = [], includes = [];
+    for (const { species, name, dex } of speciesOptions) {
+      const value = numeric ? (query.startsWith('0') ? dex : String(species.id)) : name;
+      if (query ? value === query : species.name === huntForm.species) exact.push(species);
+      else if (value.startsWith(query)) starts.push(species);
+      else if (value.includes(query)) includes.push(species);
+    }
+    matches = [...exact, ...starts, ...includes];
+    active = -1;
+    input.removeAttribute('aria-activedescendant');
+    list.replaceChildren(...matches.map((species, index) => {
+      const option = document.createElement('div'); option.className = 'hunt-species-option';
+      option.id = 'hunt-species-option-' + species.id;
+      option.dataset.index = index;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+      const icon = document.createElement('img');
+      icon.src = iconUrl(species.id); icon.alt = ''; icon.loading = 'lazy'; icon.width = 40; icon.height = 30;
+      const name = document.createElement('b'); name.textContent = species.name;
+      const dex = document.createElement('small'); dex.textContent = '#' + speciesDexText(species);
+      option.append(icon, name, dex);
+      return option;
+    }));
+    empty.hidden = matches.length > 0;
+    list.hidden = !matches.length;
+    setOpen(true);
+    list.scrollTop = 0;
+  }
+  function choose(species) {
+    input.value = species.name;
+    if (species.name !== huntForm.species) readHuntForm(form, 'species');
+    close();
+    input.select();
+  }
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('click', () => { if (menu.hidden) { input.select(); show(); } });
+  input.addEventListener('input', () => { searching = true; show(); });
+  input.addEventListener('blur', close);
+  toggle.addEventListener('mousedown', event => event.preventDefault());
+  toggle.addEventListener('click', () => {
+    input.focus();
+    if (menu.hidden) show(); else close();
+  });
+  list.addEventListener('mousedown', event => { if (event.target.closest('[role="option"]')) event.preventDefault(); });
+  list.addEventListener('click', event => {
+    const option = event.target.closest('[role="option"]');
+    if (option) choose(matches[Number(option.dataset.index)]);
+  });
+  input.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (menu.hidden) show();
+      if (!matches.length) return;
+      list.children[active]?.setAttribute('aria-selected', 'false');
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      active = active < 0 ? (step === 1 ? 0 : matches.length - 1) : (active + step + matches.length) % matches.length;
+      const option = list.children[active];
+      option.setAttribute('aria-selected', 'true');
+      input.setAttribute('aria-activedescendant', option.id);
+      option.scrollIntoView({ block: 'nearest' });
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (menu.hidden) show();
+      else if (active >= 0 || (searching && matches.length)) choose(matches[Math.max(0, active)]);
+    } else if (event.key === 'Escape' && !menu.hidden) {
+      event.preventDefault();
+      close();
+      input.select();
+    }
+  });
+  return field;
+}
+
 function huntFormElement() {
   // The whole screen is one form: the Pokémon panel on the left, the result toolbar and the hunts on the right.
   const form = document.createElement('form');
@@ -1614,14 +1751,22 @@ function huntFormElement() {
   const mon = document.createElement('section'); mon.id = 'hunt-mon'; mon.className = 'hunt-mon';
   const field = (label, control, cls) => { const box = document.createElement('label'); box.className = 'hf' + (cls ? ' ' + cls : ''); const span = document.createElement('span'); span.textContent = label; box.append(span, control); return box; };
   const input = (type, value, attrs) => { const element = document.createElement('input'); element.type = type; element.value = value; for (const name in attrs || {}) element.setAttribute(name, attrs[name]); return element; };
-  const section = (title, cls, ...children) => {
-    const box = document.createElement('fieldset'); box.className = 'hunt-sec' + (cls ? ' ' + cls : '');
-    const legend = document.createElement('legend'); legend.textContent = title; box.append(legend, ...children);
+  const section = (id, title, cls, ...children) => {
+    const box = document.createElement('details'); box.className = 'hunt-sec'; box.id = 'hunt-' + id;
+    box.open = huntForm.sections[id];
+    const summary = document.createElement('summary');
+    const meta = document.createElement('span'); meta.className = 'hunt-sec-meta';
+    summary.append(title, meta);
+    const body = document.createElement('div'); body.className = 'hunt-sec-body' + (cls ? ' ' + cls : '');
+    body.append(...children);
+    box.append(summary, body);
+    box.addEventListener('toggle', () => {
+      if (huntForm.sections[id] === box.open) return;
+      huntForm.sections[id] = box.open;
+      saveHunt();
+    });
     return box;
   };
-  const list = document.createElement('datalist'); list.id = 'hunt-species';
-  for (const species of huntSpecies) { const option = document.createElement('option'); option.value = species.name; list.append(option); }
-  const speciesInput = input('text', huntForm.species, { list: 'hunt-species', autocomplete: 'off', name: 'species', placeholder: 'Digite o nome' });
   const level = input('number', huntForm.level, { min: 1, max: 300, name: 'level' });
   const nature = document.createElement('select'); nature.name = 'nature';
   NATURES.forEach((name, index) => {
@@ -1632,12 +1777,7 @@ function huntFormElement() {
   const shiny = input('checkbox', '', { name: 'shiny' }); shiny.checked = !!huntForm.shiny;
   const shinyLabel = document.createElement('label'); shinyLabel.className = 'hf check'; shinyLabel.append(shiny, 'Shiny');
   shinyLabel.title = 'Atributos ×' + String(HUNT.config.shinyStats).replace('.', ',');
-  // IVs: closed by default, the summary shows the six values.
-  const ivs = document.createElement('details'); ivs.className = 'hunt-ivs';
-  const ivSummary = document.createElement('summary'); ivSummary.innerHTML = 'IVs <span id="hunt-iv-sum"></span>';
-  const ivGrid = document.createElement('div'); ivGrid.className = 'ivs';
-  HUNT_IVS.forEach(([stat, label], index) => { ivGrid.append(field(label, input('number', huntForm.ivs[index], { min: 0, max: 31, name: 'iv' + index }))); });
-  ivs.append(ivSummary, ivGrid);
+  const ivFields = HUNT_IVS.map(([, label], index) => field(label, input('number', huntForm.ivs[index], { min: 0, max: 31, name: 'iv' + index })));
   const moveSelects = [0, 1, 2, 3].map(slot => { const select = document.createElement('select'); select.name = 'move' + slot; select.setAttribute('aria-label', 'Golpe ' + (slot + 1)); return select; });
   const trainer = input('number', huntForm.trainer, { min: 1, max: 300, name: 'trainer' });
   const bonus = input('number', huntForm.bonus, { min: 0, max: 1000, name: 'bonus' });
@@ -1665,7 +1805,7 @@ function huntFormElement() {
     if (statsBox.contains(document.activeElement)) document.activeElement.blur();
     huntForm.stats = null; huntForm.statsFrom = ''; saveHunt(); renderHuntResult();
   });
-  const statsBox = section('Atributos', 'stats-pick', ...statInputs, statNote, recalc); statsBox.id = 'hunt-stats';
+  const statsBox = section('stats', 'Atributos', 'stats-pick', ...statInputs, statNote, recalc);
   // Best moveset (pedido do usuário, 2026-12-06): which moves to look at, and the button that starts the search.
   const find = document.createElement('div'); find.className = 'moveset-find';
   const poolLabel = document.createElement('span'); poolLabel.className = 'side-label'; poolLabel.textContent = 'Procurar também com';
@@ -1684,12 +1824,12 @@ function huntFormElement() {
     poolBox('poolMini', 'Mini TMs', 'As 20 TMs da Mini TM Box\\nAtaques básicos, baratos'),
     poolBox('poolTm', 'TMs raras', 'As TMs da TM Box\\nRaras e gastas ao ensinar'),
     findButton);
-  side.append(mon, tools,
-    section('Pokémon', '', field('Espécie', speciesInput, 'wide'), field('Nível', level), shinyLabel, field('Natureza', nature, 'wide')),
+  side.append(section('overview', 'Resumo e importação', '', mon, tools),
+    section('pokemon', 'Pokémon', '', huntSpeciesField(form), field('Nível', level), shinyLabel, field('Natureza', nature, 'wide')),
     statsBox,
-    section('Golpes que ele sabe', 'moves-pick', ...moveSelects, find),
-    ivs,
-    section('Sua conta', '', field('Nível do treinador', trainer), field('Bônus de XP (%)', bonus)));
+    section('moves', 'Golpes que ele sabe', 'moves-pick', ...moveSelects, find),
+    section('ivs', 'IVs', 'ivs', ...ivFields),
+    section('account', 'Sua conta', '', field('Nível do treinador', trainer), field('Bônus de XP (%)', bonus)));
   // Result toolbar (same pattern as the lists): filters on the left, order on the right.
   const main = document.createElement('section'); main.className = 'hunt-main'; main.setAttribute('aria-label', 'Hunts');
   const bar = document.createElement('div'); bar.className = 'hunt-bar';
@@ -1716,20 +1856,12 @@ function huntFormElement() {
   bar.append(region, above, loss, sortBox, count);
   const result = document.createElement('div'); result.id = 'hunt-result';
   main.append(bar, result);
-  form.append(list, side, main);
-  const changed = event => readHuntForm(form, event.target.name);
+  form.append(side, main);
+  const changed = event => { if (event.target.name !== 'species') readHuntForm(form, event.target.name); };
   form.addEventListener('input', changed);
   form.addEventListener('change', changed);
   fillHuntMoves(form, false);
-  syncIvSummary(form);
   return form;
-}
-// "31 · 31 · 31 · 31 · 31 · 31", or a note when the exact stats came from the game's sheet.
-function syncIvSummary(root = document) {
-  const box = root.querySelector('#hunt-iv-sum');
-  const text = huntForm.stats ? (huntForm.statsFrom === 'manual' ? 'atributos digitados' : 'atributos da ficha') : huntForm.ivs.every(value => value === 31) ? 'todos 31' : huntForm.ivs.join(' · ');
-  if (box) box.textContent = text;
-  return text;
 }
 // Move selects for the chosen species; reset to the defaults when the species changes.
 function fillHuntMoves(form, reset) {
@@ -1750,8 +1882,8 @@ function fillHuntMoves(form, reset) {
 const STAT_FIELDS = new Set(['species', 'level', 'nature', 'shiny', 'iv0', 'iv1', 'iv2', 'iv3', 'iv4', 'iv5']);
 function readHuntForm(form, changedName) {
   const value = name => form.elements[name].value;
-  const before = huntForm.species;
-  huntForm.species = value('species');
+  const speciesChanged = changedName === 'species';
+  if (speciesChanged) huntForm.species = value('species');
   huntForm.level = Math.max(1, Math.min(300, Number(value('level')) || 1));
   huntForm.nature = Number(value('nature'));
   huntForm.shiny = form.elements.shiny.checked;
@@ -1770,8 +1902,7 @@ function readHuntForm(form, changedName) {
     if (typed.every(number => number >= 1 && number <= 9999)) { huntForm.stats = typed; huntForm.statsFrom = 'manual'; }
     else { saveHunt(); return; }
   }
-  syncIvSummary(form);
-  if (changedName === 'species' || changedName === 'level') fillHuntMoves(form, huntForm.species !== before);
+  if (speciesChanged || changedName === 'level') fillHuntMoves(form, speciesChanged);
   else huntForm.moves = [0, 1, 2, 3].map(slot => value('move' + slot)).filter(Boolean);
   huntForm.shown = 30;
   saveHunt();
@@ -1781,6 +1912,7 @@ function readHuntForm(form, changedName) {
 function syncHuntForm() {
   const form = document.getElementById('hunt-form');
   if (!form) return;
+  form.elements.species.blur();
   form.elements.species.value = huntForm.species;
   form.elements.level.value = huntForm.level;
   form.elements.nature.value = String(huntForm.nature);
@@ -1788,7 +1920,6 @@ function syncHuntForm() {
   huntForm.ivs.forEach((value, index) => { form.elements['iv' + index].value = value; });
   form.elements.trainer.value = huntForm.trainer;
   fillHuntMoves(form, false);
-  syncIvSummary(form);
 }
 
 // ---------- Screenshot reader (OCR in the browser, Tesseract.js loaded only when used) ----------
@@ -2242,6 +2373,8 @@ async function recognizeHuntImage(blob, say) {
     return found;
 }
 async function readHuntImage(blob) {
+  const overview = document.getElementById('hunt-overview');
+  if (overview) overview.open = true;
   const status = document.getElementById('hunt-status');
   const say = text => { if (status) status.textContent = text; };
   try {
@@ -2288,6 +2421,23 @@ document.addEventListener('paste', event => {
 });
 
 // ---------- Results ----------
+function syncHuntPanel(species) {
+  const icon = document.getElementById('hunt-species-icon');
+  if (species) icon.src = iconUrl(species.id);
+  icon.hidden = !species;
+  const mon = species ? species.name + ' · Nv. ' + huntForm.level : 'Escolha a espécie';
+  const statSummary = huntForm.stats ? { manual: 'Digitados', print: 'Do print', ficha: 'Da ficha' }[huntForm.statsFrom] || 'Exatos' : 'Calculados';
+  const values = {
+    overview: mon,
+    pokemon: mon,
+    stats: statSummary,
+    moves: (species ? huntForm.moves.length : 0) + ' de 4',
+    ivs: huntForm.stats ? 'Atributos exatos' : huntForm.ivs.every(value => value === 31) ? 'Todos 31' : huntForm.ivs.join(' · '),
+    account: 'Nv. ' + huntForm.trainer + (huntForm.bonus ? ' · +' + number.format(huntForm.bonus) + '% XP' : ''),
+  };
+  for (const [id, value] of Object.entries(values)) document.querySelector('#hunt-' + id + ' .hunt-sec-meta').textContent = value;
+}
+
 function renderHuntMon(species, mon) {
   const box = document.getElementById('hunt-mon');
   if (!box) return;
@@ -2479,6 +2629,7 @@ function renderHuntResult() {
   const box = document.getElementById('hunt-result');
   if (!box) return;
   const species = huntByName.get(key(huntForm.species));
+  syncHuntPanel(species);
   if (!species) { renderHuntMon(null); box.replaceChildren(); return; }
   const mon = huntMon(species, huntForm.moves);
   renderHuntMon(species, mon);
@@ -2527,7 +2678,7 @@ function renderHuntResult() {
   if (mixed && mixed !== best && mixed.shiny.list.length) {
     const farm = mixed.shiny.list[0];
     picks.append(huntPick('XP + shiny', mixed, number.format(Math.round(mixed.xpHour / topXp * 100)) + '% da XP da melhor, com o shiny de ' + farm.name + ' (linha ' + farm.tier + ')'
-      + (farm.catchHours ? ' em ~' + number.format(farm.catchHours) + ' h com AFK Ball.' : '.')));
+      + (farm.catchHours ? ' em ' + farmHours(farm.catchHours) + ' com AFK Ball.' : '.')));
   }
   if (safest && safest !== best) picks.append(huntPick('Mais segura', safest, 'Menos vida perdida por minuto entre as que dão pelo menos metade da XP da melhor.'));
   if (gameBest && gameBest !== best) picks.append(huntPick('O jogo sugeriria', gameBest, 'A melhor em XP entre as que passam no filtro do jogo (selvagens 20 níveis abaixo com bando).' + (viable(gameBest, huntForm.maxLoss) ? '' : ' Não recomendada: ' + riskWhy(gameBest) + '.')));
@@ -2681,12 +2832,26 @@ function renderBossPick() {
 
 ${leaguePage}
 
+const tierTab = document.getElementById('tier-tab');
+const tierTabs = document.getElementById('tier-tabs');
+const tierModes = new Set([...tierTabs.querySelectorAll('[data-mode]')].map(button => button.dataset.mode));
+let lastTierMode = 'general';
+
 function render() {
+  const tierActive = tierModes.has(state.mode);
+  if (tierActive) lastTierMode = state.mode;
+  tierTab.setAttribute('aria-pressed', String(tierActive));
+  tierTab.setAttribute('aria-expanded', String(tierActive));
+  tierTabs.hidden = !tierActive;
   for (const button of document.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
   const leagueTab = state.mode === 'league';
   document.getElementById('league').hidden = !leagueTab;
   document.getElementById('rows').hidden = leagueTab;
-  document.querySelector('.help').hidden = leagueTab;
+  const help = document.querySelector('.help');
+  if (help.dataset.help !== state.mode) {
+    help.replaceChildren(HELP.get(state.mode).content.cloneNode(true));
+    help.dataset.help = state.mode;
+  }
   if (leagueTab) {
     for (const selector of ['.tools', '#notice', '#boss-pick']) document.querySelector(selector).hidden = true;
     document.getElementById('count').textContent = '';
@@ -2701,9 +2866,6 @@ function render() {
   syncFilterButton('vs-btn', state.vs.length);
   document.getElementById('category').value = state.category;
   document.getElementById('role').value = state.role;
-  document.getElementById('help-lead').textContent = HELP_LEAD[state.mode];
-  document.querySelector('#help-more summary').textContent = HELP_MORE[state.mode];
-  document.getElementById('help').textContent = HELP[state.mode];
   const farm = state.mode === 'farm';
   const movesTab = state.mode === 'moves';
   const huntTab = state.mode === 'hunt';
@@ -2776,7 +2938,14 @@ function render() {
   save();
 }
 
-for (const button of document.querySelectorAll('[data-mode]')) button.addEventListener('click', () => { state.mode = button.dataset.mode; render(); });
+function selectSection(mode) {
+  if (state.mode === mode) return;
+  state.mode = mode;
+  render();
+  window.scrollTo(0, 0);
+}
+tierTab.addEventListener('click', () => selectSection(lastTierMode));
+for (const button of document.querySelectorAll('[data-mode]')) button.addEventListener('click', () => selectSection(button.dataset.mode));
 for (const button of document.querySelectorAll('[data-moves]')) button.addEventListener('click', () => { state.moves = button.dataset.moves; render(); });
 document.getElementById('category').addEventListener('change', event => { state.category = event.target.value; render(); });
 document.getElementById('role').addEventListener('change', event => { state.role = event.target.value; render(); });
