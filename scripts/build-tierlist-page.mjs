@@ -9,6 +9,7 @@ import { buildGuide } from '../modelo/rank-pokemon.mjs';
 import { buildFarms, captureMargin, REGION_NAMES, SHINY_PER_HOUR } from '../modelo/farms.mjs';
 import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
+import { captureRules } from '../modelo/capture.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
 
@@ -32,6 +33,45 @@ const REPO = 'https://github.com/keter45/pokeafk-tools';
 const huntData = buildHuntData(snapshot);
 const huntSim = (await readFile(new URL('../modelo/hunt-sim.mjs', import.meta.url), 'utf8')).replace(/^export /gm, '');
 if (/[`]|\$\{/.test(huntSim)) throw new Error('hunt-sim.mjs não pode ter crase nem ${: vai dentro de uma template string.');
+const embedded = async path => (await readFile(new URL(path, import.meta.url), 'utf8'))
+  .replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
+const [rankSource, leagueSim, leaguePage, leagueCss] = await Promise.all([
+  embedded('../modelo/rank-pokemon.mjs'), embedded('../modelo/league-sim.mjs'),
+  readFile(new URL('./league-page.js', import.meta.url), 'utf8'), readFile(new URL('./league-page.css', import.meta.url), 'utf8'),
+]);
+const capture = captureRules(snapshot);
+const leagueData = snapshot.league ? { ...snapshot.league, parents: {}, captures: {}, moves: { ...snapshot.league.moves },
+  ballValues: { 'poke-ball': snapshot.capture?.balls?.poke, 'great-ball': snapshot.capture?.balls?.great,
+    'net-ball': snapshot.capture?.balls?.net, 'ultra-ball': snapshot.capture?.balls?.ultra, 'afk-ball': snapshot.capture?.balls?.afk },
+} : null;
+if (leagueData) {
+  for (const species of snapshot.species) {
+    leagueData.parents[species.id] = [species.id];
+    for (const move of species.moves) leagueData.moves[move.key] = move;
+  }
+  for (const { move } of [...snapshot.hms, ...snapshot.tms]) leagueData.moves[move.key] = move;
+  for (const [dex, line] of Object.entries(leagueData.parents)) {
+    const next = line[0];
+    for (const [parent, details] of Object.entries(leagueData.pokemon)) {
+      if (details.evolutions.some(rule => rule.into === next)) line.push(Number(parent));
+    }
+  }
+  for (const line of Object.values(leagueData.parents)) {
+    for (let i = 1; i < line.length; i++) for (const parent of leagueData.parents[line[i]] ?? []) {
+      if (!line.includes(parent)) line.push(parent);
+    }
+  }
+  for (const hunt of snapshot.hunts ?? []) {
+    if (!leagueData.regions.some(region => region.id === hunt.region)) continue;
+    const entries = new Map();
+    for (const { dex, fm } of hunt.slots) {
+      if (fm || entries.has(dex)) continue;
+      const caught = capture?.inHunt(hunt, dex);
+      if (caught) entries.set(dex, [caught.level, Math.ceil(caught.price / (1 + captureMargin(snapshot.capture.profitSchedule)))]);
+    }
+    leagueData.captures[hunt.id] = Object.fromEntries(entries);
+  }
+}
 // Boss tab (pedido do usuário, 2026-12-05): the best against each boss of three groups: BOSSES → BOSS (17
 // legendaries), the Invasão Lendária (legendaries, Deoxys included) and the guild's Raid Gigantamax (11).
 // Each species is one target, simulated once (Regirock is in BOSS and in the Invasão); ids are dex numbers.
@@ -540,6 +580,7 @@ const html = `<!doctype html>
     .label b { font-size: 24px; }
   }
 </style>
+<style>${leagueCss}</style>
 </head>
 <body>
 <header>
@@ -553,6 +594,7 @@ const html = `<!doctype html>
       <button type="button" data-mode="farm" aria-pressed="false">Farms de shiny</button>
       <button type="button" data-mode="moves" aria-pressed="false">Golpes</button>
       <button type="button" data-mode="hunt" aria-pressed="false">Sugestão de hunt</button>
+      <button type="button" data-mode="league" aria-pressed="false">Guia da Liga</button>
     </div>
   </div>
 </header>
@@ -634,6 +676,7 @@ const html = `<!doctype html>
     <details id="help-more"><summary></summary><p id="help"></p></details>
   </div>
   <div id="rows"></div>
+  <section id="league" aria-label="Guia da Liga" hidden></section>
 </main>
 <dialog id="move-dialog" aria-labelledby="move-title">
   <div class="dlg-head"><h2 id="move-title"></h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
@@ -711,6 +754,7 @@ const HELP_LEAD = {
 const HELP_MORE = { general: 'Como a nota é calculada', pve: 'Como a nota é calculada', boss: 'Como a nota é calculada', pvp: 'Como a nota é calculada', moves: 'Como as notas dos golpes são calculadas', farm: 'Como a lista é montada', hunt: 'Como a simulação funciona' };
 HELP.hunt = 'Simula o seu Pokémon (espécie, nível, natureza, IVs, shiny e golpes) contra todas as hunts, com as mesmas contas da aba Caças do jogo (Mecânicas): atributos no nível, intervalo entre golpes pela Velocidade e pelo nível, dano da Gen 3 × 0,6 com mesmo tipo, vantagem de tipo e sorteio médio, luta contra o bando: 3 ou 5 selvagens de pé ao mesmo tempo (2 ou 3 antes do Nv. rec. 36), em volta do seu Pokémon ou em dois grupos (3 de um lado, 2 do outro), em várias posições sorteadas; o AUTO usa o golpe pronto que mais tira do selvagem mais perto, e cada golpe acerta quem a forma dele cobre (cone de 90°, círculo em volta, área em volta do alvo, feixe, investida que atravessa); enquanto o bando está de pé, todos batem juntos. Por isso o número de golpes para derrubar cada selvagem conta mais que o dano por segundo: hunts que pedem mais de 2 golpes por abate ficam no fim da lista, separadas, e nunca são destacadas. O mesmo vale para as que tiram vida demais: a vida perdida por minuto desconta o que o Pokémon recupera parado esperando o próximo bando (1% da vida por segundo, regra do jogo), e passa do limite da barra (padrão 100% por minuto, cerca de 2,5 Hiperpoções por minuto num Pokémon de 480 PS) ou do que as poções conseguem curar (uma cura a cada 7 s, 200 PS com Hiperpoção) = não recomendada. Abates por hora = o ritmo em que os selvagens aparecem (do Nv. rec. 36 em diante, bandos de 2 ou 3 a cada 3 s: até 3 mil por hora; antes, um a cada 1,5 s), ou menos se o seu Pokémon não der conta do bando; a aba Caças do jogo usa 1,4 s + 1,2 × vida ÷ dano por segundo, no mínimo 2,6 s com bando, e por isso mostra cerca da metade; XP por abate = XP base do selvagem × nível ÷ 7 × 0,25; vida perdida = o dano dos selvagens de pé durante a luta (cada um bate com a fração da faixa da hunt), por minuto, em % da vida do seu Pokémon. Shiny multiplica os atributos por 1,5; IVs perto de 31 em tudo dão até +5%. Os atributos podem ser digitados por cima (os da ficha do jogo valem mais que a conta). "Achar o melhor moveset" testa os golpes que ele pode usar (por nível na linha evolutiva e, se marcados, HMs, as 20 TMs da Mini TM Box e as TMs raras), trocando um golpe por vez enquanto a melhor hunt recomendada (até 2 golpes por abate e vida perdida no limite) dá mais XP; uma HM ou TM rara que ele ainda não tem só entra se der 3% a mais, uma Mini TM, 1%. Depois de Thrash, Outrage e Petal Dance o Pokémon fica confuso 4 s (33% de falhar cada golpe), e Hyper Beam trava 1,5 s depois de acertar. O jogo só sugere hunts com selvagens 20 níveis abaixo do seu Pokémon (1 sem bando), até 14 s por abate e até 25% da vida por abate: "Jogo" marca as que ele mostraria. ✨ marca os selvagens da hunt cuja linha evolutiva chega a tier S ou A (Hunt ou Competitivo), com o tempo médio até capturar o shiny com AFK Ball e VIP (as mesmas contas da aba Farms de shiny). A ordem "XP + shiny S/A" soma a fração da XP por hora da melhor hunt com 40% da fração do melhor ritmo de shiny (capturas por hora, shiny S vale 1 e A vale 0,6): uma hunt com o melhor shiny passa uma sem shiny se der mais de 60% da XP dela. Ainda não entram: loot e ₽ por hora, custo das poções, os ajustes de vida e defesa de algumas hunts. O bônus de XP é o que você tem ativo (VIP, boosts); o nível do treinador acima do Pokémon dá +10% a cada 10 níveis, até +200%.';
 HELP_LEAD.hunt = 'Informe o seu Pokémon (ou cole um print da ficha ou do PC) e veja todas as hunts com XP por hora, golpes por abate contra o bando e vida perdida por minuto.';
+HELP.league = 'A chance é simulada com o time atual em AUTO.';
 const PVP_NAME = { pve: 'Hunt', pvp: 'Comp', boss: 'Boss' };
 // Small squares in the type colors (the names go in the hint).
 function typeMarks(types) {
@@ -1429,6 +1473,13 @@ function renderFarms() {
 // ---------- Sugestão de hunt: the user's Pokémon against every hunt (hunt-sim.mjs) ----------
 const HUNT = ${JSON.stringify(huntData)};
 ${huntSim}
+const LEAGUE = ${JSON.stringify(leagueData)};
+if (LEAGUE) LEAGUE.hunt = HUNT;
+const LEAGUE_COMBAT = (() => {
+${rankSource}
+return LEAGUE_COMBAT;
+})();
+${leagueSim}
 const HUNT_IVS = [['hp', 'HP'], ['atk', 'Atq'], ['def', 'Def'], ['spa', 'At. E'], ['spd', 'Df. E'], ['spe', 'Vel']];
 const huntSpecies = Object.values(HUNT.species).sort((a, b) => a.id - b.id);
 const huntByName = new Map(huntSpecies.map(species => [key(species.name), species]));
@@ -1503,6 +1554,9 @@ function huntFromHash() {
   if (level >= 1) huntForm.level = Math.min(300, level);
   const trainer = Number(params.get('trainer'));
   huntForm.trainer = trainer >= 1 ? trainer : Math.max(huntForm.trainer, huntForm.level);
+  if (params.has('bonus')) huntForm.bonus = Math.max(0, Number(params.get('bonus')) || 0);
+  if (params.has('region') && Object.hasOwn(REGIONS, params.get('region'))) state.region = params.get('region');
+  huntForm.pickedHunt = params.get('local') ?? '';
   if (params.has('shiny')) huntForm.shiny = params.get('shiny') === '1';
   const ivs = (params.get('ivs') || '').split(',').map(Number);
   if (ivs.length === 6 && ivs.every(value => value >= 0 && value <= 31)) huntForm.ivs = ivs;
@@ -2158,10 +2212,7 @@ function solveWithPower(found) {
   if (distinct.length > 1 && distinct[1].rank === distinct[0].rank) found.ivChoices = distinct.slice(0, 4).map(option => option.ivs);
   delete found.partialIvs;
 }
-async function readHuntImage(blob) {
-  const status = document.getElementById('hunt-status');
-  const say = text => { if (status) status.textContent = text; };
-  try {
+async function recognizeHuntImage(blob, say) {
     say('Lendo o print… (na primeira vez baixa o leitor de texto, ~5 MB)');
     const Tesseract = await loadTesseract();
     const shots = await prepareShots(blob);
@@ -2188,6 +2239,13 @@ async function readHuntImage(blob) {
       if (!found.power) found.powerGuesses = await powerFromCrop(Tesseract, pages, shots.color);
     }
     if (!found.stats) solveWithPower(found);
+    return found;
+}
+async function readHuntImage(blob) {
+  const status = document.getElementById('hunt-status');
+  const say = text => { if (status) status.textContent = text; };
+  try {
+    const found = await recognizeHuntImage(blob, say);
     const read = [], missing = [];
     if (found.species) { huntForm.species = found.species.name; read.push(found.species.name); } else missing.push('espécie');
     if (found.level) { huntForm.level = found.level; huntForm.trainer = Math.max(huntForm.trainer, found.level); read.push('Nv. ' + found.level); } else missing.push('nível');
@@ -2450,6 +2508,9 @@ function renderHuntResult() {
   // Highlights: most XP, the safest among those with at least half of that XP, and what the game would pick.
   const picks = document.createElement('div'); picks.className = 'hunt-picks';
   const best = byXp[0];
+  const fromLeague = rows.find(row => row.hunt.id === huntForm.pickedHunt);
+  if (fromLeague && fromLeague !== best) picks.append(huntPick('Do Guia da Liga', fromLeague,
+    viable(fromLeague, huntForm.maxLoss) ? 'Local da rota planejada.' : riskWhy(fromLeague)));
   const safest = best ? byXp.filter(row => row.xpHour >= best.xpHour * 0.5).sort((a, b) => a.lossMinute - b.lossMinute || b.xpHour - a.xpHour)[0] : null;
   const gameBest = [...rows].sort((a, b) => b.xpHour - a.xpHour).find(row => row.gameWouldShow);
   if (!best) {
@@ -2618,8 +2679,21 @@ function renderBossPick() {
     fact('Def', bold(String(boss.def)), '· Def. Esp.', bold(String(boss.spd)), '→ ' + lower));
 }
 
+${leaguePage}
+
 function render() {
   for (const button of document.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
+  const leagueTab = state.mode === 'league';
+  document.getElementById('league').hidden = !leagueTab;
+  document.getElementById('rows').hidden = leagueTab;
+  document.querySelector('.help').hidden = leagueTab;
+  if (leagueTab) {
+    for (const selector of ['.tools', '#notice', '#boss-pick']) document.querySelector(selector).hidden = true;
+    document.getElementById('count').textContent = '';
+    renderLeague();
+    save();
+    return;
+  }
   for (const button of document.querySelectorAll('[data-moves]')) button.setAttribute('aria-pressed', String(button.dataset.moves === state.moves));
   for (const chip of typesBox.querySelectorAll('.chip')) chip.setAttribute('aria-pressed', String(state.types.has(chip.dataset.type)));
   for (const chip of vsBox.querySelectorAll('.chip')) chip.setAttribute('aria-pressed', String(state.vs.includes(chip.dataset.type)));

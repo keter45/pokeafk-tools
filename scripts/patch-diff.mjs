@@ -180,6 +180,27 @@ export function diffCatalog(before, after) {
   }
   section('Hunts e captura', huntRows);
 
+  const leagueRows = [];
+  const oldLeague = before.league ?? {};
+  const nextLeague = after.league ?? {};
+  const trainerIds = new Set([...Object.keys(oldLeague.teams ?? {}), ...Object.keys(nextLeague.teams ?? {})]);
+  for (const id of trainerIds) {
+    const old = oldLeague.teams?.[id];
+    const next = nextLeague.teams?.[id];
+    if (same(old, next)) continue;
+    const describe = team => team?.map(mon => '#' + mon.dex + ' Nv. ' + mon.lv).join(', ') ?? 'ausente';
+    const change = describe(old) === describe(next) ? 'golpes, IVs, itens ou atributos' : describe(old) + ' → ' + describe(next);
+    leagueRows.push('- ' + id + ': ' + change);
+  }
+  for (const [field, label] of Object.entries({ regions: 'trilha e insígnias', passes: 'passes',
+    prizes: 'prêmios', gates: 'acesso regional', huntAccess: 'acesso às hunts', blue: 'variantes de Blue',
+    arena: 'regras da arena', xp: 'curvas de XP', pokemon: 'crescimento e evolução', moves: 'golpes dos NPCs',
+    candy: 'Doce Dourado', starters: 'iniciais', starterLevel: 'nível do inicial',
+    starterIv: 'IV do inicial', maxLevel: 'teto de nível', startingBag: 'itens iniciais' })) {
+    if (!same(oldLeague[field], nextLeague[field])) leagueRows.push('- Mudança em ' + label + '.');
+  }
+  section('Guia da Liga', leagueRows);
+
   // Legendary bosses of BOSSES → BOSS (each has its own list on the page's Boss tab).
   const bossText = boss => `${boss.id} (Nv. ${boss.level}${boss.hp ? `, ${boss.hp} de vida` : ''})`;
   const bossesBefore = new Map((before.bosses ?? []).map(boss => [boss.id, boss]));

@@ -284,7 +284,81 @@ function collectGigantamax(catalog, ids) {
   return found;
 }
 
-export function collectCatalog(catalog, assetUrl, config) {
+function collectLeague(catalog, config, trainers, species, moves, runtime, powerRules) {
+  const { root: regions } = readTable(catalog, /=\s*(?=\[\s*\{id:"(?:hoenn|kanto|johto)",name:"[^"]+",ready:![01],badges:"[^"]+",gyms:)/, 'ginásios e Liga');
+  const { root: arena } = readTable(config, /\barena:\s*(?=\{pickMs:)/, 'arena');
+  const { root: passes } = readTable(config, /\bregionPass:\s*(?=\{)/, 'passes regionais');
+  const { root: prizes } = readTable(config, /\bchampionPrize:\s*(?=\{)/, 'prêmios dos campeões');
+  const { root: gates } = readTable(config, /\bregionGates:\s*(?=\{)/, 'níveis de acesso');
+  const { root: candy } = readTable(config, /\bgoldenCandy:\s*(?=\{)/, 'Doce Dourado');
+  const { root: startingBag } = readTable(config, /\bstartingBag:\s*(?=\{)/, 'bolsa inicial');
+  const { root: xpBonus } = readTable(catalog, /=\s*(?=\{start:100,middle:200,target:300,extraAtMiddle:)/, 'curva de XP avançada');
+  const { root: xpAnchors } = readTable(catalog, /=\s*(?=\[\[1,0\],\[5,500\],\[7,850\])/,
+    'curva de XP adicional');
+  const { root: trainerSlowdown } = readTable(catalog, /=\s*(?=\{from:225,mult:)/, 'XP do treinador');
+  const curveMap = catalog.match(/\{medium_fast:([\w$]+),erratic:([\w$]+),fluctuating:([\w$]+),medium_slow:([\w$]+),fast:([\w$]+),slow:([\w$]+)\}/);
+  if (!curveMap) throw new Error('Curvas de XP por espécie não encontradas.');
+  const curves = Object.fromEntries(['medium_fast', 'erratic', 'fluctuating', 'medium_slow', 'fast', 'slow']
+    .map((key, index) => {
+      const name = curveMap[index + 1].replaceAll('$', '\\$');
+      return [key, readTable(catalog, new RegExp('(?:^|[,; ])' + name + '=\\s*(?=\\[)'), key).root];
+    }));
+  const { root: diverHunts } = readTable(catalog, /new Set\(\s*(?=\["kanto-poliwhirl","kanto-wartortle",)/, 'caças de Mergulhador');
+  const { root: huntConfig } = readTable(config, /JSON\.parse\(\x60(?=\[\{"id":"[a-z]+-)/, 'acesso às caças');
+  const diverIds = new Set(diverHunts);
+  const huntAccess = Object.fromEntries(huntConfig.filter(hunt => hunt.env === 'water' || hunt.rod || diverIds.has(hunt.id))
+    .map(hunt => [hunt.id, { ...(hunt.rod ? { rod: hunt.rod } : {}), ...(diverIds.has(hunt.id) ? { diver: true } : {}),
+      ...(hunt.env === 'water' && !diverIds.has(hunt.id) && !hunt.rod ? { surf: true } : {}) }]));
+  const bindings = new Map([...trainers.matchAll(/\b(TRAINER_[A-Z_0-9]+):([\w$]+)(?=[,}])/g)]
+    .map(match => [match[1], match[2]]));
+  for (const [, binding, id] of trainers.matchAll(/\b([\w$]+) as (TRAINER_[A-Z_0-9]+)(?=[,}])/g)) {
+    if (!bindings.has(id)) bindings.set(id, binding);
+  }
+  const teams = {};
+  const combatMoves = {};
+  const addTrainer = id => {
+    const binding = bindings.get(id)?.replaceAll('$', '\\$');
+    if (!binding) throw new Error('Treinador sem time na Poképédia: ' + id);
+    const { root } = readTable(trainers, new RegExp('(?:^|[,; ])' + binding + '=\\s*(?=\\{name:)'), id);
+    if (!root.party?.length || root.party.length > 6) throw new Error('Time inválido: ' + id);
+    teams[id] = root.party.map(mon => {
+      if (!species[mon.dex]) throw new Error('Espécie desconhecida no time de ' + id);
+      return { ...mon, moves: (mon.moves ?? species[mon.dex].learnset.filter(([lv]) => lv <= mon.lv).slice(-4).map(([, move]) => move))
+        .map(moveId => {
+          const move = moves[moveId];
+          if (!move) throw new Error('Golpe desconhecido no time de ' + id + ': ' + moveId);
+          combatMoves[move.key] ??= normalizeMove(move, runtime[moveId], powerRules[move.key]);
+          return move.key;
+        }) };
+    });
+  };
+  const order = ['kanto', 'johto', 'hoenn'];
+  const leagueRegions = order.map(id => {
+    const region = regions.find(entry => entry.id === id);
+    if (region?.gyms.length !== 8 || region.league?.length !== 5) throw new Error('Liga incompleta: ' + id);
+    for (const { trainer } of [...region.gyms, ...region.league]) addTrainer(trainer);
+    for (const { trainer } of region.league.slice(0, -1)) if (bindings.has(trainer + '_2')) addTrainer(trainer + '_2');
+    return region;
+  });
+  const blue = [...bindings.keys()].filter(id => /^TRAINER_KANTO_CHAMPION_(FIRST|REMATCH)_/.test(id));
+  for (const id of blue) if (!teams[id]) addTrainer(id);
+  // The starter picker imports the exported list as "w" in the game client.
+  const starterBinding = config.match(/\b([\w$]+) as w(?=[,}])/)?.[1];
+  const { root: starters } = readTable(config, new RegExp('(?:^|[,; ])' + starterBinding + '=\\s*(?=\\[)'), 'iniciais');
+  const pokemon = Object.fromEntries(Object.values(species)
+    .map(mon => [mon.id, { growthRate: mon.growthRate, evolutions: mon.evolutions }]));
+  const trainerXpBinding = config.match(/\b([\w$]+) as T(?=[,}])/)?.[1]?.replaceAll('$', '\\$');
+  const trainerXp = Number(config.match(new RegExp('(?:^|[,; ])' + trainerXpBinding + '=(\\d+(?:\\.\\d+)?)(?=[,;])'))?.[1]);
+  if (!(trainerXp > 0)) throw new Error('Multiplicador de XP do treinador não encontrado.');
+  return { regions: leagueRegions, teams, blue, moves: combatMoves, pokemon, huntAccess,
+    xp: { curves, anchors: xpAnchors, bonus: xpBonus, trainerSlowdown, trainerXp }, arena, passes, prizes, gates, candy, starters, startingBag,
+    starterLevel: Number(config.match(/\bstarterLevel:(\d+)/)?.[1] ?? 5),
+    starterIv: Number(config.match(/\bstarterIv:(\d+)/)?.[1] ?? 22),
+    maxLevel: Number(config.match(/\bmaxLevel:(\d+)/)?.[1] ?? 100),
+  };
+}
+
+export function collectCatalog(catalog, assetUrl, config, trainers) {
   const { root: catchTiers } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*0\s*:\s*\[\s*144\s*,\s*145\s*,)/, 'tiers de captura');
   const catchTierOf = new Map(Object.entries(catchTiers).flatMap(([tier, dexes]) => dexes.map(dex => [dex, Number(tier)])));
   const { root: speciesTable } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*1\s*:\s*\{\s*id\s*:\s*1\s*,\s*key\s*:\s*"bulbasaur")/, 'espécies');
@@ -378,6 +452,7 @@ export function collectCatalog(catalog, assetUrl, config) {
   const bosses = collectBosses(catalog, ids);
   const invasion = collectInvasion(catalog, ids);
   const gigantamax = collectGigantamax(catalog, ids);
+  const league = trainers ? collectLeague(catalog, config, trainers, speciesTable, moves, runtime, powerRules) : null;
   return {
     sourceUrl: WIKI,
     assets: [assetUrl],
@@ -389,6 +464,7 @@ export function collectCatalog(catalog, assetUrl, config) {
     ...(bosses ? { bosses } : {}),
     ...(invasion ? { invasion } : {}),
     ...(gigantamax ? { gigantamax } : {}),
+    ...(league ? { league } : {}),
     species,
     megaForms,
     hms,
@@ -424,12 +500,36 @@ async function fetchCatalog() {
     .filter(name => name !== configModule);
   const parts = [source];
   for (const name of imported) parts.push(await fetchText(new URL(name, ASSET_PREFIX)));
-  return { catalog: parts.join('\n;\n'), assetUrl, config: await fetchText(new URL(configModule, ASSET_PREFIX)) };
+  const trainersModule = pages.match(/import\("\.\/(trainers-[\w-]+\.js)"\)/)?.[1];
+  if (!trainersModule) throw new Error('Módulo de treinadores da Poképédia não encontrado.');
+  const [config, trainers] = await Promise.all([
+    fetchText(new URL(configModule, ASSET_PREFIX)), fetchText(new URL(trainersModule, ASSET_PREFIX)),
+  ]);
+  return { catalog: parts.join('\n;\n'), assetUrl, config, trainers };
 }
 
-function serializeDataset({ species, megaForms, hms, tms, hunts, ...metadata }) {
+async function leagueFromGameCopy() {
+  const snapshot = JSON.parse(await readFile(OUTPUT, 'utf8'));
+  const manifest = JSON.parse(await readFile(new URL('../game-copy/download.json', import.meta.url), 'utf8'));
+  const asset = prefix => manifest.files.find(file => new URL(file.url).pathname.startsWith('/assets/' + prefix + '-'))?.url;
+  const readAsset = url => readFile(new URL('../game-copy/' + new URL(url).pathname.slice(1), import.meta.url), 'utf8');
+  const [catalog, shapes, config, trainers] = await Promise.all(
+    ['selectStyle', 'moveshapes', 'socialLinks', 'trainers'].map(prefix => readAsset(asset(prefix))));
+  const { league } = collectCatalog(catalog + '\n;\n' + shapes, asset('selectStyle'), config, trainers);
+  return { ...snapshot, league };
+}
+
+function serializeDataset({ species, megaForms, hms, tms, hunts, league, ...metadata }) {
   const rows = entries => entries.map(entry => '    ' + JSON.stringify(entry)).join(',\n');
+  const leagueRows = league && Object.entries(league).map(([key, value]) => {
+    if (['teams', 'moves', 'pokemon', 'huntAccess'].includes(key)) {
+      const entries = Object.entries(value).map(([id, item]) => '      ' + JSON.stringify(id) + ': ' + JSON.stringify(item));
+      return '    ' + JSON.stringify(key) + ': {\n' + entries.join(',\n') + '\n    }';
+    }
+    return '    ' + JSON.stringify(key) + ': ' + JSON.stringify(value);
+  });
   return JSON.stringify(metadata, null, 2).slice(0, -2)
+    + (leagueRows ? ',\n  "league": {\n' + leagueRows.join(',\n') + '\n  }' : '')
     + ',\n  "species": [\n' + rows(species)
     + '\n  ],\n  "megaForms": [\n' + rows(megaForms)
     + '\n  ],\n  "hms": [\n' + rows(hms)
@@ -439,13 +539,12 @@ function serializeDataset({ species, megaForms, hms, tms, hunts, ...metadata }) 
 
 const [, , mode, localFile, localUrl] = process.argv;
 try {
-  if (mode && (mode !== '--asset' || !localFile || !localUrl?.startsWith(ASSET_PREFIX.href))) {
-    throw new Error('Uso: node scripts/collect-pokepedia.mjs [--asset arquivo URL-do-catálogo]');
+  if (mode && mode !== '--liga-local' && (mode !== '--asset' || !localFile || !localUrl?.startsWith(ASSET_PREFIX.href))) {
+    throw new Error('Uso: node scripts/collect-pokepedia.mjs [--liga-local | --asset arquivo URL-do-catálogo]');
   }
-  const { catalog, assetUrl, config } = mode
-    ? { catalog: await readFile(localFile, 'utf8'), assetUrl: localUrl }
-    : await fetchCatalog();
-  const result = collectCatalog(catalog, assetUrl, config);
+  const inputs = mode === '--asset' ? { catalog: await readFile(localFile, 'utf8'), assetUrl: localUrl }
+    : mode === '--liga-local' ? null : await fetchCatalog();
+  const result = inputs ? collectCatalog(inputs.catalog, inputs.assetUrl, inputs.config, inputs.trainers) : await leagueFromGameCopy();
   await writeFile(OUTPUT, serializeDataset(result));
   console.log(result.species.length + ' espécies, ' + result.megaForms.length + ' formas Mega e '
     + (result.hunts?.length ?? 0) + ' hunts.');

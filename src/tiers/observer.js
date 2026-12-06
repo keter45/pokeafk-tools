@@ -5,6 +5,7 @@ function syncAll() {
   decorateSheet();
   decorateNatures();
   decoratePc();
+  syncLeagueExport();
   syncMarket();
 }
 

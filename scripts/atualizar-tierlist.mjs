@@ -54,7 +54,7 @@ const versionBefore = versionOf(atHead('src/meta.js'));
 
 if (collect) run('scripts/collect-pokepedia.mjs');
 const after = await readJson('dados/pokepedia-data.json');
-const catalogChanged = before.sha256 !== after.sha256;
+const catalogChanged = before.sha256 !== after.sha256 || JSON.stringify(before.league) !== JSON.stringify(after.league);
 
 async function output(values) {
   if (!process.env.GITHUB_OUTPUT) return;

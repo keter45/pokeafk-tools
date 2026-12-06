@@ -1588,6 +1588,11 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
 // Simulators for auditar-tierlist.mjs (looks for moves that add far more together than alone).
 export const INTERNALS = { simulatePve, simulatePvp, simulateBoss, classify, typeKey, CHART };
 
+export const LEAGUE_COMBAT = {
+  classify, makeFighter, rng, stage, stageMult, accuracyMult, applyEffect, majorActive, isBoost,
+  boostActive, markBoost, underWeather, helpsInWeather, hitDamage, effectiveness, gcdFor, STATUS,
+};
+
 // Model constants, listed in referencia/ by build-reference.mjs.
 export const MODEL = {
   GCD, RECHARGE_SECONDS, AREA_FACTOR, PACK_SIZE, PACK_SPREAD_TILES,
