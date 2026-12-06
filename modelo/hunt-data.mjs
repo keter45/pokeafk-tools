@@ -58,6 +58,10 @@ export function buildHuntData(snapshot) {
       shinyStats: hunting.shinyStats ?? 1.5, koExpMult: hunting.koExpMult ?? 0.25,
       koExpCut: hunting.koExpCut ?? {}, koExpFloor: hunting.koExpFloor ?? {}, veteran: hunting.veteran ?? null,
       spawn: hunting.spawn ?? null,
+      // Healing during the hunt (configuration module socialLinks-*.js and the Poképédia guide "Itens e
+      // bolsa", read 2026-12-06): out of a fight the Pokémon regains regenPerSec of its HP per second;
+      // potions and berries share a wait of healCooldownMs; Hiperpoção heals 200 HP for ₽1.200.
+      heal: hunting.heal ?? { regenPerSec: 0.01, cooldownMs: 7000, potionHp: 200, potionPrice: 1200 },
     },
     overrides: {},
   };

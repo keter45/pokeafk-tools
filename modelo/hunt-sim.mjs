@@ -164,6 +164,11 @@ export const PACK = {
   // and hit itself (a 40-power typeless blow), costing only the interval; Hyper Beam locks it for 1,5 s
   // after a hit (added 2026-12-06 with the moveset search, which otherwise favored them).
   confusionFail: 0.33, confusionPower: 40, rechargeS: 1.5,
+  // HP the hunt may cost per minute, after the regeneration while no wild one fights it (pedido do
+  // usuário, 2026-12-06: "o pokemon morre e n mata o alvo"). Above it the hunt is not recommended; the
+  // page lets the user change it. 100% = a full HP bar each minute, about 2,5 Hiperpoções per minute on a
+  // 480 HP Pokémon (~₽180 mil por hora). Losing more than the potions can heal (one every 7 s) is death.
+  maxLoss: 1,
 };
 const DAMAGING = move => move && (move.power > 0 || ['EFFECT_LEVEL_DAMAGE', 'EFFECT_DRAGON_RAGE', 'EFFECT_SONICBOOM'].includes(move.effect));
 // Small seeded generator (mulberry32), so the page and Node give the same numbers.
@@ -393,10 +398,19 @@ export function estimateHunt(data, mon, hunt) {
   // Damage taken: what the pack deals while it stands, per knockout and per minute (share of the HP).
   const hurt = hurtPerKill;
   const hurtMinute = Number.isFinite(hurt) ? hurt * rate * 60 : Infinity;
+  // Net loss: the Pokémon regains HP while no wild one fights it, the share of the time the pace leaves
+  // it waiting for the next pack (1 − pace ÷ capacity). Potions heal the rest, one every cooldownMs at most.
+  const heal = data.config.heal ?? { regenPerSec: 0.01, cooldownMs: 7000, potionHp: 200, potionPrice: 1200 };
+  const idle = capacity > 0 ? clamp(0, 1, 1 - rate / capacity) : 0;
+  const regenMinute = heal.regenPerSec * 60 * idle;
+  const lossMinute = Number.isFinite(hurtMinute) ? Math.max(0, hurtMinute - regenMinute) : Infinity;
+  const potionsHour = lossMinute * mon.stats.hp * 60 / heal.potionHp;
+  const dies = !(lossMinute * mon.stats.hp <= 60000 / heal.cooldownMs * heal.potionHp);
   const maxWild = Math.max(0, ...slots.map(slot => displayLevel(hunt.region, slot.lv[1])));
   const gap = displayLevel(hunt.region, hunt.recLv) - mon.lv;
   return {
-    hunt, pack, ttk: ttkSum, perKill, killsHour, hurt, hurtMinute, hits: hitsPerKill, bySpecies,
+    hunt, pack, ttk: ttkSum, perKill, killsHour, hurt, hurtMinute, regenMinute, lossMinute, potionsHour,
+    potionCostHour: potionsHour * heal.potionPrice, dies, hits: hitsPerKill, bySpecies,
     fewHits: hitsPerKill <= PACK.maxHits + 0.05, spawnHour: spawn * 3600, capacityHour: capacity * 3600, gamePerKill, gameHurt, xpKill, xpHour: killsHour * xpKill * (mon.xpBonus ?? 1),
     offense, move: [...bestMoves].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, gap, maxWild,
     // Would the game's own page suggest it? (level, pace and damage limits of qMe)
@@ -419,6 +433,9 @@ export function makeMon(data, { dex, level, nature = 0, ivs = [31, 31, 31, 31, 3
   };
 }
 
+// Recommended: few hits per knockout and an HP loss the potions can follow, within maxLoss per minute.
+export const viable = (row, maxLoss = PACK.maxLoss) => row.fewHits && !row.dies && row.lossMinute <= maxLoss + 1e-9;
+
 // Every hunt, best XP per hour first.
 export function rankHunts(data, mon, { maxAbove = ESTIMATE.above, hunts = data.hunts } = {}) {
   return hunts
@@ -439,7 +456,7 @@ export function huntCeiling(data, mon, hunt) {
   for (const slot of slots) xpKill += slot.w / total * xpOf(data, data.species[slot.dex], Math.round((slot.lv[0] + slot.lv[1]) / 2), hunt.region, hunt.id);
   return spawnRate(data.config, packSize(hunt.recLv)) * 3600 * xpKill * (mon.xpBonus ?? 1);
 }
-// The moveset (up to 4 of "pool") whose best recommended hunt (at most PACK.maxHits hits per knockout)
+// The moveset (up to 4 of "pool") whose best recommended hunt (viable: at most PACK.maxHits hits per knockout and maxLoss)
 // gives the most XP per hour. Only damaging moves count: the simulation leaves status moves out.
 // Hill climbing from the current moves and from the strongest moves alone: swap, add or drop one move
 // at a time while the best hunt gets better. Each moveset looks at the hunts from the highest ceiling
@@ -454,7 +471,7 @@ export function searchMoveset(data, mon, pool, options) {
 // costs: {moveKey: share} for moves that cost something to learn (an HM, a TM): a moveset with them must
 // give that share more XP per hour (each one) to win, like HM_MIN_GAIN in the tier list (3%), so a free
 // level-up move is not swapped for a bought one over a tiny gain.
-export function* searchMovesetSteps(data, mon, pool, { maxAbove = ESTIMATE.above, hunts = data.hunts, start = mon.moves, costs = {} } = {}) {
+export function* searchMovesetSteps(data, mon, pool, { maxAbove = ESTIMATE.above, hunts = data.hunts, start = mon.moves, costs = {}, maxLoss = PACK.maxLoss } = {}) {
   // Damaging moves only, strongest first (on a neutral target), so good swaps are tried early.
   const neutral = { lv: mon.lv, types: [], stats: mon.stats };
   const moves = [...new Set(pool)].filter(key => DAMAGING(data.moves[key]))
@@ -477,7 +494,7 @@ export function* searchMovesetSteps(data, mon, pool, { maxAbove = ESTIMATE.above
     for (const item of list) {
       if (item.ceiling <= Math.max(best.value, floor)) break;
       const row = estimateHunt(data, one, item.hunt);
-      if (row.fewHits && Number.isFinite(row.perKill) && row.xpHour > best.value) best = { value: row.xpHour, row, floor };
+      if (viable(row, maxLoss) && Number.isFinite(row.perKill) && row.xpHour > best.value) best = { value: row.xpHour, row, floor };
     }
     cache.set(id, best);
     return best;
