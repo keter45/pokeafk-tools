@@ -9,7 +9,7 @@ const leagueEscape = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const leagueType = type => '<span class="type" style="--t:' + (TYPE_COLORS[type] ?? 'var(--muted)') + '">' + leagueEscape(TYPE_NAMES[type] ?? type) + '</span>';
 const leagueArt = (dex, shiny) => '<span class="league-art" style="--species-color:' + (TYPE_COLORS[HUNT.species[dex]?.types[0]] ?? 'var(--accent)')
-  + '"><b aria-hidden="true">' + leagueEscape(leagueName(dex).slice(0, 2)) + '</b><img class="league-sprite" src="'
+  + '"><b aria-hidden="true">' + leagueEscape(leagueName(dex).slice(0, 2)) + '</b><img class="league-sprite" crossorigin="anonymous" src="'
   + sprite(dex, shiny) + '" alt="" width="64" height="64"></span>';
 const leagueText = name => name.toLowerCase().replace(/(?:^|\s)\p{L}/gu, letter => letter.toUpperCase());
 const leaguePath = path => typeof path === 'string' && path.startsWith('/v/')
@@ -496,9 +496,20 @@ leagueDialog.setAttribute('aria-labelledby', 'league-dialog-title');
 document.body.append(leagueDialog);
 for (const root of [leagueRoot, leagueDialog]) {
   root.addEventListener('load', event => {
-    if (event.target.matches('.league-art img, .league-badge img, .league-portrait img')) {
-      event.target.parentElement.classList.add('has-image');
+    const img = event.target;
+    if (!img.matches('.league-art img, .league-badge img, .league-portrait img')) return;
+    if (img.classList.contains('league-sprite')) {
+      const box = measureSprite(img);
+      if (box) {
+        // Scale the opaque drawing to 78% of the square, including sprites with large transparent margins.
+        const scale = 78 / Math.max(box.width, box.height);
+        img.style.width = (box.w * scale) + '%';
+        img.style.height = (box.h * scale) + '%';
+        img.style.left = (50 - (box.left + box.width / 2) * scale) + '%';
+        img.style.top = (50 - (box.top + box.height / 2) * scale) + '%';
+      }
     }
+    img.parentElement.classList.add('has-image');
   }, true);
 }
 const leagueField = (name, label, content) => '<label>' + label + '<select name="' + name + '">' + content + '</select></label>';
@@ -794,8 +805,18 @@ function leagueImportMon(input) {
 }
 
 function leagueReadImport(text) {
+  text = text.trim();
+  if (/^(?:https?:\/\/|#liga\?)/i.test(text)) {
+    const hash = new URL(text, location.href).hash;
+    if (!hash.startsWith('#liga?')) throw new Error('Cole um link de importação do Guia da Liga.');
+    text = new URLSearchParams(hash.slice(6)).get('dados') ?? '';
+  }
   if (text.length > 300000) throw new Error('Dados muito grandes. Importe em partes.');
-  const raw = JSON.parse(text);
+  let raw;
+  try { raw = JSON.parse(text); } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new Error('A exportação está incompleta ou ilegível. Copie os dados novamente no PokeAFK Tools.');
+  }
   if (raw?.v !== 1 || raw.type && raw.type !== 'pokeafk-liga') throw new Error('Use uma exportação válida do PokeAFK Tools.');
   const result = { account: typeof raw.account === 'string' ? raw.account.trim().slice(0, 48) : '', progress: {} };
   for (const [field, min, max] of [['trainer', 1, 99999], ['trainerXp', 0, 1e15], ['budget', 0, 1e12], ['candies', 0, 999], ['bonus', 0, 10000]]) {
@@ -837,15 +858,22 @@ function leagueReadImport(text) {
   return result;
 }
 
+const leagueSameImportMon = (a, b) => a.dex === b.dex && a.level === b.level && !!a.shiny === !!b.shiny;
+
+function leagueImportMatch(input, entries) {
+  const exact = input.id && entries.find(entry => entry.id === input.id);
+  if (exact) return exact;
+  const matches = entries.filter(entry => (!entry.id || !input.id) && leagueSameImportMon(entry, input));
+  return matches.length === 1 ? matches[0] : null;
+}
+
 function leagueMergeMon(input, existing) {
   if (!existing) return input;
   const merged = { ...existing };
-  const newerLevel = input.level !== existing.level && !existing.manual?.level;
-  if (newerLevel) {
-    if (!existing.manual?.xp) delete merged.xp;
-    if (!existing.manual?.stats) delete merged.stats;
-  }
   for (const [key, value] of Object.entries(input)) if (!existing.manual?.[key]) merged[key] = value;
+  if (merged.level !== existing.level && input.xp === undefined && !existing.manual?.xp) delete merged.xp;
+  if (!existing.manual?.stats && input.stats === undefined && ['dex', 'level', 'shiny', 'nature', 'ivs'].some(field =>
+    input[field] !== undefined && JSON.stringify(merged[field]) !== JSON.stringify(existing[field]))) delete merged.stats;
   return merged;
 }
 
@@ -863,24 +891,38 @@ function leagueApplyImport(id, data) {
     profile.progress[region] = { ...old };
     for (const [field, value] of Object.entries(entry)) if (!old.manual?.[field]) profile.progress[region][field] = value;
   }
+  const originalTeam = [...profile.party, ...profile.box];
   for (const zone of ['party', 'box']) {
+    if (!data[zone]) continue;
     const originals = profile[zone];
-    const find = mon => originals.find(item => mon.id ? item.id === mon.id : item.dex === mon.dex && item.level === mon.level);
-    if (data[zone]?.length) {
-      const incoming = data[zone].map(item => leagueMergeMon(item, find(item)));
-      if (zone === 'party' && !profile.manual.party) profile[zone] = incoming;
-      else {
-        const unseen = originals.filter(item => !incoming.some(mon => find(mon) === item));
-        profile[zone] = (zone === 'party' ? [...originals.map(item => incoming.find(mon => find(mon) === item) ?? item), ...incoming.filter(mon => !find(mon))]
-          : [...unseen, ...incoming]).slice(0, zone === 'party' ? 6 : 600);
-      }
+    const updated = new Map();
+    const additions = [];
+    const incoming = data[zone].map(item => {
+      const current = leagueImportMatch(item, originals);
+      const merged = leagueMergeMon(item, current ?? leagueImportMatch(item, originalTeam));
+      if (current) updated.set(current, merged);
+      else additions.push(merged);
+      return merged;
+    });
+    if (zone === 'party') {
+      profile.party = profile.manual.party
+        ? [...originals.map(item => updated.get(item) ?? item), ...additions].slice(0, 6) : incoming;
+    } else {
+      const unseen = originals.filter(item => !updated.has(item));
+      profile.box = [...unseen, ...incoming].slice(0, 600);
     }
   }
+  const partyIds = new Set(profile.party.map(mon => mon.id).filter(Boolean));
+  profile.box = profile.box.filter(mon => !partyIds.has(mon.id));
+  const observed = [...(data.party ?? []), ...(data.box ?? [])];
   for (const sheet of data.sheets ?? []) {
-    const match = [...profile.party, ...profile.box].filter(mon => (sheet.id && sheet.id === mon.id)
-      || (!sheet.id && mon.dex === sheet.dex && mon.level === sheet.level));
-    if (match.length === 1) Object.assign(match[0], leagueMergeMon(sheet, match[0]));
-    else if (!match.length && (data.sheets?.length === 1 || sheet.id)) profile.box.push(sheet);
+    const card = leagueImportMatch(sheet, observed);
+    if (card && !leagueSameImportMon(card, sheet)) continue;
+    const entries = [...profile.party, ...profile.box];
+    const match = leagueImportMatch(sheet, entries);
+    if (match) Object.assign(match, leagueMergeMon(sheet, match));
+    else if (profile.box.length < 600 && (sheet.id || (data.sheets.length === 1
+      && !entries.some(mon => leagueSameImportMon(mon, sheet))))) profile.box.push(sheet);
   }
   if (data.offer && !profile.wanted.some(mon => mon.kind === 'buy' && mon.dex === data.offer.dex && mon.price === data.offer.price && mon.level === data.offer.level)) {
     profile.wanted.push(data.offer);
@@ -895,7 +937,8 @@ function leagueApplyImport(id, data) {
 function leaguePreviewImport(data) {
   const matching = Object.keys(leagueStore.profiles).find(id => key(leagueStore.profiles[id].name) === key(data.account));
   const defaultId = matching ?? (data.account ? '+' : leagueStore.current);
-  const facts = [data.trainer ? 'Treinador Nv. ' + data.trainer : '', data.party?.length ? data.party.length + ' no time' : '',
+  const facts = [data.trainer ? 'Treinador Nv. ' + data.trainer : '', data.budget !== undefined ? 'Saldo ₽ ' + leagueNumber.format(data.budget) : '',
+    data.party ? data.party.length + ' no time' : '',
     data.box?.length ? data.box.length + ' no PC' : '', data.sheets?.length ? data.sheets.length + ' fichas' : '',
     data.offer ? '1 oferta' : data.offers?.length ? data.offers.length + ' ofertas' : '',
     Object.keys(data.progress).length ? 'Progresso de ' + Object.keys(data.progress).length + ' região(ões)' : ''].filter(Boolean);
@@ -906,10 +949,11 @@ function leaguePreviewImport(data) {
 }
 
 function leagueImport() {
-  leagueOpen('Importar do jogo', '<label>Cole a exportação do PokeAFK Tools<textarea name="data" rows="6" required></textarea></label>',
+  leagueOpen('Importar do jogo', '<p>Abra o PC no jogo e visite as páginas que deseja incluir. Use “Abrir Guia da Liga” para carregar os dados direto nesta página.</p>'
+    + '<label>Cole os dados ou o link copiado do PokeAFK Tools<textarea name="data" rows="6" required></textarea></label>',
     fields => {
       let data;
-      try { data = leagueReadImport(fields.get('data').trim()); } catch (error) { return error.message; }
+      try { data = leagueReadImport(fields.get('data')); } catch (error) { return error.message; }
       leaguePreviewImport(data);
     });
 }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.8.0
+// @version      2.8.1
 // @description  Ferramentas para o pokeAFK só de leitura: filtros e base de preços no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -3835,6 +3835,7 @@
     };
     const leagueExportText = (root, selector) => root?.querySelector(selector)?.textContent.trim();
     const leagueExportXp = node => leagueExportInt(node?.title.match(/XP total:\s*([\d.]+)/i)?.[1]);
+    const leagueSameObservedMon = (a, b) => a.dex === b.dex && a.level === b.level && a.shiny === b.shiny;
 
     function leagueExportCard(card) {
       const asset = card.querySelector('.pcx-spr')?.getAttribute('src') ?? '';
@@ -3920,7 +3921,8 @@
       if (trainer) cache.trainer = trainer;
       const xp = leagueExportXp(hud.querySelector('.hud-trainer-xp'));
       if (xp !== undefined) cache.trainerXp = xp;
-      const gold = leagueExportInt(leagueExportText(hud, '.hud-wallet .hud-amt'));
+      const wallet = hud.querySelector('.hud-wallet');
+      const gold = leagueExportInt(wallet?.title.match(/Dinheiro:\s*₽\s*([\d.]+)/i)?.[1]);
       if (gold !== undefined) cache.budget = gold;
       const balls = [...hud.querySelectorAll('.capture-ball[data-capture-ball]')].flatMap(button => {
         const count = leagueExportInt(leagueExportText(button, 'span'));
@@ -3948,8 +3950,7 @@
       for (const sheet of document.querySelectorAll('.modal.open .lab.lab-own[data-lab-dex]')) {
         const mon = leagueExportSheet(sheet);
         if (!mon) continue;
-        const matches = [...(cache.party ?? []), ...cache.box.values()].filter(item => item.dex === mon.dex
-          && item.level === mon.level && item.shiny === mon.shiny);
+        const matches = [...(cache.party ?? []), ...cache.box.values()].filter(item => leagueSameObservedMon(item, mon));
         if (matches.length === 1) {
           mon.id = matches[0].id;
           Object.assign(matches[0], mon);
@@ -3963,18 +3964,20 @@
       return cache;
     }
 
-    function leagueExportData(cache, includeBox) {
+    function leagueExportData(cache) {
       if (!cache) return { v: 1, type: 'pokeafk-liga' };
       const { box, sheets, offers, ...summary } = cache;
+      const known = new Map([...(summary.party ?? []).map(mon => [mon.id, mon]), ...box]);
       return { ...summary,
-        ...(includeBox ? { box: [...box.values()].slice(0, 600) } : {}),
-        ...(offers ? { offers: includeBox ? offers : offers.slice(0, 12) } : {}),
-        sheets: [...sheets.values()].slice(includeBox ? -120 : -1),
+        ...(box.size ? { box: [...box.values()].slice(0, 600) } : {}),
+        ...(offers ? { offers } : {}),
+        sheets: [...sheets.values()].filter(sheet => !known.has(sheet.id) || leagueSameObservedMon(known.get(sheet.id), sheet)).slice(-120),
       };
     }
 
     function leagueExportUrl(cache) {
-      const params = new URLSearchParams({ dados: JSON.stringify(leagueExportData(cache, false)) });
+      if (!cache) return HUNT_PAGE + '#liga';
+      const params = new URLSearchParams({ dados: JSON.stringify(leagueExportData(cache)) });
       return HUNT_PAGE + '#liga?' + params.toString();
     }
 
@@ -4000,6 +4003,9 @@
         open.textContent = 'Abrir Guia da Liga';
         open.target = '_blank';
         open.rel = 'noopener noreferrer';
+        open.href = HUNT_PAGE + '#liga';
+        const refreshLink = () => { open.href = leagueExportUrl(leagueObserveVisible()); };
+        for (const event of ['click', 'auxclick', 'contextmenu']) open.addEventListener(event, refreshLink);
         const copy = document.createElement('button');
         copy.type = 'button';
         copy.className = 'mw-btn small';
@@ -4008,7 +4014,9 @@
         status.setAttribute('role', 'status');
         copy.addEventListener('click', async () => {
           try {
-            await navigator.clipboard.writeText(JSON.stringify(leagueExportData(leagueObserveVisible(), true)));
+            const visible = leagueObserveVisible();
+            if (!visible) { status.textContent = 'Nenhum treinador encontrado na aba.'; return; }
+            await navigator.clipboard.writeText(JSON.stringify(leagueExportData(visible)));
             status.textContent = 'Dados copiados';
           } catch (error) {
             status.textContent = 'Falha ao copiar: ' + error.message;
@@ -4017,9 +4025,6 @@
         actions.append(open, copy, status);
         target.append(actions);
       }
-      const href = leagueExportUrl(cache);
-      const open = actions.querySelector('a');
-      if (open.href !== href) open.href = href;
     }
 
     if (typeof GM_registerMenuCommand === 'function' && typeof GM_openInTab === 'function') {
