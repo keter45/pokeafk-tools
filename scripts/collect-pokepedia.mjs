@@ -356,6 +356,11 @@ export function collectCatalog(catalog, assetUrl, config) {
   const hms = machines('hm');
   const tms = machines('tm');
   if (!hms.length || !tms.length) throw new Error('Tabelas de TM e HM não encontradas no catálogo.');
+  // Mini TM Box (list s0 in selectStyle-*.js, read 2026-12-06): 20 basic-attack TMs, 5% each. The box
+  // drops often (hunts, boxes, quests), so these TMs are cheap, unlike the TM Box ones (mini: true).
+  const miniTms = new Set([...catalog.matchAll(/\{item:"(tm-[a-z0-9-]+)",move:"[A-Z_]+",name:"[^"]*",icon:"TM\d+"/g)].map(match => match[1]));
+  if (!miniTms.size) throw new Error('Lista da Mini TM Box não encontrada no catálogo.');
+  for (const tm of tms) if (miniTms.has(tm.item)) tm.mini = true;
 
   // Inventory of what the game's combat table uses. atualizar-tierlist.mjs compares it with what the
   // ranking knows, so a patch that adds a field, a shape or an effect kind is flagged for review.

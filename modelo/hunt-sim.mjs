@@ -159,6 +159,11 @@ export const PACK = {
   maxS: 60,               // a pack still standing after this counts only its knockouts
   coneHalf: Math.PI / 4,  // cones are a quarter of a disc (90°)
   maxHits: 2,             // hunts that need more hits per knockout are not recommended
+  // Costs of strong moves (as in rank-pokemon.mjs, from the game's texts): after a rampage (Thrash,
+  // Outrage, Petal Dance) the Pokémon is confused for selfConf seconds, and each move then has 33% to fail
+  // and hit itself (a 40-power typeless blow), costing only the interval; Hyper Beam locks it for 1,5 s
+  // after a hit (added 2026-12-06 with the moveset search, which otherwise favored them).
+  confusionFail: 0.33, confusionPower: 40, rechargeS: 1.5,
 };
 const DAMAGING = move => move && (move.power > 0 || ['EFFECT_LEVEL_DAMAGE', 'EFFECT_DRAGON_RAGE', 'EFFECT_SONICBOOM'].includes(move.effect));
 // Small seeded generator (mulberry32), so the page and Node give the same numbers.
@@ -227,7 +232,8 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed) {
     land: landChance(data, move), crit: critBonus(move),
   }));
   const wilds = layout(kind, size, random).map(spot => ({ ...spot, hp: wild.stats.hp, hits: 0 }));
-  let time = 0, hurt = 0, kills = 0, hitsOnKilled = 0;
+  let time = 0, hurt = 0, kills = 0, hitsOnKilled = 0, confused = 0;
+  const selfHit = hitDamage(data, { power: PACK.confusionPower, category: 'physical', type: '' }, mon, { ...mon, types: [] });
   while (moves.length && time < PACK.maxS) {
     const alive = wilds.filter(one => one.hp > 0);
     if (!alive.length) break;
@@ -245,7 +251,15 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed) {
       return !best || value > best.value ? { row, value } : best;
     }, null).row;
     pick.ready = time + pick.cooldown;
+    if (confused > time && random() < PACK.confusionFail) {
+      hurt += selfHit + alive.length * wildDps * gcd;
+      time += gcd;
+      continue;
+    }
+    if (pick.move.selfConf) confused = Math.max(confused, time + pick.busy + pick.move.selfConf);
+    let lock = 0;
     if (random() < pick.land) {
+      if (pick.move.effect === 'EFFECT_RECHARGE') lock = PACK.rechargeS;
       const hit = reached(pick.move, target, alive);
       const damage = hitDamage(data, pick.move, mon, wild, { targets: hit.length });
       for (const one of hit) {
@@ -255,8 +269,8 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed) {
       }
     }
     // Every wild one standing during the move hits back (the ones that just fell stop).
-    hurt += wilds.filter(one => one.hp > 0).length * wildDps * pick.busy;
-    time += pick.busy;
+    hurt += wilds.filter(one => one.hp > 0).length * wildDps * (pick.busy + lock);
+    time += pick.busy + lock;
   }
   return { time, hurt, kills, hits: hitsOnKilled };
 }
@@ -406,10 +420,96 @@ export function makeMon(data, { dex, level, nature = 0, ivs = [31, 31, 31, 31, 3
 }
 
 // Every hunt, best XP per hour first.
-export function rankHunts(data, mon, { maxAbove = ESTIMATE.above } = {}) {
-  return data.hunts
+export function rankHunts(data, mon, { maxAbove = ESTIMATE.above, hunts = data.hunts } = {}) {
+  return hunts
     .filter(hunt => displayLevel(hunt.region, hunt.recLv) - mon.lv <= maxAbove)
     .map(hunt => estimateHunt(data, mon, hunt))
     .filter(row => Number.isFinite(row.perKill))
     .sort((a, b) => b.xpHour - a.xpHour);
+}
+
+// ---------- Best moveset for the hunts (pedido do usuário, 2026-12-06) ----------
+// The most XP per hour a hunt can give: every wild one that appears knocked out at once (the pace never
+// passes the spawn rate). It does not depend on the moves, so it bounds the search below.
+export function huntCeiling(data, mon, hunt) {
+  const table = huntTable(hunt);
+  const slots = hunt.slots.filter(slot => slot.on === table && !slot.fm && data.species[slot.dex]);
+  const total = slots.reduce((sum, slot) => sum + slot.w, 0) || 1;
+  let xpKill = 0;
+  for (const slot of slots) xpKill += slot.w / total * xpOf(data, data.species[slot.dex], Math.round((slot.lv[0] + slot.lv[1]) / 2), hunt.region, hunt.id);
+  return spawnRate(data.config, packSize(hunt.recLv)) * 3600 * xpKill * (mon.xpBonus ?? 1);
+}
+// The moveset (up to 4 of "pool") whose best recommended hunt (at most PACK.maxHits hits per knockout)
+// gives the most XP per hour. Only damaging moves count: the simulation leaves status moves out.
+// Hill climbing from the current moves and from the strongest moves alone: swap, add or drop one move
+// at a time while the best hunt gets better. Each moveset looks at the hunts from the highest ceiling
+// down and stops when no hunt left can beat the best found, so most movesets cost a few hunts.
+// Returns {moves, value, row} (row = the best hunt with them), or null without damaging moves.
+// The search runs in steps (a generator: it yields after each moveset it scores), so the page can spread it
+// over several frames; searchMoveset runs it to the end in one go (Node, tests).
+export function searchMoveset(data, mon, pool, options) {
+  const steps = searchMovesetSteps(data, mon, pool, options);
+  for (;;) { const step = steps.next(); if (step.done) return step.value; }
+}
+// costs: {moveKey: share} for moves that cost something to learn (an HM, a TM): a moveset with them must
+// give that share more XP per hour (each one) to win, like HM_MIN_GAIN in the tier list (3%), so a free
+// level-up move is not swapped for a bought one over a tiny gain.
+export function* searchMovesetSteps(data, mon, pool, { maxAbove = ESTIMATE.above, hunts = data.hunts, start = mon.moves, costs = {} } = {}) {
+  // Damaging moves only, strongest first (on a neutral target), so good swaps are tried early.
+  const neutral = { lv: mon.lv, types: [], stats: mon.stats };
+  const moves = [...new Set(pool)].filter(key => DAMAGING(data.moves[key]))
+    .map(key => ({ key, dps: sustainedDps(data, mon, neutral, [key]).dps }))
+    .sort((a, b) => b.dps - a.dps).map(item => item.key);
+  if (!moves.length) return null;
+  const list = hunts.filter(hunt => displayLevel(hunt.region, hunt.recLv) - mon.lv <= maxAbove)
+    .map(hunt => ({ hunt, ceiling: huntCeiling(data, mon, hunt) }))
+    .sort((a, b) => b.ceiling - a.ceiling);
+  // value(set, floor): the best hunt with these moves, looking only at hunts whose ceiling passes "floor"
+  // (the value to beat). A result at or below its floor only says "not better than floor"; above it, it is
+  // exact. Cached per moveset with the floor it was computed for.
+  const cache = new Map();
+  const value = (set, floor = 0) => {
+    const id = [...set].sort().join('|');
+    const known = cache.get(id);
+    if (known && (known.value > known.floor || floor >= known.floor)) return known;
+    const one = { ...mon, moves: set };
+    let best = { value: 0, row: null, floor };
+    for (const item of list) {
+      if (item.ceiling <= Math.max(best.value, floor)) break;
+      const row = estimateHunt(data, one, item.hunt);
+      if (row.fewHits && Number.isFinite(row.perKill) && row.xpHour > best.value) best = { value: row.xpHour, row, floor };
+    }
+    cache.set(id, best);
+    return best;
+  };
+  const factor = set => set.reduce((product, key) => product * (1 + (costs[key] ?? 0)), 1);
+  let scored = 0;
+  const seeds = [start.filter(key => moves.includes(key)).slice(0, 4), moves.slice(0, 4)].filter(seed => seed.length);
+  let best = null;
+  for (const seed of seeds) {
+    let set = seed;
+    let current = value(set);
+    let score = current.value / factor(set);
+    for (let round = 0; round < 12; round++) {
+      let next = null;
+      const tries = [];
+      for (let slot = 0; slot < set.length; slot++) {
+        tries.push(set.filter((_, index) => index !== slot));
+        for (const key of moves) if (!set.includes(key)) tries.push(set.map((old, index) => (index === slot ? key : old)));
+      }
+      if (set.length < 4) for (const key of moves) if (!set.includes(key)) tries.push([...set, key]);
+      for (const candidate of tries) {
+        if (!candidate.length) continue;
+        // The XP per hour this candidate must pass: the best score so far times its own cost.
+        const floor = (next ? next.score : score) * (1 + 1e-6) * factor(candidate);
+        const result = value(candidate, floor);
+        if (result.value > floor) next = { set: candidate, result, score: result.value / factor(candidate) };
+        yield ++scored;
+      }
+      if (!next) break;
+      set = next.set; current = next.result; score = next.score;
+    }
+    if (!best || score > best.score) best = { moves: set, value: current.value, row: current.row, score };
+  }
+  return best;
 }

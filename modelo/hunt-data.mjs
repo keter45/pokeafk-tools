@@ -3,6 +3,10 @@
 import { INTERNALS } from './rank-pokemon.mjs';
 
 const lower = value => String(value ?? '').toLowerCase();
+const selfConfusion = move => {
+  const effect = (move.effects ?? []).find(item => item.kind === 'conf' && item.on === 'self');
+  return effect ? (effect.ms ?? 4000) / 1000 : 0;
+};
 
 export function buildHuntData(snapshot) {
   const moves = {};
@@ -19,6 +23,8 @@ export function buildHuntData(snapshot) {
       ...(move.width ? { width: move.width } : {}), ...(move.pierce ? { pierce: true } : {}),
       ...(move.hits > 1 ? { hits: move.hits } : {}), ...(move.hitSpan ? { hitSpan: move.hitSpan } : {}),
       ...(move.dodge ? { dodge: true } : {}), ...(move.effect ? { effect: move.effect } : {}),
+      // Thrash, Outrage, Petal Dance: confused at the end (seconds).
+      ...(selfConfusion(move) ? { selfConf: selfConfusion(move) } : {}),
     };
   };
   const species = {};
@@ -34,7 +40,10 @@ export function buildHuntData(snapshot) {
   for (const [kind, list] of [['HM', snapshot.hms ?? []], ['TM', snapshot.tms ?? []]]) {
     for (const machine of list) {
       addMove(machine.move);
-      machines[machine.move.key] = { kind, dex: machine.dex };
+      // mini: from the Mini TM Box (cheap); price: HMs at the Celadon Store.
+      machines[machine.move.key] = {
+        kind, dex: machine.dex, ...(machine.mini ? { mini: true } : {}), ...(machine.price ? { price: machine.price } : {}),
+      };
     }
   }
   const hunts = (snapshot.hunts ?? []).map(hunt => ({

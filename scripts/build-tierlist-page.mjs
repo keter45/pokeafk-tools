@@ -491,6 +491,21 @@ const html = `<!doctype html>
   .hunt-pick dd { margin: 0 0 2px; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .hunt-pick .hp-why { grid-column: 1 / -1; margin: 6px 0 0; font-size: 12px; color: var(--muted); }
   .hunt-h { margin: 0 0 8px; font-size: 14px; font-weight: 800; }
+  /* Best moveset (pedido do usuário, 2026-12-06): options and button under the move selects; the result is a
+     card above the highlights, with the moves (type colors, where each comes from) and the gain. */
+  .moveset-find { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: 4px; }
+  .moveset-find .side-label { flex: 1 1 100%; font-size: 12px; color: var(--muted); }
+  .moveset-find .hf.check { min-height: 32px; align-self: center; }
+  .moveset-find .btn-soft { flex: 1 1 100%; margin-top: 4px; }
+  .moveset-find .btn-soft:disabled { cursor: progress; opacity: .75; }
+  .hunt-moveset { display: grid; gap: 8px; margin: 0 0 16px; padding: 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 12px; background: var(--card); }
+  .hunt-moveset .hms-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .hunt-moveset .hp-tag { border-radius: 6px; padding: 1px 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: #fff; background: var(--accent); }
+  .hunt-moveset .hms-moves { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+  .hunt-moveset .hms-move { display: grid; gap: 2px; min-width: 0; font-size: 12px; }
+  .hunt-moveset .hms-move small { font-size: 11px; color: var(--muted); }
+  .hunt-moveset p { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .hunt-moveset .hms-note { font-size: 12px; color: var(--muted); }
   .hunt-table .hunt-name { display: flex; align-items: center; gap: 8px; }
   .hunt-table .hunt-name img { width: 40px; height: 30px; image-rendering: pixelated; flex: none; }
   .update { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; color: var(--ink); }
@@ -694,7 +709,7 @@ const HELP_LEAD = {
   farm: 'Onde caçar o shiny de cada linha evolutiva que chega a tier S ou A, por região, com o nível recomendado de cada hunt e o tempo até capturar com AFK Ball.',
 };
 const HELP_MORE = { general: 'Como a nota é calculada', pve: 'Como a nota é calculada', boss: 'Como a nota é calculada', pvp: 'Como a nota é calculada', moves: 'Como as notas dos golpes são calculadas', farm: 'Como a lista é montada', hunt: 'Como a simulação funciona' };
-HELP.hunt = 'Simula o seu Pokémon (espécie, nível, natureza, IVs, shiny e golpes) contra todas as hunts, com as mesmas contas da aba Caças do jogo (Mecânicas): atributos no nível, intervalo entre golpes pela Velocidade e pelo nível, dano da Gen 3 × 0,6 com mesmo tipo, vantagem de tipo e sorteio médio, luta contra o bando: 3 ou 5 selvagens de pé ao mesmo tempo (2 ou 3 antes do Nv. rec. 36), em volta do seu Pokémon ou em dois grupos (3 de um lado, 2 do outro), em várias posições sorteadas; o AUTO usa o golpe pronto que mais tira do selvagem mais perto, e cada golpe acerta quem a forma dele cobre (cone de 90°, círculo em volta, área em volta do alvo, feixe, investida que atravessa); enquanto o bando está de pé, todos batem juntos. Por isso o número de golpes para derrubar cada selvagem conta mais que o dano por segundo: hunts que pedem mais de 2 golpes por abate ficam no fim da lista, separadas, e nunca são destacadas. Abates por hora = o ritmo em que os selvagens aparecem (do Nv. rec. 36 em diante, bandos de 2 ou 3 a cada 3 s: até 3 mil por hora; antes, um a cada 1,5 s), ou menos se o seu Pokémon não der conta do bando; a aba Caças do jogo usa 1,4 s + 1,2 × vida ÷ dano por segundo, no mínimo 2,6 s com bando, e por isso mostra cerca da metade; XP por abate = XP base do selvagem × nível ÷ 7 × 0,25; vida perdida = o dano dos selvagens de pé durante a luta (cada um bate com a fração da faixa da hunt), por minuto, em % da vida do seu Pokémon. Shiny multiplica os atributos por 1,5; IVs perto de 31 em tudo dão até +5%. Os atributos podem ser digitados por cima (os da ficha do jogo valem mais que a conta). O jogo só sugere hunts com selvagens 20 níveis abaixo do seu Pokémon (1 sem bando), até 14 s por abate e até 25% da vida por abate: "Jogo" marca as que ele mostraria. ✨ marca os selvagens da hunt cuja linha evolutiva chega a tier S ou A (Hunt ou Competitivo), com o tempo médio até capturar o shiny com AFK Ball e VIP (as mesmas contas da aba Farms de shiny). A ordem "XP + shiny S/A" soma a fração da XP por hora da melhor hunt com 40% da fração do melhor ritmo de shiny (capturas por hora, shiny S vale 1 e A vale 0,6): uma hunt com o melhor shiny passa uma sem shiny se der mais de 60% da XP dela. Ainda não entram: loot e ₽ por hora, custo das poções, os ajustes de vida e defesa de algumas hunts. O bônus de XP é o que você tem ativo (VIP, boosts); o nível do treinador acima do Pokémon dá +10% a cada 10 níveis, até +200%.';
+HELP.hunt = 'Simula o seu Pokémon (espécie, nível, natureza, IVs, shiny e golpes) contra todas as hunts, com as mesmas contas da aba Caças do jogo (Mecânicas): atributos no nível, intervalo entre golpes pela Velocidade e pelo nível, dano da Gen 3 × 0,6 com mesmo tipo, vantagem de tipo e sorteio médio, luta contra o bando: 3 ou 5 selvagens de pé ao mesmo tempo (2 ou 3 antes do Nv. rec. 36), em volta do seu Pokémon ou em dois grupos (3 de um lado, 2 do outro), em várias posições sorteadas; o AUTO usa o golpe pronto que mais tira do selvagem mais perto, e cada golpe acerta quem a forma dele cobre (cone de 90°, círculo em volta, área em volta do alvo, feixe, investida que atravessa); enquanto o bando está de pé, todos batem juntos. Por isso o número de golpes para derrubar cada selvagem conta mais que o dano por segundo: hunts que pedem mais de 2 golpes por abate ficam no fim da lista, separadas, e nunca são destacadas. Abates por hora = o ritmo em que os selvagens aparecem (do Nv. rec. 36 em diante, bandos de 2 ou 3 a cada 3 s: até 3 mil por hora; antes, um a cada 1,5 s), ou menos se o seu Pokémon não der conta do bando; a aba Caças do jogo usa 1,4 s + 1,2 × vida ÷ dano por segundo, no mínimo 2,6 s com bando, e por isso mostra cerca da metade; XP por abate = XP base do selvagem × nível ÷ 7 × 0,25; vida perdida = o dano dos selvagens de pé durante a luta (cada um bate com a fração da faixa da hunt), por minuto, em % da vida do seu Pokémon. Shiny multiplica os atributos por 1,5; IVs perto de 31 em tudo dão até +5%. Os atributos podem ser digitados por cima (os da ficha do jogo valem mais que a conta). "Achar o melhor moveset" testa os golpes que ele pode usar (por nível na linha evolutiva e, se marcados, HMs, as 20 TMs da Mini TM Box e as TMs raras), trocando um golpe por vez enquanto a melhor hunt (até 2 golpes por abate) dá mais XP; uma HM ou TM rara que ele ainda não tem só entra se der 3% a mais, uma Mini TM, 1%. Depois de Thrash, Outrage e Petal Dance o Pokémon fica confuso 4 s (33% de falhar cada golpe), e Hyper Beam trava 1,5 s depois de acertar. O jogo só sugere hunts com selvagens 20 níveis abaixo do seu Pokémon (1 sem bando), até 14 s por abate e até 25% da vida por abate: "Jogo" marca as que ele mostraria. ✨ marca os selvagens da hunt cuja linha evolutiva chega a tier S ou A (Hunt ou Competitivo), com o tempo médio até capturar o shiny com AFK Ball e VIP (as mesmas contas da aba Farms de shiny). A ordem "XP + shiny S/A" soma a fração da XP por hora da melhor hunt com 40% da fração do melhor ritmo de shiny (capturas por hora, shiny S vale 1 e A vale 0,6): uma hunt com o melhor shiny passa uma sem shiny se der mais de 60% da XP dela. Ainda não entram: loot e ₽ por hora, custo das poções, os ajustes de vida e defesa de algumas hunts. O bônus de XP é o que você tem ativo (VIP, boosts); o nível do treinador acima do Pokémon dá +10% a cada 10 níveis, até +200%.';
 HELP_LEAD.hunt = 'Informe o seu Pokémon (ou cole um print da ficha ou do PC) e veja todas as hunts com XP por hora, golpes por abate contra o bando e vida perdida por minuto.';
 const PVP_NAME = { pve: 'Hunt', pvp: 'Comp', boss: 'Boss' };
 // Small squares in the type colors (the names go in the hint).
@@ -1420,7 +1435,7 @@ const huntByName = new Map(huntSpecies.map(species => [key(species.name), specie
 const huntParent = new Map();
 for (const species of huntSpecies) for (const into of species.evolutions) if (!huntParent.has(into)) huntParent.set(into, species.id);
 const huntMoveByName = new Map(Object.entries(HUNT.moves).map(([moveKey, move]) => [move.name, moveKey]));
-let huntForm = { species: 'Tyranitar', level: 100, nature: 3, ivs: [31, 31, 31, 31, 31, 31], shiny: false, moves: [], trainer: 100, bonus: 0, above: 8, sort: 'xp', shown: 30, stats: null, statsFrom: '', source: '' };
+let huntForm = { species: 'Tyranitar', level: 100, nature: 3, ivs: [31, 31, 31, 31, 31, 31], shiny: false, moves: [], trainer: 100, bonus: 0, above: 8, sort: 'xp', shown: 30, stats: null, statsFrom: '', source: '', pool: { hm: true, mini: true, tm: false } };
 try { Object.assign(huntForm, JSON.parse(localStorage.getItem('pafk-hunt') || '{}')); } catch {}
 const saveHunt = () => { try { localStorage.setItem('pafk-hunt', JSON.stringify(huntForm)); } catch {} };
 const short = value => (value >= 1e6 ? number.format(Math.round(value / 1e5) / 10) + ' mi' : value >= 1e3 ? number.format(Math.round(value / 100) / 10) + ' mil' : number.format(Math.round(value)));
@@ -1521,7 +1536,7 @@ function huntLearnable(dex, level) {
   for (let at = dex, seen = new Set(); at && !seen.has(at); seen.add(at), at = huntParent.get(at)) {
     for (const [learnedAt, moveKey] of (HUNT.species[at] || { learn: [] }).learn) if (learnedAt <= level && !out.has(moveKey)) out.set(moveKey, 'Nv. ' + learnedAt);
   }
-  for (const [moveKey, machine] of Object.entries(HUNT.machines)) if (machine.dex.includes(dex) && !out.has(moveKey)) out.set(moveKey, machine.kind);
+  for (const [moveKey, machine] of Object.entries(HUNT.machines)) if (machine.dex.includes(dex) && !out.has(moveKey)) out.set(moveKey, machine.mini ? 'Mini TM' : machine.kind);
   return [...out].filter(([moveKey]) => HUNT.moves[moveKey]).sort((a, b) => HUNT.moves[a[0]].name.localeCompare(HUNT.moves[b[0]].name));
 }
 // Starting moves: the recommended PvE moveset when the species has one, else its strongest attacks.
@@ -1596,10 +1611,28 @@ function huntFormElement() {
     huntForm.stats = null; huntForm.statsFrom = ''; saveHunt(); renderHuntResult();
   });
   const statsBox = section('Atributos', 'stats-pick', ...statInputs, statNote, recalc); statsBox.id = 'hunt-stats';
+  // Best moveset (pedido do usuário, 2026-12-06): which moves to look at, and the button that starts the search.
+  const find = document.createElement('div'); find.className = 'moveset-find';
+  const poolLabel = document.createElement('span'); poolLabel.className = 'side-label'; poolLabel.textContent = 'Procurar também com';
+  const poolBox = (name, label, tip) => {
+    const box = input('checkbox', '', { name });
+    box.checked = !!huntForm.pool[name.slice(4).toLowerCase()];
+    const wrap = document.createElement('label'); wrap.className = 'hf check'; wrap.append(box, label); wrap.title = tip;
+    return wrap;
+  };
+  const findButton = document.createElement('button'); findButton.type = 'button'; findButton.className = 'btn-soft'; findButton.id = 'hunt-find';
+  findButton.textContent = '✨ Achar o melhor moveset';
+  findButton.title = 'Testa os golpes que ele pode aprender\\nTroca um golpe por vez enquanto a melhor hunt melhora\\nSó conta hunts com até ' + PACK.maxHits + ' golpes por abate';
+  findButton.addEventListener('click', runMovesetSearch);
+  find.append(poolLabel,
+    poolBox('poolHm', 'HMs', 'HMs da Loja de Celadon\\nCompradas uma vez, não se gastam'),
+    poolBox('poolMini', 'Mini TMs', 'As 20 TMs da Mini TM Box\\nAtaques básicos, baratos'),
+    poolBox('poolTm', 'TMs raras', 'As TMs da TM Box\\nRaras e gastas ao ensinar'),
+    findButton);
   side.append(mon, tools,
     section('Pokémon', '', field('Espécie', speciesInput, 'wide'), field('Nível', level), shinyLabel, field('Natureza', nature, 'wide')),
     statsBox,
-    section('Golpes que ele sabe', 'moves-pick', ...moveSelects),
+    section('Golpes que ele sabe', 'moves-pick', ...moveSelects, find),
     ivs,
     section('Sua conta', '', field('Nível do treinador', trainer), field('Bônus de XP (%)', bonus)));
   // Result toolbar (same pattern as the lists): filters on the left, order on the right.
@@ -1665,6 +1698,7 @@ function readHuntForm(form, changedName) {
   huntForm.bonus = Math.max(0, Number(value('bonus')) || 0);
   huntForm.above = Math.max(0, Number(value('above')) || 0);
   huntForm.sort = value('sort');
+  huntForm.pool = { hm: form.elements.poolHm.checked, mini: form.elements.poolMini.checked, tm: form.elements.poolTm.checked };
   if (changedName === 'region') { state.region = value('region'); save(); }
   if (STAT_FIELDS.has(changedName)) { huntForm.stats = null; huntForm.statsFrom = ''; }
   // A stat typed over: the six numbers in the fields become the exact stats (empty or 0 keeps waiting).
@@ -2239,15 +2273,132 @@ function huntPick(title, row, why) {
   if (shiny) card.append(shiny);
   return card;
 }
+// The user's Pokémon as the form describes it, with these moves.
+function huntMon(species, moves) {
+  return makeMon(HUNT, { dex: species.id, level: huntForm.level, nature: huntForm.nature, ivs: huntForm.ivs, shiny: huntForm.shiny,
+    moves, trainerLevel: huntForm.trainer, xpBonus: 1 + huntForm.bonus / 100,
+    stats: huntForm.stats ? { hp: huntForm.stats[0], atk: huntForm.stats[1], def: huntForm.stats[2], spa: huntForm.stats[3], spd: huntForm.stats[4], spe: huntForm.stats[5] } : null });
+}
+
+// ---------- Best moveset (pedido do usuário, 2026-12-06) ----------
+// searchMovesetSteps (hunt-sim.mjs) tries the moves the Pokémon can use: level-up moves of its line, and
+// HMs, Mini TMs and the rare TMs as the user picks. It runs in slices of ~30 ms, so the page keeps
+// answering; the result stays on screen while the Pokémon, the filters and the move options stay the same.
+let movesetFind = null;
+const MOVESET_COST = { bought: 0.03, mini: 0.01 };
+const movesetKey = () => JSON.stringify([huntForm.species, huntForm.level, huntForm.nature, huntForm.ivs, huntForm.shiny, huntForm.stats,
+  huntForm.trainer, huntForm.bonus, huntForm.above, state.region, huntForm.pool]);
+function movesetPool(species) {
+  const pool = huntForm.pool || {};
+  return huntLearnable(species.id, huntForm.level)
+    .filter(([, origin]) => origin.startsWith('Nv.') || (origin === 'HM' ? pool.hm : origin === 'Mini TM' ? pool.mini : pool.tm));
+}
+function syncFindButton() {
+  const button = document.getElementById('hunt-find');
+  if (!button) return;
+  const running = !!(movesetFind && movesetFind.running && movesetFind.key === movesetKey());
+  button.disabled = running;
+  button.textContent = running ? 'Procurando… ' + movesetFind.scored + ' movesets testados' : '✨ Achar o melhor moveset';
+}
+function runMovesetSearch() {
+  const species = huntByName.get(key(huntForm.species));
+  if (!species) return;
+  const pool = movesetPool(species);
+  const hunts = state.region ? HUNT.hunts.filter(hunt => hunt.region === state.region) : HUNT.hunts;
+  // A move it does not know yet that costs something must pay for itself: an HM or a rare TM 3% more
+  // XP per hour (the tier list's rule for HMs), a Mini TM 1% (cheap, but random and used up).
+  const costs = {};
+  for (const [moveKey, origin] of pool) {
+    if (huntForm.moves.includes(moveKey) || origin.startsWith('Nv.')) continue;
+    costs[moveKey] = origin === 'Mini TM' ? MOVESET_COST.mini : MOVESET_COST.bought;
+  }
+  const steps = searchMovesetSteps(HUNT, huntMon(species, huntForm.moves), pool.map(([moveKey]) => moveKey),
+    { maxAbove: huntForm.above, hunts, start: huntForm.moves, costs });
+  const run = { key: movesetKey(), running: true, scored: 0, origins: new Map(pool), result: null };
+  movesetFind = run;
+  renderHuntResult();
+  const slice = () => {
+    // A newer search, or a change of the Pokémon or the filters, drops this one.
+    if (movesetFind !== run) return;
+    if (run.key !== movesetKey()) { movesetFind = null; syncFindButton(); return; }
+    const until = performance.now() + 30;
+    for (;;) {
+      const step = steps.next();
+      if (step.done) { run.running = false; run.result = step.value; renderHuntResult(); return; }
+      run.scored = step.value;
+      if (performance.now() >= until) break;
+    }
+    syncFindButton();
+    setTimeout(slice, 0);
+  };
+  setTimeout(slice, 0);
+}
+// Where a move comes from, short: "Nv. 47", "₽2,5 mi na Loja de Celadon", "Mini TM Box", "TM Box (rara)".
+function movesetOrigin(run, moveKey) {
+  const origin = run.origins.get(moveKey) || '';
+  const machine = HUNT.machines[moveKey];
+  if (origin === 'HM') return machine && machine.price ? '₽' + short(machine.price) + ' na Loja de Celadon' : 'Loja de Celadon';
+  return origin === 'TM' ? 'TM Box (rara)' : origin === 'Mini TM' ? 'Mini TM Box' : origin;
+}
+function movesetCard(run, best) {
+  const card = document.createElement('section'); card.className = 'hunt-moveset'; card.setAttribute('aria-live', 'polite');
+  const head = document.createElement('div'); head.className = 'hms-head';
+  const tag = document.createElement('span'); tag.className = 'hp-tag'; tag.textContent = 'Moveset sugerido';
+  head.append(tag);
+  card.append(head);
+  const line = (text, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.textContent = text; card.append(p); return p; };
+  if (run.running) { line('Testando os ' + run.origins.size + ' golpes que ele pode usar…', 'hms-note'); return card; }
+  const result = run.result;
+  if (!result || !result.row) {
+    line('Nenhum moveset leva a uma hunt com até ' + PACK.maxHits + ' golpes por abate com esses filtros. Tente subir de nível ou mostrar hunts mais acima.');
+    return card;
+  }
+  const current = best ? best.xpHour : 0;
+  if (current >= result.value * 0.995) {
+    line('Os golpes atuais já dão a melhor hunt entre os ' + run.origins.size + ' golpes que ele pode usar.');
+    return card;
+  }
+  const use = document.createElement('button'); use.type = 'button'; use.className = 'btn-soft'; use.textContent = 'Usar este moveset';
+  use.addEventListener('click', () => {
+    huntForm.moves = result.moves.slice(); huntForm.shown = 30; saveHunt();
+    const form = document.getElementById('hunt-form');
+    if (form) fillHuntMoves(form, false);
+    renderHuntResult();
+  });
+  head.append(use);
+  const list = document.createElement('div'); list.className = 'hms-moves';
+  for (const moveKey of result.moves) {
+    const origin = movesetOrigin(run, moveKey);
+    const item = document.createElement('div'); item.className = 'hms-move';
+    const small = document.createElement('small'); small.textContent = origin + (huntForm.moves.includes(moveKey) ? ' · já tem' : '');
+    const kind = run.origins.get(moveKey) || '';
+    item.append(moveButton(HUNT.moves[moveKey].name, kind === 'HM' ? 'hm' : kind.includes('TM') ? 'tm' : ''), small);
+    list.append(item);
+  }
+  card.append(list);
+  const [who, ...where] = result.row.hunt.name.split(' · ');
+  const gain = line('');
+  const place = document.createElement('b'); place.textContent = where.length ? where.join(' · ') + ' (' + who + ')' : result.row.hunt.name;
+  const xp = document.createElement('b'); xp.textContent = '~' + short(result.value) + ' XP/h';
+  gain.append('Melhor hunt: ', place, ' · ', xp, current > 0
+    ? ' · +' + number.format(Math.round((result.value / current - 1) * 100)) + '% sobre os golpes atuais (~' + short(current) + ')'
+    : ' · com os golpes atuais nenhuma hunt passa');
+  const out = huntForm.moves.filter(moveKey => !result.moves.includes(moveKey)).map(moveKey => HUNT.moves[moveKey].name);
+  const notes = [];
+  if (out.length) notes.push('Sai: ' + out.join(', '));
+  if (result.moves.length < 4) notes.push((result.moves.length === 3 ? 'A 4ª vaga fica livre' : 'As outras vagas ficam livres') + ': golpes de status não entram na simulação, e outro golpe de dano não ajuda');
+  if (notes.length) line(notes.join('. ') + '.', 'hms-note');
+  return card;
+}
+
 function renderHuntResult() {
   const box = document.getElementById('hunt-result');
   if (!box) return;
   const species = huntByName.get(key(huntForm.species));
   if (!species) { renderHuntMon(null); box.replaceChildren(); return; }
-  const mon = makeMon(HUNT, { dex: species.id, level: huntForm.level, nature: huntForm.nature, ivs: huntForm.ivs, shiny: huntForm.shiny,
-    moves: huntForm.moves, trainerLevel: huntForm.trainer, xpBonus: 1 + huntForm.bonus / 100,
-    stats: huntForm.stats ? { hp: huntForm.stats[0], atk: huntForm.stats[1], def: huntForm.stats[2], spa: huntForm.stats[3], spd: huntForm.stats[4], spe: huntForm.stats[5] } : null });
+  const mon = huntMon(species, huntForm.moves);
   renderHuntMon(species, mon);
+  syncFindButton();
   if (!huntForm.moves.length) { box.innerHTML = '<p class="empty">Escolha pelo menos um golpe.</p>'; return; }
   let rows = rankHunts(HUNT, mon, { maxAbove: huntForm.above });
   if (state.region) rows = rows.filter(row => row.hunt.region === state.region);
@@ -2329,6 +2480,7 @@ function renderHuntResult() {
   table.append(body);
   const heading = document.createElement('h3'); heading.className = 'hunt-h'; heading.textContent = 'Todas as hunts';
   box.replaceChildren(picks, heading, table);
+  if (movesetFind && movesetFind.key === movesetKey()) box.prepend(movesetCard(movesetFind, best));
   if (rows.length > huntForm.shown) {
     const more = document.createElement('button'); more.type = 'button'; more.className = 'more';
     more.textContent = 'Mostrar mais ' + Math.min(30, rows.length - huntForm.shown) + ' de ' + (rows.length - huntForm.shown);
