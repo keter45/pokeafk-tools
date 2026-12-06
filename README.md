@@ -49,7 +49,7 @@ A lista se atualiza sozinha todo dia com a Poképédia do jogo: um patch de bala
 O que ele acrescenta:
 - **Mercado:** selo de tier Geral, Hunt, Boss e Competitivo em cada espécie; filtros por espécie, tier, potencial, natureza e IV mínimo; destaque dos IVs que contam em cada anúncio (verde atinge o mínimo, vermelho fica abaixo) e da natureza (▲/▼); painel com natureza, IVs, moveset recomendado e contra quais tipos caçar; base de preços com as vendas e os preços que você viu.
 - **PC:** os 3 IVs que contam para a build de cada Pokémon com contorno verde ou vermelho, a tag **POT** em quem passa nos mínimos que você escolhe, e o efeito da natureza no texto de ajuda.
-- **MAPA:** selo de tier e gasto médio para capturar o Pokémon principal de cada hunt.
+- **MAPA:** selos Hunt, Boss e Competitivo e média de Ultra Balls para capturar o Pokémon principal de cada hunt, com VIP e sem bônus.
 - **Ficha do Pokémon:** selo de tier, seção **Moveset recomendado** (hunt, boss e competitivo, com avisos como o custo do Belly Drum) e o link **Simular hunts deste Pokémon ↗**.
 - **Monitor de contas** (para quem joga com várias abas): título e ícone de cada aba com a conta, o estado e as bolas e poções; painel **Contas** com todas as contas abertas (HP, XP por hora, o selvagem caçado, bolas, poções, dinheiro), os diários de cada conta (Liga Indigo, raid da guilda e doação, voto no TopIdle) e um aviso sonoro 5 min antes da raid. Funciona entre contêineres do Firefox.
 

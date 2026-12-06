@@ -67,6 +67,8 @@ Formas (campo `target` do catálogo): `cone`, `circle` (em volta do usuário), `
 
 [usuário + estimativa] Atacar de longe afasta o atacante corpo a corpo. No duelo, contra o oponente de referência físico (corpo a corpo), cada golpe dele tem uma chance extra de não chegar de `KITE_MAX × clamp((alcance − 2) / 3)`: 0 com alcance de 2 quadrados ou menos, 15% com 5 ou mais. Vale o alcance do último golpe de dano usado e só quando o nosso Pokémon pode se mexer (sem preparo nem sono). O oponente especial (à distância) não é afetado.
 
+**Andar mais rápido (2026-12-06)** [usuário + estimativa]: "no PvP, velocidade de movimento é um status muito poderoso, então Agility é uma skill muito forte: possibilita bater e correr, desviar de golpes e manter a distância, evitando golpes corpo a corpo". Com estágio de Velocidade positivo o passo cai de 267 para 133 ms (código), então o oponente corpo a corpo quase não alcança. A chance extra de ele errar passa a ser `KITE_FAST.ranged` (60%) × fatia do alcance + `KITE_FAST.melee` (30%, bater e correr) × o resto, na proporção de quanto o nosso Pokémon anda mais rápido que ele (`walk` nosso ÷ `walk` dele − 1, até 1: o dobro = tudo; oponente paralisado sem estágio nosso = 67%). Sem vantagem de passo, continua `KITE_MAX`. Soma-se à esquiva, que já dobrava com o estágio (25% → 50%). Com Agility e golpe de longe, ~80% dos golpes do físico não chegam; corpo a corpo, ~65%. Os valores 60% e 30% são estimativas.
+
 ## PvP sem troca
 
 [usuário + jogo] Não dá para trocar de Pokémon quando quiser no meio da luta, e a Ranqueada é automática. O Pokémon precisa ganhar sozinho: quem só aplica debuffs, ou prepara o oponente para outro bater, rende pouco. Por isso:

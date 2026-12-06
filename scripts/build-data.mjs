@@ -66,7 +66,7 @@ const dexPayload = JSON.stringify([...dex].map(entry => entry ?? ''));
 
 // Capture price of each hunt's main Pokémon, for the badge next to its name in the MAPA:
 // {huntId: [dex, level on capture, price]}, plus what the userscript needs to turn the price into
-// the average and guaranteed spend (see capture.mjs and the game's "Captura" guide).
+// the average and guaranteed Ultra Ball counts (see capture.mjs and the game's "Captura" guide).
 const rules = captureRules(snapshot);
 const captureHunts = {};
 for (const hunt of snapshot.hunts ?? []) {
@@ -76,8 +76,7 @@ for (const hunt of snapshot.hunts ?? []) {
 const capturePayload = JSON.stringify({
   certainAt: snapshot.capture?.certainAt ?? 3,
   profitSchedule: snapshot.capture?.profitSchedule ?? null,
-  // Ball prices in the Poké Mart (the chance of a ball is worth price / Poké Ball price Poké Balls).
-  balls: { 'poke-ball': 200, 'ultra-ball': 1200 },
+  ultraBallValue: snapshot.capture?.balls?.ultra ?? 130,
   hunts: captureHunts,
 });
 

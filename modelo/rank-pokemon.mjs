@@ -100,6 +100,14 @@ const STEP_SECONDS = { normal: 0.267, boosted: 0.133, paralyzed: 0.445 };
 // Its extra miss chance is KITE_MAX × clamp((reach − 2) / 3): 2 tiles or less (melee, the game's
 // manual.meleeReach) gives nothing, 5 tiles or more give the whole bonus. Estimated, not measured.
 const KITE_MAX = 0.15;
+// Walking faster than the melee reference (pedido do usuário, 2026-12-06: "no PvP, velocidade de movimento
+// é um status muito poderoso; Agility possibilita bater e correr, desviar de golpes e manter a distância,
+// evitando golpes corpo a corpo"). With a positive Speed stage (Agility, Dragon Dance) the Pokémon walks
+// twice as fast (STEP_SECONDS), so the physical reference rarely reaches it: from range it attacks and steps
+// back before the foe closes in; in melee it hits and runs. The foe's extra miss chance then goes from
+// KITE_MAX × range share to KITE_FAST.ranged × range share + KITE_FAST.melee × the rest, in proportion to
+// how much faster it walks (2× or more = all of it; the foe paralysed = 0,67 of it). Estimated, not measured.
+const KITE_FAST = { ranged: 0.6, melee: 0.3 };
 // Typical distance to the target in a duel, in tiles: how far a travelling move (Fire Blast, Megahorn)
 // flies before it lands. Estimated, not measured.
 const PVP_DISTANCE = 3;
@@ -714,6 +722,12 @@ function duel(stats, moves, types, opponent, seed) {
     if (majorActive(fighter, at)?.kind === 'par') return STEP_SECONDS.normal / STEP_SECONDS.paralyzed;
     return stage(fighter, 'spe', at) > 0 ? STEP_SECONDS.normal / STEP_SECONDS.boosted : 1;
   }
+  // Extra miss chance of the physical (melee) reference: keeping it away by range and by walking faster.
+  function kiteChance(at) {
+    const range = clamp(0, 1, (lastReach - 2) / 3);
+    const edge = clamp(0, 1, walk(user, at) / walk(foe, at) - 1);
+    return KITE_MAX * range * (1 - edge) + edge * (KITE_FAST.ranged * range + KITE_FAST.melee * (1 - range));
+  }
   function damageFoe(amount, category) {
     foe.hp -= amount;
     dealt[category] = (dealt[category] ?? 0) + amount;
@@ -852,7 +866,7 @@ function duel(stats, moves, types, opponent, seed) {
     if (random() >= accuracyMult(stage(foe, 'acc', now) - stage(user, 'eva', now))) return;
     if (now >= castUntil && !sleeping(user, now)) {
       if (random() < clamp(0, 1, INCOMING_DODGE * walk(user, now))) return;
-      if (opponent.category === 'physical' && random() < KITE_MAX * clamp(0, 1, (lastReach - 2) / 3)) return;
+      if (opponent.category === 'physical' && random() < kiteChance(now)) return;
     }
     if (user.shield > now || user.airborne > now) return;
     user.hp -= hitDamage(move, foe, user, now, incoming);
@@ -1577,7 +1591,7 @@ export const INTERNALS = { simulatePve, simulatePvp, simulateBoss, classify, typ
 // Model constants, listed in referencia/ by build-reference.mjs.
 export const MODEL = {
   GCD, RECHARGE_SECONDS, AREA_FACTOR, PACK_SIZE, PACK_SPREAD_TILES,
-  DODGE_MIN_CAST, DODGE_PER_SECOND, DODGE_MAX, INCOMING_DODGE, STEP_SECONDS, KITE_MAX, PVP_DISTANCE,
+  DODGE_MIN_CAST, DODGE_PER_SECOND, DODGE_MAX, INCOMING_DODGE, STEP_SECONDS, KITE_MAX, KITE_FAST, PVP_DISTANCE,
   CONFUSION_FAIL: STATUS.conf.selfHit, CONFUSION_SECONDS: 4, CRASH_HP: 1 / 8,
   MAIN_STAT_RATIO, PVP_DUEL_WEIGHT, WILD_ATTACK_SECONDS, HM_MIN_GAIN, NEW_TYPE_BONUS,
   PVE_SECONDS, DUEL_SECONDS, OPPONENT_POWER, tierShares,

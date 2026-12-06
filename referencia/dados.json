@@ -21,6 +21,10 @@
    "paralyzed": 0.445
   },
   "KITE_MAX": 0.15,
+  "KITE_FAST": {
+   "ranged": 0.6,
+   "melee": 0.3
+  },
   "PVP_DISTANCE": 3,
   "CONFUSION_FAIL": 0.33,
   "CONFUSION_SECONDS": 4,

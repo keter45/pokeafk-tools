@@ -85,6 +85,7 @@ desvio = clamp(0; 70%; (aviso − 0,4 s − (passos − 1) × 0,267 s) × 1,4)
 
 - O oponente de referência também é desviado: 25% dos golpes dele erram (`INCOMING_DODGE`), **menos enquanto o nosso Pokémon prepara um golpe ou dorme** (parado não desvia). Preparo longo é ruim duas vezes.
 - **Alcance:** atacar de longe afasta o oponente físico; chance extra de ele errar de 15% × clamp((alcance − 2) ÷ 3) (estimativa).
+- **Andar mais rápido (pedido do usuário, 2026-12-06):** com estágio de Velocidade positivo (Agility, Dragon Dance), ou o oponente paralisado, o Pokémon anda mais rápido que o físico e o mantém longe: de longe ele bate e se afasta, corpo a corpo bate e corre. A chance extra de o físico errar sobe para 60% × fatia do alcance + 30% × o resto, na proporção da vantagem de passo (estimativa).
 - O AUTO do duelo já escolhe o golpe pesando o desvio: poder × precisão × (1 − desvio).
 
 ## 6b. Golpes com contrapartida

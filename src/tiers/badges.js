@@ -1,12 +1,8 @@
 // Selos de tier e de captura no MAPA, selo na ficha do Pokémon e a seção "Moveset recomendado" da ficha.
 
-// ---- Capture cost (CAPTURE comes from build-data.mjs; rules in capture.mjs and the game's
-// "Captura" guide). Each ball's chance grows with the ₽ already spent on the species since its
-// last capture; the capture is certain at certainAt × price and costs price / (1 + margin) on
-// average. The margin follows the game's schedule (10% on 2026-11-20, then 2.5 points less a day, down to 5%).
-const captureMoney = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
-const captureFull = new Intl.NumberFormat('pt-BR');
-const capturePercent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+// With VIP, the "Captura" guide estimates the spend from zero accumulated luck as
+// price / (1 + margin). Divide by the Ultra Ball's value in the game's capture table.
+const captureCount = new Intl.NumberFormat('pt-BR');
 
 function captureMargin(now = Date.now()) {
   const schedule = CAPTURE.profitSchedule;
@@ -16,41 +12,27 @@ function captureMargin(now = Date.now()) {
   return Math.min(Math.max(schedule.from, schedule.to), Math.max(Math.min(schedule.from, schedule.to), value));
 }
 
-function captureInfo(huntId) {
-  const entry = CAPTURE.hunts?.[huntId];
-  if (!entry) return null;
-  const [dex, level, price] = entry;
-  const poke = CAPTURE.balls['poke-ball'];
-  const ultra = CAPTURE.balls['ultra-ball'];
-  const average = price / (1 + captureMargin());
-  return {
-    dex, level, price, average,
-    guaranteed: CAPTURE.certainAt * price,
-    ultraAverage: Math.max(1, Math.round(average / ultra)),
-    ultraGuaranteed: Math.ceil(CAPTURE.certainAt * price / ultra),
-    firstPoke: Math.min(1, poke / (2 * price)),
-  };
-}
+function createCaptureSegment(huntId, level, price, name) {
+  const ultra = CAPTURE.ultraBallValue;
+  const average = Math.max(1, Math.round(price / (1 + captureMargin()) / ultra));
+  const guaranteed = Math.ceil(CAPTURE.certainAt * price / ultra);
+  const averageLabel = `${captureCount.format(average)} Ultra Ball${average === 1 ? '' : 's'}`;
 
-function createCaptureSegment(huntId, name) {
-  const info = captureInfo(huntId);
-  if (!info) return null;
   const segment = document.createElement('span');
   segment.className = 'pafk-tier-seg pafk-catch-seg';
   segment.dataset.hunt = huntId;
-  segment.innerHTML = '<img src="/assets/ui/hud-icons/24-poke-ball.png" alt=""><b></b>';
-  segment.querySelector('b').textContent = `₽${captureMoney.format(info.average)}`;
-  segment.title = `Captura${name ? ` de ${name}` : ''} nesta caça: chega no Nv. ${info.level}. `
-    + `Gasto médio ₽${captureFull.format(Math.round(info.average))} (≈ ${info.ultraAverage} Ultra Ball${info.ultraAverage > 1 ? 's' : ''}); `
-    + `garantida em ₽${captureFull.format(info.guaranteed)} (${info.ultraGuaranteed} Ultra Balls). `
-    + `Preço de captura ₽${captureFull.format(info.price)}; 1ª Poké Ball ${capturePercent.format(info.firstPoke)}. `
-    + 'Sem contar a sorte acumulada nem bônus de captura.';
+  segment.innerHTML = '<img src="/assets/ui/hud-icons/26-ultra-ball.png" alt=""><b></b>';
+  segment.querySelector('b').textContent = `≈ ${averageLabel}`;
+  segment.title = `Em média, ${averageLabel} para capturar ${name || 'o Pokémon principal'} comum (Nv. ${level} ao capturar). `
+    + 'Estimativa com VIP, começando com Sorte acumulada zero e sem bônus. '
+    + `Captura garantida com até ${captureCount.format(guaranteed)} Ultra Ball${guaranteed === 1 ? '' : 's'} com VIP. `
+    + 'Cada selvagem derrotado aceita uma bola.';
   segment.setAttribute('aria-label', segment.title);
   return segment;
 }
 
 // Names are single lines with an ellipsis, so the badges get a line of their own below the place:
-// the tier of the main Pokémon and what it costs to catch it in this hunt.
+// the tiers of the main Pokémon and how many Ultra Balls it takes to catch it in this hunt.
 function placeMapBadges(host, dex, huntId) {
   if (!host || !dex) return;
   let line = host.querySelector(':scope > .pafk-map-line');
@@ -60,14 +42,19 @@ function placeMapBadges(host, dex, huntId) {
     line.dataset.pafk = '';
     host.append(line);
   }
-  placeTierBadge(line, dex);
+  placeTierBadge(line, dex, TIER_MODES);
+  const entry = CAPTURE.hunts[huntId];
   const current = line.querySelector(':scope > .pafk-catch-seg');
-  if (current?.dataset.hunt === String(huntId ?? '')) return;
+  if (!entry || String(entry[0]) !== String(dex)) {
+    current?.remove();
+    return;
+  }
+  if (current?.dataset.hunt === huntId) return;
   current?.remove();
   // The name is the first text of the row or card ("Fearow", or "Fearow · Rota 17").
   const name = host.querySelector('strong')?.firstChild?.textContent.trim() ?? '';
-  const segment = huntId ? createCaptureSegment(huntId, name) : null;
-  if (segment && String(captureInfo(huntId).dex) === String(dex)) line.append(segment);
+  const [, level, price] = entry;
+  line.append(createCaptureSegment(huntId, level, price, name));
 }
 
 function decorateMap() {

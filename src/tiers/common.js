@@ -90,6 +90,7 @@ function speciesRating(dex, mode) {
 
 // General list (pedido do usuário, 2026-12-03): the average of the three scores, shown first in the badge.
 const GENERAL = { short: 'Geral', title: 'Geral (média das três)' };
+const TIER_MODES = Object.keys(MODES);
 function tierSegment(mode, tier, showMode = true) {
   const segment = document.createElement('span');
   segment.className = 'pafk-tier-seg';
@@ -98,8 +99,8 @@ function tierSegment(mode, tier, showMode = true) {
   return segment;
 }
 
-function createTierBadge(dex) {
-  const ratings = ['general', ...Object.keys(MODES)].map(mode => [mode, speciesRating(dex, mode)]).filter(([, profile]) => profile);
+function createTierBadge(dex, modes = ['general', ...TIER_MODES]) {
+  const ratings = modes.map(mode => [mode, speciesRating(dex, mode)]).filter(([, profile]) => profile);
   if (!ratings.length) return null;
   const badge = document.createElement('span');
   badge.className = TIER_BADGE;
@@ -113,12 +114,12 @@ function createTierBadge(dex) {
   return badge;
 }
 
-function placeTierBadge(host, dex) {
+function placeTierBadge(host, dex, modes) {
   if (!host || !dex) return;
   const current = host.querySelector(`:scope > .${TIER_BADGE}`);
   if (current?.dataset.dex === String(dex)) return;
   current?.remove();
-  const badge = createTierBadge(dex);
+  const badge = createTierBadge(dex, modes);
   if (!badge) return;
   badge.dataset.pafk = '';
   host.append(badge);

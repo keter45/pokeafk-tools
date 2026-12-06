@@ -25,9 +25,9 @@ Dá 3 golpes em 2,4 s (cada um num inimigo colado, ao acaso, na caça) e fica pr
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Dragonite | PvP | 100 | 75,3 | 24,7 pts | Wing Attack, Thunder Wave, Agility |
+| Dragonite | PvP | 100 | 80 | 20 pts | Wing Attack, Thunder Wave, Agility |
 | Dragonite | Boss | 169,2 | 114,5 | 32% | Strength, Agility |
-| Rayquaza | PvP | 100 | 85,8 | 14,2 pts | Dragon Dance, Crunch, Rest, Waterfall |
+| Rayquaza | PvP | 100 | 84,5 | 15,5 pts | Dragon Dance, Crunch, Twister |
 | Rayquaza | Boss | 273,3 | 226,6 | 17% | Strength |
 
 ### Petal Dance
@@ -35,13 +35,13 @@ Dá 3 golpes em 2,4 s (cada um num inimigo colado, ao acaso, na caça) e fica pr
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
 | Vileplume | Hunt | 866 | 804 | 7% | Acid |
-| Vileplume | PvP | 74,8 | 66,4 | 8,4 pts | Energy Ball |
+| Vileplume | PvP | 80,9 | 68,7 | 12,2 pts | Moonblast, Energy Ball |
 | Vileplume | Boss | 117 | 84,5 | 28% | Energy Ball, Acid |
-| Bellossom | PvP | 75,9 | 65,6 | 10,3 pts | Sleep Powder, Magical Leaf |
+| Bellossom | PvP | 75,9 | 69,2 | 6,7 pts | Magical Leaf, Stun Spore |
 | Bellossom | Boss | 108,4 | 97,8 | 10% | Energy Ball, Magical Leaf |
 | Sunflora | PvP | 64,2 | 52,8 | 11,4 pts | Giga Drain, Growth, Synthesis |
 | Sunflora | Boss | 145,6 | 128,8 | 12% | Energy Ball, Giga Drain |
-| Roselia | PvP | 64,3 | 46 | 18,3 pts | Energy Ball, Magical Leaf, Growth |
+| Roselia | PvP | 70,2 | 51,5 | 18,7 pts | Energy Ball |
 | Roselia | Boss | 149,6 | 123,5 | 17% | Energy Ball, Giga Drain |
 
 ### Thrash
@@ -66,7 +66,7 @@ Dá 3 golpes em 2,4 s (cada um num inimigo colado, ao acaso, na caça) e fica pr
 | Tyranitar | Boss | 123,5 | 126,2 | -2% | Earthquake |
 | Spinda | PvP | 41,3 | 27,1 | 14,2 pts | Double-Edge, Strength, Teeter Dance |
 | Spinda | Boss | 101,9 | 82,2 | 19% | Double-Edge, Strength |
-| Mega Gyarados | PvP | 93,9 | 85,6 | 8,3 pts | Dragon Dance, Dive, Tackle |
+| Mega Gyarados | PvP | 93,9 | 87,4 | 6,5 pts | Dragon Dance, Dive |
 | Mega Tyranitar | PvP | 86,1 | 84,9 | 1,2 pts | Crunch, Rock Slide |
 | Mega Tyranitar | Boss | 152 | 155,6 | -2% | Earthquake |
 
@@ -149,7 +149,6 @@ Aprendem e não usam (1): Azumarill.
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
 | Poliwrath | Hunt | 891 | 997 | -12% | Strength |
-| Poliwrath | PvP | 59 | 59 | 0 pts | Body Slam |
 | Poliwrath | Boss | 89,1 | 80,3 | 10% | Strength |
 | Machamp | Boss | 113,7 | 106,9 | 6% | Karate Chop |
 | Pinsir | Hunt | 1.218 | 1.199 | 2% | Strength |
@@ -174,7 +173,6 @@ Aprendem e não usam (1): Azumarill.
 | Forretress | PvP | 38,7 | 32,2 | 6,5 pts | Tackle |
 | Forretress | Boss | 68,5 | 57,9 | 15% | Tackle |
 | Dunsparce | Hunt | 462 | 318 | 31% | Rock Smash |
-| Dunsparce | PvP | 35,6 | 38,4 | -2,8 pts | Glare |
 | Dunsparce | Boss | 57,9 | 40,4 | 30% | Defense Curl |
 | Granbull | Hunt | 820 | 806 | 2% | Tackle |
 | Granbull | Boss | 92,3 | 92,3 | 0% | Tackle |
@@ -364,7 +362,7 @@ Demora 1 s, mas "no meio do salto, quase nenhum golpe acerta o seu Pokémon". No
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
 | Rapidash | Hunt | 942 | 892 | 5% | Take Down, Agility |
-| Rapidash | PvP | 47 | 40,9 | 6,1 pts | Tackle, Agility |
+| Rapidash | PvP | 50,5 | 45,9 | 4,6 pts | Tail Whip |
 | Rapidash | Boss | 87,7 | 86,7 | 1% | Fury Attack |
 
 ### Dig
@@ -375,7 +373,6 @@ Demora 1 s, mas "no meio do salto, quase nenhum golpe acerta o seu Pokémon". No
 | Dugtrio | PvP | 32,4 | 26,8 | 5,6 pts | Scratch |
 | Dugtrio | Boss | 80,1 | 69,5 | 13% | Scratch |
 | Ninjask | Hunt | 1.098 | 1.101 | -0% | Agility, Cut |
-| Ninjask | PvP | 39,4 | 32,6 | 6,8 pts | Metal Claw, Harden |
 | Shedinja | Hunt | 509 | 497 | 2% | Fury Swipes |
 | Shedinja | PvP | 8,6 | 7,7 | 0,9 pts | False Swipe, Leech Life |
 | Shedinja | Boss | 45,1 | 47,8 | -6% | Harden |
@@ -388,6 +385,7 @@ Demora 1 s, mas "no meio do salto, quase nenhum golpe acerta o seu Pokémon". No
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
 | Poliwrath | Hunt | 891 | 910 | -2% | Waterfall |
+| Poliwrath | PvP | 60,3 | 59,6 | 0,7 pts | Submission, DoubleSlap |
 | Kingler | Hunt | 1.078 | 1.036 | 4% | Strength |
 | Kingler | PvP | 58,3 | 55,4 | 2,9 pts | Stomp |
 | Kingler | Boss | 106,4 | 101,3 | 5% | ViceGrip |
@@ -416,7 +414,7 @@ Aprendem e não usam (17): Azumarill, Blastoise, Cloyster, Dewgong, Dragonite, H
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
 | Pidgeot | Hunt | 998 | 952 | 5% | Wing Attack, Tackle |
-| Farfetch'd | PvP | 36,1 | 31,4 | 4,7 pts | Peck |
+| Farfetch'd | PvP | 42,3 | 36,6 | 5,7 pts | Peck |
 | Aerodactyl | Hunt | 1.065 | 1.009 | 5% | Agility |
 | Articuno | Hunt | 2.037 | 1.931 | 5% | Gust |
 | Dragonite | Hunt | 1.038 | 956 | 8% | Agility |
