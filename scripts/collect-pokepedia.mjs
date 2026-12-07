@@ -20,7 +20,7 @@ const EXACT_HITS = new Map([
 // Os módulos publicados contêm objetos JS com chaves sem aspas e booleanos
 // minificados. Leia somente literais para extrair os dados sem executar o módulo.
 function readLiteral(source, start, resolve) {
-  const tokens = /\s*(?:"(?:[^"\\]|\\.)*"|-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?:\/\d+(?:\.\d+)?(?:e[+-]?\d+)?)?|[A-Za-z_$][\w$]*|![01]|[{}\[\]:,])/yi;
+  const tokens = /\s*(?:"(?:[^"\\]|\\.)*"|-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?:[*/]-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)*|[A-Za-z_$][\w$]*|![01]|[{}\[\]:,])/yi;
   tokens.lastIndex = start;
   let token;
 
@@ -83,7 +83,11 @@ function readLiteral(source, start, resolve) {
 function readTable(source, pattern, label, resolve) {
   const match = pattern.exec(source);
   if (!match) throw new Error('Tabela da Poképédia não encontrada: ' + label + '.');
-  return readLiteral(source, match.index + match[0].length, resolve);
+  try {
+    return readLiteral(source, match.index + match[0].length, resolve);
+  } catch (error) {
+    throw new Error('Tabela da Poképédia inválida (' + label + '): ' + error.message, { cause: error });
+  }
 }
 
 function readPowerRules(source) {
@@ -169,11 +173,15 @@ function normalizeMove(move, runtime, powerRule) {
 
 // Capture rules and hunts live in the game config module (imported by the catalog).
 // Capture price = level price (curve, at the level the Pokémon arrives) × capture tier factor.
-// "1/2e3" → 0.0005: the config writes some numbers as a division.
+// The config writes numbers such as "1/2e3" and "60*6e4". Read only numeric operands.
 const readNumber = text => {
   if (!text) return undefined;
-  const [top, bottom] = text.split('/').map(Number);
-  const value = bottom === undefined ? top : top / bottom;
+  const [first, ...tail] = text.split(/([*/])/);
+  let value = Number(first);
+  for (let index = 0; index < tail.length; index += 2) {
+    const operand = Number(tail[index + 1]);
+    value = tail[index] === '*' ? value * operand : value / operand;
+  }
   return Number.isFinite(value) ? value : undefined;
 };
 
@@ -197,12 +205,18 @@ function collectConfig(config) {
     ...(hunt.anyShiny !== undefined ? { anyShiny: hunt.anyShiny } : {}),
     slots: hunt.slots.map(slot => ({ dex: slot.dex, lv: slot.lv, w: slot.w, on: slot.on, ...(slot.fm ? { fm: slot.fm } : {}) })),
   }));
-  // Shiny chance of each wild one (guide "Shiny": 1 in 2.000), Outland's multiplier and the hunt
-  // pace the MAPA assumes (killsPerHour), used to estimate the hours per shiny of a species.
+  // Outland used to boost shinies of its own wild species. The new config gives those slots
+  // shinyOdds: 0 and rolls an unrelated random or Soul Totem species instead (guide "Shiny").
   const shinyOdds = readNumber(config.match(/\bshinyOdds\s*:\s*([\d.e+\-/]+)/)?.[1]);
-  const shinyMult = readNumber(config.match(/\boutland\s*:\s*\{\s*shinyMult\s*:\s*([\d.e+\-/]+)/)?.[1]);
+  const { root: outland } = readTable(config, /\boutland\s*:\s*(?=\{)/, 'shiny de Outland');
+  const outlandHunts = hunts.filter(hunt => hunt.region === 'outland');
+  const randomOutland = outland.anyShiny > 0 && outlandHunts.length > 0
+    && outlandHunts.every(hunt => hunt.shinyOdds === 0);
+  const outlandMult = outland.shinyMult ?? (randomOutland ? 0 : undefined);
   const killsPerHour = readNumber(config.match(/\bkillsPerHour\s*:\s*([\d.e+\-/]+)/)?.[1]);
-  if (!shinyOdds || !shinyMult || !killsPerHour) throw new Error('Chance de shiny ou ritmo da caça não encontrados na configuração do jogo.');
+  if (!(shinyOdds > 0)) throw new Error('Chance de shiny padrão não encontrada na configuração do jogo.');
+  if (!(killsPerHour > 0)) throw new Error('Ritmo da caça do MAPA não encontrado na configuração do jogo.');
+  if (!Number.isFinite(outlandMult) || outlandMult < 0) throw new Error('Regra de shiny de Outland não reconhecida no catálogo.');
   // What each ball adds to the capture spend ("Sorte acumulada"): {"poke-ball":5,…,"ultra-ball":130}.
   // The AFK Ball "Vale 2 Ultra Balls nas capturas não lendárias" (item text).
   const ballTable = config.match(/\{"poke-ball":(\d+),"great-ball":(\d+),"net-ball":(\d+),"ultra-ball":(\d+)/);
@@ -228,7 +242,8 @@ function collectConfig(config) {
   const [poke, great, net, ultra] = ballTable.slice(1).map(Number);
   const balls = { poke, great, net, ultra, afk: 2 * ultra };
   return {
-    shiny: { odds: shinyOdds, outlandMult: shinyMult, killsPerHour },
+    shiny: { odds: shinyOdds, outlandMult, killsPerHour,
+      ...(randomOutland ? { outlandAnyOdds: outland.anyShiny, outlandSoulOdds: outland.soulShiny } : {}) },
     hunting: { shinyStats, koExpMult, koExpCut, koExpFloor, veteran, spawn },
     // The ball chance also needs the regional floors (regionFloor), fixed prices (speciesCatch), the
     // guaranteed multiple (certainAt) and the margin schedule (profitSchedule); see the "Captura" guide.
@@ -289,8 +304,14 @@ function collectGigantamax(catalog, ids) {
 function collectLeague(catalog, config, trainers, species, moves, runtime, powerRules) {
   const { root: regions } = readTable(catalog, /=\s*(?=\[\s*\{id:"(?:hoenn|kanto|johto)",name:"[^"]+",ready:![01],badges:"[^"]+",gyms:)/, 'ginásios e Liga');
   const { root: arena } = readTable(config, /\barena:\s*(?=\{pickMs:)/, 'arena');
-  const { root: passes } = readTable(config, /\bregionPass:\s*(?=\{)/, 'passes regionais');
-  const { root: prizes } = readTable(config, /\bchampionPrize:\s*(?=\{)/, 'prêmios dos campeões');
+  const passReference = name => {
+    const pattern = new RegExp('(?:^|[,; ]|\\bconst\\s+)' + name.replaceAll('$', '\\$') + '\\s*=\\s*"([\\w-]+-pass)"');
+    const pass = config.match(pattern)?.[1];
+    if (!pass) throw new Error('Passe regional não encontrado: ' + name + '.');
+    return pass;
+  };
+  const { root: passes } = readTable(config, /\bregionPass:\s*(?=\{)/, 'passes regionais', passReference);
+  const { root: prizes } = readTable(config, /\bchampionPrize:\s*(?=\{)/, 'prêmios dos campeões', passReference);
   const { root: gates } = readTable(config, /\bregionGates:\s*(?=\{)/, 'níveis de acesso');
   const { root: candy } = readTable(config, /\bgoldenCandy:\s*(?=\{)/, 'Doce Dourado');
   const { root: startingBag } = readTable(config, /\bstartingBag:\s*(?=\{)/, 'bolsa inicial');
@@ -305,8 +326,13 @@ function collectLeague(catalog, config, trainers, species, moves, runtime, power
       const name = curveMap[index + 1].replaceAll('$', '\\$');
       return [key, readTable(catalog, new RegExp('(?:^|[,; ])' + name + '=\\s*(?=\\[)'), key).root];
     }));
-  const { root: diverHunts } = readTable(catalog, /new Set\(\s*(?=\["kanto-poliwhirl","kanto-wartortle",)/, 'caças de Mergulhador');
   const { root: huntConfig } = readTable(config, /JSON\.parse\(\x60(?=\[\{"id":"[a-z]+-)/, 'acesso às caças');
+  // The Frontier arena generator marks water arenas as "surf". The same arenas
+  // are in the hunt catalog, so expand the diver set using their water environment.
+  const frontierArenas = /(new Set\(\["kanto-poliwhirl","kanto-wartortle",[^\]]*),\.\.\.[\w$]+\.filter\((\w+)=>\2\.arena\.on==="surf"\)\.map\((\w+)=>\3\.id\)(?=\]\))/;
+  const diverSource = catalog.replace(frontierArenas, (_, list) => [list, ...huntConfig
+    .filter(hunt => hunt.region === 'frontier' && hunt.env === 'water').map(hunt => JSON.stringify(hunt.id))].join(','));
+  const { root: diverHunts } = readTable(diverSource, /new Set\(\s*(?=\["kanto-poliwhirl","kanto-wartortle",)/, 'caças de Mergulhador');
   const diverIds = new Set(diverHunts);
   const huntAccess = Object.fromEntries(huntConfig.filter(hunt => hunt.env === 'water' || hunt.rod || diverIds.has(hunt.id))
     .map(hunt => [hunt.id, { ...(hunt.rod ? { rod: hunt.rod } : {}), ...(diverIds.has(hunt.id) ? { diver: true } : {}),
@@ -369,9 +395,26 @@ function readShopPrices(catalog, config) {
     .find(([name, target = name]) => target === alias)?.[0];
   const binding = sourceOf(exports, sourceOf(imports, table));
   if (!binding) throw new Error('Importação da tabela de preços da loja não encontrada na Poképédia.');
-  return readTable(config,
-    new RegExp('(?:^|[,; ]|\\b(?:const|let|var)\\s+)' + binding.replaceAll('$', '\\$') + '\\s*=\\s*(?=\\{)'),
-    'preços da loja').root;
+  const pattern = new RegExp('(?:^|[,; ]|\\b(?:const|let|var)\\s+)' + binding.replaceAll('$', '\\$') + '\\s*=\\s*(?=\\{)');
+  const declaration = pattern.exec(config);
+  if (!declaration) throw new Error('Tabela da Poképédia não encontrada: preços da loja.');
+  const start = declaration.index + declaration[0].length;
+  const source = config.slice(start, config.indexOf('}', start) + 1);
+  // The sacred items use computed keys and prices from the literal Outland config.
+  // Expand those references without evaluating JavaScript from the published module.
+  const reference = /\[([\w$]+)\.outland\.sacred\.(\w+)\.key\]:\1\.outland\.sacred\.\2\.price/g;
+  let sacred;
+  const prices = source.replace(reference, (_, name, item) => {
+    const configBinding = name.replaceAll('$', '\\$');
+    const configPattern = new RegExp('(?:^|[,; ]|\\b(?:const|let|var)\\s+)' + configBinding + '\\s*=\\s*(?=\\{)');
+    const gameConfig = configPattern.exec(config);
+    if (!gameConfig) throw new Error('Configuração dos itens sagrados não encontrada.');
+    sacred ??= readTable(config.slice(gameConfig.index), /\bsacred\s*:\s*(?=\{)/, 'itens sagrados').root;
+    const { key, price } = sacred[item] ?? {};
+    if (typeof key !== 'string' || !Number.isFinite(price)) throw new Error('Preço do item sagrado não encontrado: ' + item + '.');
+    return JSON.stringify(key) + ':' + price;
+  });
+  return readTable(prices, /^(?=\{)/, 'preços da loja').root;
 }
 
 // selectStyle holds the drops, the items and the set of items the vendor won't buy.
@@ -388,7 +431,14 @@ function collectLoot(catalog, config) {
   const expression = /huntCut:Object\.fromEntries\((\[[^\]]*\])\.map\(\w+=>\[`johto-\$\{\w+\}`,([\d.]+)\]\)\.concat\(Object\.entries\(([\w$]+)\)\.filter\([^)]*\)=>\w+\.cut<1\)\.map\([^)]*\)=>\[\w+,\w+\.cut\]\),Object\.entries\((\{[^}]*\})\)\)\)/;
   const match = config.match(expression);
   if (!match && /huntCut:Object\./.test(config)) throw new Error('Expressão de huntCut mudou no catálogo.');
-  const { root: huntLoot } = readTable(config.replace(expression, 'huntCut:{}'), /\bhuntLoot\s*:\s*(?=\{)/, 'regras de loot');
+  // Both loot caps share the published Outland values through a spread of a literal table.
+  const caps = /((?:baseGoldPerKoCap|huntGoldPerKoCap)\s*:\s*\{[^{}]*),\s*\.\.\.([\w$]+)\s*\}/g;
+  const lootSource = config.replace(expression, 'huntCut:{}').replace(caps, (_, field, name) => {
+    const { root: outlandCaps } = readTable(config,
+      new RegExp('(?:^|[,; ])' + name.replaceAll('$', '\\$') + '\\s*=\\s*(?=\\{)'), 'tetos de loot de Outland');
+    return field + ',' + JSON.stringify(outlandCaps).slice(1);
+  });
+  const { root: huntLoot } = readTable(lootSource, /\bhuntLoot\s*:\s*(?=\{)/, 'regras de loot');
   if (match) {
     const [, names, cut, binding, kanto] = match;
     const { root: hoenn } = readTable(config,

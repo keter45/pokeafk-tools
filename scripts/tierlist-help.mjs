@@ -76,7 +76,9 @@ export function tierlistHelp(repo, { shinyPerHour, outlandMult, afkValue }) {
         formulas(['Shinies da forma por hora', `${number.format(shinyPerHour)} × fração dos encontros × bônus da região`],
           ['AFK Balls em média', 'preço de captura da forma ÷ (1 + margem VIP) ÷ valor da AFK Ball'],
           ['Horas por captura', 'AFK Balls em média ÷ shinies da forma por hora']),
-        `<p>O preço vem da própria forma selvagem. Outland usa bônus de ${number.format(outlandMult)}×. Cada AFK Ball acrescenta ${number.format(afkValue)} à Sorte acumulada do VIP. A conta parte de zero e usa uma bola por encontro shiny.</p>`)
+        `<p>O preço vem da própria forma selvagem. ${outlandMult === 0
+          ? 'Em Outland, os shinies são de encontros aleatórios ou do Totem das Almas. Essas caças ficam fora da estimativa por espécie.'
+          : 'Outland usa bônus de ' + number.format(outlandMult) + '×.'} Cada AFK Ball acrescenta ${number.format(afkValue)} à Sorte acumulada do VIP. A conta parte de zero e usa uma bola por encontro shiny.</p>`)
         + topic('Como ordenamos as hunts', `<ul>
           <li>Se o mesmo método encontra várias formas válidas, somamos as capturas por hora de cada uma. Dividimos 1 por essa soma para estimar as horas até uma captura.</li>
           <li>No empate, a forma menos evoluída vem primeiro.</li>

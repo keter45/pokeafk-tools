@@ -5,8 +5,8 @@
 // Pace (decisão do usuário, 2026-12-02): about SHINY_PER_HOUR shinies show up per hour in a hunt, of
 // any species there. The config odds (1 in 2.000, Outland 1 in 1.000, Nightmare "1") and the MAPA's
 // 270 kills per hour gave 0,135 per hour and "all shiny" in Nightmare, far from what the user sees. So,
-// for a species, the pace is SHINY_PER_HOUR × its share of the hunt (slot weight share), doubled in
-// Outland (shiny.outlandMult; "Em Outland a chance é de 1 em 1.000"). Nightmare is left out: "todo
+// for a species, the pace is SHINY_PER_HOUR × its share of the hunt (slot weight share), adjusted by
+// Outland's multiplier. Zero means Outland only rolls shinies outside the hunt table. Nightmare is left out: "todo
 // selvagem aparece shiny, mas é um Pokémon comum… a captura dá um Pokémon que não é shiny".
 //
 // Capture (guide "Captura", pedido do usuário: AFK Ball as the base): each defeated wild one takes ONE
@@ -72,8 +72,9 @@ export function buildFarms(snapshot, guide) {
   };
 
   for (const hunt of hunts) {
-    if (hunt.region === 'nightmare') continue;   // shinies there are common Pokémon when caught
+    if (hunt.region === 'nightmare' || hunt.shinyOdds === 0) continue;
     const regionMult = hunt.region === 'outland' ? shiny.outlandMult ?? 2 : 1;
+    if (regionMult === 0) continue;
     for (const slot of hunt.slots) {
       if (slot.fm || slot.w <= 0) continue;
       const { root, path } = ancestry(slot.dex);
