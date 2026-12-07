@@ -5,7 +5,7 @@
 // The "Golpes" tab lists every move of the game with the game's description and a ranking
 // (moves-info.mjs); clicking a move anywhere on the page opens its details.
 import { readFile, writeFile } from 'node:fs/promises';
-import { buildGuide } from '../modelo/rank-pokemon.mjs';
+import { buildGuide, INTERNALS } from '../modelo/rank-pokemon.mjs';
 import { buildFarms, captureMargin, REGION_NAMES, SHINY_PER_HOUR } from '../modelo/farms.mjs';
 import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
@@ -34,7 +34,7 @@ const helpTemplates = tierlistHelp(REPO, {
   shinyPerHour: SHINY_PER_HOUR, outlandMult: snapshot.shiny?.outlandMult ?? 2, afkValue: snapshot.capture?.balls?.afk ?? 260,
 });
 // Hunt suggestion tab: the game's hunt estimate (hunt-sim.mjs) runs in the page, on the user's Pokémon.
-const huntData = buildHuntData(snapshot);
+const huntData = buildHuntData(snapshot, INTERNALS.CHART);
 const huntSim = (await readFile(new URL('../modelo/hunt-sim.mjs', import.meta.url), 'utf8')).replace(/^export /gm, '');
 if (/[`]|\$\{/.test(huntSim)) throw new Error('hunt-sim.mjs não pode ter crase nem ${: vai dentro de uma template string.');
 const embedded = async path => (await readFile(new URL(path, import.meta.url), 'utf8'))
@@ -82,8 +82,8 @@ if (leagueData) {
 const bossTargetDex = [...new Set([...(snapshot.bosses ?? []).map(boss => boss.dex), ...(snapshot.invasion?.dex ?? []),
   ...(snapshot.gigantamax ?? []).map(entry => entry.dex)])];
 const bosses = bossTargetDex.length ? bossTargetDex.map(dex => ({ id: String(dex), dex })) : null;
-const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null, bosses });
-const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null, bosses,
+const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: snapshot.hms ?? [], snapshot, huntData, bosses });
+const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, snapshot, huntData, bosses,
   machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true });
 
 const LEGENDARY = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386]);
@@ -110,8 +110,8 @@ const entries = Object.values(guide.profiles).map(profile => {
   const dex = profile.baseId ?? profile.id;
   const key = byId.get(dex)?.key ?? String(dex);
   const mode = build => ({
-    tier: build.tier, score: build.score, role: build.role, moves: build.moves, machine: build.machine ?? [], ...(build.targets ? { targets: build.targets } : {}),
-    natures: build.natures, priority: build.priority, note: build.note, ...(build.warn ? { warn: build.warn } : {}), ...(build.levels ? { levels: build.levels } : {}), ...(build.strong?.length ? { strong: build.strong } : {}),
+    tier: build.tier, score: build.score, role: build.role, moves: build.moves, machine: build.machine ?? [],
+    natures: build.natures, priority: build.priority, note: build.note, ...(build.warn ? { warn: build.warn } : {}), ...(build.levels ? { levels: build.levels } : {}), ...(build.why ? { why: build.why } : {}), ...(build.strong?.length ? { strong: build.strong } : {}),
     ...(build.smogon ? { gen3: build.smogon.tier, covered: build.smogon.covered, slots: build.smogon.slots } : {}),
     ...(build.vs ? { vs: build.vs } : {}),
   });
@@ -339,8 +339,18 @@ const html = `<!doctype html>
   .top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
   .name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dex { color: var(--muted); font-size: 11px; }
+  .why-button { position: relative; flex: none; width: 19px; height: 22px; padding: 0; border: 0; border-radius: 6px; color: var(--muted); background: transparent; font: inherit; cursor: pointer; }
+  .why-button::before { content: ''; position: absolute; inset: -9px -2px; }
+  .why-button:hover, .why-button:focus-visible { color: var(--ink); }
+  .why-button:focus-visible { outline: 2px solid var(--accent); }
+  .why-button:active { scale: .96; }
+  .hunt-why { inset: auto; margin: 0; border: 0; pointer-events: auto; }
+  .hunt-why p { margin: 0; }
+  .hunt-why p + p { margin-top: 4px; }
+  @media (pointer: coarse) { .why-button { width: 32px; } .why-button::before { inset: -11px -4px; } }
   .score { margin-left: auto; font-weight: 800; font-variant-numeric: tabular-nums; }
   .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tags .dex { margin-left: auto; align-self: center; }
   .type { border-radius: 4px; padding: 0 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--fill-ink); background: color-mix(in srgb, var(--t) var(--fill), var(--deep)); }
   .tag { border-radius: 4px; padding: 0 6px; font-size: 10px; font-weight: 800; background: #ece6fb; color: #4d2d93; }
   .moves { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; font-size: 12px; }
@@ -400,17 +410,22 @@ const html = `<!doctype html>
   .levels summary::after { content: '▸'; margin-left: auto; }
   .levels[open] summary::after { content: '▾'; }
   .lv-types { display: inline-flex; gap: 2px; vertical-align: 1px; }
-  .lv-place .lv-types { margin-left: 4px; }
   .lv-types i { width: 8px; height: 8px; border-radius: 2px; background: var(--t); }
   .strong { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; font-size: 11px; color: var(--muted); }
   .strong > span:first-child { margin-right: 8px; }
   .strong .lv-types { padding: 0 8px; }
   .strong .lv-types + .lv-types { border-left: 1px solid var(--line); }
   .strong .lv-types i { width: 10px; height: 10px; }
-  .lv-rows { display: grid; gap: 1px; margin-top: 3px; }
-  .lv-row { display: grid; grid-template-columns: 36px 44px 1fr auto; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
-  .lv-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lv-xp { color: var(--text, inherit); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lv-rows { display: grid; gap: 4px; margin: 3px 0 0; }
+  .lv-row { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: start; gap: 4px; padding-top: 3px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .lv-n { padding-top: 6px; }
+  .lv-options { min-width: 0; margin: 0; }
+  .lv-empty { padding: 6px 0; }
+  .lv-option { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; column-gap: 3px; padding: 1px 0; }
+  .lv-option .mon-ic { grid-row: span 2; }
+  .lv-place { overflow-wrap: anywhere; color: var(--ink); }
+  .lv-rate { font-variant-numeric: tabular-nums; }
+  .lv-rate span { white-space: nowrap; }
   /* Boss tab: which legendary boss (pedido do usuário, 2026-12-05). */
   .boss-pick { margin: 0 0 14px; max-width: 1100px; }
   .boss-pick-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 8px; }
@@ -551,11 +566,7 @@ const html = `<!doctype html>
   .hunt-table tr.risky td { color: var(--muted); }
   .hunt-table tr.hunt-sep td { padding: 14px 8px 6px; font-size: 12px; font-weight: 700; text-align: left; white-space: normal; color: var(--ink); background: transparent; border-bottom: 2px solid var(--line); }
   .hunt-picks .hunt-none { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; background: color-mix(in srgb, var(--D) 14%, transparent); }
-  .hunt-table td:nth-child(n+2):nth-child(-n+7) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .hunt-vs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-  .hunt-vs .vs { display: inline-flex; border-radius: 5px; overflow: hidden; }
-  .hunt-vs .vs-t { padding: 1px 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--fill-ink); background: color-mix(in srgb, var(--t) var(--fill), var(--deep)); }
-  .hunt-vs .vs-t + .vs-t { border-left: 1px solid color-mix(in srgb, var(--fill-ink) 35%, transparent); }
+  .hunt-table td:nth-child(n+2):nth-child(-n+8) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .btn-soft { font: inherit; font-size: 13px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 8px; padding: 7px 12px; min-height: 36px; cursor: pointer; }
   .btn-soft:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .hunt-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 0 0 16px; }
@@ -636,7 +647,7 @@ const html = `<!doctype html>
   </div>
   <nav class="bar subtabs" id="tier-tabs" aria-label="Tier list">
       <button type="button" data-mode="general" aria-pressed="true">Geral</button>
-      <button type="button" data-mode="pve" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Hunt (XP/h)</button>
+      <button type="button" data-mode="pve" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Hunt (XP e ₽)</button>
       <button type="button" data-mode="boss" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>Boss</button>
       <button type="button" data-mode="pvp" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4M5 21l-2-2"/></svg>Competitivo</button>
   </nav>
@@ -801,7 +812,7 @@ function monIcon(level) {
   icon.title = level.hunt.split(' · ')[0];
   return icon;
 }
-const SECTION_NAMES = { pve: 'Hunt (XP/h)', boss: 'Boss', pvp: 'Competitivo' };
+const SECTION_NAMES = { pve: 'Hunt (XP e ₽)', boss: 'Boss', pvp: 'Competitivo' };
 // Icons of the general card: a crosshair (hunt), a crown (boss), crossed swords (PvP).
 const SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 const SECTION_ICONS = {
@@ -1146,6 +1157,56 @@ const header = document.querySelector('header');
 new ResizeObserver(() => document.documentElement.style.setProperty('--head-h', header.offsetHeight + 'px')).observe(header);
 const key = text => text.normalize('NFD').replace(/\\p{Diacritic}/gu, '').toLowerCase();
 
+function huntWhyButton(entry, build) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'why-button';
+  button.textContent = 'ⓘ';
+  button.setAttribute('aria-label', 'Por que está na tier ' + build.tier);
+  const pop = document.createElement('div');
+  pop.className = 'tip hunt-why';
+  pop.id = 'hunt-why-' + entry.id;
+  pop.setAttribute('popover', '');
+  button.setAttribute('popovertarget', pop.id);
+  button.setAttribute('aria-describedby', pop.id);
+  for (const fact of build.why) {
+    const line = document.createElement('p');
+    line.textContent = fact;
+    pop.append(line);
+  }
+  let closeTimer;
+  let pinned = false;
+  const show = () => {
+    clearTimeout(closeTimer);
+    if (!pop.matches(':popover-open')) pop.showPopover({ source: button });
+    const box = button.getBoundingClientRect();
+    const size = pop.getBoundingClientRect();
+    pop.style.left = Math.min(innerWidth - size.width - 8, Math.max(8, box.left)) + 'px';
+    pop.style.top = (box.bottom + size.height + 8 <= innerHeight ? box.bottom + 4 : Math.max(8, box.top - size.height - 4)) + 'px';
+  };
+  const hide = () => {
+    clearTimeout(closeTimer);
+    if (pop.matches(':popover-open')) pop.hidePopover();
+  };
+  const deferHide = () => { closeTimer = setTimeout(() => {
+    if (!pinned && !button.matches(':hover, :focus-visible') && !pop.matches(':hover')) hide();
+  }, 120); };
+  button.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') show(); });
+  button.addEventListener('pointerleave', deferHide);
+  pop.addEventListener('pointerenter', () => clearTimeout(closeTimer));
+  pop.addEventListener('pointerleave', deferHide);
+  button.addEventListener('focus', () => { if (button.matches(':focus-visible')) show(); });
+  button.addEventListener('blur', deferHide);
+  button.addEventListener('click', event => {
+    event.preventDefault();
+    if (pinned && pop.matches(':popover-open')) hide();
+    else { pinned = true; show(); }
+  });
+  pop.addEventListener('beforetoggle', event => { if (event.newState === 'closed') pinned = false; });
+  return [button, pop];
+}
+window.addEventListener('scroll', () => document.querySelector('.hunt-why:popover-open')?.hidePopover(), { passive: true });
+
 function card(entry) {
   const build = buildOf(entry);
   const link = document.createElement('article');
@@ -1162,14 +1223,17 @@ function card(entry) {
   top.querySelector('.name').title = 'Abrir ' + entry.name + ' na Poképédia';
   top.querySelector('.dex').textContent = '#' + String(entry.dex).padStart(3, '0');
   top.querySelector('.score').textContent = number.format(build.score);
-  // The note lives on the score, not on the whole card (a hint over the whole card got in the way).
-  top.querySelector('.score').title = 'Nota ' + number.format(build.score) + ' de 100\\n(100 = a melhor espécie normal)\\n'
-    + (state.mode === 'pve' ? 'XP/h em cada nível: abra "Caçar contra"' : noteLines(build.note));
+  const score = top.querySelector('.score');
+  score.title = 'Nota ' + number.format(build.score) + ' de 100\\n'
+    + (state.mode === 'pve' ? build.note + '\\nAbra "Caçar contra" para ver as hunts.'
+      : '(100 = a melhor espécie normal)\\n' + noteLines(build.note));
+  if (state.mode === 'pve' && build.why?.length) top.append(...huntWhyButton(entry, build));
   const tags = document.createElement('div'); tags.className = 'tags';
   for (const type of entry.types) {
     const t = document.createElement('span'); t.className = 'type'; t.style.setProperty('--t', TYPE_COLORS[type] || '#888');
     t.textContent = TYPE_NAMES[type] || type; tags.append(t);
   }
+  if (state.mode === 'pve') tags.append(top.querySelector('.dex'));
   if (state.vs.length) {
     const hit = bestAgainst(entry, state.vs);
     const t = document.createElement('span'); t.className = 'hit';
@@ -1217,49 +1281,41 @@ function card(entry) {
   const [nature] = build.natures || [];
   meta.children[0].textContent = nature || '—';
   meta.children[1].textContent = (build.priority || []).map(stat => STATS[stat] || stat).join(' → ') || '—';
-  // PvE: the hunts it is best at (the score averages these targets).
-  const hunt = document.createElement('div'); hunt.className = 'meta hunt-vs';
-  // With the levels (Hunt by phases) the targets show in the level block below instead.
-  if (state.mode === 'pve' && build.targets && build.targets.length && !(build.levels && build.levels.length)) {
-    const typesText = target => target.types.map(type => TYPE_NAMES[type] || type).join('/');
-    hunt.append('Caçar contra ');
-    // One group of type chips (in the type colors) per target; the hunts go in the hint.
-    for (const target of build.targets) {
-      const group = document.createElement('span'); group.className = 'vs';
-      for (const type of target.types) {
-        const chip = document.createElement('span'); chip.className = 'vs-t'; chip.textContent = TYPE_NAMES[type] || type;
-        chip.style.setProperty('--t', TYPE_COLORS[type] || '#888');
-        group.append(chip);
-      }
-      group.title = typesText(target) + (target.hunts.length ? '\\nHunts:\\n' + target.hunts.map(h => '• ' + h.name + ' (Nv. rec. ' + h.recLv + ')').join('\\n') : '');
-      hunt.append(group);
-    }
-  }
   link.append(pic, top, tags, role, moves, meta);
-  if (hunt.childNodes.length) link.append(hunt);
-  // Hunt: the best hunt at each level of the score, with knockouts and XP per hour.
-  if (state.mode === 'pve' && build.levels && build.levels.length) {
+  if (state.mode === 'pve' && build.levels?.length) {
     const levels = document.createElement('details'); levels.className = 'levels';
-    // Closed: only the title (decisão do usuário, 2026-12-03). Open: one row per level.
-    const summary = document.createElement('summary');
-    summary.textContent = 'Caçar contra';
-    summary.title = 'Melhor hunt em cada nível';
+    const summary = document.createElement('summary'); summary.textContent = 'Caçar contra';
     levels.append(summary);
-    const table = document.createElement('div'); table.className = 'lv-rows';
-    for (const level of build.levels) {
-      const row = document.createElement('div'); row.className = 'lv-row';
-      const parts = level.hunt.split(' · ');
-      row.innerHTML = '<span class="lv-n"></span><span class="lv-place"><span></span><span class="lv-types"></span></span><b class="lv-xp"></b>';
-      row.prepend(monIcon(level));
-      row.querySelector('.lv-n').textContent = 'Nv. ' + level.lv;
-      row.querySelector('.lv-place > span').textContent = parts[parts.length - 1];
-      // The target's types as small color marks (names in the hint).
-      row.querySelector('.lv-types').replaceWith(typeMarks(level.types));
-      row.querySelector('.lv-xp').textContent = shortNumber(level.xph) + ' XP/h';
-      row.title = level.hunt + '\\n' + typeNames(level.types) + ' · Nv. rec. ' + level.recLv
-        + '\\n' + money.format(level.kph) + ' abates/h · ' + money.format(level.xph) + ' XP/h\\n(sem bônus de XP)';
-      table.append(row);
-    }
+    const table = document.createElement('dl'); table.className = 'lv-rows';
+    // Build rows only on first opening. The collapsed card list can contain hundreds of entries.
+    levels.addEventListener('toggle', () => {
+      if (!levels.open || table.childElementCount) return;
+      for (const band of build.levels) {
+        const row = document.createElement('div'); row.className = 'lv-row';
+        const level = document.createElement('dt'); level.className = 'lv-n'; level.textContent = 'Nv. ' + band.lv;
+        const options = document.createElement('dd'); options.className = 'lv-options';
+        if (!band.options.length) {
+          options.classList.add('lv-empty'); options.textContent = 'Sem opção recomendada';
+        }
+        for (const option of band.options) {
+          const line = document.createElement('div'); line.className = 'lv-option';
+          const place = document.createElement('span'); place.className = 'lv-place';
+          place.textContent = option.hunt.split(' · ').at(-1);
+          const rate = document.createElement('b'); rate.className = 'lv-rate';
+          const xp = document.createElement('span'); xp.textContent = shortNumber(option.xph) + ' XP/h';
+          const gold = document.createElement('span'); gold.textContent = '₽' + shortNumber(option.gph) + '/h';
+          rate.append(xp, ' · ', gold);
+          const icon = monIcon(option); icon.removeAttribute('title');
+          line.append(icon, place, rate);
+          line.title = option.hunt + '\\n' + (REGIONS[option.region] || option.region) + ' · Nv. rec. ' + option.recLv
+            + '\\n' + money.format(option.kph) + ' abates/h · '
+            + option.hits.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' golpes por abate'
+            + '\\n' + money.format(option.xph) + ' XP/h (sem bônus de XP) · ₽' + money.format(option.gph) + '/h';
+          options.append(line);
+        }
+        row.append(level, options); table.append(row);
+      }
+    });
     levels.append(table);
     link.append(levels);
   }
@@ -2683,7 +2739,7 @@ function renderHuntResult() {
   if (safest && safest !== best) picks.append(huntPick('Mais segura', safest, 'Menos vida perdida por minuto entre as que dão pelo menos metade da XP da melhor.'));
   if (gameBest && gameBest !== best) picks.append(huntPick('O jogo sugeriria', gameBest, 'A melhor em XP entre as que passam no filtro do jogo (selvagens 20 níveis abaixo com bando).' + (viable(gameBest, huntForm.maxLoss) ? '' : ' Não recomendada: ' + riskWhy(gameBest) + '.')));
   const table = document.createElement('table'); table.className = 'mvt hunt-table';
-  table.innerHTML = '<thead><tr><th>Hunt</th><th>Nv. rec.</th><th title="Golpes até cada selvagem cair\\nContra o bando de 3 a 5">Golpes por abate</th><th>Por abate</th><th>Abates/h</th><th>XP/h</th><th title="% da vida do seu Pokémon perdida por minuto\\nCom o bando batendo junto\\nMenos o que recupera esperando o bando">Vida perdida/min</th><th>Melhor golpe</th></tr></thead>';
+  table.innerHTML = '<thead><tr><th>Hunt</th><th>Nv. rec.</th><th title="Golpes até cada selvagem cair\\nContra o bando de 3 a 5">Golpes por abate</th><th>Por abate</th><th>Abates/h</th><th>XP/h</th><th title="Loot + lucro da venda das capturas">₽/h</th><th title="% da vida do seu Pokémon perdida por minuto\\nCom o bando batendo junto\\nMenos o que recupera esperando o bando">Vida perdida/min</th><th>Melhor golpe</th></tr></thead>';
   const body = document.createElement('tbody');
   let separated = false;
   for (const row of rows.slice(0, huntForm.shown)) {
@@ -2691,7 +2747,7 @@ function renderHuntResult() {
     if (!ok && !separated) {
       separated = true;
       const sep = document.createElement('tr'); sep.className = 'hunt-sep';
-      const cell = document.createElement('td'); cell.colSpan = 8;
+      const cell = document.createElement('td'); cell.colSpan = 9;
       cell.textContent = 'Não recomendadas: pedem mais de ' + PACK.maxHits + ' golpes por abate (com 3 a 5 selvagens batendo juntos até cair, o abate demora e o dano soma) ou tiram mais vida do que '
         + (Number.isFinite(huntForm.maxLoss) ? pct(huntForm.maxLoss) + ' por minuto.' : 'as poções curam.');
       sep.append(cell); body.append(sep);
@@ -2713,6 +2769,10 @@ function renderHuntResult() {
       [number.format(Math.round(row.perKill * 10) / 10) + ' s', 'Por abate'],
       ['~' + short(row.killsHour), 'Abates/h'],
       ['~' + short(row.xpHour), 'XP/h'],
+      ['~₽' + short(row.goldHour), '₽/h', '₽' + money.format(Math.round(row.goldHour)) + '/h · loot + lucro das capturas'
+        + '\\nVenda ao balconista com VIP · 1 Ultra Ball de ₽' + HUNT.config.loot.ballValue + ' por abate'
+        + '\\nMargem de ' + pct(HUNT.config.loot.margin) + ' · sem Boost de Drop'
+        + '\\nCustos de cura à parte'],
       [hurtText(row), 'Vida perdida/min', hurtTip(row)],
       [row.move || '—', 'Melhor golpe'],
     ];

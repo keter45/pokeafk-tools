@@ -147,11 +147,13 @@ const constantes = [
 // Tiers and movesets of the original list (the one the userscript uses), so a patch or a model change
 // shows up as a diff of referencia/tiers.json (atualizar-tierlist.mjs compares before and after).
 const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
-const guideOptions = { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [], hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null };
+const guideOptions = { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [], snapshot };
 const guide = buildGuide(snapshot.species, { ...guideOptions, keepPools: true });
 const pickBuild = build => ({ tier: build.tier, score: build.score, moves: build.moves, natures: build.natures, priority: build.priority });
 const tierTable = profiles => Object.fromEntries(Object.values(profiles).map(profile => [profile.id, {
-  name: profile.name, pve: pickBuild(profile.pve), pvp: pickBuild(profile.pvp), boss: pickBuild(profile.boss),
+  name: profile.name,
+  pve: { ...pickBuild(profile.pve), levels: profile.pve.levels, why: profile.pve.why },
+  pvp: pickBuild(profile.pvp), boss: pickBuild(profile.boss),
 }]));
 const tiers = tierTable(guide.profiles);
 // The TM list of the page too (tiers-tm.json), so a change that only shows there is reported.
@@ -257,7 +259,7 @@ function drawbackReport() {
           const other = without.profiles[profile.id];
           for (const mode of ['pve', 'pvp', 'boss']) {
             if (!profile[mode].moves.includes(row.name) || !other) continue;
-            const field = { pve: 'kph', pvp: 'duel', boss: 'dps' }[mode];
+            const field = { pve: 'score', pvp: 'duel', boss: 'dps' }[mode];
             const a = profile[mode][field];
             const b = other[mode][field];
             const worth = mode !== 'pvp' ? (a ? `${fmt((a - b) / a * 100, 0)}%` : '—') : `${fmt(a - b)} pts`;

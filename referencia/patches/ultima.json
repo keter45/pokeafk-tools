@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-06",
-  "catalog": "selectStyle-CB2XySxf.js",
-  "version": "2.7.3",
-  "report": "referencia/patches/2026-12-06.md",
+  "date": "2026-12-07",
+  "catalog": "selectStyle-CaeLPVEc.js",
+  "version": "2.9.0",
+  "report": "referencia/patches/2026-12-07.md",
   "review": 0,
-  "tierChanges": 118
+  "tierChanges": 599
 }

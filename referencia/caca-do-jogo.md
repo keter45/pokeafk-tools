@@ -97,6 +97,14 @@ Pedido do usuário: "temos muitas sugestões que mostram o dano tomado muito alt
 
 No modelo (`estimateHunt`): **vida perdida por minuto** (`lossMinute`) = o que o bando tira lutando (`hurtMinute`) menos o que ele recupera parado esperando o próximo bando (1%/s × fração parada, `1 − ritmo ÷ capacidade`). Hiperpoções por hora = `lossMinute × PS × 60 ÷ 200` (`potionsHour`, `potionCostHour`, no `title` da coluna). Perder mais PS por minuto do que as poções curam (60 ÷ 7 × 200 = ~1.714 PS) = cai (`dies`, a coluna mostra "cai"). `viable(row, maxLoss)` = até 2 golpes por abate, não cai e vida perdida até `maxLoss` (`PACK.maxLoss`, 100% por minuto; ~2,5 Hiperpoções por minuto num Pokémon de 480 PS, ~₽180 mil/h). A página tem o seletor "Vida perdida até" (25%, 50%, 100%, 150%, 200% ou "até as poções darem conta"; `huntForm.maxLoss`, `Infinity` salvo como `null`). As que não são recomendadas vão para baixo da linha de separação com o motivo no `title` e nunca são destacadas; a busca do melhor moveset só conta hunts recomendadas. O limite de 100% é escolha do modelo, não do jogo (a aba Caças do jogo usa até 25% da vida por abate na estimativa dela).
 
+## Loot, venda de capturas e ₽/h (2026-12-07)
+
+A coluna ₽/h multiplica os abates estimados por hora pela soma do loot médio e do lucro das capturas. A tabela tem os mesmos números usados pela tier list Hunt quando os parâmetros são iguais.
+
+- **Loot** (`modelo/loot.mjs`): a Poképédia fornece os drops por espécie (`Kl`) e o preço de venda dos itens (`y[item].sell`, com a regra de itens sem venda de `he`). A chance usa a escala de `ec`/`eu`: o valor de referência é nível × curva de loot no ponto médio da hunt principal da espécie. O valor cresce no nível selvagem, preserva drops marcados como fixos e concentra o excedente no item comum variável de maior valor, quando há um. Em Kanto, a regra `Zm` reserva pedras a evoluções e espécies fortes da lista do jogo.
+- **Cortes** (`To`, `nc`, `ru` e `su`): chance efetiva pela taxa do principal (25% na maioria das hunts), pelo corte do local e pelos tetos. O teto por hunt (Johto ₽200, Hoenn ₽250, Outland sem teto) usa a média ponderada de todos os slots e níveis. O mesmo fator é aplicado à tabela principal da simulação (terra, Surf ou vara). Os números consideram Boost de Drop igual a 1.
+- **Venda das capturas:** VIP ligado, uma Ultra Ball de ₽130 por abate e margem de 5% sobre o gasto. A venda ao NPC pelo preço do guia dá ₽6,50 por abate em média. Preços do Mercado da Comunidade e custo das poções ficam fora de ₽/h. A perda de vida continua determinando se uma hunt é recomendada.
+
 ## Como o Pokémon chega à aba (2026-12-02)
 
 - **Link da ficha (userscript, v2.0.12):** na ficha do Pokémon (PC → Ver ficha), a seção "Moveset recomendado" tem "Simular hunts deste Pokémon ↗". O link leva os **atributos atuais exatos** (`.lab-stats .lab-stat-n strong`, ordem HP, Atq, Def, At. esp., Def. esp., Vel; já com natureza, shiny, IVs e boost), o nível (`.lab-level`), o shiny (`.lab-shiny`) e os golpes conhecidos (`.mv-name`). Só lê a tela; quem clica é o jogador. O cartão do PC é um `<button>` e não aceita link dentro.
@@ -113,7 +121,7 @@ No modelo (`estimateHunt`): **vida perdida por minuto** (`lossMinute`) = o que o
 
 ## Ainda falta (próximas fases)
 
-- **Loot e ₽/h** (`XJ`, `r9`, `dA`, `KJ` em `main-*.js`) e custo das poções (`EMe`: preço ÷ PS curado da poção mais barata liberada pelo nível do treinador, × 1,3).
+- **Custo das poções no saldo de ₽/h**. O cliente estima custo com base nas poções liberadas pelo nível do treinador (`EMe`: preço ÷ PS curado, × 1,3).
 - **Ajustes por hunt** (`n9`/`SM` em `main-*.js`): `bulk` de vida e defesas (Typhlosion 0,63, Politoed 0,51, Blissey 0,53, Magcargo 0,72, Kingdra 0,58, Tyranitar 0,62, Scizor 0,9), multiplicadores de XP (Kingler, Tangela, Weepinbell, Graveler, Pinsir, Beedrill 0,8; Heracross, Delibird 0,85; Kadabra, Magneton, Rhydon, Primeape, Krabby, Pikachu, Haunter, Dugtrio 0,9; Magcargo 1,49; Qwilfish 1,8; Gengar 0,85 com golpes próprios) e mais uma tabela calculada (`zQ`/`VQ`, de outro módulo). Hoje `overrides` fica vazio.
 - **Golpes especiais** no dano (Return, Low Kick, Hidden Power, Weather Ball…) usam só o poder base.
 - **Automatizar**: ler o Pokémon direto da ficha do jogo no userscript (só leitura) e mostrar a sugestão ali.

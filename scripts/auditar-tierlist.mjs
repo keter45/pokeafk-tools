@@ -6,14 +6,16 @@
 // than alone, a weak species in S or A, a Mega below its base form.
 import { readFile } from 'node:fs/promises';
 import { INTERNALS, battleStats, buildGuide } from '../modelo/rank-pokemon.mjs';
+import { buildHuntData } from '../modelo/hunt-data.mjs';
 
-const { simulatePve, simulatePvp, simulateBoss, classify, typeKey } = INTERNALS;
+const { simulatePve, simulatePvp, simulateBoss, scoreHunt, classify, typeKey, CHART } = INTERNALS;
 const withTm = process.argv[2] === 'tm';
 const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
 const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
 const machines = withTm ? [...snapshot.hms, ...snapshot.tms] : snapshot.hms;
 const rules = { focusPunchFails: withTm };
-const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines, ...rules, hunts: snapshot.hunts ?? null, hunting: snapshot.hunting ?? null });
+const huntData = buildHuntData(snapshot, CHART);
+const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines, ...rules, snapshot, huntData });
 const byName = new Map();
 for (const species of snapshot.species) for (const move of species.moves) byName.set(move.name, move);
 for (const machine of machines) byName.set(machine.move.name, machine.move);
@@ -49,7 +51,7 @@ for (const profile of Object.values(guide.profiles)) {
   }
 }
 synergy.sort((a, b) => b.score - a.score);
-console.log(`Hunt e boss: golpes que valem muito mais junto com os outros (${synergy.length}; confira os do topo):`);
+console.log(`Busca rápida da Hunt e Boss: golpes que valem muito mais junto com os outros (${synergy.length}; confira os do topo):`);
 for (const row of synergy.slice(0, 30)) console.log('- ' + row.text);
 
 // 2. The shown moveset must earn the score: simulate it and compare (Marowak, 2026-12-02: coverage
@@ -60,17 +62,24 @@ for (const profile of Object.values(guide.profiles)) {
   const species = forms.get(String(profile.id));
   const types = new Set(species.types.map(typeKey));
   const stats = battleStats(species.stats);
-  for (const [mode, simulate, field] of [['pve', simulatePve, 'kph'], ['pvp', simulatePvp, 'duel'], ['boss', simulateBoss, 'dps']]) {
+  if (profile.pve.plan) {
+    const keys = profile.pve.moves.map(name => byName.get(name).key);
+    const shown = scoreHunt(huntData, species, keys, profile.pve.plan);
+    if (shown.score !== profile.pve.score) mismatch.push({
+      text: `${profile.name} (Hunt): nota de ${profile.pve.score}, o moveset mostrado dá ${shown.score}`,
+      gap: Math.abs(shown.score - profile.pve.score) / Math.max(1, profile.pve.score),
+    });
+  }
+  for (const [mode, simulate, field] of [['pvp', simulatePvp, 'duel'], ['boss', simulateBoss, 'dps']]) {
     const moves = profile[mode].moves.map(name => classify(byName.get(name), types, rules)).filter(Boolean);
-    // Hunt: the score is the XP per hour on the hunts picked for each phase (profile.pve.plan).
-    const shown = simulate(stats, moves, [...types], mode === 'pve' ? profile.pve.plan ?? [] : []).value;
+    const shown = simulate(stats, moves, [...types]).value;
     const scored = profile[mode][field];
     if (scored && Math.abs(shown - scored) / scored > 0.05) mismatch.push({ text: `${profile.name} (${LABEL[mode]}): nota de ${scored.toFixed(1)}, o moveset mostrado dá ${shown.toFixed(1)} (${profile[mode].moves.join(' / ')})`, gap: Math.abs(shown - scored) / scored });
   }
 }
 mismatch.sort((a, b) => b.gap - a.gap);
 console.log(`
-Moveset mostrado que não dá a nota (diferença acima de 5%: ${mismatch.length}):`);
+Moveset mostrado que não dá a nota (qualquer diferença na Hunt, acima de 5% no Boss/PvP: ${mismatch.length}):`);
 for (const row of mismatch.slice(0, 30)) console.log('- ' + row.text);
 
 // 3. Weak species high up.

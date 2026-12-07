@@ -20,6 +20,9 @@ export const KNOWN_SCHEMA = {
   effectKinds: ['attract', 'aura', 'brn', 'conf', 'disable', 'encore', 'endure', 'flinch', 'frz', 'imprison', 'par',
     'psn', 'root', 'seed', 'shield', 'slp', 'stage', 'sub', 'taunt', 'torment', 'tox', 'trap', 'weather'],
   effectFields: ['chance', 'delayMs', 'kind', 'ms', 'on', 'oneOf', 'stages', 'variant'],
+  huntLootFields: ['baseGoldPerKoCap', 'beginnerEndTrainerLv', 'beginnerSpecies', 'huntCut', 'huntGoldPerKoCap',
+    'rate', 'strongStandaloneSpecies'],
+  huntEconomyFields: ['commonByWildLevel'],
 };
 
 const SCHEMA_LABEL = {
@@ -27,6 +30,8 @@ const SCHEMA_LABEL = {
   shapes: 'forma de golpe nova',
   effectKinds: 'tipo de efeito novo',
   effectFields: 'campo novo nos efeitos',
+  huntLootFields: 'regra nova nos drops das hunts',
+  huntEconomyFields: 'regra nova na economia das hunts',
 };
 
 // Move fields worth reporting, with labels.
@@ -172,13 +177,32 @@ export function diffCatalog(before, after) {
   const huntRows = [];
   if (addedHunts.length) huntRows.push(`- ${addedHunts.length} novas: ${addedHunts.slice(0, 12).map(id => huntsAfter.get(id).name ?? id).join(', ')}${addedHunts.length > 12 ? '…' : ''}`);
   if (removedHunts.length) huntRows.push(`- ${removedHunts.length} removidas`);
-  if (changedHunts.length) huntRows.push(`- ${changedHunts.length} alteradas (selvagens, níveis ou insígnias)`);
+  const huntData = ({ mode, hand, ...hunt }) => hunt;
+  const changedContent = changedHunts.filter(id => !same(huntData(huntsBefore.get(id)), huntData(huntsAfter.get(id))));
+  if (changedContent.length) huntRows.push(`- ${changedContent.length} alteradas (selvagens, níveis ou insígnias)`);
+  const changedFlags = changedHunts.length - changedContent.length;
+  if (changedFlags) huntRows.push(`- ${changedFlags} com alteração no registro de \`mode\` ou \`hand\`.`);
   for (const key of ['capture', 'shiny']) {
     const fields = [...new Set([...Object.keys(before[key] ?? {}), ...Object.keys(after[key] ?? {})])]
       .filter(field => !same(before[key]?.[field], after[key]?.[field]));
     if (fields.length) huntRows.push(`- regras de ${key === 'capture' ? 'captura' : 'shiny'} mudaram: ${fields.map(field => '`' + field + '`').join(', ')}`);
   }
   section('Hunts e captura', huntRows);
+
+  const lootRows = [];
+  if (!before.drops && after.drops) {
+    lootRows.push(`- Primeira coleta das tabelas de drop de ${Object.keys(after.drops).length} espécies e dos preços de venda de ${Object.keys(after.itemSales).length} itens.`);
+  } else {
+    for (const [key, label] of Object.entries({ drops: 'Drops por espécie', itemSales: 'Venda de itens',
+      huntLoot: 'Regras de loot', huntEconomy: 'Economia da hunt' })) {
+      const fields = new Set([...Object.keys(before[key] ?? {}), ...Object.keys(after[key] ?? {})]);
+      for (const field of fields) {
+        const old = before[key]?.[field], now = after[key]?.[field];
+        if (!same(old, now)) lootRows.push(`- ${label}, ${field}: ${show(old)} → ${show(now)}`);
+      }
+    }
+  }
+  section('Loot', lootRows);
 
   const leagueRows = [];
   const oldLeague = before.league ?? {};
@@ -223,10 +247,12 @@ export function diffTiers(before, after) {
   const MODES = ['pve', 'pvp', 'boss'];
   const rows = { pve: [], pvp: [], boss: [] };
   const moveRows = { pve: [], pvp: [], boss: [] };
+  let huntDetails = 0;
   // A list the previous version did not have (boss, 2026-12-02) is reported once, not species by species.
   const fresh = new Set(MODES.filter(mode => before && Object.values(before).length && !Object.values(before).some(entry => entry[mode])));
   for (const [id, now] of Object.entries(after)) {
     const old = before?.[id];
+    if (old?.pve && (!same(old.pve.levels, now.pve?.levels) || !same(old.pve.why, now.pve?.why))) huntDetails++;
     for (const mode of MODES) {
       if (!now[mode] || fresh.has(mode)) continue;
       if (!old) { rows[mode].push({ name: now.name, text: `nova: ${now[mode].tier} (${now[mode].score})`, rank: -1 }); continue; }
@@ -245,15 +271,16 @@ export function diffTiers(before, after) {
   }
   for (const id of Object.keys(before ?? {})) if (!after[id]) for (const mode of MODES) if (before[id][mode]) rows[mode].push({ name: before[id].name, text: 'saiu da lista', rank: 9 });
   const lines = [];
-  const label = { pve: 'Hunt (XP/h)', pvp: 'Competitivo (PvP)', boss: 'Boss (alvo único)' };
+  const label = { pve: 'Hunt (XP e ₽/h)', pvp: 'Competitivo (PvP)', boss: 'Boss (alvo único)' };
   for (const mode of MODES) {
     if (fresh.has(mode)) { lines.push(`### ${label[mode]}: lista nova, sem comparação`, ''); continue; }
     const sorted = rows[mode].sort((x, y) => x.rank - y.rank || x.name.localeCompare(y.name, 'en'));
     lines.push(`### ${label[mode]}: ${sorted.length} mudanças de tier`, '');
     lines.push(...(sorted.length ? sorted.map(row => `- ${row.name}: ${row.text}`) : ['- nenhuma']), '');
     if (moveRows[mode].length) lines.push(`<details><summary>Moveset mudou em ${moveRows[mode].length} perfis</summary>`, '', ...moveRows[mode].sort(), '', '</details>', '');
+    if (mode === 'pve' && huntDetails) lines.push(`Caçar contra ou explicação da nota mudou em ${huntDetails} perfis.`, '');
   }
-  return { lines, count: MODES.reduce((sum, mode) => sum + rows[mode].length + moveRows[mode].length, 0) + fresh.size };
+  return { lines, huntDetails, count: MODES.reduce((sum, mode) => sum + rows[mode].length + moveRows[mode].length, 0) + fresh.size };
 }
 
 if (/[\\/]patch-diff\.mjs$/.test(process.argv[1] ?? '')) {

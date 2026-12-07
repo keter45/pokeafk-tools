@@ -21,7 +21,9 @@ const file = name => new URL(name, here);
 
 const run = (script, ...rest) => {
   console.log(`> node ${script} ${rest.join(' ')}`.trim());
+  const started = performance.now();
   execFileSync(process.execPath, [script, ...rest], { cwd: here, stdio: 'inherit' });
+  console.log(`${script}: ${((performance.now() - started) / 1000).toFixed(1)} s`);
 };
 const git = (...rest) => execFileSync('git', rest, {
   cwd: here, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
@@ -54,7 +56,8 @@ const versionBefore = versionOf(atHead('src/meta.js'));
 
 if (collect) run('scripts/collect-pokepedia.mjs');
 const after = await readJson('dados/pokepedia-data.json');
-const catalogChanged = before.sha256 !== after.sha256 || JSON.stringify(before.league) !== JSON.stringify(after.league);
+const catalogChanged = before.sha256 !== after.sha256 || ['league', 'huntLoot', 'huntEconomy', 'drops', 'itemSales', 'hunts']
+  .some(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
 
 async function output(values) {
   if (!process.env.GITHUB_OUTPUT) return;
@@ -88,12 +91,13 @@ const tiersAfter = await readJson('referencia/tiers.json');
 const tiers = tiersBefore ? diffTiers(tiersBefore, tiersAfter) : { lines: ['Sem tiers no último commit: nada para comparar.', ''], count: 0 };
 const tmAfter = await readJson('referencia/tiers-tm.json');
 const tmTiers = tmBefore ? diffTiers(tmBefore, tmAfter) : { lines: ['Sem a lista com TMs no último commit: nada para comparar.', ''], count: 0 };
-const relevant = catalogLines.length > 0 || tiers.count > 0 || tmTiers.count > 0 || warnings.length > 0;
+const relevant = catalogLines.length > 0 || tiers.count > 0 || tmTiers.count > 0
+  || tiers.huntDetails > 0 || tmTiers.huntDetails > 0 || warnings.length > 0;
 
 const summary = [
   warnings.length ? `${warnings.length} itens para revisar` : null,
   `${tiers.count} mudanças de tier ou moveset (sem TMs), ${tmTiers.count} (com TMs)`,
-  catalogLines.length ? 'jogo mudou dados usados pela tier list' : 'nenhum dado usado pela tier list mudou no jogo',
+  catalogLines.length ? 'diferenças nos dados coletados da Poképédia' : 'nenhuma diferença nos dados coletados da Poképédia',
 ].filter(Boolean).join('; ');
 
 let report = '';
@@ -117,7 +121,7 @@ if (relevant) {
       'O jogo trouxe algo que o modelo ainda não conhece. A tier list foi recalculada com o que o modelo já sabe; confira `rank-pokemon.mjs` e atualize `KNOWN_SCHEMA` em `patch-diff.mjs` depois de revisar.', '',
       ...warnings.map(text => '- ' + text), '');
   }
-  lines.push('## O que o jogo mudou', '', ...(catalogLines.length ? catalogLines : ['Nada que a tier list usa.', '']), ...collectorNotes);
+  lines.push('## Dados da Poképédia', '', ...(catalogLines.length ? catalogLines : ['Nada que a tier list usa mudou.', '']), ...collectorNotes);
   lines.push('## Tiers e movesets (lista sem TMs)', '', ...tiers.lines);
   lines.push('## Tiers e movesets (lista com TMs, só na página)', '', ...tmTiers.lines);
   await writeFile(file(report), lines.join('\n'));

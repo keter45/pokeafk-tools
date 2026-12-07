@@ -1,6 +1,6 @@
 // Data for the hunt suggestion (hunt-sim.mjs), from pokepedia-data.json. Used by
 // build-tierlist-page.mjs (embedded in the page) and by tests in Node.
-import { INTERNALS } from './rank-pokemon.mjs';
+import { lootRules } from './loot.mjs';
 
 const lower = value => String(value ?? '').toLowerCase();
 const selfConfusion = move => {
@@ -8,7 +8,7 @@ const selfConfusion = move => {
   return effect ? (effect.ms ?? 4000) / 1000 : 0;
 };
 
-export function buildHuntData(snapshot) {
+export function buildHuntData(snapshot, chart) {
   const moves = {};
   const addMove = move => {
     if (!move?.key || moves[move.key]) return;
@@ -46,18 +46,23 @@ export function buildHuntData(snapshot) {
       };
     }
   }
+  const loot = snapshot.hunts?.length ? lootRules(snapshot) : null;
   const hunts = (snapshot.hunts ?? []).map(hunt => ({
     id: hunt.id, region: hunt.region, name: hunt.name, recLv: hunt.recLv, main: hunt.main, badge: hunt.badge ?? 0,
+    mode: hunt.mode, hand: hunt.hand,
+    goldPerKill: loot.lootPerKill(hunt, loot.beginnerEnd) + loot.captureProfit,
+    beginnerGoldPerKill: loot.lootPerKill(hunt, 1) + loot.captureProfit,
     slots: hunt.slots.filter(slot => !slot.fm).map(slot => ({ dex: slot.dex, lv: slot.lv, w: slot.w, on: slot.on })),
   }));
   const hunting = snapshot.hunting ?? {};
   return {
-    species, moves, machines, hunts, chart: INTERNALS.CHART,
+    species, moves, machines, hunts, chart,
     config: {
       gcd: { base: 1200, min: 700, max: 2000 }, dmgScale: 0.6, areaFactor: 0.75, dodgeSoften: 0.5, packFrom: 4,
       shinyStats: hunting.shinyStats ?? 1.5, koExpMult: hunting.koExpMult ?? 0.25,
       koExpCut: hunting.koExpCut ?? {}, koExpFloor: hunting.koExpFloor ?? {}, veteran: hunting.veteran ?? null,
       spawn: hunting.spawn ?? null,
+      ...(loot ? { loot: { beginnerEnd: loot.beginnerEnd, ballValue: loot.ballValue, margin: loot.margin } } : {}),
       // Healing during the hunt (configuration module socialLinks-*.js and the Poképédia guide "Itens e
       // bolsa", read 2026-12-06): out of a fight the Pokémon regains regenPerSec of its HP per second;
       // potions and berries share a wait of healCooldownMs; Hiperpoção heals 200 HP for ₽1.200.

@@ -1,13 +1,13 @@
 // Ranks every final evolution (and Mega) in two modes:
-// - pve: hunting damage per second, following the game's own DPS estimate (AUTO uses the
-//   strongest ready move) plus area hits on packs and self setup kept up during continuous hunts.
+// - pve: viable XP and vendor profit per hour across real hunts up to level 300.
 // - pvp: an event-driven 1v1 against reference opponents using the documented combat rules
 //   (stages, statuses, battle cooldowns, heals), blended with Smogon's Gen 3 references.
 // Moves: level-up moves of the evolution line plus the machines passed to buildGuide (HMs; the
 // separate TM list also passes the TMs). Damage moves follow the main attack stat (mainStat).
 // The rules and their sources are summarised in referencia/mecanicas.md.
 import { normalizeName } from '../scripts/collect-competitive.mjs';
-import { displayLevel } from './hunt-sim.mjs';
+import { buildHuntData } from './hunt-data.mjs';
+import { displayLevel, estimateHunt, gcdMs, huntCeiling, huntTable, makeMon, packSize, spawnRate, statsOf, viable } from './hunt-sim.mjs';
 
 export const sourceUrl = 'https://pokeafk.io/pokepedia/';
 
@@ -33,32 +33,22 @@ const AREA_FACTOR = 0.75;
 // PACK_SPREAD_TILES tiles, so a radius-2 circle or a 4-tile cone hits the whole pack.
 const PACK_SIZE = 3;
 const PACK_SPREAD_TILES = 12;
-// Hunt score (pedido do usuário, 2026-12-02): XP per hour. The XP of a knockout depends on the hunt, not
-// on the Pokémon, so the score is knockouts per hour. About HUNT_STANDING wild ones stand together (user:
-// "em média 4-5"); each has the HP, defenses and types of a real hunt's main wild one (huntPhases; typicalWild only without hunts); an area move hits as
-// many as its tiles reach (huntTargets with HUNT_STANDING); a knocked-out one is replaced right away, and
-// damage past its HP is lost. Knockouts are capped by how fast wild ones appear (bands 4–6, "Faixas das
-// caças": groups of 2–3 every 3 s, at most 3,000 an hour), with a soft minimum
-// (spawn^-p + capacity^-p)^(-1/p), p fitted to the user's Tyranitar at Burned Tower (2,929 an hour).
+// Quick Hunt search: five wild Pokémon of the hunt's principal species stand together. Area moves
+// reach several of them (huntTargets), knocked-out ones are replaced immediately and overkill
+// damage is lost. A soft minimum blends that pace with how fast wild ones appear.
 const HUNT_STANDING = 5;
 const SPAWN_PER_SECOND = 2.5 / 3;
 const PACE_SOFT = 4;
 const DAMAGE_ROLL = 0.925;
-// Hunt score by phase (pedido do usuário, 2026-12-03): the score is XP per hour on the real hunts of two
-// phases of the game, leveling (Nv. 100 and 150, 30%) and late game (Nv. 300 and 520, the first Orre hunts;
-// 70%). At each level the Pokémon (IV 31) fights the hunts with recommended level from 10 below to 8 above
-// (PHASE_WINDOW), each against its main species at mid level with IVs 15 (WILD_IV), its own types and the
-// XP of a knockout. Before the cap, a hunt's XP per hour is knockouts per hour × XP per knockout; the phase
-// value is the best of PHASE_HUNTS hunts (picked by a quick estimate) divided by the best XP per hour the
-// phase allows (every wild knocked out at the spawn pace, on the hunt with the most XP per knockout).
-// Without this, the old score averaged the 3 types a Pokémon hit hardest, from hunts of any level
-// (Azumarill farming 4× Fire/Ground wild ones that only exist at Nv. 211 and 560).
-const HUNT_PHASES = [
-  { level: 100, weight: 0.15, phase: 'leveling' }, { level: 150, weight: 0.15, phase: 'leveling' },
-  { level: 300, weight: 0.35, phase: 'late' }, { level: 520, weight: 0.35, phase: 'late' },
-];
-const PHASE_WINDOW = [-10, 8];
-const PHASE_HUNTS = 2;
+// Almost every Pokémon can clear the early hunts. Most sustained farming happens in Hoenn and Outland.
+const HUNT_REGIONS = new Set(['kanto', 'johto', 'hoenn', 'outland']);
+const HUNT_BANDS = [
+  { levels: [25, 50, 75], weight: 0.15 },
+  { levels: [100, 125, 150, 175], weight: 0.30 },
+  { levels: [225, 250, 275, 300], weight: 0.55 },
+].flatMap(({ levels, weight }) => levels.map(level => ({ level, weight: weight / levels.length })));
+const HUNT_CANDIDATES = 4;
+const HUNT_SEARCH_SECONDS = 30;
 const WILD_IV = 15;
 // A typical hunt wild when no hunts are given: base 80 in every stat, level 95, IVs 15.
 const DEFAULT_WILD = { hp: 271, def: 171, spd: 171 };
@@ -542,36 +532,36 @@ function scaleStats(stats, level) {
   }
   return out;
 }
-// The hunt score on the hunts picked for this Pokémon (pickHunts): per phase, the best hunt's XP per hour
-// over the phase's ideal, weighted by HUNT_PHASES; value and capacity in knockouts per hour at the ideal.
+// Short search battles on one candidate per band. The published result comes from estimateHunt.
 function simulatePlan(stats, moves, types, plan) {
   const all = [];
-  const phases = [];
   let value = 0;
   let capacity = 0;
-  const ideal = SPAWN_PER_SECOND * 3600;
-  for (const phase of plan.phases) {
-    const scaled = scaleStats(stats, phase.level);
-    let best = null;
-    for (const hunt of phase.hunts) {
-      const runs = SEEDS.map(seed => huntRun(scaled, moves, types, rng(seed), hunt.types, { wild: hunt.wild, level: phase.level }));
-      all.push(...runs);
-      const perSecond = runs.reduce((sum, run) => sum + run.kills, 0) / runs.length / PVE_SECONDS;
-      const kph = huntPace(perSecond) * 3600;
-      const entry = { hunt, kph, capacity: perSecond * 3600, share: kph * hunt.xp / (ideal * phase.bestXp) };
-      if (!best || entry.share > best.share) best = entry;
-    }
-    value += phase.weight * best.share;
-    capacity += phase.weight * best.capacity * best.hunt.xp / (ideal * phase.bestXp);
-    phases.push({ level: phase.level, best });
+  const damage = moves.filter(move => move.kind === 'damage');
+  for (const band of plan.bands) {
+    const scaled = scaleStats(stats, band.level);
+    const hunt = band.hunts[0];
+    const run = huntRun(scaled, damage, types, rng(SEEDS[0]), hunt.types,
+      { wild: hunt.wild, level: band.level, seconds: HUNT_SEARCH_SECONDS, bareDamage: true });
+    all.push({ ...run, uses: moves.map(move => run.uses[damage.indexOf(move)] ?? 0) });
+    const perSecond = run.kills / HUNT_SEARCH_SECONDS;
+    const share = huntShare(band, hunt, 1);
+    const p = PACE_SOFT;
+    const pace = perSecond ? (hunt.spawn ** -p + perSecond ** -p) ** (-1 / p) : 0;
+    value += band.weight * pace * share;
+    capacity += band.weight * perSecond * share;
   }
-  return { ...collectRuns(all, moves), value: value * ideal, capacity: capacity * ideal, phases };
+  return { ...collectRuns(all, moves), value: 100 * value, capacity: 100 * capacity };
 }
+
+function huntShare(band, hunt, kph) {
+  return 0.5 * kph * (hunt.xp / band.bestXp + hunt.gold / band.bestGold);
+}
+
 // The hunt's type effectiveness for a move type: one target's types, or the plan's hunts weighted.
 function targetMult(target, type) {
   if (Array.isArray(target)) return target.length ? effectiveness(type, target) : 1;
-  return target.phases.reduce((sum, phase) => sum + phase.weight
-    * phase.hunts.reduce((total, hunt) => total + effectiveness(type, hunt.types), 0) / phase.hunts.length, 0);
+  return target.bands.reduce((sum, band) => sum + band.weight * effectiveness(type, band.hunts[0].types), 0);
 }
 // Boss: damage per second against one target that does not go down: neutral, or a legendary boss
 // (bossTarget: its types, Defense and Sp. Def).
@@ -590,14 +580,14 @@ function collectRuns(runs, moves) {
   return { value: runs.reduce((sum, run) => sum + run.value, 0) / runs.length, byCategory, uses };
 }
 
-function huntRun(stats, moves, types, random, target = [], { wild = null, boss = false, level = LEVEL } = {}) {
+function huntRun(stats, moves, types, random, target = [], {
+  wild = null, boss = false, level = LEVEL, seconds = boss ? BOSS_SECONDS : PVE_SECONDS, bareDamage = false,
+} = {}) {
   const user = makeFighter(stats, moves, types);
   user.level = level;
-  // The wild one being hit, with the types of the hunt chosen for this Pokémon (favorableTarget). In the
-  // hunt score it has a typical wild's defenses, and the HP of each wild one standing is tracked apart.
+  // In the quick Hunt search the dummy has the principal species' defenses. Each wild one has its own HP.
   const dummy = makeFighter({ hp: Infinity, atk: 1, def: wild?.def ?? target.def ?? 100, spa: 1, spd: wild?.spd ?? target.spd ?? 100, spe: 1 }, [], target);
   const wilds = wild ? Array.from({ length: HUNT_STANDING }, () => wild.hp) : null;
-  const seconds = boss ? BOSS_SECONDS : PVE_SECONDS;
   let kills = 0;
   const usedStats = new Set(moves.filter(move => move.kind === 'damage').map(move => move.category === 'physical' ? 'atk' : 'spa'));
   let now = 0;
@@ -613,8 +603,9 @@ function huntRun(stats, moves, types, random, target = [], { wild = null, boss =
       if (base.kind !== 'damage' || user.ready[index] > now) return;
       const move = underWeather(base, user, now);
       // The AUTO's estimate against the current target, type effectiveness included (assumption).
-      const value = move.power * move.stab * move.accuracy * weatherMult(user, move.type, now)
-        * (target.length ? effectiveness(move.type, target) : 1);
+      const value = bareDamage ? hitDamage(move, user, dummy, now) * move.accuracy
+        : move.power * move.stab * move.accuracy * weatherMult(user, move.type, now)
+          * (target.length ? effectiveness(move.type, target) : 1);
       if (value > best) { best = value; choice = index; }
     });
     const buff = moves.findIndex((move, index) => move.kind === 'status' && user.ready[index] <= now
@@ -661,7 +652,7 @@ function huntRun(stats, moves, types, random, target = [], { wild = null, boss =
       total += damage;
       byCategory[move.category] += damage;
     }
-    for (const effect of move.effects) if (effect.on === 'self') applyEffect(effect, user, dummy, now, random, 'pve');
+    if (!bareDamage) for (const effect of move.effects) if (effect.on === 'self') applyEffect(effect, user, dummy, now, random, 'pve');
     markBoost(user, move, now);
     if (move.selfConfusion) user.conf = Math.max(user.conf, now + move.cast + move.selfConfusion);
     // Hyper Beam: "Depois de acertar, o seu Pokémon fica 1,5 s sem agir" (only when it hits).
@@ -1106,36 +1097,30 @@ function fillSlots(mode, best, pool, stats, types, target = []) {
   return { moves: current.map(move => move.name), value };
 }
 
-// The hunts of each phase (HUNT_PHASES): recommended level as the game shows it (Hoenn remapped), main
-// species at mid level with IVs 15 (Mega forms in Orre), its types and the XP of a knockout (game rule:
-// floor(expYield × cut × level / 7) × koExpMult, at least the region's floor).
-export function huntPhases(rows, hunts, megaForms = [], hunting = null) {
-  const byId = new Map(rows.map(row => [row.id, row]));
-  const megas = new Map(megaForms.map(mega => [mega.baseId + ':' + mega.form, mega]));
-  const phases = HUNT_PHASES.map(phase => {
-    const list = [];
-    for (const hunt of hunts) {
-      const recLv = displayLevel(hunt.region, hunt.recLv);
-      if (recLv < phase.level + PHASE_WINDOW[0] || recLv > phase.level + PHASE_WINDOW[1]) continue;
-      const slot = hunt.slots?.find(entry => entry.dex === hunt.main);
-      const row = byId.get(hunt.main);
-      if (!slot?.lv || !row?.stats || !row.types?.length) continue;
-      const species = (slot.fm && megas.get(hunt.main + ':' + slot.fm)) || row;
-      const level = Math.round((slot.lv[0] + slot.lv[1]) / 2);
-      const stat = base => Math.floor((2 * base + WILD_IV) * level / 100);
-      const cut = hunting?.koExpCut?.[hunt.main] ?? 1;
-      const raw = Math.floor((row.expYield ?? 0) * cut * level / 7);
-      const xp = Math.max(1, Math.round(raw * (hunting?.koExpMult ?? 0.25)), hunting?.koExpFloor?.[hunt.region] ?? 0);
-      list.push({
-        id: hunt.id, name: hunt.name, region: hunt.region, recLv, dex: hunt.main, form: slot.fm ?? null,
-        types: species.types.map(typeKey), level, xp,
-        wild: { hp: stat(species.stats.hp) + level + 10, def: stat(species.stats.def) + 5, spd: stat(species.stats.spd) + 5 },
-      });
-    }
-    return { ...phase, hunts: list, bestXp: Math.max(0, ...list.map(hunt => hunt.xp)) };
-  }).filter(phase => phase.hunts.length);
-  const total = phases.reduce((sum, phase) => sum + phase.weight, 0);
-  return phases.map(phase => ({ ...phase, weight: phase.weight / total }));
+// All eligible hunts define each ideal. The quick search models the principal wild Pokémon.
+function huntBands(data) {
+  const bands = HUNT_BANDS.map(band => ({ ...band, hunts: [], bestXp: 0, bestGold: 0 }));
+  for (const hunt of data.hunts) {
+    if (!HUNT_REGIONS.has(hunt.region) || hunt.mode || hunt.hand) continue;
+    const recLv = displayLevel(hunt.region, hunt.recLv);
+    const band = bands.find(({ level }) => recLv > level - 25 && recLv <= level);
+    if (!band) continue;
+    const table = huntTable(hunt);
+    const slot = hunt.slots.find(entry => entry.on === table && entry.dex === hunt.main)
+      ?? hunt.slots.filter(entry => entry.on === table).sort((a, b) => b.w - a.w)[0];
+    const species = data.species[slot?.dex];
+    if (!species) continue;
+    const mid = Math.round((slot.lv[0] + slot.lv[1]) / 2);
+    const level = displayLevel(hunt.region, mid);
+    const spawn = spawnRate(data.config, packSize(hunt.recLv));
+    const ceiling = huntCeiling(data, {}, hunt);
+    const gold = hunt.goldPerKill;
+    const wild = statsOf(data, species, level, STATS.map(() => WILD_IV));
+    band.hunts.push({ hunt, recLv, dex: species.id, types: species.types, wild, spawn, xp: ceiling / (spawn * 3600), gold });
+    band.bestXp = Math.max(band.bestXp, ceiling);
+    band.bestGold = Math.max(band.bestGold, gold * spawn * 3600);
+  }
+  return bands.filter(band => band.hunts.length);
 }
 // Type pairs of the hunts' main wild ones (Mega forms included), the most common first.
 const STRONG_COUNT = 3;
@@ -1153,39 +1138,117 @@ function huntCombos(rows, hunts, megaForms = []) {
   }
   return [...counts.values()].sort((a, b) => b.hunts - a.hunts || a.types.join().localeCompare(b.types.join()));
 }
-// The hunts this Pokémon would farm at each level: a quick estimate of XP per hour (the two best moves in
-// rotation against the wild one's defenses and types, area included, against its HP), best PHASE_HUNTS.
-function pickHunts(moves, types, stats, phases) {
+// Approximate the two strongest attacks in rotation and prefer hunts that look viable.
+// Keep candidates for both objectives even when the most lucrative hunt gives less XP.
+function pickHunts(moves, types, stats, bands) {
   const damage = moves.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang && !move.needsSleep);
-  if (!damage.length || !phases?.length) return null;
   return {
-    phases: phases.map(phase => {
-      const user = makeFighter(scaleStats(stats, phase.level), [], types);
-      user.level = phase.level;
-      const gcd = gcdFor(user.stats.spe, false, phase.level);
-      const ranked = phase.hunts.map(hunt => {
-        const foe = makeFighter({ hp: hunt.wild.hp, atk: 1, def: hunt.wild.def, spa: 1, spd: hunt.wild.spd, spe: 1 }, [], hunt.types);
-        const values = damage.map(move => {
-          const reach = Math.min(HUNT_STANDING, move.huntHits);
-          return hitDamage(move, user, foe, 0) * move.accuracy * reach * (reach >= 2 ? AREA_FACTOR : 1)
-            / Math.max(gcd, move.cooldown, move.cast);
-        }).sort((x, y) => y - x);
-        const kills = ((values[0] ?? 0) + (values[1] ?? 0)) / hunt.wild.hp;
-        return { hunt, estimate: huntPace(kills) * hunt.xp };
-      }).sort((x, y) => y.estimate - x.estimate);
-      return { level: phase.level, weight: phase.weight, phase: phase.phase, bestXp: phase.bestXp,
-        hunts: ranked.slice(0, PHASE_HUNTS).map(entry => entry.hunt) };
+    bands: bands.map(band => {
+      const user = makeFighter(scaleStats(stats, band.level), [], types);
+      user.level = band.level;
+      const gcd = gcdFor(user.stats.spe, false, band.level);
+      const ranked = band.hunts.map(hunt => {
+        const foe = makeFighter(hunt.wild, [], hunt.types);
+        let first = 0, second = 0, packDamage = 0;
+        for (const move of damage) {
+          const reach = move.huntHits;
+          const hit = hitDamage(move, user, foe, 0) * move.accuracy * (reach > 1 ? AREA_FACTOR : 1);
+          const dps = Math.min(hit, hunt.wild.hp) * reach / Math.max(gcd, move.cooldown, move.cast);
+          if (dps > first) { second = first; first = dps; }
+          else second = Math.max(second, dps);
+          packDamage = Math.max(packDamage, hit * Math.min(1, reach / 3));
+        }
+        const rate = Math.min(hunt.spawn, (first + second) / hunt.wild.hp);
+        const risk = Math.max(0.5, ...hunt.types.map(type => effectiveness(type, types)));
+        const clear = Math.min(1, 2 * packDamage / hunt.wild.hp);
+        const pace = rate * 3600 * clear / Math.max(1, Math.sqrt(risk));
+        const safety = Math.min(Math.max(1, hunt.wild.hp) / Math.max(1, packDamage), 100) * Math.sqrt(risk);
+        return { hunt, xp: pace * hunt.xp, gold: pace * hunt.gold, score: huntShare(band, hunt, pace), safety };
+      });
+      const combined = [...ranked].sort((a, b) => b.score - a.score);
+      const xp = [...ranked].sort((a, b) => b.xp - a.xp);
+      const gold = [...ranked].sort((a, b) => b.gold - a.gold);
+      const safest = ranked.reduce((a, b) => b.safety < a.safety || (b.safety === a.safety && b.score > a.score) ? b : a);
+      const candidates = new Set([combined[0], xp[0], gold[0], safest]);
+      for (const row of combined) {
+        if (candidates.size >= HUNT_CANDIDATES) break;
+        candidates.add(row);
+      }
+      return { ...band, hunts: [...candidates].map(entry => entry.hunt) };
     }),
   };
 }
 
+function scoreHunt(data, species, moves, plan, trackMoves = false) {
+  const form = { id: species.id, base: species.stats, types: species.types.map(typeKey) };
+  let value = 0;
+  const bands = plan.bands.map(band => {
+    const mon = makeMon(data, { dex: form.id, level: band.level, moves, species: form });
+    const rows = band.hunts.map(target => {
+      const row = estimateHunt(data, mon, target.hunt, { trackMoves });
+      return { ...row, target, viable: viable(row) };
+    });
+    const valid = rows.filter(row => row.viable);
+    const best = metric => valid.reduce((out, row) => !out || metric(row) > metric(out) ? row : out, null);
+    const mean = row => 0.5 * (row.xpHour / band.bestXp + row.goldHour / band.bestGold);
+    const xp = best(row => row.xpHour);
+    const gold = best(row => row.goldHour);
+    const balanced = best(mean);
+    const fraction = 0.5 * ((xp?.xpHour ?? 0) / band.bestXp + (gold?.goldHour ?? 0) / band.bestGold);
+    value += band.weight * fraction;
+    return { lv: band.level, fraction, xp, gold, balanced, rows, gcd: gcdMs(data.config, mon.stats.spe, mon.lv) };
+  });
+  return { score: Math.round(1000 * value) / 10, bands };
+}
+
+function huntOptions(bands) {
+  return bands.map(({ lv, xp, gold, balanced }) => ({
+    lv, options: [...new Set([xp, gold, balanced].filter(Boolean))].map(row => ({
+      hunt: row.hunt.name, region: row.hunt.region, recLv: row.target.recLv, dex: row.target.dex, types: row.target.types,
+      kph: Math.round(row.killsHour), xph: Math.round(row.xpHour), gph: Math.round(row.goldHour),
+      hits: Math.round(100 * row.hits) / 100, viable: row.viable,
+    })),
+  }));
+}
+
+function huntWhy(bands, tier) {
+  const facts = [];
+  const coverage = new Map();
+  for (const { balanced } of bands) for (const [name, use] of balanced?.moveUses ?? []) {
+    const entry = coverage.get(name) ?? { uses: 0, targets: 0 };
+    entry.uses += use.uses;
+    entry.targets += use.targets;
+    coverage.set(name, entry);
+  }
+  const ranked = [...coverage].sort((a, b) => b[1].uses - a[1].uses);
+  const area = ranked.find(([, entry]) => entry.targets / entry.uses >= 1.5);
+  const fmt = value => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  if (area) facts.push(`${area[0]} acerta ${fmt(area[1].targets / area[1].uses)} alvos por uso, em média.`);
+  const late = bands.at(-1);
+  facts.push(`No Nv. ${late.lv}, um golpe a cada ${fmt(late.gcd / 1000)} s de intervalo base.`);
+  const totalUses = ranked.reduce((sum, [, entry]) => sum + entry.uses, 0);
+  if (ranked[1]?.[1].uses >= 0.2 * totalUses) facts.push(`Revezam: ${ranked[0][0]} e ${ranked[1][0]}.`);
+  const fast = bands.filter(({ balanced }) => balanced?.killsHour >= balanced?.spawnHour * 0.95 && balanced.hits <= 1.05).length;
+  if (fast) facts.push(`Quase no ritmo máximo, com 1 golpe por abate em ${fast} de ${bands.length} faixas.`);
+  const worst = bands.reduce((out, band) => !out || band.fraction <= out.fraction ? band : out, null);
+  if (tier === 'B' || !worst.balanced) {
+    const reason = worst.balanced ? `rende ${fmt(Math.round(worst.fraction * 100))}% do ideal de XP e ₽.`
+      : 'nenhuma das hunts testadas passa nos limites de golpes e vida.';
+    facts.push(`Faixa mais fraca, Nv. ${worst.lv}: ${reason}`);
+  } else {
+    const xp = bands.reduce((a, b) => (b.xp?.xpHour ?? 0) > (a.xp?.xpHour ?? 0) ? b : a);
+    const gold = bands.reduce((a, b) => (b.gold?.goldHour ?? 0) > (a.gold?.goldHour ?? 0) ? b : a);
+    facts.push(`Melhor XP/h no Nv. ${xp.lv}. Melhor ₽/h no Nv. ${gold.lv}.`);
+  }
+  return facts;
+}
+
 function recommend(mode, base, pool, types, target = []) {
   const neutral = battleStats(base);
-  // The hunt's moveset search runs on the best hunt of each phase only (speed); the rest on all picked.
-  const search = Array.isArray(target) ? target : { phases: target.phases.map(phase => ({ ...phase, hunts: phase.hunts.slice(0, 1) })) };
-  const searched = bestLoadout(mode, neutral, pool, types, 2, search);
-  const rescore = entry => (search === target ? entry : { ...entry, ...SIMULATORS[mode](neutral, entry.moves, types, target) });
-  const best = rescore(searched.best);
+  const search = target;
+  const searchPool = Array.isArray(target) ? pool : pool.filter(move => move.kind === 'damage');
+  const searched = bestLoadout(mode, neutral, searchPool, types, 2, search);
+  const best = searched.best;
   const alternatives = searched.alternatives;
   const simulate = SIMULATORS[mode];
   const physical = best.byCategory.physical ?? 0;
@@ -1302,27 +1365,17 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
     };
   }
 
-  // Hunt (pedido do usuário, 2026-12-03): XP per hour on the real hunts of each phase (HUNT_PHASES); the
-  // moveset is chosen for the whole plan, so a move of the right type for the late game weighs more.
-  const plan = rules.huntPhases ? pickHunts(moves, types, battleStats(species.stats), rules.huntPhases) : null;
-  const pve = recommend('pve', species.stats, moves, types, plan ?? []);
-  if (plan) {
-    const shown = pve.moves.map(name => moves.find(move => move.name === name)).filter(Boolean);
-    const result = simulatePve(battleStats(species.stats), shown, types, plan);
-    pve.value = result.value;
-    pve.levels = result.phases.map(({ level, best }) => ({
-      lv: level, hunt: best.hunt.name, region: best.hunt.region, recLv: best.hunt.recLv, dex: best.hunt.dex, ...(best.hunt.form ? { form: best.hunt.form } : {}),
-      types: best.hunt.types, kph: Math.round(best.kph), xph: Math.round(best.kph * best.hunt.xp),
-    }));
-    // "Caçar contra": the types of the hunts picked, late game first.
-    const groups = new Map();
-    for (const level of [...pve.levels].reverse()) {
-      const key = [...level.types].sort().join('/');
-      const group = groups.get(key) ?? { types: [...level.types].sort(), hunts: [] };
-      group.hunts.push({ name: level.hunt, region: level.region, recLv: level.recLv });
-      groups.set(key, group);
-    }
-    pve.targets = [...groups.values()].slice(0, 3);
+  const huntStats = battleStats(species.stats);
+  const searchPlan = rules.huntBands?.length ? pickHunts(moves, types, huntStats, rules.huntBands) : null;
+  const pve = recommend('pve', species.stats, moves, types, searchPlan ?? []);
+  let plan = null;
+  let huntResult = null;
+  if (searchPlan) {
+    const shown = pve.moves.map(name => moves.find(move => move.name === name));
+    plan = pickHunts(shown, types, huntStats, rules.huntBands);
+    huntResult = scoreHunt(rules.huntData, species, shown.map(move => move.key), plan, true);
+    pve.score = huntResult.score;
+    pve.levels = huntOptions(huntResult.bands);
   }
   // "Forte contra" (pedido do usuário, 2026-12-03): the type pairs of real hunt wild ones that the shown
   // hunt moveset hits 4×, the most common in the hunts first.
@@ -1374,7 +1427,9 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
     id: species.id, name: species.name, types: species.types, stats: species.stats,
     // keepPools: every move the species can use (keys), for build-reference.mjs.
     ...(rules.keepPools ? { pool: moves.map(move => move.key) } : {}),
-    pve: Object.defineProperty({ ...pve, kph: Math.round(pve.value) }, 'plan', { value: plan, enumerable: false }),
+    pve: Object.defineProperties({ ...pve, ...(!plan ? { kph: Math.round(pve.value) } : {}) }, {
+      plan: { value: plan }, huntResult: { value: huntResult },
+    }),
     pvp: { ...pvp, duel: Math.round(pvp.value * 10) / 10, ...(reference ? { smogon: reference } : {}) },
     boss: { ...boss, dps: Math.round(boss.value * 10) / 10 },
     ...(species.baseId ? { baseId: species.baseId, isMega: true } : {}),
@@ -1393,10 +1448,10 @@ function quantile(sorted, share) {
 
 function finishScores(profiles) {
   const normal = profiles.filter(profile => !profile.isMega && !LEGENDARY_DEX.has(Number(profile.id)));
-  const topKph = Math.max(...normal.map(profile => profile.pve.kph));
+  const topKph = Math.max(1, ...normal.map(profile => profile.pve.kph ?? 0));
   const topBoss = Math.max(...normal.map(profile => profile.boss.dps));
   for (const profile of profiles) {
-    profile.pve.score = Math.round(1000 * profile.pve.kph / topKph) / 10;
+    profile.pve.score ??= Math.round(1000 * (profile.pve.kph ?? 0) / topKph) / 10;
     profile.boss.score = Math.round(1000 * profile.boss.dps / topBoss) / 10;
     const smogon = profile.pvp.smogon?.points;
     profile.pvp.score = Math.round((smogon === undefined ? profile.pvp.duel
@@ -1447,12 +1502,9 @@ function finishScores(profiles) {
       delete profile.boss.value;
       continue;
     }
-    const fmt = value => value.toLocaleString('pt-BR');
     if (pve.levels) {
-      pve.note = 'XP por hora nas hunts de cada fase (leveling Nv. 100 e 150: 30%; late game Nv. 300 e 520: 70%): '
-        + pve.levels.map(level => `Nv. ${level.lv} em ${level.hunt} (${fmt(level.kph)} abates/h, ${fmt(level.xph)} XP/h)`).join('; ')
-        + (pve.status ? '. Com golpe de reforço mantido ativo.' : '.')
-        + (pve.role === 'mixed' ? ' Usa dano físico e especial.' : '');
+      pve.note = 'XP e ₽ por hora em hunts viáveis até o Nv. 300, em faixas de 25 níveis.';
+      if (['S', 'A', 'B'].includes(pve.tier)) pve.why = huntWhy(pve.huntResult.bands, pve.tier);
     } else pve.note = `Abates estimados por hora na caça: ${pve.kph.toLocaleString('pt-BR')} (no máximo ${Math.round(SPAWN_PER_SECOND * 3600).toLocaleString('pt-BR')}, o ritmo em que os selvagens aparecem)`
       + (pve.status ? ', com golpe de reforço mantido ativo.' : '.')
       + (pve.role === 'mixed' ? ' Usa dano físico e especial.' : '');
@@ -1507,8 +1559,8 @@ export function typicalWild(rows, hunts) {
 
 // bosses: the legendary bosses (snapshot.bosses, { id, dex }); each profile gets boss.vs[id] (moveset,
 // damage per second, score and tier against that boss). Only the page uses it (slow: one search per boss).
-export function buildGuide(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false, exclude = null, only = null, keepPools = false, hunts = null, hunting = null, bosses = null } = {}) {
-  const rules = { focusPunchFails, keepPools, huntPhases: hunts ? huntPhases(rows, hunts, megaForms, hunting) : null,
+export function buildGuide(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false, exclude = null, only = null, keepPools = false, snapshot = null, hunts = snapshot?.hunts ?? null, huntData = snapshot ? buildHuntData(snapshot, CHART) : null, bosses = null } = {}) {
+  const rules = { focusPunchFails, keepPools, huntData, huntBands: huntData ? huntBands(huntData) : null,
     huntCombos: hunts ? huntCombos(rows, hunts, megaForms) : null,
     bosses: bosses ? bosses.map(boss => ({ id: boss.id, target: bossTarget(rows.find(row => row.id === boss.dex)) })) : null };
   huntWild = hunts ? typicalWild(rows, hunts) : DEFAULT_WILD;
@@ -1586,7 +1638,7 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
 }
 
 // Simulators for auditar-tierlist.mjs (looks for moves that add far more together than alone).
-export const INTERNALS = { simulatePve, simulatePvp, simulateBoss, classify, typeKey, CHART };
+export const INTERNALS = { simulatePve, simulatePvp, simulateBoss, scoreHunt, classify, typeKey, CHART };
 
 export const LEAGUE_COMBAT = {
   classify, makeFighter, rng, stage, stageMult, accuracyMult, applyEffect, majorActive, isBoost,
@@ -1600,5 +1652,5 @@ export const MODEL = {
   CONFUSION_FAIL: STATUS.conf.selfHit, CONFUSION_SECONDS: 4, CRASH_HP: 1 / 8,
   MAIN_STAT_RATIO, PVP_DUEL_WEIGHT, WILD_ATTACK_SECONDS, HM_MIN_GAIN, NEW_TYPE_BONUS,
   PVE_SECONDS, DUEL_SECONDS, OPPONENT_POWER, tierShares,
-  HUNT_STANDING, SPAWN_PER_SECOND, PACE_SOFT, DAMAGE_ROLL, BOSS_SECONDS, HUNT_PHASES, PHASE_WINDOW, PHASE_HUNTS, WILD_IV,
+  HUNT_STANDING, SPAWN_PER_SECOND, PACE_SOFT, DAMAGE_ROLL, BOSS_SECONDS, HUNT_BANDS, HUNT_CANDIDATES, HUNT_SEARCH_SECONDS, WILD_IV,
 };

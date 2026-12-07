@@ -22,15 +22,15 @@ export function tierlistHelp(repo, { shinyPerHour, outlandMult, afkValue }) {
         + rules,
     },
     pve: {
-      lead: 'A lista Hunt compara quanto XP cada Pokémon consegue ganhar por hora em quatro níveis do jogo.',
+      lead: 'A lista Hunt compara XP e ₽ por hora nas hunts até o Nv. 300, em 11 faixas de 25 níveis.',
       summary: 'Como a nota de Hunt é calculada',
-      body: topic('Peso de cada fase',
-        formulas(['Resultado em cada nível', 'XP/h da melhor hunt simulada para a espécie ÷ máximo de XP/h naquele nível']),
-        '<p>Os resultados nos níveis 100 e 150 valem 15% cada. Nos níveis 300 e 520, valem 35% cada. A espécie normal com a maior soma ponderada recebe 100.</p>')
-        + topic('O que muda o XP por hora', `<ul>
-          <li>Simulamos 60 s em AUTO contra cinco selvagens. A área do golpe e a vantagem de tipo influenciam quantos caem de uma vez.</li>
-          <li>O ritmo em que os selvagens aparecem limita os abates a até 3.000 por hora.</li>
-          <li>Um único moveset é avaliado nos quatro níveis. Abra <strong>Caçar contra</strong> no cartão para ver a melhor hunt de cada nível.</li>
+      body: topic('Peso de cada faixa',
+        formulas(['Resultado na faixa', '50% × fração do XP/h ideal + 50% × fração do ₽/h ideal']),
+        '<p>As faixas até o Nv. 75 somam 15%. Do Nv. 100 ao 175 somam 30%. Do Nv. 225 ao 300 somam 55%. A nota vai de 0 a 100 e as letras seguem os percentis.</p>')
+        + topic('O que rende XP e ₽ por hora', `<ul>
+          <li>O mesmo moveset é avaliado em cada faixa, com área, recarga, velocidade, dano recebido e cura.</li>
+          <li>O ideal derruba todos os selvagens no ritmo em que aparecem. Hunts acima dos limites de golpes por abate ou de perda de vida não pontuam.</li>
+          <li>Os ₽ vêm do loot e do lucro com capturas vendidas ao balconista. Abra <strong>Caçar contra</strong> para comparar até três opções por faixa.</li>
         </ul>`) + rules,
     },
     boss: {
@@ -84,15 +84,16 @@ export function tierlistHelp(repo, { shinyPerHour, outlandMult, afkValue }) {
         </ul>`),
     },
     hunt: {
-      lead: 'Simule o seu Pokémon para comparar XP/h, golpes por abate e vida perdida nas hunts.',
+      lead: 'Simule o seu Pokémon para comparar XP/h, ₽/h, golpes por abate e vida perdida nas hunts.',
       summary: 'Como a simulação funciona',
       body: topic('Quando uma hunt é recomendada', `<ul>
           <li>Até <strong>2 golpes por abate</strong> e perda de vida dentro do limite que você escolheu. O padrão é 100% dos PS por minuto.</li>
           <li>A caça precisa caber na cura das Hiperpoções. O modelo considera 200 PS por poção e um intervalo de 7 s entre usos.</li>
           <li>O selo <strong>jogo sugere</strong> usa os critérios da aba Caças do jogo, que também considera a diferença de nível dos selvagens.</li>
         </ul>`)
-        + topic('Como calculamos XP e vida perdida',
+        + topic('Como calculamos XP, ₽ e vida perdida',
           formulas(['XP/h', 'abates por hora × XP médio por abate × multiplicador total de XP'],
+            ['₽/h', 'abates por hora × (loot médio por abate + lucro estimado da captura)'],
             ['Vida perdida por minuto', 'dano recebido por minuto − recuperação entre bandos (mínimo de zero)']),
           '<p>Os abates dependem do ritmo de aparição e de quantos selvagens o Pokémon consegue derrubar. O AUTO escolhe o melhor golpe pronto contra o selvagem mais próximo.</p>',
           '<p>O bônus informado entra no multiplicador de XP. O bônus de veterano acrescenta 10% a cada 10 níveis que o treinador tem acima do Pokémon, até 200%.</p>')

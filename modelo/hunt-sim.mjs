@@ -228,7 +228,7 @@ function reached(move, target, alive) {
   }
 }
 // One pack of "size" wild ones of one species: time to clear it, damage taken, hits per knockout.
-function fightPack(data, mon, wild, wildDps, kind, size, seed) {
+function fightPack(data, mon, wild, wildDps, kind, size, seed, moveUses, share) {
   const random = seeded(seed);
   const gcd = gcdMs(data.config, mon.stats.spe, mon.lv) / 1000;
   const moves = mon.moves.map(key => data.moves[key]).filter(DAMAGING).map(move => ({
@@ -266,6 +266,12 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed) {
     if (random() < pick.land) {
       if (pick.move.effect === 'EFFECT_RECHARGE') lock = PACK.rechargeS;
       const hit = reached(pick.move, target, alive);
+      if (moveUses && hit.length) {
+        const use = moveUses.get(pick.move.name) ?? { uses: 0, targets: 0 };
+        use.uses += share;
+        use.targets += hit.length * share;
+        moveUses.set(pick.move.name, use);
+      }
       const damage = hitDamage(data, pick.move, mon, wild, { targets: hit.length });
       for (const one of hit) {
         one.hits++;
@@ -280,12 +286,12 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed) {
   return { time, hurt, kills, hits: hitsOnKilled };
 }
 // All layouts of one species' pack, summed.
-export function groupFight(data, mon, wild, wildDps, band) {
+export function groupFight(data, mon, wild, wildDps, band, moveUses, share) {
   const sizes = band >= (data.config.spawn?.packFrom ?? data.config.packFrom) ? PACK.sizes : PACK.calmSizes;
   const total = { time: 0, hurt: 0, kills: 0, hits: 0 };
   let seed = 1;
   for (const size of sizes) for (const kind of ['around', 'sides']) for (let i = 0; i < PACK.seeds; i++) {
-    const one = fightPack(data, mon, wild, wildDps, kind, size, seed++);
+    const one = fightPack(data, mon, wild, wildDps, kind, size, seed++, moveUses, share);
     for (const key in total) total[key] += one[key];
   }
   return total;
@@ -332,7 +338,7 @@ export function huntTable(hunt) {
 }
 
 // One hunt for one Pokémon (OMe): time per knockout, knockouts and XP per hour, damage taken.
-export function estimateHunt(data, mon, hunt) {
+export function estimateHunt(data, mon, hunt, { trackMoves = false } = {}) {
   const table = huntTable(hunt);
   const slots = hunt.slots.filter(slot => slot.on === table && !slot.fm && data.species[slot.dex]);
   const totalWeight = slots.reduce((sum, slot) => sum + slot.w, 0) || 1;
@@ -348,6 +354,7 @@ export function estimateHunt(data, mon, hunt) {
   let hitsPerKill = 0;
   const bySpecies = [];
   const bestMoves = new Map();
+  const moveUses = trackMoves ? new Map() : null;
   for (const slot of slots) {
     const share = slot.w / totalWeight;
     const species = data.species[slot.dex];
@@ -363,7 +370,7 @@ export function estimateHunt(data, mon, hunt) {
     // Each wild one deals 1 ÷ band of its damage ("Dano de cada um" of the hunt bands).
     const wildDps = sustainedDps(data, wild, mon, wildMoves(data, species, level, hunt.id), { pack: 1 / Math.max(1, pack) }).dps;
     incoming += share * wildDps;
-    const fight = groupFight(data, mon, wild, wildDps, pack);
+    const fight = groupFight(data, mon, wild, wildDps, pack, moveUses, share);
     capacityTime += share * (fight.kills > 0 ? fight.time / fight.kills : Infinity);
     hurtPerKill += share * (fight.kills > 0 ? fight.hurt / fight.kills / mon.stats.hp : Infinity);
     hitsPerKill += share * (fight.kills > 0 ? fight.hits / fight.kills : Infinity);
@@ -408,11 +415,13 @@ export function estimateHunt(data, mon, hunt) {
   const dies = !(lossMinute * mon.stats.hp <= 60000 / heal.cooldownMs * heal.potionHp);
   const maxWild = Math.max(0, ...slots.map(slot => displayLevel(hunt.region, slot.lv[1])));
   const gap = displayLevel(hunt.region, hunt.recLv) - mon.lv;
+  const goldKill = (mon.trainerLevel < data.config.loot?.beginnerEnd ? hunt.beginnerGoldPerKill : hunt.goldPerKill) ?? 0;
   return {
     hunt, pack, ttk: ttkSum, perKill, killsHour, hurt, hurtMinute, regenMinute, lossMinute, potionsHour,
     potionCostHour: potionsHour * heal.potionPrice, dies, hits: hitsPerKill, bySpecies,
     fewHits: hitsPerKill <= PACK.maxHits + 0.05, spawnHour: spawn * 3600, capacityHour: capacity * 3600, gamePerKill, gameHurt, xpKill, xpHour: killsHour * xpKill * (mon.xpBonus ?? 1),
     offense, move: [...bestMoves].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, gap, maxWild,
+    goldKill, goldHour: killsHour * goldKill, moveUses,
     // Would the game's own page suggest it? (level, pace and damage limits of qMe)
     gameWouldShow: gap <= ESTIMATE.above
       && maxWild - mon.lv <= -(pack >= data.config.packFrom ? ESTIMATE.mobGap : ESTIMATE.calmGap)
@@ -423,12 +432,11 @@ export function estimateHunt(data, mon, hunt) {
 // A Pokémon as the user describes it.
 // stats: the exact current stats read from the game's sheet (nature, shiny, IVs and lab boost included);
 // without them, they come from level, nature, IVs and shiny.
-export function makeMon(data, { dex, level, nature = 0, ivs = [31, 31, 31, 31, 31, 31], shiny = false, moves = [], trainerLevel = level, xpBonus = 1, stats = null }) {
-  const species = data.species[dex];
+export function makeMon(data, { dex, level, nature = 0, ivs = [31, 31, 31, 31, 31, 31], shiny = false, moves = [], trainerLevel = level, xpBonus = 1, stats = null, species = data.species[dex] }) {
   const veteran = data.config.veteran
     ? Math.min(data.config.veteran.max, Math.floor(Math.max(0, trainerLevel - level) / data.config.veteran.perLevels) * data.config.veteran.bonus) : 0;
   return {
-    dex, lv: level, types: species.types, stats: stats ?? statsOf(data, species, level, ivs, nature, shiny), moves,
+    dex, lv: level, trainerLevel, types: species.types, stats: stats ?? statsOf(data, species, level, ivs, nature, shiny), moves,
     xpBonus: xpBonus * (1 + veteran),
   };
 }

@@ -19,8 +19,8 @@ const EXACT_HITS = new Map([
 
 // Os módulos publicados contêm objetos JS com chaves sem aspas e booleanos
 // minificados. Leia somente literais para extrair os dados sem executar o módulo.
-function readLiteral(source, start) {
-  const tokens = /\s*(?:"(?:[^"\\]|\\.)*"|-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[A-Za-z_$][\w$]*|![01]|[{}\[\]:,])/yi;
+function readLiteral(source, start, resolve) {
+  const tokens = /\s*(?:"(?:[^"\\]|\\.)*"|-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?:\/\d+(?:\.\d+)?(?:e[+-]?\d+)?)?|[A-Za-z_$][\w$]*|![01]|[{}\[\]:,])/yi;
   tokens.lastIndex = start;
   let token;
 
@@ -68,7 +68,8 @@ function readLiteral(source, start) {
     else if (current === '!0' || current === 'true') result = true;
     else if (current === '!1' || current === 'false') result = false;
     else if (current === 'null') result = null;
-    else if (Number.isFinite(Number(current))) result = Number(current);
+    else if (readNumber(current) !== undefined) result = readNumber(current);
+    else if (resolve && /^[A-Za-z_$][\w$]*$/.test(current)) result = resolve(current);
     else throw new Error('Valor não literal no catálogo da Poképédia: ' + current);
     next();
     return result;
@@ -79,10 +80,10 @@ function readLiteral(source, start) {
   return { root, end: tokens.lastIndex };
 }
 
-function readTable(source, pattern, label) {
+function readTable(source, pattern, label, resolve) {
   const match = pattern.exec(source);
   if (!match) throw new Error('Tabela da Poképédia não encontrada: ' + label + '.');
-  return readLiteral(source, match.index + match[0].length);
+  return readLiteral(source, match.index + match[0].length, resolve);
 }
 
 function readPowerRules(source) {
@@ -190,6 +191,7 @@ function collectConfig(config) {
   const hunts = JSON.parse(huntsSource).map(hunt => ({
     id: hunt.id, region: hunt.region, name: hunt.name, main: hunt.main, recLv: hunt.recLv,
     levels: hunt.levels, badge: hunt.badge ?? 0, ...(hunt.rod ? { rod: hunt.rod } : {}),
+    ...(hunt.mode ? { mode: hunt.mode } : {}), ...(hunt.hand ? { hand: hunt.hand } : {}),
     // Outland and Nightmare hunts carry their own shiny chance (1 = every wild one is shiny).
     ...(hunt.shinyOdds !== undefined ? { shinyOdds: hunt.shinyOdds } : {}),
     ...(hunt.anyShiny !== undefined ? { anyShiny: hunt.anyShiny } : {}),
@@ -358,6 +360,40 @@ function collectLeague(catalog, config, trainers, species, moves, runtime, power
   };
 }
 
+// selectStyle: Kl (drops), B1 (items), fe (shop prices) and cm (items the vendor won't buy).
+// socialLinks: huntCut is built from three literal tables plus map/filter. Rebuild it here from
+// those literals, without evaluating the shipped expression.
+function collectLoot(catalog, config) {
+  const { root: drops } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*1:\s*\[\["leaf-bundle")/, 'drops por espécie');
+  const itemReference = name => readTable(catalog,
+    new RegExp('(?:^|[,; ])' + name.replaceAll('$', '\\$') + '=\\s*(?=\\{)'), 'item ' + name).root;
+  const { root: items } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{"poke-ball":\{name:"Poké Ball",price:)/, 'itens e preços', itemReference);
+  const { root: unsellable } = readTable(catalog, /\b[\w$]+\s*=\s*new Set\((?=\["heart-scale"\]\),[\w$]+=)/, 'itens sem venda');
+  const shopBinding = config.match(/\b([\w$]+) as u(?=[,}])/)?.[1];
+  const { root: shop } = readTable(config,
+    new RegExp('(?:^|[,; ])' + shopBinding?.replaceAll('$', '\\$') + '=\\s*(?=\\{)'), 'preços da loja');
+  const { root: huntEconomy } = readTable(config, /\bhuntEconomy\s*:\s*(?=\{)/, 'escala do loot');
+  const expression = /huntCut:Object\.fromEntries\((\[[^\]]*\])\.map\(\w+=>\[`johto-\$\{\w+\}`,([\d.]+)\]\)\.concat\(Object\.entries\(([\w$]+)\)\.filter\([^)]*\)=>\w+\.cut<1\)\.map\([^)]*\)=>\[\w+,\w+\.cut\]\),Object\.entries\((\{[^}]*\})\)\)\)/;
+  const match = config.match(expression);
+  if (!match && /huntCut:Object\./.test(config)) throw new Error('Expressão de huntCut mudou no catálogo.');
+  const { root: huntLoot } = readTable(config.replace(expression, 'huntCut:{}'), /\bhuntLoot\s*:\s*(?=\{)/, 'regras de loot');
+  if (match) {
+    const [, names, cut, binding, kanto] = match;
+    const { root: hoenn } = readTable(config,
+      new RegExp('(?:^|[,; ])' + binding.replaceAll('$', '\\$') + '=\\s*(?=\\{)'), 'cortes de Hoenn');
+    huntLoot.huntCut = Object.fromEntries([
+      ...JSON.parse(names).map(name => ['johto-' + name, Number(cut)]),
+      ...Object.entries(hoenn).filter(([, hunt]) => hunt.cut < 1).map(([id, hunt]) => [id, hunt.cut]),
+      ...Object.entries(readLiteral(kanto, 0).root),
+    ]);
+  }
+  const itemSales = Object.fromEntries(Object.entries(items).map(([id, item]) => [id, {
+    category: item.cat,
+    sell: unsellable.includes(id) ? 0 : Math.min(item.sell, Math.floor((shop[id] ?? Infinity) / 2)),
+  }]));
+  return { drops, itemSales, huntLoot, huntEconomy };
+}
+
 export function collectCatalog(catalog, assetUrl, config, trainers) {
   const { root: catchTiers } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*0\s*:\s*\[\s*144\s*,\s*145\s*,)/, 'tiers de captura');
   const catchTierOf = new Map(Object.entries(catchTiers).flatMap(([tier, dexes]) => dexes.map(dex => [dex, Number(tier)])));
@@ -449,6 +485,8 @@ export function collectCatalog(catalog, assetUrl, config, trainers) {
   };
 
   const { capture, hunts, shiny, hunting } = collectConfig(config);
+  const loot = config ? collectLoot(catalog, config) : {};
+  for (const key of ['huntLoot', 'huntEconomy']) if (loot[key]) schema[key + 'Fields'] = Object.keys(loot[key]).sort();
   const bosses = collectBosses(catalog, ids);
   const invasion = collectInvasion(catalog, ids);
   const gigantamax = collectGigantamax(catalog, ids);
@@ -458,6 +496,7 @@ export function collectCatalog(catalog, assetUrl, config, trainers) {
     assets: [assetUrl],
     sha256: createHash('sha256').update(catalog).digest('hex'),
     schema,
+    ...loot,
     ...(capture ? { capture } : {}),
     ...(shiny ? { shiny } : {}),
     ...(hunting ? { hunting } : {}),
@@ -508,19 +547,30 @@ async function fetchCatalog() {
   return { catalog: parts.join('\n;\n'), assetUrl, config, trainers };
 }
 
-async function leagueFromGameCopy() {
+async function collectFromGameCopy(mode) {
   const snapshot = JSON.parse(await readFile(OUTPUT, 'utf8'));
   const manifest = JSON.parse(await readFile(new URL('../game-copy/download.json', import.meta.url), 'utf8'));
   const asset = prefix => manifest.files.find(file => new URL(file.url).pathname.startsWith('/assets/' + prefix + '-'))?.url;
   const readAsset = url => readFile(new URL('../game-copy/' + new URL(url).pathname.slice(1), import.meta.url), 'utf8');
-  const [catalog, shapes, config, trainers] = await Promise.all(
-    ['selectStyle', 'moveshapes', 'socialLinks', 'trainers'].map(prefix => readAsset(asset(prefix))));
-  const { league } = collectCatalog(catalog + '\n;\n' + shapes, asset('selectStyle'), config, trainers);
-  return { ...snapshot, league };
+  const [catalog, config] = await Promise.all(['selectStyle', 'socialLinks'].map(prefix => readAsset(asset(prefix))));
+  if (mode === '--liga-local') {
+    const [shapes, trainers] = await Promise.all(['moveshapes', 'trainers'].map(prefix => readAsset(asset(prefix))));
+    const { league } = collectCatalog(catalog + '\n;\n' + shapes, asset('selectStyle'), config, trainers);
+    return { ...snapshot, league };
+  }
+  const loot = collectLoot(catalog, config);
+  const { hunts } = collectConfig(config);
+  const flags = new Map(hunts.map(({ id, mode, hand }) => [id, { ...(mode ? { mode } : {}), ...(hand ? { hand } : {}) }]));
+  const schema = { ...snapshot.schema, huntLootFields: Object.keys(loot.huntLoot).sort(),
+    huntEconomyFields: Object.keys(loot.huntEconomy).sort() };
+  return { ...snapshot, ...loot, schema, hunts: snapshot.hunts.map(hunt => ({ ...hunt, ...flags.get(hunt.id) })) };
 }
 
-function serializeDataset({ species, megaForms, hms, tms, hunts, league, ...metadata }) {
+function serializeDataset({ species, megaForms, hms, tms, hunts, league, drops, itemSales, ...metadata }) {
   const rows = entries => entries.map(entry => '    ' + JSON.stringify(entry)).join(',\n');
+  const compactTable = (name, table) => table ? ',\n  "' + name + '": {\n'
+    + Object.entries(table).map(([key, entry]) => '    ' + JSON.stringify(key) + ': ' + JSON.stringify(entry)).join(',\n')
+    + '\n  }' : '';
   const leagueRows = league && Object.entries(league).map(([key, value]) => {
     if (['teams', 'moves', 'pokemon', 'huntAccess'].includes(key)) {
       const entries = Object.entries(value).map(([id, item]) => '      ' + JSON.stringify(id) + ': ' + JSON.stringify(item));
@@ -529,6 +579,7 @@ function serializeDataset({ species, megaForms, hms, tms, hunts, league, ...meta
     return '    ' + JSON.stringify(key) + ': ' + JSON.stringify(value);
   });
   return JSON.stringify(metadata, null, 2).slice(0, -2)
+    + compactTable('drops', drops) + compactTable('itemSales', itemSales)
     + (leagueRows ? ',\n  "league": {\n' + leagueRows.join(',\n') + '\n  }' : '')
     + ',\n  "species": [\n' + rows(species)
     + '\n  ],\n  "megaForms": [\n' + rows(megaForms)
@@ -539,12 +590,13 @@ function serializeDataset({ species, megaForms, hms, tms, hunts, league, ...meta
 
 const [, , mode, localFile, localUrl] = process.argv;
 try {
-  if (mode && mode !== '--liga-local' && (mode !== '--asset' || !localFile || !localUrl?.startsWith(ASSET_PREFIX.href))) {
-    throw new Error('Uso: node scripts/collect-pokepedia.mjs [--liga-local | --asset arquivo URL-do-catálogo]');
+  const local = ['--liga-local', '--loot-local'].includes(mode);
+  if (mode && !local && (mode !== '--asset' || !localFile || !localUrl?.startsWith(ASSET_PREFIX.href))) {
+    throw new Error('Uso: node scripts/collect-pokepedia.mjs [--liga-local | --loot-local | --asset arquivo URL-do-catálogo]');
   }
   const inputs = mode === '--asset' ? { catalog: await readFile(localFile, 'utf8'), assetUrl: localUrl }
-    : mode === '--liga-local' ? null : await fetchCatalog();
-  const result = inputs ? collectCatalog(inputs.catalog, inputs.assetUrl, inputs.config, inputs.trainers) : await leagueFromGameCopy();
+    : local ? null : await fetchCatalog();
+  const result = inputs ? collectCatalog(inputs.catalog, inputs.assetUrl, inputs.config, inputs.trainers) : await collectFromGameCopy(mode);
   await writeFile(OUTPUT, serializeDataset(result));
   console.log(result.species.length + ' espécies, ' + result.megaForms.length + ' formas Mega e '
     + (result.hunts?.length ?? 0) + ' hunts.');

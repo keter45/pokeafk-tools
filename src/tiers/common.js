@@ -51,7 +51,7 @@ function profileCategory(profile) {
 // Three tier lists (pedido do usuário, 2026-12-02): the hunt (XP per hour, several wild ones at once),
 // a single-target boss (damage per second) and a competitive duel.
 const MODES = {
-  pve: { label: 'Hunt (XP/h)', short: 'Hunt', title: 'Hunt' },
+  pve: { label: 'Hunt (XP e ₽/h)', short: 'Hunt', title: 'Hunt' },
   boss: { label: 'Boss (dano)', short: 'Boss', title: 'Boss' },
   pvp: { label: 'Competitivo', short: 'Comp', title: 'Competitivo' },
 };

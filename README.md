@@ -17,7 +17,7 @@ O menu **Tier list** reúne Geral, Hunt, Boss e Competitivo.
 | Aba | O que mostra |
 |---|---|
 | **Geral** | A média das três listas abaixo; o cartão mostra a tier de cada uma. |
-| **Hunt (XP/h)** | XP por hora nas hunts de verdade, no leveling (Nv. 100 e 150) e no late game (Nv. 300 e 520, Orre), com vários selvagens ao mesmo tempo: área, dano que sobra perdido e o ritmo em que os selvagens aparecem (até 3 mil por hora). Cada Pokémon mostra o moveset, a natureza, os IVs que importam e **a melhor hunt de cada nível**. |
+| **Hunt (XP e ₽/h)** | XP e ₽ por hora nas hunts viáveis até o Nv. 300. A simulação considera área, recarga, Velocidade e dano recebido. Cada Pokémon mostra o moveset, a natureza, os IVs prioritários e até três opções por faixa em **Caçar contra**. |
 | **Boss** | Dano por segundo contra um alvo só com muita vida (raid Gigantamax, Invasão Lendária). |
 | **Competitivo** | Duelos 1 contra 1 com desvio (golpes com preparo longo erram mais), somados à referência da Gen 3 (Smogon). |
 | **Sem TMs / Com TMs** | A lista original usa golpes por nível e as HMs da Loja de Celadon; a outra também conta as TMs. |
@@ -29,7 +29,7 @@ Tiers por percentil das espécies normais: S = 8% melhores, A até 25%, B até 5
 
 ### Sugestão de hunt
 
-Informe espécie, nível, natureza, IVs, shiny e golpes, e veja **XP por hora, tempo por abate e dano recebido** em cada hunt, com as mesmas contas da aba Caças do jogo. A aba também mostra quanto você ganha a mais do que a sugestão do jogo, que só considera hunts com selvagens 20 níveis abaixo do seu Pokémon.
+Informe espécie, nível, natureza, IVs, shiny e golpes para ver **XP/h, ₽/h, tempo por abate e dano recebido** em cada hunt. A aba compara o resultado com a sugestão da aba Caças do jogo.
 
 Busque a espécie por nome ou número da Pokédex. A página lembra quais seções do painel você deixou abertas.
 
