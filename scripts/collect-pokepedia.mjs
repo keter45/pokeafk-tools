@@ -344,9 +344,8 @@ function collectLeague(catalog, config, trainers, species, moves, runtime, power
   });
   const blue = [...bindings.keys()].filter(id => /^TRAINER_KANTO_CHAMPION_(FIRST|REMATCH)_/.test(id));
   for (const id of blue) if (!teams[id]) addTrainer(id);
-  // The starter picker imports the exported list as "w" in the game client.
-  const starterBinding = config.match(/\b([\w$]+) as w(?=[,}])/)?.[1];
-  const { root: starters } = readTable(config, new RegExp('(?:^|[,; ])' + starterBinding + '=\\s*(?=\\[)'), 'iniciais');
+  // Kanto's starter dex numbers. The published alias changed from "w" to "x".
+  const { root: starters } = readTable(config, /=\s*(?=\[\s*1\s*,\s*4\s*,\s*7\s*\])/, 'iniciais de Kanto');
   const pokemon = Object.fromEntries(Object.values(species)
     .map(mon => [mon.id, { growthRate: mon.growthRate, evolutions: mon.evolutions }]));
   const trainerXpBinding = config.match(/\b([\w$]+) as T(?=[,}])/)?.[1]?.replaceAll('$', '\\$');
@@ -360,7 +359,22 @@ function collectLeague(catalog, config, trainers, species, moves, runtime, power
   };
 }
 
-// selectStyle: Kl (drops), B1 (items), fe (shop prices) and cm (items the vendor won't buy).
+// The public export aliases change when the game is bundled. Follow the table used by the
+// resale-price loop from its local import back to the declaration in the configuration module.
+function readShopPrices(catalog, config) {
+  const table = catalog.match(/Object\.entries\(([\w$]+)\)\)\{[^{}]*\{\.\.\.[\w$]+,price:[\w$]+,sell:Math\.min\(/)?.[1];
+  const imports = catalog.match(/\bimport\s*\{([^}]+)\}\s*from\s*"\.\/socialLinks-[\w-]+\.js"/)?.[1];
+  const exports = [...config.matchAll(/\bexport\s*\{([^}]+)\}/g)].at(-1)?.[1];
+  const sourceOf = (list, alias) => list?.split(',').map(entry => entry.trim().split(/\s+as\s+/))
+    .find(([name, target = name]) => target === alias)?.[0];
+  const binding = sourceOf(exports, sourceOf(imports, table));
+  if (!binding) throw new Error('Importação da tabela de preços da loja não encontrada na Poképédia.');
+  return readTable(config,
+    new RegExp('(?:^|[,; ]|\\b(?:const|let|var)\\s+)' + binding.replaceAll('$', '\\$') + '\\s*=\\s*(?=\\{)'),
+    'preços da loja').root;
+}
+
+// selectStyle holds the drops, the items and the set of items the vendor won't buy.
 // socialLinks: huntCut is built from three literal tables plus map/filter. Rebuild it here from
 // those literals, without evaluating the shipped expression.
 function collectLoot(catalog, config) {
@@ -369,9 +383,7 @@ function collectLoot(catalog, config) {
     new RegExp('(?:^|[,; ])' + name.replaceAll('$', '\\$') + '=\\s*(?=\\{)'), 'item ' + name).root;
   const { root: items } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{"poke-ball":\{name:"Poké Ball",price:)/, 'itens e preços', itemReference);
   const { root: unsellable } = readTable(catalog, /\b[\w$]+\s*=\s*new Set\((?=\["heart-scale"\]\),[\w$]+=)/, 'itens sem venda');
-  const shopBinding = config.match(/\b([\w$]+) as u(?=[,}])/)?.[1];
-  const { root: shop } = readTable(config,
-    new RegExp('(?:^|[,; ])' + shopBinding?.replaceAll('$', '\\$') + '=\\s*(?=\\{)'), 'preços da loja');
+  const shop = readShopPrices(catalog, config);
   const { root: huntEconomy } = readTable(config, /\bhuntEconomy\s*:\s*(?=\{)/, 'escala do loot');
   const expression = /huntCut:Object\.fromEntries\((\[[^\]]*\])\.map\(\w+=>\[`johto-\$\{\w+\}`,([\d.]+)\]\)\.concat\(Object\.entries\(([\w$]+)\)\.filter\([^)]*\)=>\w+\.cut<1\)\.map\([^)]*\)=>\[\w+,\w+\.cut\]\),Object\.entries\((\{[^}]*\})\)\)\)/;
   const match = config.match(expression);
