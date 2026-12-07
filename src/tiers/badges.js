@@ -207,6 +207,11 @@ function decorateSheet() {
 // current stats (nature, shiny, IVs and lab boost already in them), level, shiny and known moves. Only
 // reads the page; the player opens the link.
 const HUNT_PAGE = 'https://keter45.github.io/pokeafk-tools/tierlist.html';
+function setHuntLink(link, params) {
+  const href = HUNT_PAGE + '#hunt?' + params.toString();
+  if (link.href !== href) link.href = href;
+}
+
 function updateHuntLink(lab, dex, movesPanel) {
   const link = lab.querySelector('[data-pafk-hunt]');
   if (!link) return;
@@ -219,8 +224,50 @@ function updateHuntLink(lab, dex, movesPanel) {
   if (stats.length === 6 && stats.every(value => value > 0)) params.set('stats', stats.join(','));
   const moves = [...movesPanel.querySelectorAll('.mv-name')].map(element => element.textContent.trim().toUpperCase()).filter(Boolean);
   if (moves.length) params.set('moves', moves.slice(0, 4).join('|'));
-  const href = HUNT_PAGE + '#hunt?' + params.toString();
-  if (link.href !== href) link.href = href;
+  setHuntLink(link, params);
+}
+
+// MECÂNICAS → Caças: the selected team chip has the Pokémon's ID, level and actual sprite.
+function decorateHuntGuide() {
+  const hunts = document.querySelector('.modal.open .mc-hunts');
+  const target = hunts?.querySelector('.mc-who-id');
+  if (!target) return;
+  let link = target.querySelector('[data-pafk-hunt-guide]');
+  const mon = hunts.querySelector('.mc-chip[data-mc-mon][aria-pressed="true"]');
+  const sprite = mon?.querySelector('.icon')?.style.backgroundImage.match(/\/assets\/mon\/icon\/(\d+)(?:-[\w-]+?)?(s?)\.png\b/);
+  const dex = Number(sprite?.[1]);
+  const level = Number(mon?.querySelector('small')?.textContent.match(/\d+/)?.[0]);
+  if (!dex || !level) {
+    link?.remove();
+    return;
+  }
+
+  const shiny = sprite[2] === 's';
+  const hud = document.querySelector('.hud.world-hud');
+  const trainer = hud?.querySelector('.hud-trainer-level')?.textContent.match(/\d+/)?.[0];
+  const { ivs, nature, stats, moves } = leagueObservedPokemon(hud, mon.dataset.mcMon, { dex, level, shiny });
+  const params = new URLSearchParams({ dex, lv: level, shiny: shiny ? '1' : '0', src: 'cacas' });
+  if (trainer) params.set('trainer', trainer);
+  if (ivs) params.set('ivs', ivs.join(','));
+  if (nature) params.set('nat', nature);
+  if (stats) params.set('stats', stats.join(','));
+  if (moves) params.set('moves', moves.join('|'));
+
+  if (!link) {
+    link = document.createElement('a');
+    link.className = 'pafk-hunt-link';
+    link.dataset.pafk = '';
+    link.dataset.pafkHuntGuide = '';
+    link.textContent = 'Simular hunts ↗';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    target.append(link);
+  }
+  const name = target.querySelector('h3')?.textContent.trim();
+  link.setAttribute('aria-label', name ? `Simular hunts de ${name} (abre em outra aba)` : 'Simular hunts (abre em outra aba)');
+  link.title = stats && moves ? 'Abre a Sugestão de hunt com os dados da ficha lida nesta sessão'
+    : 'Abre a Sugestão de hunt. Você pode ajustar os atributos e golpes no simulador.';
+  setHuntLink(link, params);
 }
 
 function decorateTierBadges() {

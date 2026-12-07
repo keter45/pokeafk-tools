@@ -24,7 +24,6 @@ function installStyles() {
     }
     #pafk-market-filters h3 {
       margin: 0;
-      padding-block: 10px 8px;
       font: inherit;
       font-weight: 800;
     }
@@ -32,8 +31,27 @@ function installStyles() {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: 0 12px;
+      gap: 4px 6px;
+      padding: 4px 8px 4px 12px;
+    }
+    #pafk-market-filters .pafk-filter-heading {
+      display: flex;
+      flex: 1 1 auto;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 8px;
+    }
+    #pafk-market-filters [data-market-filter-count] {
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #e8f0fd;
+      color: #174984;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    #pafk-market-filter-body {
+      border-top: 1px solid #d8e4f5;
       padding: 4px 12px;
     }
     :is(#pafk-market-filters, #pafk-tier-dialog) [hidden] { display: none !important; }
@@ -42,12 +60,12 @@ function installStyles() {
       color: #2459aa;
       font-variant-numeric: tabular-nums;
     }
-    #pafk-market-filters form { display: grid; gap: 6px; padding: 0 12px 10px; }
-    #pafk-market-filters :is(.pafk-offer-filters, [data-market-pot-rules]) > summary {
+    #pafk-market-filters form { margin: 0; }
+    #pafk-market-filters :is(.pafk-offer-filters, [data-market-pot-rules], .pafk-recommendation) > summary {
       min-height: 40px;
       box-sizing: border-box;
     }
-    #pafk-market-filters :is([data-market-rule-summary], [data-offer-filter-count]) {
+    #pafk-market-filters [data-market-rule-summary] {
       color: #465982;
       font-weight: 500;
       font-variant-numeric: tabular-nums;
@@ -64,28 +82,28 @@ function installStyles() {
       white-space: nowrap;
     }
     #pafk-market-filters { container: pafk-filters / inline-size; }
-    #pafk-market-filters .pafk-form-grid { display: grid; gap: 14px 20px; align-items: start; }
+    #pafk-market-filters .pafk-form-grid { display: grid; gap: 10px 16px; align-items: start; }
     @container pafk-filters (min-width: 760px) {
       #pafk-market-filters .pafk-form-grid { grid-template-columns: minmax(250px, 1fr) minmax(0, 2.3fr); }
     }
     /* IV rows: label | typed value | slider. */
     #pafk-market-filters .pafk-ivs {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 2px 20px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+      gap: 2px 12px;
     }
     #pafk-market-filters .pafk-iv {
       display: grid;
-      grid-template-columns: 76px 52px minmax(0, 1fr);
+      grid-template-columns: 74px 46px minmax(0, 1fr);
       align-items: center;
-      gap: 8px;
-      min-height: 44px;
+      gap: 6px;
+      min-height: 40px;
     }
     #pafk-market-filters .pafk-iv label { color: #465982; white-space: nowrap; }
     #pafk-market-filters .pafk-iv[data-rec] label::after { content: " ★"; color: #c46a00; }
     #pafk-market-filters .pafk-iv.is-set label { color: #152964; font-weight: 700; }
     #pafk-market-filters .pafk-iv input[type="number"] {
-      min-height: 34px;
+      min-height: 36px;
       padding: 2px 4px;
       text-align: center;
       font-weight: 700;
@@ -130,6 +148,7 @@ function installStyles() {
     #pafk-market-filters .pafk-nat {
       position: relative;
       display: flex;
+      box-sizing: border-box;
       flex-direction: column;
       justify-content: center;
       min-width: 0;
@@ -186,6 +205,13 @@ function installStyles() {
     }
     #pafk-market-filters input[type="number"] { width: 100%; font-variant-numeric: tabular-nums; }
     :is(#pafk-market-filters, #pafk-tier-dialog) button { cursor: pointer; font-weight: 700; padding-inline: 12px; }
+    #pafk-market-filters button[data-market-toggle] {
+      border-color: #8fb0e0;
+      background: #eef4ff;
+      color: #174984;
+      font-weight: 700;
+    }
+    #pafk-market-filters button[data-market-toggle]:hover { background: #e0ebfc; }
     :is(#pafk-market-filters, #pafk-tier-dialog) button:disabled { cursor: default; opacity: .55; }
     :is(#pafk-market-filters, #pafk-tier-dialog) :focus-visible { outline: 2px solid #1958b8; outline-offset: 2px; }
     #pafk-market-filters .pafk-actions {
@@ -198,7 +224,7 @@ function installStyles() {
     }
     #pafk-market-filters .pafk-actions .pafk-form-hint { padding: 0; color: #5b6b8c; font-size: 12px; flex: 1 1 260px; }
     #pafk-market-filters p { margin: 0; padding: 0 12px 10px; }
-    #pafk-market-filters .pafk-market-search { padding: 0 12px 8px; }
+    #pafk-market-filters .pafk-market-search { padding: 0; }
     #pafk-market-filters :is(.pafk-market-search-controls, .pafk-market-chips, .pafk-market-rule-controls, .pafk-search-results) {
       display: flex;
       flex-wrap: wrap;
@@ -271,7 +297,7 @@ function installStyles() {
     }
     #pafk-market-filters .pafk-search-results {
       align-items: center;
-      padding: 0 12px 10px;
+      padding: 0 12px 8px;
       font-variant-numeric: tabular-nums;
     }
     #pafk-market-filters .pafk-search-results p { flex: 1 1 220px; padding: 0; }
@@ -282,23 +308,21 @@ function installStyles() {
     }
     #pafk-market-filters .pafk-recommendation {
       border-top: 1px solid #d8e4f5;
-      padding: 10px 12px 12px;
-      background: #f6f9ff;
-      border-radius: 0 0 9px 9px;
     }
-    #pafk-market-filters .pafk-recommendation-title {
+    #pafk-market-filters .pafk-recommendation-controls {
       display: flex;
       flex-wrap: wrap;
-      align-items: baseline;
-      gap: 4px 10px;
+      align-items: center;
+      gap: 4px 12px;
       margin-bottom: 6px;
     }
-    #pafk-market-filters .pafk-recommendation h4 { margin: 0; font-size: inherit; font-weight: 800; }
-    #pafk-market-filters [data-build-reference] { color: #465982; }
+    #pafk-market-filters [data-build-reference] { color: #465982; font-weight: 500; }
+    #pafk-market-filters .pafk-build-overview { display: grid; column-gap: 12px; }
+    @container pafk-filters (min-width: 640px) {
+      #pafk-market-filters .pafk-build-overview { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    }
     #pafk-market-filters .pafk-recommendation p { padding: 0 0 4px; text-wrap: pretty; }
-    #pafk-market-filters .pafk-recommendation [data-branch] { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 7px; }
-    #pafk-market-filters .pafk-recommendation summary { padding: 6px 0 8px; }
-    #pafk-market-filters .pafk-recommendation details { margin-bottom: 5px; }
+    #pafk-market-filters .pafk-recommendation-controls label { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     #pafk-tier-dialog {
       box-sizing: border-box;
       width: min(62rem, calc(100vw - 24px));
@@ -395,8 +419,6 @@ function installStyles() {
     #pafk-tier-dialog details { margin: 8px 0; }
     #pafk-tier-dialog details summary { cursor: pointer; font-weight: 700; }
     #pafk-tier-dialog details p { margin-top: 6px; }
-    #pafk-market-filters .pafk-mode-pick { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; font-weight: 700; }
-    #pafk-market-filters .pafk-mode-pick select { min-height: 32px; }
     #pafk-market-filters .pafk-tier-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 12px 10px; }
     #pafk-market-filters .pafk-tier-sort label { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
     #pafk-market-filters .pafk-tier-sort [role="status"] { color: #465982; font-variant-numeric: tabular-nums; }
@@ -419,8 +441,10 @@ function installStyles() {
     .lab-tags .${TIER_BADGE} { margin-inline-start: 2px; align-self: center; }
     .lab-panel.pafk-sheet { grid-column: 1 / -1; --section-color: #1958b8; --section-bg: #eef4ff; }
     .pafk-sheet .pafk-sheet-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
-    .pafk-sheet .pafk-hunt-link { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 10px; border-radius: 8px; border: 1px solid #b9cdf0; background: #eef4ff; color: #1958b8 !important; font-weight: 800; text-decoration: none; white-space: nowrap; }
-    .pafk-sheet .pafk-hunt-link:hover { background: #dfeaff; }
+    .pafk-hunt-link { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 10px; border-radius: 8px; border: 1px solid #b9cdf0; background: #eef4ff; color: #1958b8 !important; font-weight: 800; text-decoration: none; white-space: nowrap; }
+    .pafk-hunt-link:hover { background: #dfeaff; }
+    .mc-who-id .pafk-hunt-link { box-sizing: border-box; min-height: 40px; max-width: 100%; margin-top: 4px; font-size: 12px; white-space: normal; }
+    .mc-who-id .pafk-hunt-link:focus-visible { outline: 2px solid #1958b8; outline-offset: 2px; }
     .pafk-sheet .pafk-sheet-ref { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #152964; }
     .pafk-sheet .pafk-sheet-ref select { min-height: 32px; border: 1px solid #bed0ec; border-radius: 6px; padding: 2px 8px; font: inherit; background: #fff; color: inherit; }
     .pafk-sheet .pafk-sheet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 10px; }
@@ -438,7 +462,6 @@ function installStyles() {
     .pafk-sheet .pafk-sheet-sum { color: #465982; font-variant-numeric: tabular-nums; }
     .pafk-sheet .pafk-sheet-warn, #pafk-market-filters [data-build-warn] { margin: 6px 0 0 !important; padding: 6px 8px; border-radius: 6px; background: #fff1dc; border: 1px solid #f0b866; color: #6b3d00; font-size: 12px; font-weight: 700; }
     .pafk-sheet .pafk-sheet-note { margin-top: 6px !important; font-size: 12px; color: #465982; }
-    #pafk-market-filters .pafk-fill-hint { padding: 6px 0 0; color: #465982; }
     #pafk-tier-dialog .pafk-tier-pagination {
       display: flex;
       flex-wrap: wrap;

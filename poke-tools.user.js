@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.8.1
+// @version      2.8.4
 // @description  Ferramentas para o pokeAFK só de leitura: filtros e base de preços no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -1077,6 +1077,11 @@
     // current stats (nature, shiny, IVs and lab boost already in them), level, shiny and known moves. Only
     // reads the page; the player opens the link.
     const HUNT_PAGE = 'https://keter45.github.io/pokeafk-tools/tierlist.html';
+    function setHuntLink(link, params) {
+      const href = HUNT_PAGE + '#hunt?' + params.toString();
+      if (link.href !== href) link.href = href;
+    }
+
     function updateHuntLink(lab, dex, movesPanel) {
       const link = lab.querySelector('[data-pafk-hunt]');
       if (!link) return;
@@ -1089,8 +1094,50 @@
       if (stats.length === 6 && stats.every(value => value > 0)) params.set('stats', stats.join(','));
       const moves = [...movesPanel.querySelectorAll('.mv-name')].map(element => element.textContent.trim().toUpperCase()).filter(Boolean);
       if (moves.length) params.set('moves', moves.slice(0, 4).join('|'));
-      const href = HUNT_PAGE + '#hunt?' + params.toString();
-      if (link.href !== href) link.href = href;
+      setHuntLink(link, params);
+    }
+
+    // MECÂNICAS → Caças: the selected team chip has the Pokémon's ID, level and actual sprite.
+    function decorateHuntGuide() {
+      const hunts = document.querySelector('.modal.open .mc-hunts');
+      const target = hunts?.querySelector('.mc-who-id');
+      if (!target) return;
+      let link = target.querySelector('[data-pafk-hunt-guide]');
+      const mon = hunts.querySelector('.mc-chip[data-mc-mon][aria-pressed="true"]');
+      const sprite = mon?.querySelector('.icon')?.style.backgroundImage.match(/\/assets\/mon\/icon\/(\d+)(?:-[\w-]+?)?(s?)\.png\b/);
+      const dex = Number(sprite?.[1]);
+      const level = Number(mon?.querySelector('small')?.textContent.match(/\d+/)?.[0]);
+      if (!dex || !level) {
+        link?.remove();
+        return;
+      }
+
+      const shiny = sprite[2] === 's';
+      const hud = document.querySelector('.hud.world-hud');
+      const trainer = hud?.querySelector('.hud-trainer-level')?.textContent.match(/\d+/)?.[0];
+      const { ivs, nature, stats, moves } = leagueObservedPokemon(hud, mon.dataset.mcMon, { dex, level, shiny });
+      const params = new URLSearchParams({ dex, lv: level, shiny: shiny ? '1' : '0', src: 'cacas' });
+      if (trainer) params.set('trainer', trainer);
+      if (ivs) params.set('ivs', ivs.join(','));
+      if (nature) params.set('nat', nature);
+      if (stats) params.set('stats', stats.join(','));
+      if (moves) params.set('moves', moves.join('|'));
+
+      if (!link) {
+        link = document.createElement('a');
+        link.className = 'pafk-hunt-link';
+        link.dataset.pafk = '';
+        link.dataset.pafkHuntGuide = '';
+        link.textContent = 'Simular hunts ↗';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        target.append(link);
+      }
+      const name = target.querySelector('h3')?.textContent.trim();
+      link.setAttribute('aria-label', name ? `Simular hunts de ${name} (abre em outra aba)` : 'Simular hunts (abre em outra aba)');
+      link.title = stats && moves ? 'Abre a Sugestão de hunt com os dados da ficha lida nesta sessão'
+        : 'Abre a Sugestão de hunt. Você pode ajustar os atributos e golpes no simulador.';
+      setHuntLink(link, params);
     }
 
     function decorateTierBadges() {
@@ -1299,7 +1346,7 @@
         const labels = [ROLES[build.role] ?? build.role];
         if (String(profile.id) !== String(dex)) labels.push(`Referência ${profile.name}`);
         if (build.tier) labels.push(`Tier ${build.tier} · nota ${scoreFormat.format(build.score)}`);
-        section.querySelector('[data-build-reference]').textContent = labels.join(' · ');
+        section.querySelector('[data-build-reference]').textContent = `· ${labels.join(' · ')}`;
         section.querySelector('[data-best-nature]').textContent = recommended ? natureWithEffect(recommended) : '—';
         section.querySelector('[data-alt-natures]').textContent = alternatives.length
           ? ` · Alternativas ${alternatives.map(natureWithEffect).join(', ')}` : '';
@@ -1521,12 +1568,17 @@
       panel.setAttribute('aria-labelledby', 'pafk-filter-title');
       panel.innerHTML = `
         <div class="pafk-filter-header">
-          <h3 id="pafk-filter-title"></h3>
+          <div class="pafk-filter-heading">
+            <h3 id="pafk-filter-title"></h3>
+            <span data-market-filter-count hidden></span>
+          </div>
+          <button type="button" data-market-toggle aria-expanded="false" aria-controls="pafk-market-filter-body">Mostrar filtros</button>
           <button type="button" data-open-tier aria-haspopup="dialog" hidden>Tier list</button>
         </div>
+        <div id="pafk-market-filter-body" hidden>
         <form novalidate>
           <details class="pafk-offer-filters">
-          <summary>Natureza e IV mínimo <span data-offer-filter-count></span></summary>
+          <summary>Natureza e IV mínimo</summary>
           <div class="pafk-form-grid">
             <fieldset class="pafk-iv-box">
               <legend>IV mínimo <span>(0–31)</span></legend>
@@ -1558,40 +1610,54 @@
             </fieldset>
           </div>
           <div class="pafk-actions">
-            <p class="pafk-form-hint">Os filtros valem na hora. Vazio ou 0 aceita qualquer IV.<span class="pafk-head-hint"> Clique em +Atq, −Vel… para marcar a linha ou coluna inteira.</span></p>
+            <p class="pafk-form-hint">IV vazio ou 0 aceita qualquer valor.<span class="pafk-head-hint"> Use os cabeçalhos para marcar uma linha ou coluna.</span></p>
             <button type="button" data-clear>Limpar natureza e IVs</button>
           </div>
           </details>
         </form>
-        <div class="pafk-search-results" data-market-results hidden>
-          <p role="status" data-status></p>
-        </div>
-        <section class="pafk-recommendation" data-recommendation aria-labelledby="pafk-rec-title" hidden>
-          <div class="pafk-recommendation-title">
-            <h4 id="pafk-rec-title">Recomendação</h4>
+        <details class="pafk-recommendation" data-recommendation hidden>
+          <summary>
+            Recomendação
             <span data-build-reference></span>
-            <label class="pafk-mode-pick">Lista <select data-mode>
+          </summary>
+          <div class="pafk-recommendation-controls">
+            <label>Lista <select data-mode>
               ${Object.entries(MODES).map(([mode, { label }]) => `<option value="${mode}">${label}</option>`).join('')}
             </select></label>
+            <label data-branch hidden>Forma de referência <select></select></label>
           </div>
-          <label data-branch hidden>Forma de referência <select></select></label>
           <div data-build hidden>
-            <p>Natureza principal <strong data-best-nature></strong><span data-alt-natures></span></p>
-            <p>IVs prioritários <strong data-build-priority></strong></p>
-            <p data-build-hunt hidden>Caçar contra <strong></strong></p>
-            <p>Golpes recomendados <strong data-best-moves></strong></p>
+            <div class="pafk-build-overview">
+              <p>Natureza <strong data-best-nature></strong><span data-alt-natures></span></p>
+              <p>IVs prioritários <strong data-build-priority></strong></p>
+              <p>Golpes <strong data-best-moves></strong></p>
+              <p data-build-hunt hidden>Caçar contra <strong></strong></p>
+            </div>
             <p data-build-warn hidden></p>
             <details>
-              <summary>Stats base e detalhes da nota</summary>
+              <summary>Atributos base e detalhes da nota</summary>
               <p><strong>Stats base</strong> <span data-base-stats></span></p>
               <p data-build-note></p>
             </details>
-            <button type="button" data-fill-natures>Preencher natureza e IVs</button>
-            <p class="pafk-fill-hint">Marca as naturezas recomendadas e IV mínimo ${PRIORITY_IV} nos atributos prioritários.</p>
+            <div class="pafk-actions">
+              <p class="pafk-form-hint">Usa as naturezas recomendadas e IV ${PRIORITY_IV}+ nos atributos prioritários.</p>
+              <button type="button" data-fill-natures>Aplicar natureza e IVs</button>
+            </div>
           </div>
           <p data-no-build hidden>Sem dados de stats e golpes naturais para esta espécie.</p>
-        </section>`;
+        </details>
+        </div>
+        <div class="pafk-search-results" data-market-results hidden>
+          <p role="status" data-status></p>
+        </div>`;
 
+      const body = panel.querySelector('#pafk-market-filter-body');
+      const toggle = panel.querySelector('[data-market-toggle]');
+      toggle.addEventListener('click', () => {
+        body.hidden = !body.hidden;
+        toggle.setAttribute('aria-expanded', String(!body.hidden));
+        toggle.textContent = body.hidden ? 'Mostrar filtros' : 'Minimizar filtros';
+      });
       const form = panel.querySelector('form');
       const apply = () => {
         update(readForm(form));
@@ -1686,7 +1752,6 @@
         }
         #pafk-market-filters h3 {
           margin: 0;
-          padding-block: 10px 8px;
           font: inherit;
           font-weight: 800;
         }
@@ -1694,8 +1759,27 @@
           display: flex;
           flex-wrap: wrap;
           align-items: center;
-          justify-content: space-between;
-          gap: 0 12px;
+          gap: 4px 6px;
+          padding: 4px 8px 4px 12px;
+        }
+        #pafk-market-filters .pafk-filter-heading {
+          display: flex;
+          flex: 1 1 auto;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 2px 8px;
+        }
+        #pafk-market-filters [data-market-filter-count] {
+          padding: 2px 6px;
+          border-radius: 6px;
+          background: #e8f0fd;
+          color: #174984;
+          font-size: 12px;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+        }
+        #pafk-market-filter-body {
+          border-top: 1px solid #d8e4f5;
           padding: 4px 12px;
         }
         :is(#pafk-market-filters, #pafk-tier-dialog) [hidden] { display: none !important; }
@@ -1704,12 +1788,12 @@
           color: #2459aa;
           font-variant-numeric: tabular-nums;
         }
-        #pafk-market-filters form { display: grid; gap: 6px; padding: 0 12px 10px; }
-        #pafk-market-filters :is(.pafk-offer-filters, [data-market-pot-rules]) > summary {
+        #pafk-market-filters form { margin: 0; }
+        #pafk-market-filters :is(.pafk-offer-filters, [data-market-pot-rules], .pafk-recommendation) > summary {
           min-height: 40px;
           box-sizing: border-box;
         }
-        #pafk-market-filters :is([data-market-rule-summary], [data-offer-filter-count]) {
+        #pafk-market-filters [data-market-rule-summary] {
           color: #465982;
           font-weight: 500;
           font-variant-numeric: tabular-nums;
@@ -1726,28 +1810,28 @@
           white-space: nowrap;
         }
         #pafk-market-filters { container: pafk-filters / inline-size; }
-        #pafk-market-filters .pafk-form-grid { display: grid; gap: 14px 20px; align-items: start; }
+        #pafk-market-filters .pafk-form-grid { display: grid; gap: 10px 16px; align-items: start; }
         @container pafk-filters (min-width: 760px) {
           #pafk-market-filters .pafk-form-grid { grid-template-columns: minmax(250px, 1fr) minmax(0, 2.3fr); }
         }
         /* IV rows: label | typed value | slider. */
         #pafk-market-filters .pafk-ivs {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-          gap: 2px 20px;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+          gap: 2px 12px;
         }
         #pafk-market-filters .pafk-iv {
           display: grid;
-          grid-template-columns: 76px 52px minmax(0, 1fr);
+          grid-template-columns: 74px 46px minmax(0, 1fr);
           align-items: center;
-          gap: 8px;
-          min-height: 44px;
+          gap: 6px;
+          min-height: 40px;
         }
         #pafk-market-filters .pafk-iv label { color: #465982; white-space: nowrap; }
         #pafk-market-filters .pafk-iv[data-rec] label::after { content: " ★"; color: #c46a00; }
         #pafk-market-filters .pafk-iv.is-set label { color: #152964; font-weight: 700; }
         #pafk-market-filters .pafk-iv input[type="number"] {
-          min-height: 34px;
+          min-height: 36px;
           padding: 2px 4px;
           text-align: center;
           font-weight: 700;
@@ -1792,6 +1876,7 @@
         #pafk-market-filters .pafk-nat {
           position: relative;
           display: flex;
+          box-sizing: border-box;
           flex-direction: column;
           justify-content: center;
           min-width: 0;
@@ -1848,6 +1933,13 @@
         }
         #pafk-market-filters input[type="number"] { width: 100%; font-variant-numeric: tabular-nums; }
         :is(#pafk-market-filters, #pafk-tier-dialog) button { cursor: pointer; font-weight: 700; padding-inline: 12px; }
+        #pafk-market-filters button[data-market-toggle] {
+          border-color: #8fb0e0;
+          background: #eef4ff;
+          color: #174984;
+          font-weight: 700;
+        }
+        #pafk-market-filters button[data-market-toggle]:hover { background: #e0ebfc; }
         :is(#pafk-market-filters, #pafk-tier-dialog) button:disabled { cursor: default; opacity: .55; }
         :is(#pafk-market-filters, #pafk-tier-dialog) :focus-visible { outline: 2px solid #1958b8; outline-offset: 2px; }
         #pafk-market-filters .pafk-actions {
@@ -1860,7 +1952,7 @@
         }
         #pafk-market-filters .pafk-actions .pafk-form-hint { padding: 0; color: #5b6b8c; font-size: 12px; flex: 1 1 260px; }
         #pafk-market-filters p { margin: 0; padding: 0 12px 10px; }
-        #pafk-market-filters .pafk-market-search { padding: 0 12px 8px; }
+        #pafk-market-filters .pafk-market-search { padding: 0; }
         #pafk-market-filters :is(.pafk-market-search-controls, .pafk-market-chips, .pafk-market-rule-controls, .pafk-search-results) {
           display: flex;
           flex-wrap: wrap;
@@ -1933,7 +2025,7 @@
         }
         #pafk-market-filters .pafk-search-results {
           align-items: center;
-          padding: 0 12px 10px;
+          padding: 0 12px 8px;
           font-variant-numeric: tabular-nums;
         }
         #pafk-market-filters .pafk-search-results p { flex: 1 1 220px; padding: 0; }
@@ -1944,23 +2036,21 @@
         }
         #pafk-market-filters .pafk-recommendation {
           border-top: 1px solid #d8e4f5;
-          padding: 10px 12px 12px;
-          background: #f6f9ff;
-          border-radius: 0 0 9px 9px;
         }
-        #pafk-market-filters .pafk-recommendation-title {
+        #pafk-market-filters .pafk-recommendation-controls {
           display: flex;
           flex-wrap: wrap;
-          align-items: baseline;
-          gap: 4px 10px;
+          align-items: center;
+          gap: 4px 12px;
           margin-bottom: 6px;
         }
-        #pafk-market-filters .pafk-recommendation h4 { margin: 0; font-size: inherit; font-weight: 800; }
-        #pafk-market-filters [data-build-reference] { color: #465982; }
+        #pafk-market-filters [data-build-reference] { color: #465982; font-weight: 500; }
+        #pafk-market-filters .pafk-build-overview { display: grid; column-gap: 12px; }
+        @container pafk-filters (min-width: 640px) {
+          #pafk-market-filters .pafk-build-overview { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+        }
         #pafk-market-filters .pafk-recommendation p { padding: 0 0 4px; text-wrap: pretty; }
-        #pafk-market-filters .pafk-recommendation [data-branch] { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 7px; }
-        #pafk-market-filters .pafk-recommendation summary { padding: 6px 0 8px; }
-        #pafk-market-filters .pafk-recommendation details { margin-bottom: 5px; }
+        #pafk-market-filters .pafk-recommendation-controls label { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
         #pafk-tier-dialog {
           box-sizing: border-box;
           width: min(62rem, calc(100vw - 24px));
@@ -2057,8 +2147,6 @@
         #pafk-tier-dialog details { margin: 8px 0; }
         #pafk-tier-dialog details summary { cursor: pointer; font-weight: 700; }
         #pafk-tier-dialog details p { margin-top: 6px; }
-        #pafk-market-filters .pafk-mode-pick { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; font-weight: 700; }
-        #pafk-market-filters .pafk-mode-pick select { min-height: 32px; }
         #pafk-market-filters .pafk-tier-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 12px 10px; }
         #pafk-market-filters .pafk-tier-sort label { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
         #pafk-market-filters .pafk-tier-sort [role="status"] { color: #465982; font-variant-numeric: tabular-nums; }
@@ -2081,8 +2169,10 @@
         .lab-tags .${TIER_BADGE} { margin-inline-start: 2px; align-self: center; }
         .lab-panel.pafk-sheet { grid-column: 1 / -1; --section-color: #1958b8; --section-bg: #eef4ff; }
         .pafk-sheet .pafk-sheet-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
-        .pafk-sheet .pafk-hunt-link { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 10px; border-radius: 8px; border: 1px solid #b9cdf0; background: #eef4ff; color: #1958b8 !important; font-weight: 800; text-decoration: none; white-space: nowrap; }
-        .pafk-sheet .pafk-hunt-link:hover { background: #dfeaff; }
+        .pafk-hunt-link { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 10px; border-radius: 8px; border: 1px solid #b9cdf0; background: #eef4ff; color: #1958b8 !important; font-weight: 800; text-decoration: none; white-space: nowrap; }
+        .pafk-hunt-link:hover { background: #dfeaff; }
+        .mc-who-id .pafk-hunt-link { box-sizing: border-box; min-height: 40px; max-width: 100%; margin-top: 4px; font-size: 12px; white-space: normal; }
+        .mc-who-id .pafk-hunt-link:focus-visible { outline: 2px solid #1958b8; outline-offset: 2px; }
         .pafk-sheet .pafk-sheet-ref { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #152964; }
         .pafk-sheet .pafk-sheet-ref select { min-height: 32px; border: 1px solid #bed0ec; border-radius: 6px; padding: 2px 8px; font: inherit; background: #fff; color: inherit; }
         .pafk-sheet .pafk-sheet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 10px; }
@@ -2100,7 +2190,6 @@
         .pafk-sheet .pafk-sheet-sum { color: #465982; font-variant-numeric: tabular-nums; }
         .pafk-sheet .pafk-sheet-warn, #pafk-market-filters [data-build-warn] { margin: 6px 0 0 !important; padding: 6px 8px; border-radius: 6px; background: #fff1dc; border: 1px solid #f0b866; color: #6b3d00; font-size: 12px; font-weight: 700; }
         .pafk-sheet .pafk-sheet-note { margin-top: 6px !important; font-size: 12px; color: #465982; }
-        #pafk-market-filters .pafk-fill-hint { padding: 6px 0 0; color: #465982; }
         #pafk-tier-dialog .pafk-tier-pagination {
           display: flex;
           flex-wrap: wrap;
@@ -2123,7 +2212,7 @@
     function filterMarketRows(root, view, mode) {
       const grouped = view === 'grouped';
       const browsing = view !== 'species';
-      const bySpecies = browsing && hasSpeciesFilters();
+      const bySpecies = browsing && speciesFilterCount();
       const byOffer = !grouped && (offerFilterCount() || marketSearch.potential);
       const active = Boolean(bySpecies || byOffer);
       const rows = [...root.querySelectorAll(grouped ? SPECIES_ROWS : OFFER_ROW)];
@@ -2190,8 +2279,7 @@
     });
     const form = panel.querySelector('form');
     const title = panel.querySelector('h3');
-    const offerFilterDetails = form.querySelector('details');
-    const offerFilterSummary = form.querySelector('[data-offer-filter-count]');
+    const marketFilterSummary = panel.querySelector('[data-market-filter-count]');
 
     function ensureStyles() {
       if (stylesInstalled) return;
@@ -3509,7 +3597,8 @@
         .pafk-pot-modes { display: inline-flex; }
         .pafk-pot-modes button { border-radius: 0; min-width: 48px; }
         .pafk-pot-modes button:first-child { border-radius: 8px 0 0 8px; }
-        .pafk-pot-modes button + button { border-left-width: 0; border-radius: 0 8px 8px 0; }
+        .pafk-pot-modes button + button { border-left-width: 0; }
+        .pafk-pot-modes button:last-child { border-radius: 0 8px 8px 0; }
         .pafk-pot-modes button[aria-pressed="true"] { background: #14206b; color: #fff; }
         .pafk-pot-rules { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
         .pafk-pot-rules label { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; }
@@ -3622,8 +3711,8 @@
 
     let marketSearch = readMarketSearch();
 
-    function hasSpeciesFilters() {
-      return marketSearch.include.size || marketSearch.exclude.size || marketSearch.tiers.size;
+    function speciesFilterCount() {
+      return marketSearch.include.size + marketSearch.exclude.size + marketSearch.tiers.size;
     }
 
     function matchesMarketSpecies(dex, mode) {
@@ -3677,7 +3766,7 @@
           <button type="button" data-market-pot-reset>Padrão</button>
         </div>
       </details>`;
-    panel.querySelector('.pafk-filter-header').after(marketSearchTools);
+    panel.querySelector('form').before(marketSearchTools);
     panel.dataset.pafk = '';
     panel.addEventListener('click', event => event.stopPropagation());
     panel.addEventListener('keydown', event => {
@@ -3744,7 +3833,7 @@
       marketChips.hidden = !browsing || !marketChips.childElementCount;
       marketPotential.closest('label').hidden = grouped;
       marketPotential.checked = marketSearch.potential;
-      marketClear.hidden = !browsing || !(hasSpeciesFilters() || marketSearch.potential);
+      marketClear.hidden = !browsing || !(speciesFilterCount() || marketSearch.potential);
       marketRuleDetails.hidden = grouped || !marketSearch.potential;
       const { main, hp, spe, tier } = potRules;
       const ruleSummary = `· Ataque principal ≥ ${main} · HP ≥ ${hp} · Vel ≥ ${spe} · até Tier ${tier}`;
@@ -3834,6 +3923,8 @@
       return digits === undefined ? undefined : Number(digits.replace(/\./g, ''));
     };
     const leagueExportText = (root, selector) => root?.querySelector(selector)?.textContent.trim();
+    const leagueExportAccount = hud => leagueExportText(hud, '.hud-trainer-name [translate="no"]')
+      ?? leagueExportText(hud, '.hud-trainer-name');
     const leagueExportXp = node => leagueExportInt(node?.title.match(/XP total:\s*([\d.]+)/i)?.[1]);
     const leagueSameObservedMon = (a, b) => a.dex === b.dex && a.level === b.level && a.shiny === b.shiny;
 
@@ -3859,7 +3950,9 @@
       const stats = [...sheet.querySelectorAll('.lab-stats .lab-stat .lab-stat-n strong')]
         .map(node => leagueExportInt(node.textContent));
       const names = [...sheet.querySelectorAll('section[data-lab-section="golpes"] .mv-name')].map(node => node.textContent.trim());
+      const action = sheet.querySelector('.lab-foot-btns :is([data-tobox], [data-lead])');
       return {
+        id: action?.dataset.tobox ?? action?.dataset.lead,
         dex, level, shiny: sheet.classList.contains('lab-shiny'), xp: leagueExportInt(leagueExportText(sheet, '.lab-xp strong')),
         ...(stats.length === 6 && stats.every(value => value > 0) ? { stats } : {}),
         ...(names.length ? { moves: names.slice(0, 4) } : {}),
@@ -3912,7 +4005,7 @@
 
     function leagueObserveVisible() {
       const hud = document.querySelector('.hud.world-hud');
-      const account = leagueExportText(hud, '.hud-trainer-name [translate="no"]') ?? leagueExportText(hud, '.hud-trainer-name');
+      const account = leagueExportAccount(hud);
       if (account === undefined || !account) return null;
       const cache = leagueExportCache.get(account) ?? { account, v: 1, type: 'pokeafk-liga', box: new Map(), sheets: new Map(), progress: {} };
       leagueExportCache.set(account, cache);
@@ -3950,9 +4043,10 @@
       for (const sheet of document.querySelectorAll('.modal.open .lab.lab-own[data-lab-dex]')) {
         const mon = leagueExportSheet(sheet);
         if (!mon) continue;
-        const matches = [...(cache.party ?? []), ...cache.box.values()].filter(item => leagueSameObservedMon(item, mon));
-        if (matches.length === 1) {
-          mon.id = matches[0].id;
+        const known = [...(cache.party ?? []), ...cache.box.values()];
+        const matches = known.filter(item => mon.id ? item.id === mon.id : leagueSameObservedMon(item, mon));
+        if (matches.length === 1 && leagueSameObservedMon(matches[0], mon)) {
+          mon.id ??= matches[0].id;
           Object.assign(matches[0], mon);
         }
         cache.sheets.set(mon.id ?? [mon.dex, mon.level, mon.shiny].join(':'), mon);
@@ -3962,6 +4056,16 @@
       if (offers.length) cache.offers = offers.slice(0, 60);
       leagueReadProgress(cache);
       return cache;
+    }
+
+    function leagueObservedPokemon(hud, id, current) {
+      const cache = leagueExportCache.get(leagueExportAccount(hud));
+      const card = cache?.party?.find(mon => mon.id === id) ?? cache?.box.get(id);
+      const sheet = cache?.sheets.get(id);
+      return {
+        ...(card && leagueSameObservedMon(card, current) ? { ivs: card.ivs, nature: card.nature } : {}),
+        ...(sheet && leagueSameObservedMon(sheet, current) ? { stats: sheet.stats, moves: sheet.moves } : {}),
+      };
     }
 
     function leagueExportData(cache) {
@@ -4034,12 +4138,13 @@
     // ==== src/tiers/observer.js ====
     // Sincronização com a tela do jogo: um único MutationObserver para mercado, MAPA, ficha e PC.
     function syncAll() {
-      if (document.querySelector('.mk, .modal .mx-row, .modal .mx-card, .lab[data-lab-dex], .t5-pc')) ensureStyles();
+      if (document.querySelector('.mk, .modal .mx-row, .modal .mx-card, .mc-hunts, .lab[data-lab-dex], .t5-pc')) ensureStyles();
       decorateMap();
       decorateSheet();
       decorateNatures();
       decoratePc();
       syncLeagueExport();
+      decorateHuntGuide();
       syncMarket();
     }
 
@@ -4129,7 +4234,6 @@
         scope = nextScope;
         filters = nextScope ? readFilters(nextScope) : emptyFilters();
         loadForm(form, filters);
-        offerFilterDetails.open = isSpecies;
       }
       const nextDex = isSpecies ? Number(dex) : null;
       if (recommendationDex !== nextDex) {
@@ -4141,9 +4245,11 @@
       const heading = speciesName ? `Filtros de ${speciesName}` : 'Filtros de Pokémon';
       if (title.textContent !== heading) title.textContent = heading;
       form.hidden = !scope;
-      const count = offerFilterCount();
-      const summary = count ? `· ${count} ${count === 1 ? 'filtro ativo' : 'filtros ativos'}` : '';
-      if (offerFilterSummary.textContent !== summary) offerFilterSummary.textContent = summary;
+      const count = (isSpecies ? 0 : speciesFilterCount())
+        + (grouped ? 0 : offerFilterCount() + Number(marketSearch.potential));
+      const summary = `${count} ${count === 1 ? 'filtro ativo' : 'filtros ativos'}`;
+      if (marketFilterSummary.textContent !== summary) marketFilterSummary.textContent = summary;
+      marketFilterSummary.hidden = count === 0;
       const nativeNature = speciesTools?.querySelector('[aria-label="Natureza"]')?.textContent.trim();
       syncMarketSearch(view);
       showMarketResults(main, view, nativeNature);

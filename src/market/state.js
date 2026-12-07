@@ -2,7 +2,7 @@
 function filterMarketRows(root, view, mode) {
   const grouped = view === 'grouped';
   const browsing = view !== 'species';
-  const bySpecies = browsing && hasSpeciesFilters();
+  const bySpecies = browsing && speciesFilterCount();
   const byOffer = !grouped && (offerFilterCount() || marketSearch.potential);
   const active = Boolean(bySpecies || byOffer);
   const rows = [...root.querySelectorAll(grouped ? SPECIES_ROWS : OFFER_ROW)];
@@ -69,8 +69,7 @@ const panel = createPanel(next => {
 });
 const form = panel.querySelector('form');
 const title = panel.querySelector('h3');
-const offerFilterDetails = form.querySelector('details');
-const offerFilterSummary = form.querySelector('[data-offer-filter-count]');
+const marketFilterSummary = panel.querySelector('[data-market-filter-count]');
 
 function ensureStyles() {
   if (stylesInstalled) return;

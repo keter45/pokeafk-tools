@@ -29,8 +29,8 @@ function readMarketSearch() {
 
 let marketSearch = readMarketSearch();
 
-function hasSpeciesFilters() {
-  return marketSearch.include.size || marketSearch.exclude.size || marketSearch.tiers.size;
+function speciesFilterCount() {
+  return marketSearch.include.size + marketSearch.exclude.size + marketSearch.tiers.size;
 }
 
 function matchesMarketSpecies(dex, mode) {
@@ -84,7 +84,7 @@ marketSearchTools.innerHTML = `
       <button type="button" data-market-pot-reset>Padrão</button>
     </div>
   </details>`;
-panel.querySelector('.pafk-filter-header').after(marketSearchTools);
+panel.querySelector('form').before(marketSearchTools);
 panel.dataset.pafk = '';
 panel.addEventListener('click', event => event.stopPropagation());
 panel.addEventListener('keydown', event => {
@@ -151,7 +151,7 @@ function syncMarketSearch(view) {
   marketChips.hidden = !browsing || !marketChips.childElementCount;
   marketPotential.closest('label').hidden = grouped;
   marketPotential.checked = marketSearch.potential;
-  marketClear.hidden = !browsing || !(hasSpeciesFilters() || marketSearch.potential);
+  marketClear.hidden = !browsing || !(speciesFilterCount() || marketSearch.potential);
   marketRuleDetails.hidden = grouped || !marketSearch.potential;
   const { main, hp, spe, tier } = potRules;
   const ruleSummary = `· Ataque principal ≥ ${main} · HP ≥ ${hp} · Vel ≥ ${spe} · até Tier ${tier}`;

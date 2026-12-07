@@ -253,7 +253,8 @@ function ensurePotStyles() {
     .pafk-pot-modes { display: inline-flex; }
     .pafk-pot-modes button { border-radius: 0; min-width: 48px; }
     .pafk-pot-modes button:first-child { border-radius: 8px 0 0 8px; }
-    .pafk-pot-modes button + button { border-left-width: 0; border-radius: 0 8px 8px 0; }
+    .pafk-pot-modes button + button { border-left-width: 0; }
+    .pafk-pot-modes button:last-child { border-radius: 0 8px 8px 0; }
     .pafk-pot-modes button[aria-pressed="true"] { background: #14206b; color: #fff; }
     .pafk-pot-rules { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .pafk-pot-rules label { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; }

@@ -5,12 +5,17 @@ function createPanel(update) {
   panel.setAttribute('aria-labelledby', 'pafk-filter-title');
   panel.innerHTML = `
     <div class="pafk-filter-header">
-      <h3 id="pafk-filter-title"></h3>
+      <div class="pafk-filter-heading">
+        <h3 id="pafk-filter-title"></h3>
+        <span data-market-filter-count hidden></span>
+      </div>
+      <button type="button" data-market-toggle aria-expanded="false" aria-controls="pafk-market-filter-body">Mostrar filtros</button>
       <button type="button" data-open-tier aria-haspopup="dialog" hidden>Tier list</button>
     </div>
+    <div id="pafk-market-filter-body" hidden>
     <form novalidate>
       <details class="pafk-offer-filters">
-      <summary>Natureza e IV mínimo <span data-offer-filter-count></span></summary>
+      <summary>Natureza e IV mínimo</summary>
       <div class="pafk-form-grid">
         <fieldset class="pafk-iv-box">
           <legend>IV mínimo <span>(0–31)</span></legend>
@@ -42,40 +47,54 @@ function createPanel(update) {
         </fieldset>
       </div>
       <div class="pafk-actions">
-        <p class="pafk-form-hint">Os filtros valem na hora. Vazio ou 0 aceita qualquer IV.<span class="pafk-head-hint"> Clique em +Atq, −Vel… para marcar a linha ou coluna inteira.</span></p>
+        <p class="pafk-form-hint">IV vazio ou 0 aceita qualquer valor.<span class="pafk-head-hint"> Use os cabeçalhos para marcar uma linha ou coluna.</span></p>
         <button type="button" data-clear>Limpar natureza e IVs</button>
       </div>
       </details>
     </form>
-    <div class="pafk-search-results" data-market-results hidden>
-      <p role="status" data-status></p>
-    </div>
-    <section class="pafk-recommendation" data-recommendation aria-labelledby="pafk-rec-title" hidden>
-      <div class="pafk-recommendation-title">
-        <h4 id="pafk-rec-title">Recomendação</h4>
+    <details class="pafk-recommendation" data-recommendation hidden>
+      <summary>
+        Recomendação
         <span data-build-reference></span>
-        <label class="pafk-mode-pick">Lista <select data-mode>
+      </summary>
+      <div class="pafk-recommendation-controls">
+        <label>Lista <select data-mode>
           ${Object.entries(MODES).map(([mode, { label }]) => `<option value="${mode}">${label}</option>`).join('')}
         </select></label>
+        <label data-branch hidden>Forma de referência <select></select></label>
       </div>
-      <label data-branch hidden>Forma de referência <select></select></label>
       <div data-build hidden>
-        <p>Natureza principal <strong data-best-nature></strong><span data-alt-natures></span></p>
-        <p>IVs prioritários <strong data-build-priority></strong></p>
-        <p data-build-hunt hidden>Caçar contra <strong></strong></p>
-        <p>Golpes recomendados <strong data-best-moves></strong></p>
+        <div class="pafk-build-overview">
+          <p>Natureza <strong data-best-nature></strong><span data-alt-natures></span></p>
+          <p>IVs prioritários <strong data-build-priority></strong></p>
+          <p>Golpes <strong data-best-moves></strong></p>
+          <p data-build-hunt hidden>Caçar contra <strong></strong></p>
+        </div>
         <p data-build-warn hidden></p>
         <details>
-          <summary>Stats base e detalhes da nota</summary>
+          <summary>Atributos base e detalhes da nota</summary>
           <p><strong>Stats base</strong> <span data-base-stats></span></p>
           <p data-build-note></p>
         </details>
-        <button type="button" data-fill-natures>Preencher natureza e IVs</button>
-        <p class="pafk-fill-hint">Marca as naturezas recomendadas e IV mínimo ${PRIORITY_IV} nos atributos prioritários.</p>
+        <div class="pafk-actions">
+          <p class="pafk-form-hint">Usa as naturezas recomendadas e IV ${PRIORITY_IV}+ nos atributos prioritários.</p>
+          <button type="button" data-fill-natures>Aplicar natureza e IVs</button>
+        </div>
       </div>
       <p data-no-build hidden>Sem dados de stats e golpes naturais para esta espécie.</p>
-    </section>`;
+    </details>
+    </div>
+    <div class="pafk-search-results" data-market-results hidden>
+      <p role="status" data-status></p>
+    </div>`;
 
+  const body = panel.querySelector('#pafk-market-filter-body');
+  const toggle = panel.querySelector('[data-market-toggle]');
+  toggle.addEventListener('click', () => {
+    body.hidden = !body.hidden;
+    toggle.setAttribute('aria-expanded', String(!body.hidden));
+    toggle.textContent = body.hidden ? 'Mostrar filtros' : 'Minimizar filtros';
+  });
   const form = panel.querySelector('form');
   const apply = () => {
     update(readForm(form));

@@ -7,6 +7,8 @@ const leagueExportInt = value => {
   return digits === undefined ? undefined : Number(digits.replace(/\./g, ''));
 };
 const leagueExportText = (root, selector) => root?.querySelector(selector)?.textContent.trim();
+const leagueExportAccount = hud => leagueExportText(hud, '.hud-trainer-name [translate="no"]')
+  ?? leagueExportText(hud, '.hud-trainer-name');
 const leagueExportXp = node => leagueExportInt(node?.title.match(/XP total:\s*([\d.]+)/i)?.[1]);
 const leagueSameObservedMon = (a, b) => a.dex === b.dex && a.level === b.level && a.shiny === b.shiny;
 
@@ -32,7 +34,9 @@ function leagueExportSheet(sheet) {
   const stats = [...sheet.querySelectorAll('.lab-stats .lab-stat .lab-stat-n strong')]
     .map(node => leagueExportInt(node.textContent));
   const names = [...sheet.querySelectorAll('section[data-lab-section="golpes"] .mv-name')].map(node => node.textContent.trim());
+  const action = sheet.querySelector('.lab-foot-btns :is([data-tobox], [data-lead])');
   return {
+    id: action?.dataset.tobox ?? action?.dataset.lead,
     dex, level, shiny: sheet.classList.contains('lab-shiny'), xp: leagueExportInt(leagueExportText(sheet, '.lab-xp strong')),
     ...(stats.length === 6 && stats.every(value => value > 0) ? { stats } : {}),
     ...(names.length ? { moves: names.slice(0, 4) } : {}),
@@ -85,7 +89,7 @@ function leagueReadProgress(cache) {
 
 function leagueObserveVisible() {
   const hud = document.querySelector('.hud.world-hud');
-  const account = leagueExportText(hud, '.hud-trainer-name [translate="no"]') ?? leagueExportText(hud, '.hud-trainer-name');
+  const account = leagueExportAccount(hud);
   if (account === undefined || !account) return null;
   const cache = leagueExportCache.get(account) ?? { account, v: 1, type: 'pokeafk-liga', box: new Map(), sheets: new Map(), progress: {} };
   leagueExportCache.set(account, cache);
@@ -123,9 +127,10 @@ function leagueObserveVisible() {
   for (const sheet of document.querySelectorAll('.modal.open .lab.lab-own[data-lab-dex]')) {
     const mon = leagueExportSheet(sheet);
     if (!mon) continue;
-    const matches = [...(cache.party ?? []), ...cache.box.values()].filter(item => leagueSameObservedMon(item, mon));
-    if (matches.length === 1) {
-      mon.id = matches[0].id;
+    const known = [...(cache.party ?? []), ...cache.box.values()];
+    const matches = known.filter(item => mon.id ? item.id === mon.id : leagueSameObservedMon(item, mon));
+    if (matches.length === 1 && leagueSameObservedMon(matches[0], mon)) {
+      mon.id ??= matches[0].id;
       Object.assign(matches[0], mon);
     }
     cache.sheets.set(mon.id ?? [mon.dex, mon.level, mon.shiny].join(':'), mon);
@@ -135,6 +140,16 @@ function leagueObserveVisible() {
   if (offers.length) cache.offers = offers.slice(0, 60);
   leagueReadProgress(cache);
   return cache;
+}
+
+function leagueObservedPokemon(hud, id, current) {
+  const cache = leagueExportCache.get(leagueExportAccount(hud));
+  const card = cache?.party?.find(mon => mon.id === id) ?? cache?.box.get(id);
+  const sheet = cache?.sheets.get(id);
+  return {
+    ...(card && leagueSameObservedMon(card, current) ? { ivs: card.ivs, nature: card.nature } : {}),
+    ...(sheet && leagueSameObservedMon(sheet, current) ? { stats: sheet.stats, moves: sheet.moves } : {}),
+  };
 }
 
 function leagueExportData(cache) {

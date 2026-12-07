@@ -1,11 +1,12 @@
 // Sincronização com a tela do jogo: um único MutationObserver para mercado, MAPA, ficha e PC.
 function syncAll() {
-  if (document.querySelector('.mk, .modal .mx-row, .modal .mx-card, .lab[data-lab-dex], .t5-pc')) ensureStyles();
+  if (document.querySelector('.mk, .modal .mx-row, .modal .mx-card, .mc-hunts, .lab[data-lab-dex], .t5-pc')) ensureStyles();
   decorateMap();
   decorateSheet();
   decorateNatures();
   decoratePc();
   syncLeagueExport();
+  decorateHuntGuide();
   syncMarket();
 }
 
@@ -95,7 +96,6 @@ function syncMarketView(main) {
     scope = nextScope;
     filters = nextScope ? readFilters(nextScope) : emptyFilters();
     loadForm(form, filters);
-    offerFilterDetails.open = isSpecies;
   }
   const nextDex = isSpecies ? Number(dex) : null;
   if (recommendationDex !== nextDex) {
@@ -107,9 +107,11 @@ function syncMarketView(main) {
   const heading = speciesName ? `Filtros de ${speciesName}` : 'Filtros de Pokémon';
   if (title.textContent !== heading) title.textContent = heading;
   form.hidden = !scope;
-  const count = offerFilterCount();
-  const summary = count ? `· ${count} ${count === 1 ? 'filtro ativo' : 'filtros ativos'}` : '';
-  if (offerFilterSummary.textContent !== summary) offerFilterSummary.textContent = summary;
+  const count = (isSpecies ? 0 : speciesFilterCount())
+    + (grouped ? 0 : offerFilterCount() + Number(marketSearch.potential));
+  const summary = `${count} ${count === 1 ? 'filtro ativo' : 'filtros ativos'}`;
+  if (marketFilterSummary.textContent !== summary) marketFilterSummary.textContent = summary;
+  marketFilterSummary.hidden = count === 0;
   const nativeNature = speciesTools?.querySelector('[aria-label="Natureza"]')?.textContent.trim();
   syncMarketSearch(view);
   showMarketResults(main, view, nativeNature);

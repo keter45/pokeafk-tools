@@ -193,7 +193,7 @@ function updateRecommendation(dex) {
     const labels = [ROLES[build.role] ?? build.role];
     if (String(profile.id) !== String(dex)) labels.push(`Referência ${profile.name}`);
     if (build.tier) labels.push(`Tier ${build.tier} · nota ${scoreFormat.format(build.score)}`);
-    section.querySelector('[data-build-reference]').textContent = labels.join(' · ');
+    section.querySelector('[data-build-reference]').textContent = `· ${labels.join(' · ')}`;
     section.querySelector('[data-best-nature]').textContent = recommended ? natureWithEffect(recommended) : '—';
     section.querySelector('[data-alt-natures]').textContent = alternatives.length
       ? ` · Alternativas ${alternatives.map(natureWithEffect).join(', ')}` : '';
