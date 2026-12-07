@@ -199,6 +199,20 @@ const bossGroups = [
     items: (snapshot.gigantamax ?? []).map(entry => ({ id: String(entry.dex) })) },
 ].filter(group => group.items.length);
 
+// Clan names and eligible types from selectStyle-uaB8n7Vo.js and the in-game clan picker.
+const clans = {
+  brasaforte: { name: 'Brasaforte', types: ['fire'] },
+  maregelo: { name: 'Marégelo', types: ['water', 'ice'] },
+  trovarde: { name: 'Trovarde', types: ['electric'] },
+  verdemata: { name: 'Verdemata', types: ['grass', 'bug'] },
+  rochaterra: { name: 'Rochaterra', types: ['rock', 'ground'] },
+  punhoforte: { name: 'Punhoforte', types: ['fighting', 'normal'] },
+  forjaco: { name: 'Forjaço', types: ['steel', 'crystal'] },
+  alavento: { name: 'Alavento', types: ['flying', 'dragon'] },
+  mentevasta: { name: 'Mentevasta', types: ['psychic', 'fairy'] },
+  sombranox: { name: 'Sombranox', types: ['dark', 'ghost', 'poison'] },
+};
+
 const data = {
   generated: new Date().toISOString().slice(0, 10), thresholds: guide.tierThresholds, tmThresholds: tmGuide.tierThresholds,
   hms: [...hmNames], tms: [...tmNames], entries, farms, moves: moveRows, bosses: bossRows, bossGroups,
@@ -249,11 +263,7 @@ const html = `<!doctype html>
   .seg button:focus-visible, .chip:focus-visible, .clear:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .tabs button { padding: 9px 14px; font-size: 15px; }
   .tabs button[aria-pressed="true"] { background: var(--accent); color: var(--panel); }
-  header .subtabs { gap: 6px; padding-top: 0; padding-bottom: 8px; }
-  .subtabs button { padding: 7px 12px; min-height: 38px; border: 1px solid color-mix(in srgb, var(--muted) 60%, var(--line)); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-weight: 750; cursor: pointer; }
-  .subtabs button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
-  .subtabs button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 26%, var(--panel)); }
-  .subtabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  header .subtabs { padding-top: 0; padding-bottom: 8px; }
   /* Filters and the "Sem TMs / Com TMs" switch: tinted, so they do not compete with the lists. */
   .filters .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--accent); }
   /* Filter toolbar (PatternFly): search and the filters on the left, view settings (TMs, sort) on the right. */
@@ -397,8 +407,8 @@ const html = `<!doctype html>
   .sections { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
   .sec { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 4px 8px; font: inherit; font-size: 11px; font-weight: 700; color: inherit; border: 1px solid var(--line); border-radius: 6px; background: transparent; cursor: pointer; min-width: 0; transition: border-color 150ms ease-out, scale 120ms ease-out; }
   .sec:hover { border-color: var(--muted); }
-  .sec:active, .tabs button:active, .subtabs button:active { scale: 0.96; }
-  .tabs button, .subtabs button { transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, scale 120ms ease-out; }
+  .sec:active, .tabs button:active { scale: 0.96; }
+  .tabs button { transition: background-color 150ms ease-out, color 150ms ease-out, scale 120ms ease-out; }
   .sec:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .sec svg { width: 14px; height: 14px; color: var(--muted); }
   .sec-tier { min-width: 18px; padding: 0 4px; border-radius: 4px; font-weight: 800; text-align: center; color: #1b1b1b; background: var(--tier); }
@@ -616,9 +626,7 @@ const html = `<!doctype html>
     .tabs { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
     .tabs button { padding: 8px 10px; min-height: 44px; font-size: 14px; background: var(--panel); }
     .tabs button + button { border-left: 0; }
-    .tabs button:last-child { grid-column: 1 / -1; }
-    header .subtabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .subtabs button { min-height: 44px; }
+    .tabs-main button:last-child { grid-column: 1 / -1; }
     .filters input[type="search"] { width: 100%; }
     /* Two filters per line, filling the width. */
     .filters > .fbtn, .filters > select { flex: 1 1 140px; }
@@ -637,7 +645,7 @@ const html = `<!doctype html>
 <header>
   <div class="bar">
     <h1>pokeAFK Tools <small id="count"></small></h1>
-    <nav class="seg tabs" aria-label="Seções">
+    <nav class="seg tabs tabs-main" aria-label="Seções">
       <button type="button" id="tier-tab" aria-controls="tier-tabs" aria-expanded="true" aria-pressed="true">Tier list</button>
       <button type="button" data-mode="farm" aria-pressed="false">Farms de shiny</button>
       <button type="button" data-mode="hunt" aria-pressed="false">Sugestão de hunt</button>
@@ -646,10 +654,12 @@ const html = `<!doctype html>
     </nav>
   </div>
   <nav class="bar subtabs" id="tier-tabs" aria-label="Tier list">
+    <div class="seg tabs">
       <button type="button" data-mode="general" aria-pressed="true">Geral</button>
       <button type="button" data-mode="pve" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Hunt (XP e ₽)</button>
       <button type="button" data-mode="boss" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>Boss</button>
       <button type="button" data-mode="pvp" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4M5 21l-2-2"/></svg>Competitivo</button>
+    </div>
   </nav>
 </header>
 <div class="tools">
@@ -657,6 +667,10 @@ const html = `<!doctype html>
     <input type="search" id="search" placeholder="Buscar Pokémon" aria-label="Buscar">
     <button type="button" class="fbtn" id="types-btn" popovertarget="types-pop"><span class="flabel">Tipo</span><span class="fcount" hidden></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <button type="button" class="fbtn" id="vs-btn" popovertarget="vs-pop"><span class="flabel">Forte contra</span><span class="fcount" hidden></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <select id="clan" aria-label="Clã">
+      <option value="">Todos os clãs</option>
+      ${Object.entries(clans).map(([id, clan]) => `<option value="${id}">${clan.name}</option>`).join('')}
+    </select>
     <select id="region" aria-label="Região" hidden>
       <option value="">Todas as regiões</option>
       ${Object.entries(REGION_NAMES).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}
@@ -783,7 +797,7 @@ function fitSprite(img, size) {
   });
 }
 const TYPE_COLORS = { normal: '#9a9a6e', fighting: '#c63129', flying: '#8e78e8', poison: '#a542a5', ground: '#d4ad4c', rock: '#a8922e', bug: '#93a51a', ghost: '#735a9c', steel: '#8f8fb3', fire: '#ef7a28', water: '#4f7fee', grass: '#5fb53c', electric: '#e7b800', psychic: '#f0507f', ice: '#5fc4c4', dragon: '#6a35f0', dark: '#6b5444', fairy: '#d474ad' };
-const TYPE_NAMES = { normal: 'Normal', fighting: 'Lutador', flying: 'Voador', poison: 'Venenoso', ground: 'Terrestre', rock: 'Pedra', bug: 'Inseto', ghost: 'Fantasma', steel: 'Aço', fire: 'Fogo', water: 'Água', grass: 'Planta', electric: 'Elétrico', psychic: 'Psíquico', ice: 'Gelo', dragon: 'Dragão', dark: 'Sombrio', fairy: 'Fada' };
+const TYPE_NAMES = { normal: 'Normal', fighting: 'Lutador', flying: 'Voador', poison: 'Venenoso', ground: 'Terrestre', rock: 'Pedra', bug: 'Inseto', ghost: 'Fantasma', steel: 'Aço', fire: 'Fogo', water: 'Água', grass: 'Planta', electric: 'Elétrico', psychic: 'Psíquico', ice: 'Gelo', dragon: 'Dragão', dark: 'Sombrio', fairy: 'Fada', crystal: 'Cristal' };
 const ROLES = { physical: 'Físico', special: 'Especial', mixed: 'Misto', support: 'Suporte' };
 const STATS = { hp: 'HP', atk: 'Atq', def: 'Def', spa: 'Atq. Esp.', spd: 'Def. Esp.', spe: 'Vel' };
 const HELP = new Map([...document.querySelectorAll('template[data-help]')].map(template => [template.dataset.help, template]));
@@ -822,14 +836,16 @@ const SECTION_ICONS = {
 };
 const ON = { land: '', surf: 'Surf', old: 'Vara velha', good: 'Vara boa', super: 'Super vara' };
 const REGIONS = ${JSON.stringify(REGION_NAMES)};
+const CLANS = ${JSON.stringify(clans)};
 const money = new Intl.NumberFormat('pt-BR');
 const HM = new Set(DATA.hms);
 const TM = new Set(DATA.tms);
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-const state = { mode: 'general', moves: 'base', category: 'normal', role: '', query: '', types: new Set(), mvSort: 'hunt', mvDir: 'desc', mvKind: '', mvOrigin: '', region: '', vs: [], boss: '', bossGroup: 'boss' };
+const state = { mode: 'general', moves: 'base', category: 'normal', role: '', query: '', types: new Set(), mvSort: 'hunt', mvDir: 'desc', mvKind: '', mvOrigin: '', clan: '', region: '', vs: [], boss: '', bossGroup: 'boss' };
 try { Object.assign(state, JSON.parse(localStorage.getItem('pafk-tierlist') || '{}'), { types: new Set(), vs: [] }); } catch {}
 if (!HELP.has(state.mode)) state.mode = 'general';
 if (state.moves !== 'tm') state.moves = 'base';
+if (!Object.hasOwn(CLANS, state.clan)) state.clan = '';
 const BOSSES = new Map(DATA.bosses.map(boss => [boss.id, boss]));
 const BOSS_GROUPS = new Map(DATA.bossGroups.map(group => [group.key, group]));
 if (!BOSS_GROUPS.has(state.bossGroup)) state.bossGroup = DATA.bossGroups.length ? DATA.bossGroups[0].key : '';
@@ -867,7 +883,8 @@ function bestAgainst(entry, types) {
 const save = () => {
   try {
     localStorage.setItem('pafk-tierlist', JSON.stringify({ mode: state.mode, moves: state.moves, category: state.category, role: state.role,
-      mvSort: state.mvSort, mvDir: state.mvDir, mvKind: state.mvKind, mvOrigin: state.mvOrigin, region: state.region, boss: state.boss, bossGroup: state.bossGroup }));
+      mvSort: state.mvSort, mvDir: state.mvDir, mvKind: state.mvKind, mvOrigin: state.mvOrigin, clan: state.clan,
+      region: state.region, boss: state.boss, bossGroup: state.bossGroup }));
   } catch {}
 };
 const MOVES = new Map(DATA.moves.map(move => [move.name, move]));
@@ -1076,6 +1093,10 @@ function renderApplied(shown) {
   const typeItem = (type, remove) => ({ text: TYPE_NAMES[type], color: TYPE_COLORS[type], remove });
   if (shown.types && state.types.size) group(state.mode === 'moves' ? 'Tipo do golpe' : 'Tipo', [...state.types].map(type => typeItem(type, () => state.types.delete(type))));
   if (shown.vs && state.vs.length) group('Forte contra', state.vs.map(type => typeItem(type, () => { state.vs = state.vs.filter(other => other !== type); })));
+  const clan = CLANS[state.clan];
+  if (shown.lists && clan) group('Clã', [{
+    text: clan.name + ' · ' + typeNames(clan.types), remove: () => { state.clan = ''; },
+  }]);
   if (shown.region && state.region) group('Região', [{ text: optionText('region', state.region), remove: () => { state.region = ''; } }]);
   if (shown.lists && state.role) group('Perfil', [{ text: optionText('role', state.role), remove: () => { state.role = ''; } }]);
   if (shown.lists && state.category !== 'normal') group('Espécies', [{ text: optionText('category', state.category), remove: () => { state.category = 'normal'; } }]);
@@ -1084,7 +1105,7 @@ function renderApplied(shown) {
   if (groups.length) {
     const clear = document.createElement('button'); clear.type = 'button'; clear.className = 'clear'; clear.textContent = 'Limpar filtros';
     clear.addEventListener('click', () => {
-      state.types.clear(); state.vs = []; state.region = ''; state.role = ''; state.category = 'normal';
+      state.types.clear(); state.vs = []; state.clan = ''; state.region = ''; state.role = ''; state.category = 'normal';
       state.mvKind = ''; state.mvOrigin = ''; state.query = '';
       document.getElementById('search').value = '';
       render();
@@ -2941,6 +2962,8 @@ function render() {
   document.getElementById('search').hidden = huntTab;
   document.getElementById('category').hidden = !lists;
   document.getElementById('role').hidden = !lists;
+  document.getElementById('clan').hidden = !lists;
+  document.getElementById('clan').value = state.clan;
   document.getElementById('moveset-wrap').hidden = !lists;
   document.getElementById('notice').hidden = !lists || state.moves !== 'tm';
   for (const id of ['mvkind', 'mvorigin', 'mvsort-wrap']) document.getElementById(id).hidden = !movesTab;
@@ -2968,12 +2991,14 @@ function render() {
     return;
   }
   const query = key(state.query.trim());
+  const clanTypes = CLANS[state.clan]?.types;
   const list = DATA.entries.filter(entry => {
     const special = entry.mega || entry.legendary;
     if (state.category === 'normal' && special) return false;
     if (state.category === 'special' && !special) return false;
     if (state.role && buildOf(entry).role !== state.role) return false;
     if (state.types.size && !entry.types.some(type => state.types.has(type))) return false;
+    if (clanTypes && !entry.types.some(type => clanTypes.includes(type))) return false;
     if (state.region && !entry.regions.includes(state.region)) return false;
     if (state.vs.length && bestAgainst(entry, state.vs) < 2) return false;
     return !query || key(entry.name).includes(query);
@@ -3009,6 +3034,7 @@ for (const button of document.querySelectorAll('[data-mode]')) button.addEventLi
 for (const button of document.querySelectorAll('[data-moves]')) button.addEventListener('click', () => { state.moves = button.dataset.moves; render(); });
 document.getElementById('category').addEventListener('change', event => { state.category = event.target.value; render(); });
 document.getElementById('role').addEventListener('change', event => { state.role = event.target.value; render(); });
+document.getElementById('clan').addEventListener('change', event => { state.clan = event.target.value; render(); });
 document.getElementById('search').addEventListener('input', event => { state.query = event.target.value; render(); });
 document.getElementById('mvsort').addEventListener('change', event => {
   state.mvSort = event.target.value;
