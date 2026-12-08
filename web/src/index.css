@@ -1,0 +1,104 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* The page follows the system theme, like tierlist.html. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/* Project identity on top of the shadcn/ui tokens (DESIGN.md): bluish light theme and the bluish
+   graphite dark theme (#1a1d23 / #22262e / #2a2f38), fixed tier colors (S red … D blue). */
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: #eef3fb;
+  --foreground: #152964;
+  --card: #ffffff;
+  --card-foreground: #152964;
+  --popover: #ffffff;
+  --popover-foreground: #152964;
+  --primary: #1958b8;
+  --primary-foreground: #ffffff;
+  --secondary: #e3ebf8;
+  --secondary-foreground: #152964;
+  --muted: #e9eff9;
+  --muted-foreground: #4c5d84;
+  --accent: #dde8fa;
+  --accent-foreground: #152964;
+  --destructive: #c62828;
+  --border: #d4e0f2;
+  --input: #c6d4ec;
+  --ring: #1958b8;
+  --row: #f6f9fe;
+  --best: color-mix(in srgb, #1958b8 9%, #ffffff);
+  --tier-s: #ff8a8a; --tier-a: #ffbf7f; --tier-b: #ffdf7f; --tier-c: #bfe8a0; --tier-d: #9fc6f5;
+  --tier-ink: #1b1b1b;
+  --shiny: #9a6b00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: #1a1d23;
+    --foreground: #eef1f6;
+    --card: #22262e;
+    --card-foreground: #eef1f6;
+    --popover: #2a2f38;
+    --popover-foreground: #eef1f6;
+    --primary: #7fb0ff;
+    --primary-foreground: #10213f;
+    --secondary: #2a2f38;
+    --secondary-foreground: #eef1f6;
+    --muted: #2a2f38;
+    --muted-foreground: #a3abb9;
+    --accent: #313744;
+    --accent-foreground: #eef1f6;
+    --destructive: #ff8a80;
+    --border: #3a404c;
+    --input: #444b59;
+    --ring: #7fb0ff;
+    --row: #262a33;
+    --best: color-mix(in srgb, #7fb0ff 10%, #22262e);
+    --tier-s: #e07070; --tier-a: #e09a5c; --tier-b: #d6b552; --tier-c: #7fb366; --tier-d: #6a96d1;
+    --tier-ink: #15171c;
+    --shiny: #f2c14e;
+  }
+}
+
+@theme inline {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-row: var(--row);
+  --color-best: var(--best);
+  --color-shiny: var(--shiny);
+  --color-tier-s: var(--tier-s);
+  --color-tier-a: var(--tier-a);
+  --color-tier-b: var(--tier-b);
+  --color-tier-c: var(--tier-c);
+  --color-tier-d: var(--tier-d);
+  --color-tier-ink: var(--tier-ink);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground antialiased; font-size: 14px; line-height: 1.4; }
+  img.pixel { image-rendering: pixelated; }
+}

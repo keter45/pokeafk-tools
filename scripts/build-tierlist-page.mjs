@@ -3052,4 +3052,10 @@ render();
 `;
 
 await writeFile(new URL('../tierlist.html', import.meta.url), html, 'utf8');
+// Data of the beta page (web/, React + shadcn/ui; pedido do usuário, 2026-12-08). One JSON per tab, imported by
+// the app at build time (npm run build:web); only the tabs already ported have a file.
+const pageMeta = { generated: data.generated, sprites: SPRITES, pokeapiMega: POKEAPI_MEGA, regions: REGION_NAMES,
+  shinyPerHour: SHINY_PER_HOUR, afkValue: snapshot.capture?.balls?.afk ?? 260,
+  margin: captureMargin(snapshot.capture?.profitSchedule), lastUpdate };
+await writeFile(new URL('../web/src/data/farms.json', import.meta.url), JSON.stringify({ meta: pageMeta, farms }), 'utf8');
 console.log(`tierlist.html gerado com ${entries.length} Pokémon (sem TMs e com TMs) e ${farms.length} linhas para shiny (${farms.reduce((sum, line) => sum + line.hunts.length, 0)} hunts).`);

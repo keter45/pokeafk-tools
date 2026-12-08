@@ -1,5 +1,13 @@
 # Design da página `tierlist.html`
 
+## Página beta com shadcn/ui (2026-12-08)
+
+Pedido do usuário: trocar os componentes próprios pelos do [shadcn/ui](https://ui.shadcn.com/) e remodelar as telas, começando pelas Farms de shiny. A migração é feita por fases numa página à parte, `beta.html`, gerada por `web/` (Vite, React, TypeScript, Tailwind v4 e shadcn/ui). A `tierlist.html` continua no ar até a beta fazer tudo o que ela faz. Ordem das fases: 1. base, tooltip e Farms; 2. Tier list e Boss; 3. Golpes; 4. Sugestão de hunt; 5. Guia da Liga e a ponte com o jogo; 6. a beta vira a `tierlist.html`.
+
+- **Tema.** As variáveis do shadcn (`web/src/index.css`) usam a identidade abaixo: tema claro azulado, grafite azulado no escuro (`#1a1d23`, `#22262e`, `#2a2f38`), cores fixas das tiers e o tema do sistema (`prefers-color-scheme`). Componentes em `web/src/components/ui/` vêm do CLI do shadcn e podem ser ajustados, como o `arrowClassName` do Tooltip.
+- **Tooltip.** O Tooltip do shadcn (Radix) não abre com toque, e a NN/g recomenda não deixar em tooltip o que a tarefa exige ([Tooltip Guidelines](https://www.nngroup.com/articles/tooltip-guidelines/)). Regra: o que o jogador precisa para decidir fica na tela; `InfoTip` (`web/src/components/info-tip.tsx`) mostra um Tooltip no mouse e um Popover no toque ([shadcn/ui issue #86](https://github.com/shadcn/ui/issues/86)). O conteúdo continua com um fato por linha (`TipBody`, veja "Dicas" abaixo). O gatilho é sempre um botão ou link.
+- **Farms de shiny na beta.** É uma tabela de comparação, porque o jogador compara números: tempo, AFK Balls, nível e acesso ([Baymard: tabelas para listagens com muitos dados](https://baymard.com/blog/use-product-tables-for-desktop-product-listings)). Cada linha evolutiva tem uma linha na tabela com o sprite shiny, as evoluções e os selos Hunt e Comp, a melhor hunt (região, Nv. rec., método com ícone e texto, insígnias), a forma, o tempo com uma barra relativa e as AFK Balls. "N opções" abre as outras hunts na própria linha, com o que antes ficava só na dica: fatia dos encontros, um shiny a cada X h, níveis dos selvagens e preço de captura. Os filtros são busca, tier S/A, região, método, nível recomendado máximo e ordenação. Na ordem "Tier e tempo", os grupos S e A ganham um cabeçalho. Os filtros ligados aparecem como chips removíveis, e a escolha fica salva em `pafk-beta-farms`. Abaixo de 768 px, cada linha vira um cartão. No celular o cabeçalho não fica preso e os filtros ficam dois por linha.
+
 Regras visuais da página gerada por `build-tierlist-page.mjs`. Mude no gerador, nunca no HTML.
 
 ## Para quem e para quê

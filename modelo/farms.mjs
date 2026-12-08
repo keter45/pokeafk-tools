@@ -28,7 +28,7 @@ const GOOD = new Set(['S', 'A']);
 const LEGENDARY = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386]);
 const faster = (a, b) => (a.catchHours ?? Infinity) - (b.catchHours ?? Infinity);
 export const REGION_NAMES = {
-  kanto: 'Kanto', johto: 'Johto', hoenn: 'Hoenn', outland: 'Outland', orre: 'Orre', nightmare: 'Nightmare', castelo: 'Castelo',
+  kanto: 'Kanto', johto: 'Johto', hoenn: 'Hoenn', outland: 'Outland', frontier: 'Fronteira', orre: 'Orre', nightmare: 'Nightmare', castelo: 'Castelo',
 };
 
 export function buildFarms(snapshot, guide) {
