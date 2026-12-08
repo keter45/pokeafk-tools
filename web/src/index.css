@@ -32,6 +32,7 @@
   --tier-s: #ff8a8a; --tier-a: #ffbf7f; --tier-b: #ffdf7f; --tier-c: #bfe8a0; --tier-d: #9fc6f5;
   --tier-ink: #1b1b1b;
   --shiny: #9a6b00;
+  --ok: #1d7a3a; --mid: #9a5b00; --low: #b3261e;
   /* Type fills (moves, type badges): the game's type color mixed with --deep, light ink (contrast ≥ 4.5). */
   --deep: #1b2440; --fill: 50%; --fill-ink: #f4f6fa;
 }
@@ -61,6 +62,7 @@
     --tier-s: #e07070; --tier-a: #e09a5c; --tier-b: #d6b552; --tier-c: #7fb366; --tier-d: #6a96d1;
     --tier-ink: #15171c;
     --shiny: #f2c14e;
+    --ok: #6fcf8a; --mid: #f0b45a; --low: #ff8a80;
     --deep: #1a1d23; --fill: 52%;
   }
 }
@@ -92,6 +94,9 @@
   --color-row: var(--row);
   --color-best: var(--best);
   --color-shiny: var(--shiny);
+  --color-ok: var(--ok);
+  --color-mid: var(--mid);
+  --color-low: var(--low);
   --color-tier-s: var(--tier-s);
   --color-tier-a: var(--tier-a);
   --color-tier-b: var(--tier-b);

@@ -9,7 +9,7 @@ import { buildGuide, INTERNALS } from '../modelo/rank-pokemon.mjs';
 import { buildFarms, captureMargin, REGION_NAMES, SHINY_PER_HOUR } from '../modelo/farms.mjs';
 import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
-import { captureRules } from '../modelo/capture.mjs';
+import { buildLeagueData } from '../modelo/league-data.mjs';
 import { helpPages, tierlistHelp } from './tierlist-help.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
@@ -44,39 +44,7 @@ const [rankSource, leagueSim, leaguePage, leagueCss] = await Promise.all([
   embedded('../modelo/rank-pokemon.mjs'), embedded('../modelo/league-sim.mjs'),
   readFile(new URL('./league-page.js', import.meta.url), 'utf8'), readFile(new URL('./league-page.css', import.meta.url), 'utf8'),
 ]);
-const capture = captureRules(snapshot);
-const leagueData = snapshot.league ? { ...snapshot.league, parents: {}, captures: {}, moves: { ...snapshot.league.moves },
-  ballValues: { 'poke-ball': snapshot.capture?.balls?.poke, 'great-ball': snapshot.capture?.balls?.great,
-    'net-ball': snapshot.capture?.balls?.net, 'ultra-ball': snapshot.capture?.balls?.ultra, 'afk-ball': snapshot.capture?.balls?.afk },
-} : null;
-if (leagueData) {
-  for (const species of snapshot.species) {
-    leagueData.parents[species.id] = [species.id];
-    for (const move of species.moves) leagueData.moves[move.key] = move;
-  }
-  for (const { move } of [...snapshot.hms, ...snapshot.tms]) leagueData.moves[move.key] = move;
-  for (const [dex, line] of Object.entries(leagueData.parents)) {
-    const next = line[0];
-    for (const [parent, details] of Object.entries(leagueData.pokemon)) {
-      if (details.evolutions.some(rule => rule.into === next)) line.push(Number(parent));
-    }
-  }
-  for (const line of Object.values(leagueData.parents)) {
-    for (let i = 1; i < line.length; i++) for (const parent of leagueData.parents[line[i]] ?? []) {
-      if (!line.includes(parent)) line.push(parent);
-    }
-  }
-  for (const hunt of snapshot.hunts ?? []) {
-    if (!leagueData.regions.some(region => region.id === hunt.region)) continue;
-    const entries = new Map();
-    for (const { dex, fm } of hunt.slots) {
-      if (fm || entries.has(dex)) continue;
-      const caught = capture?.inHunt(hunt, dex);
-      if (caught) entries.set(dex, [caught.level, Math.ceil(caught.price / (1 + captureMargin(snapshot.capture.profitSchedule)))]);
-    }
-    leagueData.captures[hunt.id] = Object.fromEntries(entries);
-  }
-}
+const leagueData = buildLeagueData(snapshot);
 // Boss tab (pedido do usuário, 2026-12-05): the best against each boss of three groups: BOSSES → BOSS (17
 // legendaries), the Invasão Lendária (legendaries, Deoxys included) and the guild's Raid Gigantamax (11).
 // Each species is one target, simulated once (Regirock is in BOSS and in the Invasão); ids are dex numbers.
@@ -3062,4 +3030,5 @@ await writeFile(new URL('../web/src/data/farms.json', import.meta.url), JSON.str
 const { farms: _farms, ...listData } = data;
 await writeFile(new URL('../web/src/data/tierlist.json', import.meta.url), JSON.stringify({ ...listData, clans, help: helpPages(REPO, helpOptions), regions: REGION_NAMES, lastUpdate, repo: REPO, assets: snapshot.assets?.[0]?.split('/').pop() ?? '?' }), 'utf8');
 await writeFile(new URL('../web/src/data/hunt.json', import.meta.url), JSON.stringify(huntData), 'utf8');
+await writeFile(new URL('../web/src/data/league.json', import.meta.url), JSON.stringify(leagueData), 'utf8');
 console.log(`tierlist.html gerado com ${entries.length} Pokémon (sem TMs e com TMs) e ${farms.length} linhas para shiny (${farms.reduce((sum, line) => sum + line.hunts.length, 0)} hunts).`);

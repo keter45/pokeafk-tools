@@ -8,6 +8,10 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 // from the repository root. scripts/publish.mjs copies dist/index.html to ../beta.html.
 export default defineConfig({
   plugins: [react(), tailwindcss(), viteSingleFile()],
-  resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
+  // rank-pokemon.mjs (imported by league-sim.mjs) imports the Smogon collector, a Node script: the page gets a stub.
+  resolve: { alias: [
+    { find: /^.*\/scripts\/collect-competitive\.mjs$/, replacement: path.resolve(import.meta.dirname, 'src/lib/competitive-stub.js') },
+    { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
+  ] },
   build: { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 4000 },
 });
