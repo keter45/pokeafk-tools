@@ -1,5 +1,14 @@
-#league { --league-ok: #206949; --league-surface: color-mix(in srgb, var(--accent) 7%, var(--panel)); font-variant-numeric: tabular-nums; }
-@media (prefers-color-scheme: dark) { #league { --league-ok: #94d4a8; } }
+/* Status colors: ok = at the goal, mid = halfway, low = far from it, warn = needs attention. Text always goes with the color. */
+#league, .league-dialog { --league-ok: #1d6b45; --league-mid: #8a5a00; --league-low: #b3261e; --league-warn: #8a5a00;
+  --league-surface: color-mix(in srgb, var(--accent) 7%, var(--panel)); font-variant-numeric: tabular-nums; }
+@media (prefers-color-scheme: dark) { #league, .league-dialog { --league-ok: #8fd6a6; --league-mid: #f0c36a; --league-low: #ff9d92; --league-warn: #f0c36a; } }
+#league svg, .league-dialog svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+#league svg .fill { fill: currentColor; stroke: none; }
+#league [data-level="ok"] { --level: var(--league-ok); }
+#league [data-level="mid"] { --level: var(--league-mid); }
+#league [data-level="low"] { --level: var(--league-low); }
+#league [data-level="progress"] { --level: var(--accent); }
+#league b[data-level], #league strong[data-level] { color: var(--level, inherit); }
 #league h2, #league h3, #league p { margin: 0; }
 #league h2 { font-size: clamp(24px, 3.5vw, 38px); letter-spacing: -.045em; line-height: 1.08; text-wrap: balance; }
 #league h3 { font-size: 17px; letter-spacing: -.02em; }
@@ -10,13 +19,19 @@
 .league-bar label { display: flex; align-items: center; gap: 8px; }
 .league-card-title { justify-content: space-between; margin-bottom: 12px; }
 .league-panel { padding: clamp(12px, 2vw, 20px); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); min-width: 0; }
-.league-btn, #league button:not(.league-step):not(.league-region):not(.league-mon):not(.league-starter):not(.league-match),
+.league-btn, #league button:where(:not(.league-step, .league-region, .league-mon, .league-starter, .league-match)),
 .league-dialog button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--card); font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
 .league-btn:hover, #league button:hover, .league-dialog button:hover { border-color: var(--accent); }
 .league-btn:active, #league button:active, .league-dialog button:active { scale: .96; }
 .league-btn, #league button, .league-dialog button { transition: border-color .15s, background-color .15s, scale .1s; }
 #league :focus-visible, .league-dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #league .league-primary, .league-dialog .league-primary { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+#league .league-primary:hover, .league-dialog .league-primary:hover { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
+/* Quiet buttons: secondary actions that should not compete with the panel's main one. */
+#league .league-quiet { background: transparent; border-color: transparent; color: var(--accent); }
+#league .league-quiet:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: transparent; }
+#league .league-win { gap: 6px; color: var(--league-ok); border-color: color-mix(in srgb, var(--league-ok) 45%, var(--line)); }
+#league .league-win:hover { background: color-mix(in srgb, var(--league-ok) 10%, var(--card)); border-color: var(--league-ok); }
 .league-onboard { max-width: 780px; margin: clamp(20px, 6vw, 80px) auto; padding: clamp(18px, 4vw, 34px); }
 .league-onboard > .league-card-title { margin-bottom: 20px; }
 .league-starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -32,50 +47,94 @@
 .league-art.has-image > img, .league-portrait.has-image > img, .league-badge.has-image > img { visibility: visible; }
 .league-art > img, .league-portrait > img { width: 100%; height: 100%; image-rendering: pixelated; object-fit: contain; }
 .league-starter strong { font-size: clamp(13px, 2vw, 17px); overflow-wrap: anywhere; }
+.league-paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.league-path { display: grid; align-content: start; justify-items: start; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.league-path.is-main { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--league-surface); }
+.league-path p { line-height: 1.45; }
+#league .league-path > button { margin-top: auto; }
+.league-tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
+.league-starter-title { margin: 22px 0 10px; }
+.league-warn { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0 0 10px; padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--league-warn) 55%, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--league-warn) 10%, var(--panel)); }
+.league-warn > span { display: flex; gap: 8px; align-items: flex-start; }
+.league-warn > span > svg { color: var(--league-warn); margin-top: 2px; }
+.league-shell > .league-warn { margin: 0; }
+.league-mon.is-warn { border-color: color-mix(in srgb, var(--league-warn) 70%, var(--line)); }
+#league .league-mon.is-warn small { color: var(--league-warn); }
+.league-hint { display: block; color: var(--muted); font-weight: 400; font-size: 12px; line-height: 1.35; }
+.league-ocr-box { display: grid; gap: 4px; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; }
+.league-ocr-box label { display: grid; gap: 4px; font-weight: 650; }
+.league-dialog small { color: var(--muted); }
+.league-later > summary { margin: 4px 0; color: var(--muted); }
+.league-detail:focus { outline: none; }
 .league-shell { display: grid; gap: 14px; }
-.league-regions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.league-region { text-align: left; padding: 8px 12px; min-height: 48px; display: flex; justify-content: space-between; gap: 4px 10px; align-items: center; flex-wrap: wrap; }
-.league-region .league-meter { flex-basis: 100%; height: 3px; }
-.league-region[aria-pressed="true"], .league-step[aria-pressed="true"], .league-match[aria-pressed="true"] { border-color: var(--accent); background: var(--league-surface); }
+.league-regions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.league-region { text-align: left; padding: 8px 12px; min-height: 52px; display: flex; justify-content: space-between; gap: 6px 10px; align-items: center; flex-wrap: wrap; }
+.league-region b { display: inline-flex; align-items: center; gap: 5px; }
+.league-region .league-meter { flex-basis: 100%; height: 5px; }
+#league .league-region[data-status="won"] small { color: var(--league-ok); }
+.league-region[data-status="locked"] b { color: var(--muted); }
+/* Selection is a ring, so it never hides the status colors underneath. */
+.league-region[aria-pressed="true"], .league-step[aria-pressed="true"], .league-match[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.league-match[aria-pressed="true"] { background: var(--league-surface); }
 .league-route { display: grid; gap: 14px; }
 .league-track { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
 .league-track-final { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.league-step { position: relative; padding: 5px 3px; display: grid; justify-items: center; align-content: start; gap: 3px; text-align: center; min-height: 77px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
-.league-step small { font-size: 10px; line-height: 1.15; }
-.league-step[data-status="won"] small { color: var(--league-ok); }
-.league-step[data-status="won"] { background: color-mix(in srgb, var(--league-ok) 10%, var(--card)); }
-.league-step[data-status="next"] small { color: var(--accent); }
-.league-step[data-status="locked"] .league-badge, .league-step[data-status="locked"] .league-portrait { filter: grayscale(.85); opacity: .65; }
+.league-step { position: relative; padding: 8px 3px 6px; display: grid; justify-items: center; align-content: start; gap: 3px; text-align: center; min-height: 80px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.league-step small { font-size: 11px; line-height: 1.15; font-weight: 600; }
+.league-state { position: absolute; top: 4px; right: 4px; display: grid; font-style: normal; }
+.league-state svg { width: 13px; height: 13px; }
+.league-step[data-status="won"] { background: color-mix(in srgb, var(--league-ok) 9%, var(--card)); border-color: color-mix(in srgb, var(--league-ok) 30%, var(--line)); }
+#league .league-step[data-status="won"] :is(small, .league-state) { color: var(--league-ok); }
+.league-step[data-status="next"] { background: var(--league-surface); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+#league .league-step[data-status="next"] :is(small, .league-state) { color: var(--accent); }
+.league-step[data-status="locked"] { background: color-mix(in srgb, var(--card) 55%, var(--panel)); }
+.league-step[data-status="locked"] :is(small, .league-state) { color: var(--muted); }
+.league-step[data-status="locked"] .league-badge, .league-step[data-status="locked"] .league-portrait { filter: grayscale(.85); opacity: .6; }
 .league-badge { width: 24px; height: 24px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--badge-color) 35%, var(--panel)); }
 .league-badge > img { left: 0; width: 192px; height: 24px; max-width: none; transform: translateX(var(--badge-offset)); image-rendering: pixelated; }
 .league-portrait { width: 34px; height: 34px; border-radius: 9px; background: var(--league-surface); }
 .league-columns { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 14px; }
 .league-stack { display: grid; min-width: 0; gap: 14px; }
-.league-action { background: var(--league-surface); border-color: color-mix(in srgb, var(--accent) 26%, var(--line)); display: grid; gap: 10px; }
+.league-action { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); display: grid; gap: 12px; }
+.league-action > .league-card-title h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
 .league-action-main { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 12px; }
 .league-action-main strong { display: block; font-size: clamp(18px, 3vw, 25px); line-height: 1.12; letter-spacing: -.03em; }
 .league-action-main small { display: block; margin-top: 4px; }
 .league-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.league-metric { border-top: 1px solid var(--line); padding-top: 5px; }
-.league-metric strong { display: block; font-size: clamp(16px, 2.2vw, 23px); font-weight: 800; letter-spacing: -.04em; overflow-wrap: anywhere; }
-.league-metric small { display: block; }
+.league-metric { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--panel) 70%, transparent); }
+.league-metric strong { display: block; font-size: clamp(17px, 2.2vw, 24px); font-weight: 800; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.league-metric small { display: block; font-size: 12px; }
 .league-party, .league-rival { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
-.league-mon { padding: 4px 2px; min-height: 82px; display: grid; grid-template-rows: 41px auto auto; justify-items: center; align-content: center; gap: 2px; font-size: 11px; line-height: 1.12; overflow-wrap: anywhere; }
+.league-mon { position: relative; padding: 4px 2px; min-height: 82px; display: grid; grid-template-rows: 41px auto auto; justify-items: center; align-content: center; gap: 2px; font-size: 11px; line-height: 1.12; overflow-wrap: anywhere; }
 .league-mon .league-art { width: 41px; height: 41px; }
 .league-mon .league-types { display: flex; justify-content: center; gap: 2px; flex-wrap: wrap; }
-.league-mon .type { padding: 1px 4px; font-size: 9px; }
+.league-mon .type { padding: 1px 4px; font-size: 10px; }
 .league-mon.is-active { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
-.league-mon.is-empty { border-style: dashed; grid-template-rows: auto auto; color: var(--muted); }
+.league-lead { position: absolute; top: 3px; left: 3px; padding: 0 5px; border-radius: 999px; font: 800 9px/15px system-ui, sans-serif; font-style: normal;
+  text-transform: uppercase; letter-spacing: .04em; color: var(--panel); background: var(--accent); }
+.league-mon.is-empty { border-style: dashed; border-color: color-mix(in srgb, var(--line) 80%, var(--muted)); background: transparent; grid-template-rows: auto auto; color: var(--muted); }
+.league-mon.is-empty:hover { border-color: var(--accent); color: var(--ink); }
 .league-mon.is-empty b { color: var(--accent); font-size: 22px; }
 .league-match { padding: 6px 9px; display: grid; grid-template-columns: 27px minmax(0, 1fr) minmax(34px, 25%) 37px; gap: 8px; align-items: center; text-align: left; width: 100%; min-height: 41px; }
 .league-match .league-portrait { width: 27px; height: 27px; }
 .league-match b:last-child { text-align: right; }
+.league-match b:first-of-type { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.league-match b:first-of-type svg { color: var(--league-ok); }
 .league-match-list { display: grid; gap: 4px; }
-.league-meter { height: 7px; background: var(--line); overflow: hidden; border-radius: 6px; }
-.league-meter span { display: block; width: var(--chance); height: 100%; background: var(--accent); border-radius: inherit; transition: width .2s ease-out; }
-.league-meter[data-ready="true"] span { background: var(--league-ok); }
+.league-meter { position: relative; height: 8px; background: color-mix(in srgb, var(--line) 80%, var(--panel)); overflow: hidden; border-radius: 6px; }
+.league-meter span { display: block; width: var(--chance); height: 100%; background: var(--level, var(--accent)); border-radius: inherit; transition: width .2s ease-out; }
+/* Goal marker: the thin line shows where the chance becomes enough. */
+.league-meter[style*="--goal"]::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--goal) - 1px); width: 2px; background: var(--ink); opacity: .55; }
 .league-detail { display: grid; gap: 10px; container-type: inline-size; }
 .league-detail .league-portrait { width: 56px; height: 56px; }
+.league-chance-box { display: grid; justify-items: end; gap: 3px; text-align: right; }
+.league-chance { font-size: 30px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.league-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid transparent; }
+.league-pill svg { width: 13px; height: 13px; }
+.league-pill[data-status="won"] { color: var(--league-ok); background: color-mix(in srgb, var(--league-ok) 14%, var(--panel)); }
+.league-pill[data-status="next"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+.league-pill[data-status="locked"] { color: var(--muted); border-color: var(--line); }
 .league-detail .league-rival { margin: 0; }
 .league-rival .league-mon { background: none; border-color: transparent; grid-template-rows: repeat(4, auto); align-content: start; }
 .league-rival .league-art { width: 44px; height: 44px; }
@@ -95,7 +154,7 @@
 .league-captures h3 { scroll-margin-top: calc(var(--head-h, 0px) + 14px); }
 .league-catch-controls { margin-bottom: 9px; }
 .league-catch-controls label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
-.league-catch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.league-catch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 9px; }
 .league-catch-grid:not(:empty) { margin-top: 12px; }
 .league-catch-card { display: flex; flex-direction: column; min-width: 0; gap: 6px; padding: 12px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
@@ -103,8 +162,9 @@
 .league-catch-mon .league-art { width: 44px; height: 44px; }
 .league-catch-card h4 { margin: 0; font-size: 17px; overflow-wrap: anywhere; letter-spacing: -.02em; }
 .league-catch-place { min-width: 0; overflow-wrap: anywhere; }
-.league-catch-place b, .league-catch-place small { display: block; }
-#league .league-catch-place .league-catch-open { color: var(--league-ok); }
+.league-catch-place b { display: block; }
+.league-catch-place small { display: flex; align-items: center; gap: 4px; }
+#league .league-catch-place .league-catch-open { color: var(--league-ok); font-weight: 600; }
 .league-catch-metric { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 6px; border-top: 1px solid var(--line); }
 .league-catch-metric small, .league-catch-metric strong { display: block; }
 .league-catch-metric strong { font-size: 18px; letter-spacing: -.02em; }
@@ -134,12 +194,16 @@
   .league-bar > .league-line { width: 100%; }
   .league-track { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .league-track-final { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .league-track-final .league-step { font-size: 10px; }
+  .league-track-final .league-step { font-size: 10px; overflow-wrap: normal; }
+  #league .league-track-final .league-step small { font-size: 9.5px; }
+  .league-metrics { grid-template-columns: 1fr; gap: 4px; }
+  .league-metric { flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 10px; }
+  .league-metric strong { font-size: 19px; text-align: right; }
   .league-party { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .league-starter { min-height: 124px; }
   .league-rival .league-mon { min-height: 63px; }
   .league-rival .league-art { width: 38px; height: 38px; }
-  .league-catch-grid { grid-template-columns: 1fr; }
+  .league-paths { grid-template-columns: 1fr; }
   .league-btn, #league button, .league-dialog button { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {

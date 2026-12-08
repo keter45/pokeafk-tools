@@ -44,16 +44,40 @@ const leagueIsStepWon = (profile, region, stage) => {
 const leagueNext = (profile, region, stages) => stages.find(stage => !leagueIsStepWon(profile, region, stage));
 const leagueStepState = (profile, region, stage, next) => leagueIsStepWon(profile, region, stage) ? 'won'
   : stage === next && leagueReached(profile, region) ? 'next' : 'locked';
-const leagueStatus = { won: '✓ Vencido', next: 'Próximo', locked: 'Bloqueado' };
+const leagueStatus = { won: 'Vencido', next: 'Próximo', locked: 'Bloqueado' };
+// Status icons always sit next to their text (PatternFly status pattern); strokes follow currentColor.
+const leagueSvg = path => '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">' + path + '</svg>';
+const leagueIcons = {
+  won: leagueSvg('<path d="M3.5 8.5l3 3 6-7"/>'),
+  next: leagueSvg('<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2" class="fill"/>'),
+  locked: leagueSvg('<rect x="3.5" y="7.5" width="9" height="6" rx="1.5"/><path d="M5.5 7.5V5.5a2.5 2.5 0 0 1 5 0v2"/>'),
+  warn: leagueSvg('<path d="M8 2.5l6 11H2z"/><path d="M8 7v3M8 12v.2"/>'),
+};
+// Chance levels: at the goal, at least half of it, below that. Color is never the only cue: the number is always shown.
+const leagueLevel = (chance, goal) => chance == null ? 'none' : chance >= goal / 100 ? 'ok' : chance >= goal / 200 ? 'mid' : 'low';
+const leagueMeter = (chance, goal) => '<span class="league-meter" aria-hidden="true" data-level="' + leagueLevel(chance, goal)
+  + '" style="--goal:' + goal + '%"><span style="--chance:' + (chance ?? 0) * 100 + '%"></span></span>';
+const leaguePill = status => '<span class="league-pill" data-status="' + status + '">' + leagueIcons[status] + leagueStatus[status] + '</span>';
+const leaguePartialText = 'Parcial: faltam IVs ou golpes de algum Pokémon, e o guia usou valores médios.';
+const leaguePlural = (count, one, many) => count + ' ' + (count === 1 ? one : many);
+const leagueHasWater = profile => profile.party.some(mon => HUNT.species[mon.dex]?.types.includes('water'));
+// Surf access follows the team unless the player set it by hand.
+const leagueSimProfile = profile => profile.manual?.surf ? profile : { ...profile, surf: profile.surf || leagueHasWater(profile) };
+// Empty values (undefined, null, false, []) count as equal when deciding what the player edited by hand.
+const leagueSame = (a, b) => {
+  const plain = value => value === undefined || value === null || value === false || (Array.isArray(value) && !value.length) ? null : value;
+  return JSON.stringify(plain(a)) === JSON.stringify(plain(b));
+};
+const leagueHighest = profile => Math.max(0, ...profile.party.map(mon => mon.level ?? 0));
 
 function leagueMonCard(mon, zone, index, options = {}) {
   if (!mon) return '<button type="button" class="league-mon is-empty" data-league-edit="' + zone + '" data-index="' + index + '"><b>+</b>Adicionar</button>';
-  const click = zone && '<button type="button" class="league-mon' + (options.lead ? ' is-active' : '')
+  const click = zone && '<button type="button" class="league-mon' + (options.lead ? ' is-active' : '') + (options.warn ? ' is-warn' : '')
     + '" data-league-edit="' + zone + '" data-index="' + index + '" aria-label="' + leagueEscape(leagueName(mon.dex) || 'Adicionar Pokémon') + '">';
   const species = HUNT.species[mon.dex];
   if (!species) return '';
   const status = options.label ?? ('Nv. ' + (mon.level ?? mon.lv));
-  return (click || '<div class="league-mon">') + leagueArt(mon.dex, mon.shiny)
+  return (click || '<div class="league-mon">') + (options.lead ? '<em class="league-lead">Líder</em>' : '') + leagueArt(mon.dex, mon.shiny)
     + '<strong>' + leagueEscape(species.name) + '</strong><small>' + leagueEscape(status) + '</small>'
     + (options.types ? '<span class="league-types">' + species.types.map(leagueType).join('') + '</span>' : '')
     + (click ? '</button>' : '</div>');
@@ -72,6 +96,7 @@ function leagueTrail(profile, region, stages, next) {
     const status = leagueStepState(profile, region, stage, next);
     return '<button type="button" class="league-step" data-league-stage="' + stage.index + '" data-status="' + status + '" aria-pressed="'
       + (stage.index === selected) + '" aria-label="' + leagueEscape(leagueText(stage.name) + ' · ' + leagueStatus[status]) + '">'
+      + '<i class="league-state">' + leagueIcons[status] + '</i>'
       + (stage.kind === 'gym' ? leagueBadge(region, stage) : leaguePortrait(stage))
       + '<span>' + leagueEscape(leagueText(stage.name)) + '</span><small>' + leagueStatus[status] + '</small></button>';
   };
@@ -83,13 +108,23 @@ function leagueTrail(profile, region, stages, next) {
 const leagueToolbar = profile => '<div class="league-bar"><div class="league-line"><h2>Guia da Liga</h2></div><div class="league-line">'
   + '<label><span class="league-muted">Treinador</span><select data-league-profile aria-label="Treinador">'
   + Object.entries(leagueStore.profiles).map(([id, other]) => leagueOption(id, other.name, leagueStore.current)).join('')
-  + leagueOption('+', '+ Novo perfil', '') + '</select></label>'
-  + '<button type="button" data-league-action="import">Importar</button><button type="button" data-league-action="settings">Ajustes'
-  + (profile.starter ? ' · ' + profile.goal + '%' : '') + '</button></div></div>';
+  + '</select></label><button type="button" class="league-quiet" data-league-action="new-profile">Novo perfil</button>'
+  + '<button type="button" class="league-quiet" data-league-action="settings">Ajustes</button>'
+  + '<button type="button" data-league-action="import">Importar do jogo</button></div></div>';
+
+const leagueExportHelp = 'No jogo, com o PokeAFK Tools instalado, abra o PC, os Ginásios, a ficha de um Pokémon ou Mecânicas e toque em '
+  + '<b>Abrir Guia da Liga</b>. O botão também fica no menu do Tampermonkey. Se preferir, use <b>Copiar para Liga</b> e cole os dados aqui.';
 
 function leagueStartScreen(profile) {
   return leagueToolbar(profile) + '<section class="league-panel league-onboard"><div class="league-card-title"><div>'
-    + '<small>Kanto</small><h2>Escolha seu inicial</h2></div></div><div class="league-starters">'
+    + '<h2>Como você quer começar?</h2><small>Os dados ficam só neste navegador.</small></div></div>'
+    + '<div class="league-paths"><article class="league-path is-main"><span class="league-tag">Recomendado</span><h3>Importar do jogo</h3>'
+    + '<p class="league-muted">' + leagueExportHelp + '</p>'
+    + '<button type="button" class="league-primary" data-league-action="import">Colar dados do jogo</button></article>'
+    + '<article class="league-path"><h3>Preencher à mão</h3><p class="league-muted">Informe o nível do treinador, o time e as insígnias que você já tem.</p>'
+    + '<button type="button" data-league-action="manual-start">Montar meu time</button></article></div>'
+    + '<div class="league-card-title league-starter-title"><div><h3>Começar do zero</h3><small>Escolha o inicial de Kanto</small></div></div>'
+    + '<div class="league-starters">'
     + LEAGUE.starters.map(dex => {
       const species = HUNT.species[dex];
       return '<button type="button" class="league-starter" data-league-starter="' + dex + '" style="--species-color:'
@@ -106,30 +141,42 @@ function leagueMainScreen(profile, region, stages) {
     const count = leagueBadgeCount(profile, item.id);
     const won = profile.progress[item.id]?.won;
     const sub = won ? '✓ Liga vencida' : reached ? count + '/8 insígnias' : 'Bloqueada';
-    return '<button type="button" class="league-region" data-league-region="' + item.id + '" aria-pressed="' + (item.id === region.id)
-      + '"><b>' + item.name + '</b><small>' + sub + '</small><span class="league-meter" data-ready="' + !!won + '" aria-hidden="true">'
-      + '<span style="--chance:' + (won ? 100 : count * 12.5) + '%"></span></span></button>';
+    const status = won ? 'won' : reached ? 'next' : 'locked';
+    return '<button type="button" class="league-region" data-league-region="' + item.id + '" data-status="' + status + '" aria-pressed="' + (item.id === region.id)
+      + '"><b>' + (reached ? '' : leagueIcons.locked) + item.name + '</b><small>' + sub + '</small><span class="league-meter" data-level="'
+      + (won ? 'ok' : 'progress') + '" aria-hidden="true"><span style="--chance:' + (won ? 100 : count * 12.5) + '%"></span></span></button>';
   }).join('');
   const starter = profile.starter > 0 ? leagueName(profile.starter) : 'Inicial não informado';
   const locked = !leagueReached(profile, region);
-  return leagueToolbar(profile) + '<div class="league-shell"><section class="league-panel"><div class="league-card-title">'
-    + '<h3>Jornada</h3><button type="button" data-league-action="progress">Editar progresso</button></div>'
-    + '<div class="league-regions" role="group" aria-label="Regiões">' + regionBar + '</div><div style="height:12px"></div>'
-    + leagueTrail(profile, region, stages, next) + '</section>'
-    + '<div class="league-columns"><div class="league-stack">'
+  const highest = leagueHighest(profile);
+  const summary = region.name + ' · ' + (profile.progress[region.id]?.won ? 'Liga vencida'
+    : leagueBadgeCount(profile, region.id) + '/8 insígnias' + (next && !locked ? ' · próximo: ' + leagueText(next.name) : ''));
+  const above = highest > profile.trainer
+    ? '<div class="league-warn" role="status"><span>' + leagueIcons.warn + leagueEscape('Há Pokémon acima do nível do treinador (Nv. ' + profile.trainer
+      + '). O guia deixa esses Pokémon fora das lutas.') + '</span><button type="button" data-league-action="raise-trainer">Subir treinador para Nv. '
+      + highest + '</button></div>' : '';
+  return leagueToolbar(profile) + '<div class="league-shell">'
+    + (locked ? '<p class="league-warn" role="status"><span>' + leagueIcons.locked + leagueEscape('Você ainda não tem o Passe de ' + region.name
+      + '. Veja os confrontos; o plano de treino aparece quando a região estiver disponível.') + '</span></p>' : '')
+    + '<div class="league-columns">'
     + '<section class="league-panel league-action" data-league-next aria-live="polite"></section>'
-    + '<section class="league-panel"><div class="league-card-title"><div><h3>Seu time</h3><small>Nv. ' + profile.trainer + ' · '
+    + '<section class="league-panel league-detail" data-league-detail tabindex="-1" aria-label="Confronto selecionado"></section></div>'
+    + '<section class="league-panel"><div class="league-card-title"><div><h3>Jornada</h3><small>' + leagueEscape(summary) + '</small></div>'
+    + '<button type="button" class="league-quiet" data-league-action="progress">Editar progresso</button></div>'
+    + '<div class="league-regions" role="group" aria-label="Regiões">' + regionBar + '</div>'
+    + leagueTrail(profile, region, stages, next) + '</section>'
+    + '<div class="league-columns">'
+    + '<section class="league-panel"><div class="league-card-title"><div><h3>Seu time</h3><small>Treinador Nv. ' + profile.trainer + ' · '
     + leagueEscape(starter) + '</small></div><div class="league-line"><button type="button" data-league-action="box">PC · ' + profile.box.length
-    + '</button><button type="button" data-league-action="wanted">Capturar ou comprar</button></div></div>'
+    + '</button><button type="button" data-league-action="wanted">Capturar ou comprar</button></div></div>' + above
     + '<div class="league-party">' + Array.from({ length: 6 }, (_, index) => leagueMonCard(profile.party[index], 'party', index,
-      { types: true, lead: index === 0, label: profile.party[index]?.level > profile.trainer ? 'Acima do seu nível' : undefined })).join('') + '</div>'
-    + '<details><summary>Time-alvo</summary><div data-league-target class="league-party"></div></details>'
-    + '</section>' + leagueCapturePanel(stages.at(-1)) + '</div><div class="league-stack"><section class="league-panel league-detail" data-league-detail></section>'
+      { types: true, lead: index === 0, label: profile.party[index]?.level > profile.trainer
+        ? 'Nv. ' + profile.party[index].level + ' · acima do treinador' : undefined, warn: profile.party[index]?.level > profile.trainer })).join('') + '</div>'
+    + '<details><summary>Time-alvo</summary><div data-league-target class="league-party"></div></details></section>'
     + '<section class="league-panel"><div class="league-card-title"><h3>Chances por batalha</h3><small>AUTO · meta ' + profile.goal + '%</small></div>'
     + '<p class="league-muted" data-league-series style="margin:0 0 10px"></p>'
-    + '<div data-league-scores class="league-match-list"></div></section></div></div>'
-    + (locked ? '<span class="league-muted">Veja os confrontos. O plano de treino aparece quando esta região estiver disponível.</span>' : '')
-    + '</div>';
+    + '<div data-league-scores class="league-match-list"></div></section></div>'
+    + leagueCapturePanel(stages.at(-1)) + '</div>';
 }
 
 function leagueDrawScores(profile, region, stages) {
@@ -142,25 +189,33 @@ function leagueDrawScores(profile, region, stages) {
   for (const button of leagueRoot.querySelectorAll('[data-league-stage]')) {
     button.setAttribute('aria-pressed', String(Number(button.dataset.leagueStage) === at));
   }
-  if (!scores.children.length) scores.innerHTML = stages.map(stage => {
-    const chance = leagueV.results[stage.index]?.chance;
-    return '<button type="button" class="league-match" data-league-stage="' + stage.index + '" aria-pressed="' + (stage.index === at)
-      + '" aria-label="' + leagueEscape(leagueText(stage.name) + ' · ' + (chance == null ? 'sem estimativa' : leaguePct(chance))) + '">'
-      + leaguePortrait(stage) + '<b>' + leagueEscape(leagueText(stage.name)) + '</b><span class="league-meter" aria-hidden="true" data-ready="'
-      + (chance >= profile.goal / 100) + '"><span style="--chance:' + (chance ?? 0) * 100 + '%"></span></span>'
-      + '<b>' + leaguePct(chance) + '</b></button>';
-  }).join('');
-  else for (const [index, button] of [...scores.children].entries()) {
+  if (!scores.children.length) {
+    const row = stage => {
+      const chance = leagueV.results[stage.index]?.chance;
+      return '<button type="button" class="league-match" data-league-stage="' + stage.index + '" aria-pressed="' + (stage.index === at)
+        + '" aria-label="' + leagueEscape(leagueText(stage.name) + ' · ' + (chance == null ? 'sem estimativa' : leaguePct(chance))) + '">'
+        + leaguePortrait(stage) + '<b>' + (leagueIsStepWon(profile, region, stage) ? leagueIcons.won : '') + leagueEscape(leagueText(stage.name)) + '</b>'
+        + leagueMeter(chance, profile.goal) + '<b data-level="' + leagueLevel(chance, profile.goal) + '">' + leaguePct(chance) + '</b></button>';
+    };
+    // Show the fights up to the next one; later ones stay one click away.
+    const cut = next ? Math.max(next.index, at) + 1 : stages.length;
+    const later = stages.slice(cut);
+    scores.innerHTML = stages.slice(0, cut).map(row).join('') + (later.length ? '<details class="league-later"><summary>'
+      + (later.length === 1 ? 'Ver a próxima luta' : 'Ver as próximas ' + later.length + ' lutas') + '</summary><div class="league-match-list">'
+      + later.map(row).join('') + '</div></details>' : '');
+  } else for (const button of scores.querySelectorAll('[data-league-stage]')) {
+    const index = Number(button.dataset.leagueStage);
     const chance = leagueV.results[index]?.chance;
     const meter = button.querySelector('.league-meter');
-    meter.dataset.ready = String(chance >= profile.goal / 100);
+    meter.dataset.level = leagueLevel(chance, profile.goal);
     meter.firstChild.style.setProperty('--chance', (chance ?? 0) * 100 + '%');
     button.lastChild.textContent = leaguePct(chance);
+    button.lastChild.dataset.level = leagueLevel(chance, profile.goal);
     button.setAttribute('aria-label', leagueText(stages[index].name) + ' · ' + (chance == null ? 'sem estimativa' : leaguePct(chance)));
   }
   const series = leagueRoot.querySelector('[data-league-series]');
   if (series) series.textContent = leagueV.series
-    ? 'Liga completa · ' + leaguePct(leagueV.series.chance) + (leagueV.series.partial ? ' · estimativa parcial' : '')
+    ? 'Liga completa (Elite e Campeão em sequência) · ' + leaguePct(leagueV.series.chance) + (leagueV.series.partial ? '. ' + leaguePartialText : '')
     : leagueV.pending && profile.party.length ? 'Calculando a sequência da Liga…' : '';
   const detail = leagueRoot.querySelector('[data-league-detail]');
   const status = leagueStepState(profile, region, selected, next);
@@ -168,16 +223,17 @@ function leagueDrawScores(profile, region, stages) {
   const rivals = selected.variants.length > 1 && selected.kind === 'champion' ? ' · ' + selected.variants.length + ' times possíveis' : '';
   const regionHint = !leagueReached(profile, region) ? ' · Passe necessário' : '';
   const stageTitle = selected.badgeName ? 'Insígnia ' + leagueText(selected.badgeName) : selected.kind === 'champion' ? 'Campeão' : 'Elite ' + (selected.index - 7);
-  const statusLine = result ? (result.partial ? 'Estimativa parcial' : 'Estimativa') + range
+  const statusLine = result ? (result.partial ? leaguePartialText : 'Estimativa com o seu time') + range
     : leagueV.pending ? 'Calculando…' : 'Adicione um Pokémon apto';
   const squad = LEAGUE.teams[selected.variants[0]];
   const html = '<div class="league-card-title" style="margin:0"><div class="league-line">' + leaguePortrait(selected)
     + '<div><small>' + leagueEscape(stageTitle + (selected.city ? ' · ' + selected.city : '') + rivals) + '</small><h3>'
-    + leagueEscape(leagueText(selected.name)) + '</h3></div></div><div><b>' + leaguePct(result?.chance) + '</b><br><small>'
-    + leagueEscape(leagueStatus[status] + regionHint) + '</small></div></div>'
+    + leagueEscape(leagueText(selected.name)) + '</h3></div></div><div class="league-chance-box"><b class="league-chance" data-level="'
+    + leagueLevel(result?.chance, profile.goal) + '">' + leaguePct(result?.chance) + '</b><small>chance de vencer</small>'
+    + leaguePill(status) + (regionHint ? '<small>' + leagueEscape(regionHint.slice(3)) + '</small>' : '') + '</div></div>'
     + '<div class="league-rival">' + squad.map(mon => leagueMonCard(mon, null, 0, { types: true })).join('') + '</div>'
     + '<div class="league-line"><small>' + leagueEscape(statusLine) + '</small>'
-    + (status === 'next' ? '<button type="button" data-league-action="win">Marcar vitória</button>' : '')
+    + (status === 'next' ? '<button type="button" class="league-win" data-league-action="win">' + leagueIcons.won + 'Marcar vitória</button>' : '')
     + (selected.kind === 'champion' ? '<button type="button" data-league-action="show-captures">Ver capturas recomendadas</button>' : '')
     + (region.id === 'kanto' && selected.kind === 'champion' ? '<button type="button" data-league-action="progress">Escolher time do Blue</button>' : '') + '</div>'
     + '<details><summary>Golpes do adversário</summary><div class="league-alt">' + squad.map(mon => '<div><b>'
@@ -273,7 +329,16 @@ function leagueCaptureCard(idea, data, profile, final) {
   const rivalProgress = data.baselineChampion && idea.champion && idea.champion.chance === data.baselineChampion.chance
     && (data.baselineChampion.remaining - idea.champion.remaining) >= 0.05
     ? number.format(rivalCount - data.baselineChampion.remaining) + ' → ' + number.format(rivalCount - idea.champion.remaining) : '';
-  const backup = 'Sozinho contra ' + leagueText(final.name) + ' · ' + number.format(defeats) + ' nocautes em média';
+  // Lead with the number that changes: the chance, else the knockouts, else what it does alone.
+  const metrics = [];
+  const chanceMoves = result && (!data.baseline || result.chance !== data.baseline.chance);
+  if (chanceMoves) metrics.push([label, chance]);
+  if (leagueCatches.series && idea.champion && data.baselineChampion?.chance !== idea.champion.chance) {
+    metrics.push(['Campeão', range(data.baselineChampion, idea.champion)]);
+  }
+  if (rivalProgress) metrics.push(['Nocautes contra ' + leagueText(final.name), rivalProgress]);
+  if (!metrics.length) metrics.push(['Sozinho contra ' + leagueText(final.name), number.format(defeats) + ' nocautes']);
+  const steady = result && !chanceMoves ? label + ': chance continua em ' + leaguePct(result.chance) : '';
   const ballEstimate = capture.minutes == null && LEAGUE.ballValues['ultra-ball']
     ? leagueNumber.format(Math.ceil(capture.price / LEAGUE.ballValues['ultra-ball'])) + ' Ultra Balls (ref.)'
     : leagueNumber.format(capture.throws) + ' bolas';
@@ -286,13 +351,12 @@ function leagueCaptureCard(idea, data, profile, final) {
   return '<article class="league-catch-card"><div class="league-catch-mon">' + leagueArt(caught.dex, false)
     + '<div><h4>' + leagueEscape(name) + '</h4><small>' + leagueEscape((evolved ? leagueName(trained.dex) + ' · ' : '') + 'Alvo Nv. ' + trained.level)
     + '</small></div></div><div class="league-catch-place"><b>' + leagueEscape(place)
-    + '</b><small class="' + (open ? 'league-catch-open' : 'league-muted') + '">' + leagueEscape(access + availability) + '</small></div>'
+    + '</b><small class="' + (open ? 'league-catch-open' : 'league-muted') + '">' + (open ? leagueIcons.won : leagueIcons.locked)
+    + leagueEscape(access + availability) + '</small></div>'
     + '<small>' + leagueEscape(details.join(' · ')) + '</small><div class="league-catch-metric">'
-    + '<div><small>' + leagueEscape(label) + '</small><strong>' + chance + '</strong></div>'
-    + (leagueCatches.series && idea.champion ? '<div><small>Campeão</small><strong>' + range(data.baselineChampion, idea.champion) + '</strong></div>' : '')
-    + (rivalProgress ? '<div><small>Nocautes contra ' + leagueEscape(leagueText(final.name)) + '</small><strong>' + rivalProgress + '</strong></div>' : '')
-    + '</div>' + (change ? '<small>' + leagueEscape(change) + '</small>' : '')
-    + '<small>' + leagueEscape(backup) + '</small>' + leagueCaptureAdvantage(trained, final)
+    + metrics.map(([name, value]) => '<div><small>' + leagueEscape(name) + '</small><strong>' + leagueEscape(value) + '</strong></div>').join('')
+    + '</div>' + (steady || change ? '<small>' + leagueEscape([steady, change].filter(Boolean).join(' · ')) + '</small>' : '')
+    + leagueCaptureAdvantage(trained, final)
     + '<div class="league-line league-catch-actions">'
     + (open && profile.party[0] ? leagueHuntLink(profile.party[0], profile, hunt) : '')
     + '<button type="button" data-league-save-capture="' + caught.dex + '"' + (saved ? ' disabled' : '') + '>'
@@ -311,7 +375,8 @@ function leagueDrawCaptures(profile, region, stages) {
   } else if (!data.ideas.length) {
     label.textContent = 'Nenhuma captura nova nas hunts deste filtro. Confira os acessos ou veja as opções até a Liga.';
   } else {
-    label.textContent = 'Chances estimadas com o time preparado para a Liga · Treinador Nv. ' + data.trainer;
+    label.textContent = 'Cada captura é comparada com o seu time projetado para a Liga, com o treinador no Nv. ' + data.trainer
+      + ' (projeção do guia, não o seu nível atual).';
   }
   grid.innerHTML = data?.ideas.map(idea => leagueCaptureCard(idea, data, profile, stages.at(-1))).join('') ?? '';
 }
@@ -328,7 +393,7 @@ function leagueScheduleCaptures(profile, region, stages) {
   const version = ++leagueCatches.version;
   leagueDrawCaptures(profile, region, stages);
   if (!leagueReached(profile, region)) return;
-  const task = leagueCaptureSuggestions(LEAGUE, profile, region, stages.slice(8), leagueCatches);
+  const task = leagueCaptureSuggestions(LEAGUE, leagueSimProfile(profile), region, stages.slice(8), leagueCatches);
   const pump = () => {
     if (version !== leagueCatches.version) return;
     const until = performance.now() + 18;
@@ -350,7 +415,17 @@ function leagueDrawPlan(profile, region, stages) {
   const result = plan?.best;
   const title = '<div class="league-card-title" style="margin:0"><h3>Próximo passo</h3>'
     + '<small>' + (next ? leagueEscape(leagueText(next.name)) : region.name) + '</small></div>';
-  if (!next || !leagueReached(profile, region) || !result) {
+  const alternatives = (open, label) => plan?.alternatives.length ? '<details' + (open ? ' open' : '') + '><summary>' + label + '</summary><div class="league-alt">'
+    + plan.alternatives.map(action => '<div><b>' + leagueEscape(leagueActionTitle(action, next)) + '</b><small>'
+      + leagueDuration(action.hours) + ' · ' + leaguePct(action.result.chance) + (action.price ? ' · ₽ ' + leagueNumber.format(action.price) : '')
+      + (action.kind === 'trainer' ? ' · libera capturas de nível maior' : '') + '</small></div>').join('')
+    + '</div></details>' : '';
+  if (next && leagueReached(profile, region) && plan?.stuck && plan.current && profile.party.length) {
+    root.innerHTML = title + '<p class="league-empty" role="status"><b>' + leagueEscape('Nenhum passo curto aumenta a chance contra '
+      + leagueText(next.name) + '.') + '</b><br>' + leagueEscape('Chance atual: ' + leaguePct(plan.current?.chance)
+      + '. Confira se o nível do treinador, os níveis e os golpes do time estão atualizados. O Time-alvo, em Seu time, mostra as capturas para a Liga.')
+      + '</p>' + alternatives(true, 'Opções mais próximas');
+  } else if (!next || !leagueReached(profile, region) || !result) {
     let message = 'Adicione seu time para simular.';
     if (!next) message = 'Liga vencida ✓';
     else if (!leagueReached(profile, region)) message = 'Obtenha o Passe de ' + region.name + '.';
@@ -384,17 +459,15 @@ function leagueDrawPlan(profile, region, stages) {
       + '<div><strong>' + leagueEscape(leagueActionTitle(result, next)) + '</strong><small>' + leagueEscape(hint) + '</small></div></div>'
       + '<div class="league-metrics">'
       + '<div class="league-metric"><strong>' + leagueDuration(result.hours) + '</strong><small>Preparo</small></div>'
-      + '<div class="league-metric"><strong>' + winValue + '</strong><small>' + winLabel + '</small></div>'
+      + '<div class="league-metric"><strong data-level="' + (progress ? 'mid' : leagueLevel(result.result.chance, profile.goal)) + '">'
+      + winValue + '</strong><small>' + winLabel + '</small></div>'
       + '<div class="league-metric"><strong>' + (result.price ? '₽ ' + leagueNumber.format(result.price) : '—') + '</strong><small>Custo estimado</small></div></div>'
       + (result.legs?.some(leg => leg.fallback) ? '<small>Treino inicial lento · mais de 2 golpes por abate</small>' : '') + nextMoves + capture
       + (result.trainer > profile.trainer && result.kind !== 'trainer' ? '<small>Treinador previsto · Nv. ' + result.trainer + '</small>' : '')
       + '<div class="league-line">' + (spot && (result.kind !== 'catch' || profile.party.length)
         ? leagueHuntLink(result.legs?.[0]?.share ?? (result.kind === 'catch' ? profile.party[0] : mon), profile, spot) : '')
       + shop + (result.kind === 'fight' ? '<button type="button" class="league-primary" data-league-stage="' + next.index + '">Ver confronto</button>' : '') + '</div>'
-      + hunts + (plan.alternatives.length ? '<details><summary>Alternativas</summary><div class="league-alt">'
-        + plan.alternatives.map(action => '<div><b>' + leagueEscape(leagueActionTitle(action, next)) + '</b><small>'
-          + leagueDuration(action.hours) + ' · ' + leaguePct(action.result.chance) + (action.price ? ' · ₽ ' + leagueNumber.format(action.price) : '') + '</small></div>').join('')
-        + '</div></details>' : '');
+      + hunts + alternatives(false, 'Alternativas');
   }
   target.innerHTML = (plan?.target ?? profile.party).map(mon => {
     const source = mon.acquire?.kind;
@@ -439,7 +512,7 @@ function leagueSchedule(profile, region, stages) {
     }
     if (next && leagueReached(profile, region)) {
       const upcoming = stages.slice(next.index);
-      leagueV.plan = yield* leaguePlan(LEAGUE, profile, next.kind === 'gym' ? [next] : upcoming,
+      leagueV.plan = yield* leaguePlan(LEAGUE, leagueSimProfile(profile), next.kind === 'gym' ? [next] : upcoming,
         upcoming.slice(next.kind === 'gym' ? 1 : 0), region);
       if (leagueV.plan.goalTeam && state.mode === 'league') leagueDrawPlan(profile, region, stages);
       if (leagueV.plan.goalTeam) {
@@ -516,15 +589,16 @@ const leagueField = (name, label, content) => '<label>' + label + '<select name=
 const leagueFields = html => '<div class="league-fields">' + html + '</div>';
 const leagueLegend = (title, body) => '<fieldset><legend>' + title + '</legend>' + body + '</fieldset>';
 
-function leagueOpen(title, body, submit, extras = '') {
+function leagueOpen(title, body, submit, extras = '', submitLabel = 'Salvar') {
   const open = leagueDialog.open;
   leagueDialog.innerHTML = '<div class="dlg-head"><h2 id="league-dialog-title">' + leagueEscape(title)
     + '</h2><button type="button" data-league-close aria-label="Fechar">×</button></div>'
     + '<form class="dlg-body">' + body + '<p role="alert" hidden></p><div class="league-dialog-foot">' + extras
-    + (submit ? '<button type="submit" class="league-primary">Salvar</button>' : '') + '</div></form>';
+    + (submit ? '<button type="button" data-league-close>Cancelar</button><button type="submit" class="league-primary">'
+      + leagueEscape(submitLabel) + '</button>' : '') + '</div></form>';
   const form = leagueDialog.querySelector('form');
   const error = form.querySelector('[role="alert"]');
-  leagueDialog.querySelector('[data-league-close]').addEventListener('click', () => leagueDialog.close());
+  for (const button of leagueDialog.querySelectorAll('[data-league-close]')) button.addEventListener('click', () => leagueDialog.close());
   if (submit) form.addEventListener('submit', event => {
     event.preventDefault();
     const message = submit(new FormData(form));
@@ -586,18 +660,37 @@ function leagueCreateProfile() {
     leagueStore.profiles[id] = leagueDefault(name);
     leagueStore.current = id;
     leagueDone();
-  });
+  }, '', 'Criar perfil');
 }
+
+// Destructive buttons ask for a second click instead of acting at once.
+function leagueArm(button, label) {
+  if (button.dataset.armed) return true;
+  const original = button.textContent;
+  button.dataset.armed = '1';
+  button.textContent = label;
+  setTimeout(() => {
+    if (!button.isConnected) return;
+    delete button.dataset.armed;
+    button.textContent = original;
+  }, 4000);
+  return false;
+}
+
+const leagueHint = text => '<small class="league-hint">' + text + '</small>';
+const leagueHinted = (field, text) => field.replace(/<\/label>$/, leagueHint(text) + '</label>');
 
 function leagueSettings() {
   const profile = leagueProfile();
-  leagueOpen('Ajustes do guia', leagueFields(
+  const water = leagueHasWater(profile);
+  const surf = profile.manual?.surf ? profile.surf : profile.surf || water;
+  const form = leagueOpen('Ajustes do guia', leagueFields(
     '<label>Nome do treinador<input name="name" maxlength="48" value="' + leagueEscape(profile.name) + '"></label>'
     + leagueInput('trainer', 'Nível do treinador', profile.trainer, 1, 99999)
-    + leagueInput('trainerXp', 'XP total do treinador', profile.trainerXp, 0, 1e15)
-    + leagueInput('goal', 'Meta de vitória (%)', profile.goal, 1, 100)
-    + leagueInput('bonus', 'Bônus de XP (%)', profile.bonus, 0, 10000)
-    + leagueInput('budget', 'Orçamento (₽)', profile.budget, 0, 1e12)
+    + leagueHinted(leagueInput('trainerXp', 'XP total do treinador', profile.trainerXp, 0, 1e15), 'Opcional. Deixa o tempo de treino mais preciso.')
+    + leagueHinted(leagueInput('goal', 'Meta de vitória (%)', profile.goal, 1, 100), 'Chance mínima para o guia dizer que uma luta está pronta.')
+    + leagueHinted(leagueInput('bonus', 'Bônus de XP (%)', profile.bonus, 0, 10000), 'Soma dos bônus ativos, como o do voto.')
+    + leagueHinted(leagueInput('budget', 'Orçamento (₽)', profile.budget, 0, 1e12), 'Limite para comprar TMs, HMs e Pokémon.')
     + leagueInput('candies', 'Doces Dourados na Bolsa', profile.candies, 0, 999)
     + leagueField('starter', 'Inicial', leagueOption(-1, 'Não informado', profile.starter)
       + LEAGUE.starters.map(dex => leagueOption(dex, leagueName(dex), profile.starter)).join(''))
@@ -605,10 +698,12 @@ function leagueSettings() {
     + leagueLegend('Captura', leagueFields(leagueCheck('vip', 'Tenho VIP', profile.vip)
       + ['poke-ball', 'great-ball', 'net-ball', 'ultra-ball'].map((id, i) =>
         leagueInput(id, ['Poké Balls', 'Great Balls', 'Net Balls', 'Ultra Balls'][i], profile.balls?.[id], 0, 1e7)).join('')))
-    + leagueLegend('Acesso de caça', leagueFields(leagueCheck('surf', 'Time tem Pokémon de Água', profile.surf)
+    + leagueLegend('Acesso de caça', leagueFields(leagueCheck('surf', 'Posso usar Surf', surf)
       + leagueCheck('diver', 'Roupa de Mergulhador', profile.diver)
       + leagueField('rod', 'Vara de pesca', [['', 'Nenhuma'], ['old', 'Vara velha'], ['good', 'Vara boa'], ['super', 'Super vara']]
-        .map(([id, label]) => leagueOption(id, label, profile.rod)).join(''))))
+        .map(([id, label]) => leagueOption(id, label, profile.rod)).join(''))
+      + '<small class="league-hint league-wide">' + (water ? 'Seu time tem um Pokémon de Água, então o Surf vem marcado.'
+        : 'Marque quando tiver um Pokémon de Água no time.') + '</small>'))
     + leagueLegend('Golpes a ensinar', leagueFields(leagueCheck('hm', 'HMs compatíveis', profile.machines.hm)
       + leagueCheck('mini', 'Mini TMs', profile.machines.mini) + leagueCheck('tm', 'TMs raras', profile.machines.tm))), fields => {
     profile.name = fields.get('name').trim() || profile.name;
@@ -620,7 +715,11 @@ function leagueSettings() {
         profile.manual[name] = true;
       }
     }
-    for (const name of ['keepStarter', 'surf', 'diver', 'vip']) if (profile[name] !== fields.has(name)) {
+    if (surf !== fields.has('surf')) {
+      profile.surf = fields.has('surf');
+      profile.manual.surf = true;
+    }
+    for (const name of ['keepStarter', 'diver', 'vip']) if (profile[name] !== fields.has(name)) {
       profile[name] = fields.has(name);
       profile.manual[name] = true;
     }
@@ -635,6 +734,14 @@ function leagueSettings() {
       profile.manual.balls = true;
     }
     leagueDone();
+  }, '<button type="button" class="league-remove" data-league-delete-profile>Excluir perfil</button>');
+  const remove = form.querySelector('[data-league-delete-profile]');
+  remove.addEventListener('click', () => {
+    if (!leagueArm(remove, 'Confirmar exclusão de ' + profile.name)) return;
+    delete leagueStore.profiles[leagueStore.current];
+    leagueStore.current = Object.keys(leagueStore.profiles)[0] ?? 'local';
+    if (!leagueStore.profiles[leagueStore.current]) leagueStore.profiles[leagueStore.current] = leagueDefault();
+    leagueDone();
   });
 }
 
@@ -645,13 +752,12 @@ function leagueProgress() {
   const champions = region.id === 'kanto' ? leagueLegend('Liga de Kanto', leagueFields(
     leagueCheck('rematch', 'Usar times da revanche', current.rematch)
     + leagueField('blue', 'Time do Blue', leagueOption('', 'Considerar as três variantes', profile.blue)
-      + LEAGUE.blue.map(id => leagueOption(id, leagueName(LEAGUE.teams[id].at(-1).dex)
-        + (id.includes('_REMATCH_') ? ' · revanche' : ' · primeira Liga'), profile.blue)).join('')))) : '';
-  leagueOpen('Progresso · ' + region.name, leagueLegend('Insígnias', leagueFields(region.gyms.map(gym =>
-    leagueCheck('badge-' + gym.badge, leagueEscape(leagueText(gym.badgeName)), current.badges?.includes(gym.badge))).join('')))
+      + LEAGUE.blue.map(id => leagueOption(id, 'Ás: ' + leagueName(LEAGUE.teams[id].at(-1).dex), profile.blue)).join('')))) : '';
+  const form = leagueOpen('Progresso · ' + region.name, leagueLegend('Insígnias', leagueFields(region.gyms.map(gym =>
+    leagueCheck('badge-' + gym.badge, leagueEscape(leagueText(gym.badgeName) + ' · ' + leagueText(gym.name)), current.badges?.includes(gym.badge))).join('')))
     + leagueFields((region.id !== 'kanto' ? leagueCheck('pass', 'Tenho o Passe de ' + region.name, current.pass) : '')
       + leagueCheck('won', 'Já venci o Campeão', current.won)
-      + leagueInput('attempt', 'Vitórias na tentativa atual', current.attempt ?? 0, 0, 4)) + champions, fields => {
+      + leagueHinted(leagueInput('attempt', 'Elite vencida nesta tentativa', current.attempt ?? 0, 0, 4), 'Quantos da Elite dos Quatro você já venceu sem perder.')) + champions, fields => {
     const updated = {
       badges: region.gyms.filter(gym => fields.has('badge-' + gym.badge)).map(gym => gym.badge),
       won: fields.has('won'), pass: fields.has('pass'), attempt: leagueSafeNumber(fields.get('attempt'), 0, 4) ?? 0,
@@ -666,6 +772,18 @@ function leagueProgress() {
     leagueV.stage = null;
     leagueDone();
   });
+  // The Blue picker lists only the teams that match the rematch box, so a choice is never dropped on save.
+  const rematch = form.elements.rematch;
+  const blue = form.elements.blue;
+  if (rematch && blue) {
+    const sync = () => {
+      const kind = rematch.checked ? '_REMATCH_' : '_FIRST_';
+      for (const option of blue.options) option.hidden = option.disabled = !!option.value && !option.value.includes(kind);
+      if (blue.selectedOptions[0]?.disabled) blue.value = '';
+    };
+    rematch.addEventListener('change', sync);
+    sync();
+  }
 }
 
 function leagueEditMon(zone, index) {
@@ -686,8 +804,12 @@ function leagueEditMon(zone, index) {
     + (zone === 'party' && index > 0 ? '<button type="button" data-league-move="lead">Tornar líder</button>' : '')
     + (zone === 'box' || zone === 'wanted' ? '<button type="button" data-league-move="party">Levar ao time</button>' : '')
     + (zone === 'party' ? '<button type="button" data-league-move="box">Guardar no PC</button>' : '') : '';
-  const form = leagueOpen(existing ? leagueName(mon.dex) : 'Adicionar Pokémon', leagueSpeciesList() + leagueMoveList()
+  const form = leagueOpen(existing ? leagueName(mon.dex) : 'Adicionar Pokémon', '<div class="league-ocr-box"><label>Preencher com um print'
+    + '<input type="file" name="image" accept="image/*"></label><small data-league-ocr role="status">'
+    + 'Envie um print da ficha ou do cartão do PC; o guia lê espécie, nível, natureza, IVs e golpes.</small></div>'
+    + leagueSpeciesList() + leagueMoveList()
     + leagueFields(leagueSpeciesInput(mon.dex) + leagueInput('level', 'Nível', mon.level, 1, 1000)
+      + '<small class="league-hint league-wide" data-league-level-note role="status"></small>'
       + leagueField('nature', 'Natureza', leagueOption('', 'Não informada', mon.nature ?? '')
         + NATURES.map((name, i) => leagueOption(i, name, mon.nature)).join(''))
       + leagueInput('xp', 'XP total do Pokémon', mon.xp, 0, 1e15)
@@ -695,8 +817,8 @@ function leagueEditMon(zone, index) {
       + leagueCheck('share', 'Usa Exp. Share', mon.share) + leagueCheck('pin', 'Fixar no time-alvo', mon.pin)
       + (zone === 'wanted' ? leagueField('kind', 'Como obter', leagueOption('catch', 'Capturar', mon.kind) + leagueOption('buy', 'Comprar', mon.kind))
         + leagueInput('price', 'Preço da oferta (₽)', mon.price, 0, 1e12) : ''))
-    + leagueLegend('Golpes conhecidos', leagueFields(moveInputs)) + advanced
-    + '<label>Ler ficha ou cartão <input type="file" name="image" accept="image/*"></label><small data-league-ocr role="status"></small>', fields => {
+    + leagueLegend('Golpes conhecidos', leagueFields(moveInputs + '<small class="league-hint league-wide" data-league-move-note role="status"></small>'))
+    + advanced, fields => {
     const dex = leagueDexValue(fields.get('species'));
     const level = leagueSafeNumber(fields.get('level'), 1, 1000);
     if (!dex || !level) return 'Informe uma espécie e um nível válidos.';
@@ -721,12 +843,34 @@ function leagueEditMon(zone, index) {
     if (zone === 'wanted') Object.assign(entry, { kind: fields.get('kind'), price: leagueSafeNumber(fields.get('price'), 0, 1e12) });
     entry.manual = { ...existing?.manual };
     for (const field of ['dex', 'level', 'nature', 'ivs', 'stats', 'moves', 'xp', 'shiny', 'candy', 'share', 'pin']) {
-      if (JSON.stringify(existing?.[field]) !== JSON.stringify(entry[field])) entry.manual[field] = true;
+      if (!leagueSame(existing?.[field], entry[field])) entry.manual[field] = true;
     }
+    // Moves filled by the guide for the new level are not a hand edit.
+    if (!movesTouched && !existing?.manual?.moves) delete entry.manual.moves;
     if (existing) array[index] = entry;
     else array.push(entry);
+    // A Pokémon never passes the trainer's level in the game.
+    if (zone !== 'wanted' && level > profile.trainer) profile.trainer = level;
     leagueDone();
   }, extras);
+  const moveFields = Array.from({ length: 4 }, (_, i) => form.elements['move-' + i]);
+  let movesTouched = !!existing?.manual?.moves;
+  for (const field of moveFields) field.addEventListener('input', () => { movesTouched = true; });
+  const refreshForm = () => {
+    const dex = leagueDexValue(form.elements.species.value);
+    const level = leagueSafeNumber(form.elements.level.value, 1, 1000);
+    const levelNote = form.querySelector('[data-league-level-note]');
+    levelNote.textContent = zone !== 'wanted' && level > profile.trainer
+      ? 'Ao salvar, o treinador sobe do Nv. ' + profile.trainer + ' para o Nv. ' + level + ', porque o Pokémon não passa do nível do treinador.' : '';
+    if (movesTouched || !dex || !level || (existing && dex === existing.dex && level === existing.level)) return;
+    const moves = leagueMoves(LEAGUE, { dex, level });
+    moveFields.forEach((field, i) => { field.value = LEAGUE.moves[moves[i]]?.name ?? ''; });
+    form.querySelector('[data-league-move-note]').textContent = 'Golpes preenchidos com os melhores que ' + leagueName(dex)
+      + ' aprende até o Nv. ' + level + '. Troque se os dele forem outros.';
+  };
+  form.elements.level.addEventListener('input', refreshForm);
+  form.elements.species.addEventListener('change', refreshForm);
+  refreshForm();
   const file = form.elements.image;
   file.addEventListener('change', async () => {
     const image = file.files[0];
@@ -743,7 +887,9 @@ function leagueEditMon(zone, index) {
         if (found.ivs) form.elements['iv-' + stat].value = found.ivs[offset];
         if (found.stats) form.elements['stat-' + stat].value = found.stats[offset];
       }
+      if (found.moves?.length) movesTouched = true;
       found.moves?.forEach((id, offset) => { form.elements['move-' + offset].value = LEAGUE.moves[id]?.name ?? ''; });
+      refreshForm();
       output.textContent = found.species || found.level || found.stats || found.ivs ? 'Confira os dados lidos e salve.'
         : 'A leitura falhou. Tente um recorte da ficha ou do cartão.';
     } catch (error) { output.textContent = 'Erro ao ler o print: ' + error.message; }
@@ -756,6 +902,7 @@ function leagueEditMon(zone, index) {
       error.hidden = false;
       return;
     }
+    if (action === 'remove' && !leagueArm(button, 'Confirmar remoção')) return;
     if (action === 'lead') array.unshift(array.splice(index, 1)[0]);
     else if (action === 'box' || action === 'party') profile[action].push(array.splice(index, 1)[0]);
     else array.splice(index, 1);
@@ -877,10 +1024,26 @@ function leagueMergeMon(input, existing) {
   return merged;
 }
 
-function leagueApplyImport(id, data) {
+// Hand edits block imported values; this lists them so the player can choose the game data instead.
+function leagueManualFields(profile) {
+  const imported = ['trainer', 'trainerXp', 'budget', 'candies', 'bonus', 'starter', 'diver', 'surf', 'vip', 'balls'];
+  const count = Object.keys(profile.manual ?? {}).filter(key => imported.includes(key)).length
+    + Object.values(profile.progress).reduce((sum, row) => sum + Object.keys(row.manual ?? {}).length, 0);
+  const mons = [...profile.party, ...profile.box].filter(mon => Object.keys(mon.manual ?? {}).length).length;
+  return { count, mons };
+}
+
+function leagueClearManual(profile) {
+  profile.manual = {};
+  for (const row of Object.values(profile.progress)) row.manual = {};
+  for (const mon of [...profile.party, ...profile.box]) mon.manual = {};
+}
+
+function leagueApplyImport(id, data, override = false) {
   const profile = id === '+' ? leagueDefault(data.account || 'Treinador importado') : leagueStore.profiles[id];
   if (!profile) return;
   if (id === '+') id = 'importado-' + Date.now();
+  if (override) leagueClearManual(profile);
   for (const field of ['trainer', 'trainerXp', 'budget', 'candies', 'bonus', 'starter', 'diver', 'surf', 'vip']) {
     if (data[field] !== undefined && !profile.manual[field]) profile[field] = data[field];
   }
@@ -941,21 +1104,32 @@ function leaguePreviewImport(data) {
     data.party ? data.party.length + ' no time' : '',
     data.box?.length ? data.box.length + ' no PC' : '', data.sheets?.length ? data.sheets.length + ' fichas' : '',
     data.offer ? '1 oferta' : data.offers?.length ? data.offers.length + ' ofertas' : '',
-    Object.keys(data.progress).length ? 'Progresso de ' + Object.keys(data.progress).length + ' região(ões)' : ''].filter(Boolean);
-  leagueOpen('Conferir importação', '<p><b>' + leagueEscape(data.account || 'Exportação do jogo') + '</b></p><p class="league-muted">'
+    Object.keys(data.progress).length ? 'Progresso de ' + leaguePlural(Object.keys(data.progress).length, 'região', 'regiões') : ''].filter(Boolean);
+  const form = leagueOpen('Conferir importação', '<p><b>' + leagueEscape(data.account || 'Exportação do jogo') + '</b></p><p class="league-muted">'
     + leagueEscape(facts.join(' · ') || 'Nenhum dado de equipe ou de progresso nesta exportação.') + '</p>'
     + leagueFields(leagueField('profile', 'Aplicar ao perfil', Object.entries(leagueStore.profiles).map(([id, profile]) => leagueOption(id, profile.name, defaultId)).join('')
-      + leagueOption('+', '+ Criar perfil', defaultId))), fields => { leagueApplyImport(fields.get('profile'), data); });
+      + leagueOption('+', '+ Criar perfil', defaultId)) + '<div class="league-wide" data-league-manual></div>'),
+    fields => { leagueApplyImport(fields.get('profile'), data, fields.has('override')); }, '', 'Aplicar importação');
+  const box = form.querySelector('[data-league-manual]');
+  const sync = () => {
+    const profile = leagueStore.profiles[form.elements.profile.value];
+    const { count, mons } = profile ? leagueManualFields(profile) : { count: 0, mons: 0 };
+    const parts = [count ? leaguePlural(count, 'dado do perfil', 'dados do perfil') : '', mons ? leaguePlural(mons, 'Pokémon', 'Pokémon') : ''].filter(Boolean);
+    box.innerHTML = parts.length ? '<p class="league-muted">' + leagueEscape('Este perfil tem edições feitas à mão (' + parts.join(' e ')
+      + '). Por padrão, elas ficam como estão.') + '</p>' + leagueCheck('override', 'Usar os dados do jogo também no que foi editado à mão', false) : '';
+  };
+  form.elements.profile.addEventListener('change', sync);
+  sync();
 }
 
 function leagueImport() {
-  leagueOpen('Importar do jogo', '<p>Abra o PC no jogo e visite as páginas que deseja incluir. Use “Abrir Guia da Liga” para carregar os dados direto nesta página.</p>'
+  leagueOpen('Importar do jogo', '<p>' + leagueExportHelp + '</p><p class="league-muted">Para incluir o PC inteiro, passe pelas páginas da caixa antes de exportar.</p>'
     + '<label>Cole os dados ou o link copiado do PokeAFK Tools<textarea name="data" rows="6" required></textarea></label>',
     fields => {
       let data;
       try { data = leagueReadImport(fields.get('data')); } catch (error) { return error.message; }
       leaguePreviewImport(data);
-    });
+    }, '', 'Continuar');
 }
 
 function leagueHash() {
@@ -981,14 +1155,71 @@ leagueRoot.addEventListener('change', event => {
   }
   if (!event.target.matches('[data-league-profile]')) return;
   const id = event.target.value;
-  if (id === '+') {
-    event.target.value = leagueStore.current;
-    leagueCreateProfile();
-  } else if (Object.hasOwn(leagueStore.profiles, id)) {
+  if (Object.hasOwn(leagueStore.profiles, id)) {
     leagueStore.current = id;
     leagueChanged();
   }
 });
+
+// Selecting a fight from far away (the trail, the list, "Ver confronto") brings its panel into view.
+function leagueRevealDetail() {
+  const detail = leagueRoot.querySelector('[data-league-detail]');
+  if (!detail) return;
+  const box = detail.getBoundingClientRect();
+  const head = document.querySelector('header');
+  const top = head && /sticky|fixed/.test(getComputedStyle(head).position) ? head.offsetHeight : 0;
+  if (box.top >= top && box.top < innerHeight - 120) return;
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  scrollTo({ top: scrollY + box.top - top - 12, behavior: smooth ? 'smooth' : 'auto' });
+  detail.focus({ preventScroll: true });
+}
+
+// Recording a win also asks for the new levels, since the plan only knows what the player tells it.
+function leagueWinDialog(stage) {
+  const profile = leagueProfile();
+  const region = leagueRegion();
+  const plan = leagueV.plan;
+  const planned = plan?.best && leagueNext(profile, region, leagueOpponents(LEAGUE, region, profile))?.index === stage.index ? plan.best : null;
+  const levelOf = (mon, index) => {
+    const trained = planned?.party?.find(entry => entry.dex === mon.dex);
+    return Math.max(mon.level, trained?.level ?? 0, planned?.pokemon?.dex === mon.dex && planned.to ? planned.to : 0) || mon.level;
+  };
+  const levels = profile.party.map(levelOf);
+  const trainer = Math.max(profile.trainer, planned?.trainer ?? 0, ...levels);
+  const fields = leagueInput('trainer', 'Nível do treinador', trainer, 1, 99999)
+    + profile.party.map((mon, index) => leagueInput('level-' + index, leagueName(mon.dex), levels[index], 1, 1000)).join('');
+  leagueOpen('Vitória sobre ' + leagueText(stage.name), '<p class="league-muted">Confira os níveis de agora para o guia planejar a próxima luta. '
+    + (planned ? 'Os valores vêm do plano que o guia sugeriu.' : 'Os valores são os que estavam salvos.') + '</p>'
+    + leagueFields(fields)
+    + '<p class="league-muted">Se estiver com o jogo aberto, importar traz tudo de uma vez: <button type="button" data-league-win-import>Importar do jogo</button></p>',
+  values => {
+    const row = profile.progress[region.id] ?? { badges: [], manual: {} };
+    row.manual ??= {};
+    if (stage.kind === 'gym') {
+      row.badges = [...new Set([...(row.badges ?? []), stage.badge])];
+      row.manual.badges = true;
+    } else if (stage.kind === 'champion') {
+      row.won = true;
+      row.manual.won = true;
+      if (LEAGUE.prizes[region.id]?.includes(LEAGUE.candy.item)) profile.candies++;
+    } else {
+      row.attempt = stage.index - 7;
+      row.manual.attempt = true;
+    }
+    profile.progress[region.id] = row;
+    profile.party = profile.party.map((mon, index) => {
+      const level = leagueSafeNumber(values.get('level-' + index), 1, 1000) ?? mon.level;
+      if (level === mon.level) return mon;
+      // Levels typed here follow the game, so a later import may still replace them.
+      const moves = mon.manual?.moves ? mon.moves : leagueMoves(LEAGUE, { ...mon, level });
+      return { ...mon, level, moves, xp: null, stats: mon.manual?.stats ? mon.stats : null };
+    });
+    profile.trainer = Math.max(leagueSafeNumber(values.get('trainer'), 1, 99999) ?? profile.trainer, leagueHighest(profile));
+    leagueV.stage = null;
+    leagueDone({ progress: stage.kind === 'champion' });
+  }, '', 'Registrar vitória');
+  leagueDialog.querySelector('[data-league-win-import]').addEventListener('click', leagueImport);
+}
 
 function leagueShowCaptures() {
   const title = document.getElementById('league-catches-title');
@@ -1031,7 +1262,17 @@ leagueRoot.addEventListener('click', event => {
     leagueV.stage = Number(leagueStage);
     const current = leagueRegion();
     leagueDrawScores(profile, current, leagueOpponents(LEAGUE, current, profile));
+    leagueRevealDetail();
   } else if (leagueEdit) leagueEditMon(leagueEdit, Number(index));
+  else if (leagueAction === 'new-profile') leagueCreateProfile();
+  else if (leagueAction === 'manual-start') {
+    profile.starter = -1;
+    leagueChanged();
+    leagueEditMon('party', 0);
+  } else if (leagueAction === 'raise-trainer') {
+    profile.trainer = Math.max(profile.trainer, leagueHighest(profile));
+    leagueChanged();
+  }
   else if (leagueAction === 'settings') leagueSettings();
   else if (leagueAction === 'progress') leagueProgress();
   else if (leagueAction === 'box' || leagueAction === 'wanted') leagueCollection(leagueAction);
@@ -1047,23 +1288,7 @@ leagueRoot.addEventListener('click', event => {
     leagueCollection('wanted');
   } else if (leagueAction === 'win') {
     const current = leagueRegion();
-    const stage = leagueOpponents(LEAGUE, current, profile)[leagueV.stage];
-    const row = profile.progress[current.id] ?? { badges: [], manual: {} };
-    row.manual ??= {};
-    if (stage.kind === 'gym') {
-      row.badges = [...new Set([...(row.badges ?? []), stage.badge])];
-      row.manual.badges = true;
-    } else if (stage.kind === 'champion') {
-      row.won = true;
-      row.manual.won = true;
-      if (LEAGUE.prizes[current.id]?.includes(LEAGUE.candy.item)) profile.candies++;
-    } else {
-      row.attempt = stage.index - 7;
-      row.manual.attempt = true;
-    }
-    profile.progress[current.id] = row;
-    leagueV.stage = null;
-    leagueChanged({ progress: stage.kind === 'champion' });
+    leagueWinDialog(leagueOpponents(LEAGUE, current, profile)[leagueV.stage]);
   }
 });
 leagueHash();

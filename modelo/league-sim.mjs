@@ -839,10 +839,21 @@ export function* leaguePlan(data, profile, stages, longTerm, region) {
     action.result = leagueEvaluate(data, action.party, action.trainer ?? trainer, stages, 48);
     yield;
   }
-  const ranked = all.slice(0, 8).sort(compare);
-  const best = ranked.find(action => action.kind === 'fight' || !current || action.result.chance > current.chance
-    || action.result.remaining < current.remaining || action.kind === 'trainer');
+  // The same action can be ranked twice (with and without new moves); keep the better copy.
+  const seen = new Set();
+  const ranked = all.slice(0, 8).sort(compare).filter(action => {
+    const id = [action.kind, action.pokemon?.dex, action.to].join(':');
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  const improves = action => action.kind === 'fight' || !current || action.result.chance > current.chance
+    || action.result.remaining < current.remaining;
+  const best = ranked.find(improves);
+  // Without an improving action the page explains it and lists the closest options instead of a 0% headline.
+  const stuck = !best;
   const target = best?.party ?? party;
-  return { current, best: best ?? null, alternatives: ranked.filter(action => action !== best && action.kind !== 'fight').slice(0, 3), target,
+  return { current, best: best ?? null, stuck, alternatives: best?.kind === 'fight' ? []
+    : ranked.filter(action => action !== best && action.kind !== 'fight').slice(0, 3), target,
     goalTeam: region ? leagueFutureTeam(data, profile, region, target, longTerm.filter(stage => stage.kind !== 'gym')) : null };
 }
