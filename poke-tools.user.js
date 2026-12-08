@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.10.1
+// @version      2.10.2
 // @description  Ferramentas para o pokeAFK só de leitura: filtros e base de preços no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -3922,7 +3922,7 @@
 
     // ==== src/tiers/league-export.js ====
     // Captura o que as janelas abertas pelo jogador efetivamente mostram (PC, ficha, Ginásios, Mecânicas,
-    // mercado e bolsa), mas só o PC ganha botões. O que foi lido fica guardado
+    // mercado e bolsa), mas só o PC e a ficha ganham botões. O que foi lido fica guardado
     // por conta no armazenamento do Tampermonkey (o jogo não vê), sobrevive ao recarregar a página e é
     // entregue ao Guia da Liga por src/league-bridge.js, na página do guia.
     const LEAGUE_EXPORT_PC = '.t5-pc [data-pc-zone] .t5-mon.pcx[data-pc]';
@@ -4166,14 +4166,36 @@
       return { text: parts.join(' · '), title: tips.join(' ') };
     }
     
-    // The Gyms, the sheet, Mecânicas, the market and the bag are read without changing anything on
-    // screen; the buttons and the summary live only in the PC (user's request: keep the game's windows clean).
+    // The link saves what was read and opens the guide on this account.
+    function leagueGuideLink(label, title) {
+      const open = document.createElement('a');
+      open.className = 'mw-btn small';
+      open.textContent = label;
+      if (title) open.title = title;
+      open.target = '_blank';
+      open.rel = 'noopener noreferrer';
+      open.href = HUNT_PAGE + '#liga';
+      const refreshLink = () => { open.href = leagueExportUrl(leagueObserveVisible()); };
+      for (const event of ['click', 'auxclick', 'contextmenu']) open.addEventListener(event, refreshLink);
+      return open;
+    }
+    
+    // Gyms, Mecânicas, the market and the bag are read without changing anything on screen. Only the PC
+    // (buttons and summary) and the sheet (one export button) get something (user's request: keep the game's windows clean).
     function syncLeagueExport() {
       const pc = document.querySelector('.modal.open .t5-pc');
-      if (!pc && !document.querySelector('.modal.open :is(.gy-shell, .lab.lab-own[data-lab-dex], .mc-e4, .mk .mk-main, .bag-card[data-card])')) return;
+      const sheet = document.querySelector('.modal.open .lab.lab-own[data-lab-dex]');
+      if (!pc && !sheet && !document.querySelector('.modal.open :is(.gy-shell, .mc-e4, .mk .mk-main, .bag-card[data-card])')) return;
       const cache = leagueObserveVisible();
       if (!cache) return;
       leagueSaveStored(cache);
+      const foot = sheet?.querySelector('.lab-foot-btns');
+      if (foot && ![...foot.children].some(node => node.hasAttribute('data-pafk-league-export'))) {
+        const open = leagueGuideLink('Exportar para a Liga', 'Salva os golpes e os atributos deste Pokémon e abre o Guia da Liga');
+        open.dataset.pafk = '';
+        open.dataset.pafkLeagueExport = '';
+        foot.append(open);
+      }
       const target = pc?.querySelector('.t5-sec-h');
       if (!target) return;
       let actions = [...target.children].find(node => node.hasAttribute('data-pafk-league-export'));
@@ -4182,14 +4204,7 @@
         actions.dataset.pafk = '';
         actions.dataset.pafkLeagueExport = '';
         actions.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin:3px 0';
-        const open = document.createElement('a');
-        open.className = 'mw-btn small';
-        open.textContent = 'Abrir Guia da Liga';
-        open.target = '_blank';
-        open.rel = 'noopener noreferrer';
-        open.href = HUNT_PAGE + '#liga';
-        const refreshLink = () => { open.href = leagueExportUrl(leagueObserveVisible()); };
-        for (const event of ['click', 'auxclick', 'contextmenu']) open.addEventListener(event, refreshLink);
+        const open = leagueGuideLink('Abrir Guia da Liga');
         const copy = document.createElement('button');
         copy.type = 'button';
         copy.className = 'mw-btn small';
