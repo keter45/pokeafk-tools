@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.10.0
+// @version      2.10.1
 // @description  Ferramentas para o pokeAFK só de leitura: filtros e base de preços no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -3921,7 +3921,8 @@
     }
 
     // ==== src/tiers/league-export.js ====
-    // Captura o que as janelas abertas pelo jogador efetivamente mostram. O que foi lido fica guardado
+    // Captura o que as janelas abertas pelo jogador efetivamente mostram (PC, ficha, Ginásios, Mecânicas,
+    // mercado e bolsa), mas só o PC ganha botões. O que foi lido fica guardado
     // por conta no armazenamento do Tampermonkey (o jogo não vê), sobrevive ao recarregar a página e é
     // entregue ao Guia da Liga por src/league-bridge.js, na página do guia.
     const LEAGUE_EXPORT_PC = '.t5-pc [data-pc-zone] .t5-mon.pcx[data-pc]';
@@ -3940,7 +3941,7 @@
       ?? leagueExportText(hud, '.hud-trainer-name');
     const leagueExportXp = node => leagueExportInt(node?.title.match(/XP total:\s*([\d.]+)/i)?.[1]);
     const leagueSameObservedMon = (a, b) => a.dex === b.dex && a.level === b.level && a.shiny === b.shiny;
-
+    
     function leagueExportCard(card) {
       const asset = card.querySelector('.pcx-spr')?.getAttribute('src') ?? '';
       const dex = Number(asset.match(/\/assets\/mon\/(?:icon|front)\/(\d+)/)?.[1]);
@@ -3955,7 +3956,7 @@
         ...(nature ? { nature } : {}), ...(candy || level > 100 ? { candy: true } : {}),
       };
     }
-
+    
     function leagueExportSheet(sheet) {
       const dex = Number(sheet.dataset.labDex);
       const level = leagueExportInt(leagueExportText(sheet, '.lab-level'));
@@ -3972,7 +3973,7 @@
         ...(level > 100 ? { candy: true } : {}),
       };
     }
-
+    
     function leagueExportOffer(row) {
       const sprite = potentialSprite(row.querySelector('img.mk-front'));
       const dex = Number(row.querySelector('[data-species]')?.dataset.species ?? sprite?.[1]);
@@ -3984,7 +3985,7 @@
       return { dex, level, price, shiny: !!row.querySelector('.mk-badge.is-shiny'), ...(nature ? { nature } : {}),
         ...(ivs.every(Number.isInteger) ? { ivs } : {}), ...(level > 100 ? { candy: true } : {}) };
     }
-
+    
     function leagueReadProgress(cache) {
       const gyms = document.querySelector('.modal.open .gy-shell');
       if (gyms) {
@@ -4016,7 +4017,7 @@
         (cache.progress[region] ??= {}).pass = true;
       }
     }
-
+    
     function leagueObserveVisible() {
       const hud = document.querySelector('.hud.world-hud');
       const account = leagueExportAccount(hud);
@@ -4075,7 +4076,7 @@
       leagueReadProgress(cache);
       return cache;
     }
-
+    
     function leagueObservedPokemon(hud, id, current) {
       const cache = leagueExportCache.get(leagueExportAccount(hud));
       const card = cache?.party?.find(mon => mon.id === id) ?? cache?.box.get(id);
@@ -4085,7 +4086,7 @@
         ...(sheet && leagueSameObservedMon(sheet, current) ? { stats: sheet.stats, moves: sheet.moves } : {}),
       };
     }
-
+    
     function leagueExportData(cache) {
       if (!cache) return { v: 1, type: 'pokeafk-liga' };
       const { box, sheets, offers, ...summary } = cache;
@@ -4101,7 +4102,7 @@
         sheets: [...sheets.values()].filter(sheet => !known.has(sheet.id) || leagueSameObservedMon(known.get(sheet.id), sheet)).slice(-120),
       };
     }
-
+    
     // The link only names the account: the guide page receives the data from the userscript itself,
     // so nothing about the account goes into the address or the browser history.
     function leagueExportUrl(cache) {
@@ -4109,7 +4110,7 @@
       leagueSaveStored(cache, true);
       return HUNT_PAGE + '#liga?' + new URLSearchParams({ conta: cache.account }).toString();
     }
-
+    
     function leagueLoadStored(account) {
       const cache = { account, v: 1, type: 'pokeafk-liga', box: new Map(), sheets: new Map(), progress: {} };
       let saved = null;
@@ -4122,7 +4123,7 @@
       leagueExportSaved.set(account, { text: JSON.stringify(leagueExportData(cache)), at: 0 });
       return cache;
     }
-
+    
     // Saves at most every 3 s while the player browses the PC; opening the guide saves at once.
     function leagueSaveStored(cache, now = false) {
       if (!leagueStoreReady) return;
@@ -4141,7 +4142,7 @@
       GM_setValue(LEAGUE_STORE_PREFIX + cache.account, { ...data, at });
       GM_setValue(LEAGUE_STORE_PING, at);
     }
-
+    
     // What the guide already has and what is still missing, next to the buttons.
     function leagueExportSummary(cache) {
       const party = cache.party ?? [];
@@ -4164,18 +4165,16 @@
       ].filter(Boolean);
       return { text: parts.join(' · '), title: tips.join(' ') };
     }
-
+    
+    // The Gyms, the sheet, Mecânicas, the market and the bag are read without changing anything on
+    // screen; the buttons and the summary live only in the PC (user's request: keep the game's windows clean).
     function syncLeagueExport() {
-      const host = document.querySelector('.modal.open :is(.t5-pc, .gy-shell)');
-      const sheet = document.querySelector('.modal.open .lab.lab-own[data-lab-dex]');
-      const mechanics = document.querySelector('.modal.open .mc-e4');
-      const market = document.querySelector('.modal.open .mk .mk-main');
-      if (!host && !sheet && !mechanics && !market && !document.querySelector('.modal.open .bag-card[data-card]')) return;
+      const pc = document.querySelector('.modal.open .t5-pc');
+      if (!pc && !document.querySelector('.modal.open :is(.gy-shell, .lab.lab-own[data-lab-dex], .mc-e4, .mk .mk-main, .bag-card[data-card])')) return;
       const cache = leagueObserveVisible();
       if (!cache) return;
       leagueSaveStored(cache);
-      const target = host?.querySelector('.t5-sec-h, .gy-case') ?? sheet?.querySelector('.lab-foot-btns') ?? mechanics?.parentElement
-        ?? market?.querySelector('.mk-tools-bar, .mk-spec');
+      const target = pc?.querySelector('.t5-sec-h');
       if (!target) return;
       let actions = [...target.children].find(node => node.hasAttribute('data-pafk-league-export'));
       if (!actions) {
@@ -4218,9 +4217,9 @@
       if (status.textContent !== summary.text) status.textContent = summary.text;
       if (status.title !== summary.title) status.title = summary.title;
     }
-
+    
     addEventListener('pagehide', () => { for (const cache of leagueExportCache.values()) leagueSaveStored(cache, true); });
-
+    
     if (typeof GM_registerMenuCommand === 'function' && typeof GM_openInTab === 'function') {
       GM_registerMenuCommand('Abrir Guia da Liga', () => GM_openInTab(leagueExportUrl(leagueObserveVisible()), { active: true }));
     }

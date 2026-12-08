@@ -117,8 +117,8 @@ const leagueToolbar = profile => '<div class="league-bar"><div class="league-lin
   + '<button type="button" data-league-action="import">Importar do jogo</button></div></div>'
   + '<div class="league-sync" data-league-sync hidden></div>';
 
-const leagueExportHelp = 'No jogo, com o PokeAFK Tools instalado, abra o PC, os Ginásios, a ficha de um Pokémon ou Mecânicas e toque em '
-  + '<b>Abrir Guia da Liga</b>. O botão também fica no menu do Tampermonkey. A partir da versão 2.10, o que o script leu chega sozinho a esta página '
+const leagueExportHelp = 'No jogo, com o PokeAFK Tools instalado, abra o PC e toque em <b>Abrir Guia da Liga</b> '
+  + '(também fica no menu do Tampermonkey). As fichas, os Ginásios e Mecânicas que você abrir também são lidos, sem mudar nada na tela. A partir da versão 2.10, o que o script leu chega sozinho a esta página '
   + 'neste navegador. Em outro aparelho, use <b>Copiar para Liga</b> e cole os dados aqui.';
 
 function leagueStartScreen(profile) {
@@ -1297,7 +1297,7 @@ function leagueSyncMissing() {
   leagueSync.wanted = '';
   leagueOpen('Importação da Liga', '<p>' + leagueEscape(leagueSync.installed
     ? 'O PokeAFK Tools está ativo nesta página, mas ainda não salvou dados da conta ' + account
-      + '. No jogo, abra o PC ou os Ginásios e toque de novo em Abrir Guia da Liga.'
+      + '. No jogo, abra o PC e toque de novo em Abrir Guia da Liga.'
     : 'Os dados da conta ' + account + ' não chegaram. O guia recebe os dados do PokeAFK Tools 2.10 ou mais novo, '
       + 'no mesmo navegador do jogo. Atualize o script ou, no jogo, use Copiar para Liga e cole em Importar do jogo.') + '</p>');
 }

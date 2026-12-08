@@ -1,4 +1,5 @@
-// Captura o que as janelas abertas pelo jogador efetivamente mostram. O que foi lido fica guardado
+// Captura o que as janelas abertas pelo jogador efetivamente mostram (PC, ficha, Ginásios, Mecânicas,
+// mercado e bolsa), mas só o PC ganha botões. O que foi lido fica guardado
 // por conta no armazenamento do Tampermonkey (o jogo não vê), sobrevive ao recarregar a página e é
 // entregue ao Guia da Liga por src/league-bridge.js, na página do guia.
 const LEAGUE_EXPORT_PC = '.t5-pc [data-pc-zone] .t5-mon.pcx[data-pc]';
@@ -242,17 +243,15 @@ function leagueExportSummary(cache) {
   return { text: parts.join(' · '), title: tips.join(' ') };
 }
 
+// The Gyms, the sheet, Mecânicas, the market and the bag are read without changing anything on
+// screen; the buttons and the summary live only in the PC (user's request: keep the game's windows clean).
 function syncLeagueExport() {
-  const host = document.querySelector('.modal.open :is(.t5-pc, .gy-shell)');
-  const sheet = document.querySelector('.modal.open .lab.lab-own[data-lab-dex]');
-  const mechanics = document.querySelector('.modal.open .mc-e4');
-  const market = document.querySelector('.modal.open .mk .mk-main');
-  if (!host && !sheet && !mechanics && !market && !document.querySelector('.modal.open .bag-card[data-card]')) return;
+  const pc = document.querySelector('.modal.open .t5-pc');
+  if (!pc && !document.querySelector('.modal.open :is(.gy-shell, .lab.lab-own[data-lab-dex], .mc-e4, .mk .mk-main, .bag-card[data-card])')) return;
   const cache = leagueObserveVisible();
   if (!cache) return;
   leagueSaveStored(cache);
-  const target = host?.querySelector('.t5-sec-h, .gy-case') ?? sheet?.querySelector('.lab-foot-btns') ?? mechanics?.parentElement
-    ?? market?.querySelector('.mk-tools-bar, .mk-spec');
+  const target = pc?.querySelector('.t5-sec-h');
   if (!target) return;
   let actions = [...target.children].find(node => node.hasAttribute('data-pafk-league-export'));
   if (!actions) {
