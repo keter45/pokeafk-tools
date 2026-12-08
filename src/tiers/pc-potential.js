@@ -47,6 +47,8 @@ function savePotRules(rules) {
 }
 
 let potRules = readPotRules();
+// A barra começa minimizada (pedido do usuário, 2026-12-07); o estado vale até recarregar a página.
+let potBarOpen = false;
 
 // Reference build: the profile of the sprite's form (Megas) or the species' best final evolution.
 function potentialProfile(dex, sprite, mode) {
@@ -165,6 +167,8 @@ function potToolbar(tools, mode) {
     bar.className = 'pafk-pot';
     bar.dataset.pafk = '';
     bar.innerHTML = `
+      <button type="button" class="pafk-pot-open" data-pot-open aria-expanded="false" title="Escolher a lista e os mínimos que contam como potencial"></button>
+      <span class="pafk-pot-body" data-pot-body hidden>
       <span class="pafk-pot-modes" role="group" aria-label="Build de referência">
         ${Object.entries(MODES).map(([key, info]) => `<button type="button" data-pot-mode="${key}" aria-pressed="false">${info.short}</button>`).join('')}
       </span>
@@ -173,12 +177,15 @@ function potToolbar(tools, mode) {
         <label title="Classe de IV do jogo (Tier 1 é a melhor)"><span>Classe até</span><select data-pot-rule="tier" aria-label="Classe de IV máxima">${[1, 2, 3, 4, 5].map(value => `<option value="${value}">Tier ${value}</option>`).join('')}</select></label>
         <button type="button" class="pafk-pot-reset" data-pot-reset title="Voltar a ataque ≥ ${POT_DEFAULT_RULES.main}, HP e Vel ≥ ${POT_DEFAULT_RULES.hp}, até Tier ${POT_DEFAULT_RULES.tier}">Padrão</button>
       </span>
+      </span>
       <span class="pafk-pot-status" data-pot-status aria-live="polite"></span>`;
     bar.addEventListener('click', event => {
       const button = event.target.closest('button');
       if (!button) return;
       event.stopPropagation();
-      if (button.dataset.potMode) {
+      if (button.matches('[data-pot-open]')) {
+        potBarOpen = !potBarOpen;
+      } else if (button.dataset.potMode) {
         saveMode(button.dataset.potMode);
       } else if (button.matches('[data-pot-reset]')) {
         potRules = { ...POT_DEFAULT_RULES };
@@ -198,6 +205,11 @@ function potToolbar(tools, mode) {
     bar.addEventListener('keydown', event => event.stopPropagation());
     tools.append(bar);
   }
+  const opener = bar.querySelector('[data-pot-open]');
+  const openerText = `${potBarOpen ? '▾' : '▸'} Potencial · ${MODES[mode]?.short ?? mode}`;
+  if (opener.textContent !== openerText) opener.textContent = openerText;
+  opener.setAttribute('aria-expanded', String(potBarOpen));
+  bar.querySelector('[data-pot-body]').hidden = !potBarOpen;
   for (const button of bar.querySelectorAll('[data-pot-mode]')) {
     button.setAttribute('aria-pressed', String(button.dataset.potMode === mode));
   }
@@ -248,7 +260,9 @@ function ensurePotStyles() {
       box-shadow: 0 2px 0 #14206b;
     }
     .pafk-pot button:disabled { opacity: .55; cursor: default; }
-    .pafk-pot button[hidden] { display: none; }
+    .pafk-pot button[hidden], .pafk-pot .pafk-pot-body[hidden] { display: none; }
+    .pafk-pot .pafk-pot-body { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .pafk-pot .pafk-pot-open { min-height: 28px; padding: 2px 10px; box-shadow: none; border-width: 1px; }
     .pafk-pot .pafk-pot-toggle[aria-pressed="true"] { background: #ffd34d; color: #5a3b00; }
     .pafk-pot-modes { display: inline-flex; }
     .pafk-pot-modes button { border-radius: 0; min-width: 48px; }
