@@ -489,31 +489,36 @@
 .league-later > summary { margin: 4px 0; color: var(--muted); }
 .league-detail:focus { outline: none; }
 .league-shell { display: grid; gap: 14px; }
-.league-regions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
-.league-region { text-align: left; padding: 8px 12px; min-height: 52px; display: flex; justify-content: space-between; gap: 6px 10px; align-items: center; flex-wrap: wrap; }
-.league-region b { display: inline-flex; align-items: center; gap: 5px; }
-.league-region .league-meter { flex-basis: 100%; height: 5px; }
-#league .league-region[data-status="won"] small { color: var(--league-ok); }
-.league-region[data-status="locked"] b { color: var(--muted); }
+.league-journey > .league-card-title { flex-wrap: wrap; }
+/* Region switcher: a segmented control; only the chosen region's trail is drawn. */
+.league-regions { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); }
+.league-region { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; min-height: 30px; border: 0; border-radius: 7px; background: transparent; font-weight: 700; }
+.league-region small { font-weight: 600; color: var(--muted); }
+.league-region svg { width: 13px; height: 13px; }
+#league .league-region[data-status="won"] svg { color: var(--league-ok); }
+#league .league-region[data-status="locked"] { color: var(--muted); }
+.league-region[aria-pressed="true"] { background: var(--league-surface); box-shadow: inset 0 0 0 1px var(--accent); }
 /* Selection is a ring, so it never hides the status colors underneath. */
-.league-region[aria-pressed="true"], .league-step[aria-pressed="true"], .league-match[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.league-step[aria-pressed="true"], .league-match[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .league-match[aria-pressed="true"] { background: var(--league-surface); }
-.league-route { display: grid; gap: 14px; }
-.league-track { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
-.league-track-final { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.league-step { position: relative; padding: 8px 3px 6px; display: grid; justify-items: center; align-content: start; gap: 3px; text-align: center; min-height: 80px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
-.league-step small { font-size: 11px; line-height: 1.15; font-weight: 600; }
-.league-state { position: absolute; top: 4px; right: 4px; display: grid; font-style: normal; }
-.league-state svg { width: 13px; height: 13px; }
+/* Trail: eight gyms, then the Elite and the Champion, in one row. */
+.league-route { display: grid; grid-template-columns: 8fr 5fr; gap: 14px; }
+.league-track { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+.league-track-final { grid-template-columns: repeat(5, minmax(0, 1fr)); position: relative; }
+.league-track-final::before { content: ""; position: absolute; left: -8px; top: 8px; bottom: 8px; border-left: 1px dashed var(--line); }
+.league-step { position: relative; padding: 7px 2px 5px; display: grid; justify-items: center; align-content: start; gap: 3px; text-align: center; min-height: 58px; font-size: 11.5px; font-weight: 700; line-height: 1.1; }
+.league-step-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.league-state { position: absolute; top: 3px; right: 3px; display: grid; font-style: normal; }
+.league-state svg { width: 12px; height: 12px; }
 .league-step[data-status="won"] { background: color-mix(in srgb, var(--league-ok) 9%, var(--card)); border-color: color-mix(in srgb, var(--league-ok) 30%, var(--line)); }
-#league .league-step[data-status="won"] :is(small, .league-state) { color: var(--league-ok); }
+#league .league-step[data-status="won"] .league-state { color: var(--league-ok); }
 .league-step[data-status="next"] { background: var(--league-surface); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
-#league .league-step[data-status="next"] :is(small, .league-state) { color: var(--accent); }
-.league-step[data-status="locked"] { background: color-mix(in srgb, var(--card) 55%, var(--panel)); }
-.league-step[data-status="locked"] :is(small, .league-state) { color: var(--muted); }
+#league .league-step[data-status="next"] .league-state { color: var(--accent); }
+.league-step[data-status="locked"] { background: color-mix(in srgb, var(--card) 55%, var(--panel)); color: var(--muted); }
 .league-step[data-status="locked"] .league-badge, .league-step[data-status="locked"] .league-portrait { filter: grayscale(.85); opacity: .6; }
 .league-badge { width: 24px; height: 24px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--badge-color) 35%, var(--panel)); }
 .league-badge > img { left: 0; width: 192px; height: 24px; max-width: none; transform: translateX(var(--badge-offset)); image-rendering: pixelated; }
+.league-step .league-portrait { width: 26px; height: 26px; border-radius: 7px; }
 .league-portrait { width: 34px; height: 34px; border-radius: 9px; background: var(--league-surface); }
 .league-columns { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 14px; }
 .league-stack { display: grid; min-width: 0; gap: 14px; }
@@ -610,13 +615,25 @@
 @media (max-width: 860px) {
   .league-columns { grid-template-columns: 1fr; }
 }
+@media (max-width: 1000px) and (min-width: 601px) {
+  .league-route { grid-template-columns: 1fr; gap: 8px; }
+  .league-track-final { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .league-track-final::before { display: none; }
+}
 @media (max-width: 600px) {
   .league-bar { margin-bottom: 10px; }
   .league-bar > .league-line { width: 100%; }
-  .league-track { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .league-track-final { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .league-track-final .league-step { font-size: 10px; overflow-wrap: normal; }
-  #league .league-track-final .league-step small { font-size: 9.5px; }
+  .league-route { grid-template-columns: 1fr; gap: 6px; }
+  /* Title, then "Editar progresso", then the region switcher on its own row. */
+  .league-journey > .league-card-title > .league-line { display: contents; }
+  .league-journey > .league-card-title > div:first-child { flex: 1; }
+  .league-journey .league-regions { order: 2; flex-basis: 100%; }
+  .league-region { flex: 1; justify-content: center; }
+  .league-track-final::before { display: none; }
+  .league-track { gap: 4px; }
+  .league-track:not(.league-track-final) .league-step-name { display: none; }
+  .league-track:not(.league-track-final) .league-step { min-height: 46px; padding: 16px 0 4px; }
+  .league-track-final .league-step { font-size: 10.5px; min-height: 52px; }
   .league-metrics { grid-template-columns: 1fr; gap: 4px; }
   .league-metric { flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 10px; }
   .league-metric strong { font-size: 19px; text-align: right; }
@@ -4399,25 +4416,29 @@ function leagueHuntsBeforeFinal(data, profile, region) {
 }
 
 // Compare each addition with the same projected roster and seeds, across all applicable Blue variants.
-function* leagueCaptureSuggestions(data, profile, region, stages, { series = false, nowOnly = false } = {}) {
+// With now, the team stays as it is, the trainer keeps its level, only open hunts count and each
+// capture is trained up to the trainer's level: what the player can do before the next fight.
+function* leagueCaptureSuggestions(data, profile, region, stages, { series = false, nowOnly = false, now = false } = {}) {
   const final = stages.at(-1);
   const matches = series ? stages : [final];
-  const level = Math.max(profile.trainer, ...final.variants.flatMap(id => data.teams[id].map(mon => mon.lv)));
+  // The same seeds as the chances panel, so its numbers match the cards' starting point.
+  const seeds = now ? 48 : 24;
+  const level = now ? profile.trainer : Math.max(profile.trainer, ...final.variants.flatMap(id => data.teams[id].map(mon => mon.lv)));
   const rivals = final.variants.flatMap(id => data.teams[id].map(mon => data.hunt.species[mon.dex].types));
   const types = series ? [...rivals, ...leagueTargets(data, stages.slice(0, -1))] : rivals;
   const original = leagueTeam(data, profile.party, profile.trainer);
-  const projected = original.map(mon => leagueProjectMon(data, mon, level, types, {}));
+  const projected = now ? original : original.map(mon => leagueProjectMon(data, mon, level, types, {}));
   // Two distinct stages of an evolution line can be on the same team.
   for (const [index, mon] of projected.entries()) if (projected.some((other, i) => i !== index && other.dex === mon.dex)) {
     const member = original[index];
     projected[index] = { ...member, level: mon.level, stats: member.level === mon.level ? member.stats : null };
   }
   const trainer = Math.max(level, ...projected.map(mon => mon.level));
-  const baseline = leagueEvaluate(data, projected, trainer, matches, 24);
-  const baselineChampion = series ? leagueEvaluate(data, projected, trainer, [final], 24) : baseline;
+  const baseline = leagueEvaluate(data, projected, trainer, matches, seeds);
+  const baselineChampion = series ? leagueEvaluate(data, projected, trainer, [final], seeds) : baseline;
   const open = leagueOpenHunts(data, profile);
   const accessible = new Set(open.map(hunt => hunt.id));
-  const hunts = nowOnly ? open : leagueHuntsBeforeFinal(data, profile, region);
+  const hunts = nowOnly || now ? open : leagueHuntsBeforeFinal(data, profile, region);
   const hunter = original[0] && makeMon(data.hunt, { ...original[0], ivs: original[0].ivs ?? Array(6).fill(15), nature: original[0].nature ?? 0,
     moves: original[0].moves?.length ? original[0].moves : leagueMoves(data, original[0]), trainerLevel: profile.trainer });
   const owned = new Set([...profile.party, ...profile.box].flatMap(mon => leagueLine(data, mon.dex)));
@@ -4447,22 +4468,22 @@ function* leagueCaptureSuggestions(data, profile, region, stages, { series = fal
     const near = leagueCatch(data, openSites, entry.dex, hunter, profile, estimates)
       ?? leagueCatch(data, openSites, entry.dex, null, profile);
     const future = near ?? leagueCatch(data, entry.hunts, entry.dex, null, profile);
-    if (!future) continue;
+    if (!future || now && future.level > profile.trainer) continue;
     const caught = { dex: entry.dex, level: future.level };
     const trained = leagueProjectMon(data, { ...caught, candy: canUseCandy }, level, types, machines);
     if (!trained.moves.length || owned.has(trained.dex) || used.has(trained.dex)) continue;
-    const solo = leagueEvaluate(data, [trained], trainer, [final], 24);
+    const solo = leagueEvaluate(data, [trained], trainer, [final], seeds);
     let best = null;
     for (const slot of slots) {
       const party = [...projected];
       party[slot] = trained;
-      const result = leagueEvaluate(data, party, trainer, matches, 24);
+      const result = leagueEvaluate(data, party, trainer, matches, seeds);
       if (!best || result.chance > best.result.chance || result.chance === best.result.chance && result.remaining < best.result.remaining) {
         best = { party, result, replaces: projected[slot] ? original[slot].dex : null };
       }
       yield;
     }
-    const champion = best && (series ? leagueEvaluate(data, best.party, trainer, [final], 24) : best.result);
+    const champion = best && (series ? leagueEvaluate(data, best.party, trainer, [final], seeds) : best.result);
     const score = (best?.result.chance ?? 0) * 8 + (champion?.chance ?? 0) * 3
       - (champion?.remaining ?? 0) * 0.4 + solo.chance * 2 - solo.remaining * 0.25;
     ideas.push({ caught, trained, capture: future, open: accessible.has(future.hunt.id), champion, solo,
@@ -6035,7 +6056,8 @@ function renderBossPick() {
 const leagueRoot = document.getElementById('league');
 const leagueStorage = 'pafk-league-v1';
 const leagueV = { profile: '', region: '', stage: null, results: [], plan: null, version: 0, signature: '' };
-const leagueCatches = { series: false, nowOnly: false, signature: '', version: 0, result: null };
+// goal: 'next' = the first fight still below the goal, with the team as it is now; 'champion' or 'series' = the League ahead.
+const leagueCatches = { goal: 'next', nowOnly: false, target: null, signature: '', version: 0, result: null };
 const leagueName = dex => HUNT.species[dex]?.name ?? '';
 const leagueNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const leaguePct = value => value == null ? '—' : leagueNumber.format(value * 100) + '%';
@@ -6129,10 +6151,11 @@ function leagueTrail(profile, region, stages, next) {
   const button = stage => {
     const status = leagueStepState(profile, region, stage, next);
     return '<button type="button" class="league-step" data-league-stage="' + stage.index + '" data-status="' + status + '" aria-pressed="'
-      + (stage.index === selected) + '" aria-label="' + leagueEscape(leagueText(stage.name) + ' · ' + leagueStatus[status]) + '">'
+      + (stage.index === selected) + '" aria-label="' + leagueEscape(leagueText(stage.name) + ' · ' + leagueStatus[status])
+      + '" title="' + leagueEscape(leagueText(stage.name) + ' · ' + leagueStatus[status]) + '">'
       + '<i class="league-state">' + leagueIcons[status] + '</i>'
       + (stage.kind === 'gym' ? leagueBadge(region, stage) : leaguePortrait(stage))
-      + '<span>' + leagueEscape(leagueText(stage.name)) + '</span><small>' + leagueStatus[status] + '</small></button>';
+      + '<span class="league-step-name">' + leagueEscape(leagueText(stage.name)) + '</span></button>';
   };
   return '<div class="league-route"><div class="league-track" role="group" aria-label="Insígnias">' + stages.slice(0, 8).map(button).join('')
     + '</div><div class="league-track league-track-final" role="group" aria-label="Elite dos Quatro e Campeão">'
@@ -6174,11 +6197,11 @@ function leagueMainScreen(profile, region, stages) {
     const reached = leagueReached(profile, item);
     const count = leagueBadgeCount(profile, item.id);
     const won = profile.progress[item.id]?.won;
-    const sub = won ? '✓ Liga vencida' : reached ? count + '/8 insígnias' : 'Bloqueada';
     const status = won ? 'won' : reached ? 'next' : 'locked';
+    const sub = won ? 'Liga vencida' : reached ? count + '/8 insígnias' : 'bloqueada';
     return '<button type="button" class="league-region" data-league-region="' + item.id + '" data-status="' + status + '" aria-pressed="' + (item.id === region.id)
-      + '"><b>' + (reached ? '' : leagueIcons.locked) + item.name + '</b><small>' + sub + '</small><span class="league-meter" data-level="'
-      + (won ? 'ok' : 'progress') + '" aria-hidden="true"><span style="--chance:' + (won ? 100 : count * 12.5) + '%"></span></span></button>';
+      + '" aria-label="' + leagueEscape(item.name + ' · ' + sub) + '">' + (won || !reached ? leagueIcons[status] : '') + item.name
+      + (won || !reached ? '' : '<small>' + count + '/8</small>') + '</button>';
   }).join('');
   const starter = profile.starter > 0 ? leagueName(profile.starter) : 'Inicial não informado';
   const locked = !leagueReached(profile, region);
@@ -6195,9 +6218,9 @@ function leagueMainScreen(profile, region, stages) {
     + '<div class="league-columns">'
     + '<section class="league-panel league-action" data-league-next aria-live="polite"></section>'
     + '<section class="league-panel league-detail" data-league-detail tabindex="-1" aria-label="Confronto selecionado"></section></div>'
-    + '<section class="league-panel"><div class="league-card-title"><div><h3>Jornada</h3><small>' + leagueEscape(summary) + '</small></div>'
-    + '<button type="button" class="league-quiet" data-league-action="progress">Editar progresso</button></div>'
-    + '<div class="league-regions" role="group" aria-label="Regiões">' + regionBar + '</div>'
+    + '<section class="league-panel league-journey"><div class="league-card-title"><div><h3>Jornada</h3><small>' + leagueEscape(summary) + '</small></div>'
+    + '<div class="league-line"><div class="league-regions" role="group" aria-label="Região">' + regionBar + '</div>'
+    + '<button type="button" class="league-quiet" data-league-action="progress">Editar progresso</button></div></div>'
     + leagueTrail(profile, region, stages, next) + '</section>'
     + '<div class="league-columns">'
     + '<section class="league-panel"><div class="league-card-title"><div><h3>Seu time</h3><small>Treinador Nv. ' + profile.trainer + ' · '
@@ -6210,7 +6233,7 @@ function leagueMainScreen(profile, region, stages) {
     + '<section class="league-panel"><div class="league-card-title"><h3>Chances por batalha</h3><small>AUTO · meta ' + profile.goal + '%</small></div>'
     + '<p class="league-muted" data-league-series style="margin:0 0 10px"></p>'
     + '<div data-league-scores class="league-match-list"></div></section></div>'
-    + leagueCapturePanel(stages.at(-1)) + '</div>';
+    + leagueCapturePanel() + '</div>';
 }
 
 function leagueDrawScores(profile, region, stages) {
@@ -6268,7 +6291,8 @@ function leagueDrawScores(profile, region, stages) {
     + '<div class="league-rival">' + squad.map(mon => leagueMonCard(mon, null, 0, { types: true })).join('') + '</div>'
     + '<div class="league-line"><small>' + leagueEscape(statusLine) + '</small>'
     + (status === 'next' ? '<button type="button" class="league-win" data-league-action="win">' + leagueIcons.won + 'Marcar vitória</button>' : '')
-    + (selected.kind === 'champion' ? '<button type="button" data-league-action="show-captures">Ver capturas recomendadas</button>' : '')
+    + (selected.kind === 'champion' || status === 'next' && result && result.chance < profile.goal / 100
+      ? '<button type="button" data-league-action="show-captures">Ver capturas recomendadas</button>' : '')
     + (region.id === 'kanto' && selected.kind === 'champion' ? '<button type="button" data-league-action="progress">Escolher time do Blue</button>' : '') + '</div>'
     + '<details><summary>Golpes do adversário</summary><div class="league-alt">' + squad.map(mon => '<div><b>'
       + leagueEscape(leagueName(mon.dex)) + ' · Nv. ' + mon.lv + '</b><small>'
@@ -6316,13 +6340,14 @@ function leagueHuntLink(pokemon, profile, hunt) {
   return '<a class="league-btn league-primary" href="#hunt?' + leagueEscape(params.toString()) + '">Ver hunt</a>';
 }
 
-function leagueCapturePanel(final) {
+function leagueCapturePanel() {
   return '<section class="league-panel league-captures" aria-labelledby="league-catches-title">'
     + '<div class="league-card-title"><h3 id="league-catches-title" tabindex="-1">Capturas recomendadas</h3>'
-    + '<div class="league-line">' + leaguePortrait(final) + '<b>' + leagueEscape(leagueText(final.name)) + '</b></div></div>'
-    + '<div class="league-line league-catch-controls"><label>Objetivo <select data-league-capture="series">'
-    + leagueOption('false', 'Campeão', leagueCatches.series) + leagueOption('true', 'Liga inteira', leagueCatches.series) + '</select></label>'
-    + '<label>Hunts <select data-league-capture="nowOnly">'
+    + '<div class="league-line" data-league-capture-target></div></div>'
+    + '<div class="league-line league-catch-controls"><label>Objetivo <select data-league-capture="goal">'
+    + leagueOption('next', 'Próxima luta difícil', leagueCatches.goal) + leagueOption('champion', 'Campeão', leagueCatches.goal)
+    + leagueOption('series', 'Liga inteira', leagueCatches.goal) + '</select></label>'
+    + '<label data-league-hunts' + (leagueCatches.goal === 'next' ? ' hidden' : '') + '>Hunts <select data-league-capture="nowOnly">'
     + leagueOption('false', 'Até a Liga', leagueCatches.nowOnly) + leagueOption('true', 'Disponíveis agora', leagueCatches.nowOnly)
     + '</select></label></div>'
     + '<p class="league-muted" role="status" data-league-capture-status></p><div class="league-catch-grid" data-league-capture-results></div></section>';
@@ -6356,7 +6381,7 @@ function leagueCaptureCard(idea, data, profile, final) {
   const saved = profile.wanted.some(mon => mon.kind === 'catch' && mon.dex === caught.dex);
   const range = (before, after) => before ? leaguePct(before.chance) + ' → ' + leaguePct(after.chance) : leaguePct(after.chance);
   const chance = result ? range(data.baseline, result) : '—';
-  const label = leagueCatches.series ? 'Liga inteira' : 'Contra ' + leagueText(final.name);
+  const label = leagueCatches.goal === 'series' ? 'Liga inteira' : 'Contra ' + leagueText(final.name);
   const change = idea.replaces ? 'Entra no lugar de ' + leagueName(idea.replaces) : '';
   const rivalCount = Math.max(...final.variants.map(id => LEAGUE.teams[id].length));
   const defeats = rivalCount - solo.remaining;
@@ -6367,7 +6392,7 @@ function leagueCaptureCard(idea, data, profile, final) {
   const metrics = [];
   const chanceMoves = result && (!data.baseline || result.chance !== data.baseline.chance);
   if (chanceMoves) metrics.push([label, chance]);
-  if (leagueCatches.series && idea.champion && data.baselineChampion?.chance !== idea.champion.chance) {
+  if (leagueCatches.goal === 'series' && idea.champion && data.baselineChampion?.chance !== idea.champion.chance) {
     metrics.push(['Campeão', range(data.baselineChampion, idea.champion)]);
   }
   if (rivalProgress) metrics.push(['Nocautes contra ' + leagueText(final.name), rivalProgress]);
@@ -6397,39 +6422,86 @@ function leagueCaptureCard(idea, data, profile, final) {
     + (saved ? 'Salvo ✓' : 'Guardar captura') + '</button></div></article>';
 }
 
+// The first fight from the next one on that the current team does not win often enough.
+// undefined = the chances are still being computed; null = nothing below the goal.
+function leagueCaptureTarget(profile, region, stages) {
+  const next = leagueNext(profile, region, stages);
+  if (!next) return null;
+  if (!profile.party.length) return next;
+  for (const stage of stages.slice(next.index)) {
+    if (leagueIsStepWon(profile, region, stage)) continue;
+    if (leagueV.results[stage.index] === undefined) return undefined;
+    if ((leagueV.results[stage.index]?.chance ?? 0) < profile.goal / 100) return stage;
+  }
+  return null;
+}
+
 function leagueDrawCaptures(profile, region, stages) {
   const label = leagueRoot.querySelector('[data-league-capture-status]');
   const grid = leagueRoot.querySelector('[data-league-capture-results]');
   if (!label || !grid) return;
   const data = leagueCatches.result;
+  const now = leagueCatches.goal === 'next';
+  const target = now ? leagueCatches.target : stages.at(-1);
+  const hunts = leagueRoot.querySelector('[data-league-hunts]');
+  if (hunts) hunts.hidden = now;
+  const head = leagueRoot.querySelector('[data-league-capture-target]');
+  if (head) head.innerHTML = target ? '<small>' + (now ? 'Para vencer' : 'Objetivo') + '</small>' + leaguePortrait(target)
+    + '<b>' + leagueEscape(leagueText(target.name)) + '</b>' : '';
   if (!leagueReached(profile, region)) {
     label.textContent = 'As capturas de ' + region.name + ' aparecem após obter o passe.';
+  } else if (now && !leagueNext(profile, region, stages)) {
+    label.textContent = 'Liga de ' + region.name + ' vencida. Escolha Campeão ou Liga inteira para reforçar o time.';
+  } else if (now && target === undefined) {
+    label.textContent = 'Calculando as chances do seu time…';
+  } else if (now && !target) {
+    label.textContent = 'Seu time já chega à meta de ' + profile.goal + '% em todas as lutas que faltam em ' + region.name
+      + '. Para reforçar o time, escolha Campeão ou Liga inteira.';
   } else if (!data) {
     label.textContent = 'Comparando espécies, evoluções e locais de captura…';
   } else if (!data.ideas.length) {
-    label.textContent = 'Nenhuma captura nova nas hunts deste filtro. Confira os acessos ou veja as opções até a Liga.';
+    label.textContent = now ? 'Nenhuma captura nas hunts abertas melhora a luta contra ' + leagueText(target.name)
+      + '. Veja o próximo passo acima ou escolha Campeão para ver as hunts até a Liga.'
+      : 'Nenhuma captura nova nas hunts deste filtro. Confira os acessos ou veja as opções até a Liga.';
+  } else if (now) {
+    const reach = data.ideas.some(idea => (idea.result?.chance ?? 0) >= profile.goal / 100);
+    label.textContent = 'Cada captura entra no seu time atual, treinada até o Nv. ' + data.trainer
+      + ' do treinador. Só hunts que você já pode visitar.' + (reach ? '' : ' Nenhuma chega sozinha à meta de ' + profile.goal
+      + '%: combine com o próximo passo acima, e cada insígnia nova abre outras hunts.');
   } else {
     label.textContent = 'Cada captura é comparada com o seu time projetado para a Liga, com o treinador no Nv. ' + data.trainer
       + ' (projeção do guia, não o seu nível atual).';
   }
-  grid.innerHTML = data?.ideas.map(idea => leagueCaptureCard(idea, data, profile, stages.at(-1))).join('') ?? '';
+  grid.innerHTML = target && data?.ideas.map(idea => leagueCaptureCard(idea, data, profile, target)).join('') || '';
 }
 
 function leagueScheduleCaptures(profile, region, stages) {
   const { wanted, ...input } = profile;
-  const signature = JSON.stringify([leagueStore.current, region.id, input, leagueCatches.series, leagueCatches.nowOnly]);
+  const signature = JSON.stringify([leagueStore.current, region.id, input, leagueCatches.goal, leagueCatches.nowOnly]);
   if (signature === leagueCatches.signature) {
     leagueDrawCaptures(profile, region, stages);
     return;
   }
   leagueCatches.signature = signature;
   leagueCatches.result = null;
+  leagueCatches.target = leagueCatches.goal === 'next' ? undefined : null;
   const version = ++leagueCatches.version;
   leagueDrawCaptures(profile, region, stages);
   if (!leagueReached(profile, region)) return;
-  const task = leagueCaptureSuggestions(LEAGUE, leagueSimProfile(profile), region, stages.slice(8), leagueCatches);
+  let task = null;
   const pump = () => {
     if (version !== leagueCatches.version) return;
+    if (!task && leagueCatches.goal === 'next') {
+      // Wait for the chances panel: the target is the first fight still below the goal.
+      const target = leagueCaptureTarget(profile, region, stages);
+      if (target === undefined) { setTimeout(pump, 60); return; }
+      leagueCatches.target = target;
+      if (state.mode === 'league') leagueDrawCaptures(profile, region, stages);
+      if (!target) return;
+      task = leagueCaptureSuggestions(LEAGUE, leagueSimProfile(profile), region, [target], { now: true });
+    }
+    task ??= leagueCaptureSuggestions(LEAGUE, leagueSimProfile(profile), region, stages.slice(8),
+      { series: leagueCatches.goal === 'series', nowOnly: leagueCatches.nowOnly });
     const until = performance.now() + 18;
     let step;
     do { step = task.next(); } while (!step.done && performance.now() < until);
@@ -7180,8 +7252,8 @@ function leagueHash() {
 
 leagueRoot.addEventListener('change', event => {
   const filter = event.target.dataset.leagueCapture;
-  if (filter === 'series' || filter === 'nowOnly') {
-    leagueCatches[filter] = event.target.value === 'true';
+  if (filter === 'goal' || filter === 'nowOnly') {
+    leagueCatches[filter] = filter === 'goal' ? event.target.value : event.target.value === 'true';
     const region = leagueRegion();
     const profile = leagueProfile();
     leagueScheduleCaptures(profile, region, leagueOpponents(LEAGUE, region, profile));
@@ -7255,7 +7327,16 @@ function leagueWinDialog(stage) {
   leagueDialog.querySelector('[data-league-win-import]').addEventListener('click', leagueImport);
 }
 
-function leagueShowCaptures() {
+function leagueShowCaptures(stage) {
+  // From the Champion's card, show the captures for the Champion unless it is already the next hard fight.
+  if (stage?.kind === 'champion' && leagueCatches.goal === 'next' && leagueCatches.target?.index !== stage.index) {
+    leagueCatches.goal = 'champion';
+    const select = leagueRoot.querySelector('[data-league-capture="goal"]');
+    if (select) select.value = 'champion';
+    const region = leagueRegion();
+    const profile = leagueProfile();
+    leagueScheduleCaptures(profile, region, leagueOpponents(LEAGUE, region, profile));
+  }
   const title = document.getElementById('league-catches-title');
   title?.focus({ preventScroll: true });
   title?.scrollIntoView({ block: 'start' });
@@ -7311,7 +7392,10 @@ leagueRoot.addEventListener('click', event => {
   else if (leagueAction === 'progress') leagueProgress();
   else if (leagueAction === 'box' || leagueAction === 'wanted') leagueCollection(leagueAction);
   else if (leagueAction === 'import') leagueImport();
-  else if (leagueAction === 'show-captures') leagueShowCaptures();
+  else if (leagueAction === 'show-captures') {
+    const region = leagueRegion();
+    leagueShowCaptures(leagueOpponents(LEAGUE, region, profile)[leagueV.stage]);
+  }
   else if (leagueAction === 'save-plan') {
     const proposed = leagueV.plan?.best;
     if (!proposed) return;

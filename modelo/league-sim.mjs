@@ -554,25 +554,29 @@ function leagueHuntsBeforeFinal(data, profile, region) {
 }
 
 // Compare each addition with the same projected roster and seeds, across all applicable Blue variants.
-export function* leagueCaptureSuggestions(data, profile, region, stages, { series = false, nowOnly = false } = {}) {
+// With now, the team stays as it is, the trainer keeps its level, only open hunts count and each
+// capture is trained up to the trainer's level: what the player can do before the next fight.
+export function* leagueCaptureSuggestions(data, profile, region, stages, { series = false, nowOnly = false, now = false } = {}) {
   const final = stages.at(-1);
   const matches = series ? stages : [final];
-  const level = Math.max(profile.trainer, ...final.variants.flatMap(id => data.teams[id].map(mon => mon.lv)));
+  // The same seeds as the chances panel, so its numbers match the cards' starting point.
+  const seeds = now ? 48 : 24;
+  const level = now ? profile.trainer : Math.max(profile.trainer, ...final.variants.flatMap(id => data.teams[id].map(mon => mon.lv)));
   const rivals = final.variants.flatMap(id => data.teams[id].map(mon => data.hunt.species[mon.dex].types));
   const types = series ? [...rivals, ...leagueTargets(data, stages.slice(0, -1))] : rivals;
   const original = leagueTeam(data, profile.party, profile.trainer);
-  const projected = original.map(mon => leagueProjectMon(data, mon, level, types, {}));
+  const projected = now ? original : original.map(mon => leagueProjectMon(data, mon, level, types, {}));
   // Two distinct stages of an evolution line can be on the same team.
   for (const [index, mon] of projected.entries()) if (projected.some((other, i) => i !== index && other.dex === mon.dex)) {
     const member = original[index];
     projected[index] = { ...member, level: mon.level, stats: member.level === mon.level ? member.stats : null };
   }
   const trainer = Math.max(level, ...projected.map(mon => mon.level));
-  const baseline = leagueEvaluate(data, projected, trainer, matches, 24);
-  const baselineChampion = series ? leagueEvaluate(data, projected, trainer, [final], 24) : baseline;
+  const baseline = leagueEvaluate(data, projected, trainer, matches, seeds);
+  const baselineChampion = series ? leagueEvaluate(data, projected, trainer, [final], seeds) : baseline;
   const open = leagueOpenHunts(data, profile);
   const accessible = new Set(open.map(hunt => hunt.id));
-  const hunts = nowOnly ? open : leagueHuntsBeforeFinal(data, profile, region);
+  const hunts = nowOnly || now ? open : leagueHuntsBeforeFinal(data, profile, region);
   const hunter = original[0] && makeMon(data.hunt, { ...original[0], ivs: original[0].ivs ?? Array(6).fill(15), nature: original[0].nature ?? 0,
     moves: original[0].moves?.length ? original[0].moves : leagueMoves(data, original[0]), trainerLevel: profile.trainer });
   const owned = new Set([...profile.party, ...profile.box].flatMap(mon => leagueLine(data, mon.dex)));
@@ -602,22 +606,22 @@ export function* leagueCaptureSuggestions(data, profile, region, stages, { serie
     const near = leagueCatch(data, openSites, entry.dex, hunter, profile, estimates)
       ?? leagueCatch(data, openSites, entry.dex, null, profile);
     const future = near ?? leagueCatch(data, entry.hunts, entry.dex, null, profile);
-    if (!future) continue;
+    if (!future || now && future.level > profile.trainer) continue;
     const caught = { dex: entry.dex, level: future.level };
     const trained = leagueProjectMon(data, { ...caught, candy: canUseCandy }, level, types, machines);
     if (!trained.moves.length || owned.has(trained.dex) || used.has(trained.dex)) continue;
-    const solo = leagueEvaluate(data, [trained], trainer, [final], 24);
+    const solo = leagueEvaluate(data, [trained], trainer, [final], seeds);
     let best = null;
     for (const slot of slots) {
       const party = [...projected];
       party[slot] = trained;
-      const result = leagueEvaluate(data, party, trainer, matches, 24);
+      const result = leagueEvaluate(data, party, trainer, matches, seeds);
       if (!best || result.chance > best.result.chance || result.chance === best.result.chance && result.remaining < best.result.remaining) {
         best = { party, result, replaces: projected[slot] ? original[slot].dex : null };
       }
       yield;
     }
-    const champion = best && (series ? leagueEvaluate(data, best.party, trainer, [final], 24) : best.result);
+    const champion = best && (series ? leagueEvaluate(data, best.party, trainer, [final], seeds) : best.result);
     const score = (best?.result.chance ?? 0) * 8 + (champion?.chance ?? 0) * 3
       - (champion?.remaining ?? 0) * 0.4 + solo.chance * 2 - solo.remaining * 0.25;
     ideas.push({ caught, trained, capture: future, open: accessible.has(future.hunt.id), champion, solo,
