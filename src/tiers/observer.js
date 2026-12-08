@@ -65,8 +65,6 @@ function syncMarketView(main) {
     decorateTierBadges();
   }
   if (main) decorateMarketOffers(main);
-  syncPriceComparison(main);
-  syncPriceBook(main);
   const speciesTools = main?.querySelector(':scope > .mk-offer-tools');
   const species = main?.querySelector(':scope > .mk-spec');
   const market = main?.parentElement;
@@ -149,3 +147,7 @@ observer.observe(document.body, {
   attributeFilter: ['aria-pressed', 'data-page'],
 });
 syncKeepingScroll();
+
+// A base e o comparador de preços saíram na 2.11.0 (pedido do usuário): apaga o que eles guardavam.
+try { localStorage.removeItem('pokeafk-market-filtros:price-history'); } catch {}
+try { indexedDB.deleteDatabase('pokeafk-tools-prices'); } catch {}

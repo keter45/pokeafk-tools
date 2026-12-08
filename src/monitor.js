@@ -644,8 +644,6 @@ box.innerHTML = `
     </header>
     <ul class="pafk-mon-list" data-mon-list></ul>
     <p class="pafk-mon-empty" hidden data-mon-empty>Nenhuma conta ainda. Abra o jogo em outras abas com este script ligado.</p>
-    <p class="pafk-mon-foot">⚠ com menos de ${LOW_BALLS} bolas ou ${LOW_POTIONS} poções.<span class="pafk-mon-hover-hint"> Passe o mouse nos números para ver cada tipo.</span></p>
-    <p class="pafk-mon-foot">Liga e raid: o que a conta viu por último em Mecânicas → Indigo Plateau e na Guilda (aba Raid para a doação).</p>
     <p class="pafk-mon-foot pafk-mon-sound"><button type="button" data-mon-sound aria-pressed="true"></button><button type="button" data-mon-sound-test>Testar</button></p>
   </div>`;
 const body = $('[data-mon-body]', box);
@@ -738,7 +736,6 @@ style.textContent = `
   @keyframes pafk-mon-bob { 0%, 49.9% { background-position: 0 0; } 50%, 100% { background-position: 0 calc(var(--s) * -1); } }
   @media (prefers-reduced-motion: reduce) { #pafk-monitor .pafk-mon-foe-ic { animation: none; } }
   /* Touch screens have no hover, so the per-type tooltips never show. */
-  @media (hover: none) { #pafk-monitor .pafk-mon-hover-hint { display: none; } }
   /* On a phone the game's windows (market, MAPA, ficha) fill the screen; stay under them. */
   @media (max-height: 500px) { body:has(.hud .modal.open) #pafk-monitor { display: none; } }
   #pafk-monitor .pafk-mon-hp {
@@ -914,7 +911,8 @@ function countsHtml(record, withMoney) {
   const ballList = (record.balls ?? []).filter(ball => ball.id !== AFK_BALL && (ball.n > 0 || ball.auto))
     .map(ball => `${ball.label}: ${fmt(ball.n)}${ball.auto ? ' (captura automática)' : ''}`).join('\n');
   const potionList = (record.potions ?? []).map(potion => `${potion.label}: ${fmt(potion.n)}`).join('\n');
-  const cell = (img, n, unit, title, low) => `<span class="pafk-mon-n" title="${esc(title)}"${low ? ' data-low' : ''}>`
+  const cell = (img, n, unit, title, low) => `<span class="pafk-mon-n" title="${esc(low ? `${title}
+⚠ Menos de ${unit === 'bolas' ? LOW_BALLS : LOW_POTIONS} ${unit}` : title)}"${low ? ' data-low' : ''}>`
     + `<img src="${img}" alt="" draggable="false">${low ? '⚠' : ''}${n}<span class="pafk-mon-sr"> ${unit}</span></span>`;
   const balls = cell(IMG.ball, fmt(record.ballsTotal), 'bolas', ballList || 'Sem bolas', lowBalls(record));
   const potions = record.potionsTotal === null

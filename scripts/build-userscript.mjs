@@ -9,9 +9,8 @@ const OUTPUT = 'poke-tools.user.js';
 const GROUPS = [
   { id: 'tiers', files: [
     'data/capture.js', 'tiers/common.js', 'tiers/badges.js', 'market/filters.js', 'tiers/dialog.js', 'market/panel.js',
-    'tiers/styles.js', 'market/state.js', 'market/tier-sort.js', 'market/price-data.js',
-    'market/price-book-data.js', 'market/price-panel.js', 'market/price-search.js',
-    'market/price-book.js', 'market/price-book-styles.js', 'tiers/nature-tips.js', 'tiers/pc-potential.js', 'market/offer-potential.js',
+    'tiers/styles.js', 'market/state.js', 'market/tier-sort.js',
+    'tiers/nature-tips.js', 'tiers/pc-potential.js', 'market/offer-potential.js',
     'market/search.js', 'tiers/league-export.js', 'tiers/observer.js',
   ] },
   { id: 'monitor', files: ['monitor.js'] },

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.10.2
-// @description  Ferramentas para o pokeAFK só de leitura: filtros e base de preços no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta e widget do OBS para lives. Não clica nem aperta teclas no jogo.
+// @version      2.11.0
+// @description  Ferramentas para o pokeAFK só de leitura: filtros no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
 // @updateURL    https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js
@@ -971,7 +971,10 @@
       badge.append(tierSegment(mode, build.tier, false));
       const score = document.createElement('span');
       score.textContent = `nota ${scoreFormat.format(build.score)}`;
-      head.append(title, badge, score);
+      if (build.note) score.title = build.note;
+      const learnedCount = document.createElement('span');
+      learnedCount.className = 'pafk-sheet-sum';
+      head.append(title, badge, score, learnedCount);
 
       const list = document.createElement('ul');
       list.className = 'pafk-sheet-moves';
@@ -985,34 +988,28 @@
         if (has) item.title = 'Este Pokémon já conhece';
         list.append(item);
       }
-      const summary = document.createElement('p');
-      summary.className = 'pafk-sheet-sum';
-      summary.textContent = `${learned} de ${build.moves.length} golpes já aprendidos`;
+      learnedCount.textContent = `✓ ${learned}/${build.moves.length}`;
+      learnedCount.title = `${learned} de ${build.moves.length} golpes que este Pokémon já conhece`;
       const nature = document.createElement('p');
       const [best, ...others] = build.natures ?? [];
       nature.innerHTML = '<span>Natureza</span> <b></b>';
-      nature.querySelector('b').textContent = best
-        ? natureWithEffect(best) + (others.length ? ` · ou ${others.map(natureWithEffect).join(', ')}` : '')
-        : '—';
+      nature.querySelector('b').textContent = best ? natureWithEffect(best) : '—';
+      if (others.length) nature.title = `Também servem: ${others.map(natureWithEffect).join(', ')}`;
       const ivs = document.createElement('p');
-      ivs.innerHTML = '<span>IVs prioritários</span> <b></b>';
+      ivs.innerHTML = '<span>IVs</span> <b></b>';
       ivs.querySelector('b').textContent = priorityText(build) || '—';
       const huntText = huntTargetsText(build);
       const hunt = document.createElement('p');
       hunt.innerHTML = '<span>Caçar contra</span> <b></b>';
       hunt.querySelector('b').textContent = huntText;
       hunt.hidden = !huntText;
-      const note = document.createElement('p');
-      note.className = 'pafk-sheet-note';
-      note.textContent = build.note ?? '';
-      column.append(head, list, summary, nature, ivs, hunt);
+      column.append(head, list, nature, ivs, hunt);
       if (build.warn?.length) {
         const warn = document.createElement('p');
         warn.className = 'pafk-sheet-warn';
         warn.textContent = '⚠ ' + build.warn.join(' ');
         column.append(warn);
       }
-      column.append(note);
       return column;
     }
 
@@ -1025,7 +1022,7 @@
       section.dataset.pafkSheet = '';
       section.innerHTML = `
         <header class="lab-head pafk-sheet-head">
-          <div><h3>Moveset recomendado</h3><p>Golpes por nível da linha evolutiva e HMs da Loja de Celadon (Cut, Rock Smash, Strength, Surf, Waterfall, Fly e Dive). TMs ficam de fora porque só saem da TM Box. ✓ marca os que este Pokémon já conhece.</p></div>
+          <h3 title="Golpes por nível da linha evolutiva e HMs da Loja de Celadon (Cut, Rock Smash, Strength, Surf, Waterfall, Fly e Dive). TMs ficam de fora porque só saem da TM Box. ✓ marca os que este Pokémon já conhece.">Moveset recomendado</h3>
           <label class="pafk-sheet-ref" hidden>Forma de referência <select></select></label>
           <a class="pafk-hunt-link" data-pafk-hunt target="_blank" rel="noopener" title="Abre a Sugestão de hunt da tier list com os atributos, o nível e os golpes deste Pokémon">Simular hunts deste Pokémon ↗</a>
         </header>
@@ -1049,7 +1046,7 @@
         const profile = candidates.find(candidate => String(candidate.id) === select.value) ?? candidates[0];
         grid.replaceChildren(...Object.keys(MODES).map(mode => sheetColumn(profile, mode, known)));
         referenceNote.hidden = String(profile.id) === String(dex);
-        referenceNote.textContent = `Recomendação para ${profile.name}, a forma final usada como referência.`;
+        referenceNote.textContent = `Referência: ${profile.name}`;
       }
       select.addEventListener('change', () => {
         sheetReference.set(String(dex), select.value);
@@ -2187,16 +2184,15 @@
         .pafk-sheet .pafk-sheet-col { padding: 10px 12px; border: 1px solid #d8e4f5; border-radius: 10px; background: #f6f9ff; color: #152964; min-width: 0; }
         .pafk-sheet .pafk-sheet-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
         .pafk-sheet .pafk-sheet-title .${TIER_BADGE} { margin: 0; }
-        .pafk-sheet .pafk-sheet-title > span:last-child { color: #465982; font-variant-numeric: tabular-nums; }
+        .pafk-sheet .pafk-sheet-title > span:not(.${TIER_BADGE}) { color: #465982; font-variant-numeric: tabular-nums; }
         .pafk-sheet .pafk-sheet-moves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
         .pafk-sheet .pafk-sheet-moves li { padding: 6px 8px; border: 1px solid #c9d8ef; border-radius: 6px; background: #fff; font-weight: 700; overflow-wrap: anywhere; }
         .pafk-sheet .pafk-sheet-moves li.is-known { border-color: #8fcf9f; background: #ecf9ef; color: #1d6b34; }
         .pafk-sheet .pafk-sheet-moves li.is-known::before { content: '✓ '; }
         .pafk-sheet .pafk-sheet-col p { margin: 0 0 4px; text-wrap: pretty; }
         .pafk-sheet .pafk-sheet-col p > span { color: #465982; }
-        .pafk-sheet .pafk-sheet-sum { color: #465982; font-variant-numeric: tabular-nums; }
+        .pafk-sheet .pafk-sheet-sum { margin-inline-start: auto; color: #1d6b34 !important; font-weight: 700; }
         .pafk-sheet .pafk-sheet-warn, #pafk-market-filters [data-build-warn] { margin: 6px 0 0 !important; padding: 6px 8px; border-radius: 6px; background: #fff1dc; border: 1px solid #f0b866; color: #6b3d00; font-size: 12px; font-weight: 700; }
-        .pafk-sheet .pafk-sheet-note { margin-top: 6px !important; font-size: 12px; color: #465982; }
         #pafk-tier-dialog .pafk-tier-pagination {
           display: flex;
           flex-wrap: wrap;
@@ -2315,1019 +2311,6 @@
         };
         check();
       });
-    }
-
-    // ==== src/market/price-data.js ====
-    // Comparação de preço a partir dos IVs e dos preços pedidos no mercado.
-    const PRICE_HISTORY_KEY = 'pokeafk-market-filtros:price-history';
-    const PRICE_HISTORY_AGE = 7 * 24 * 60 * 60 * 1000;
-    const IV_MAX_TOTAL = 186;
-    const PRICE_SAMPLE_SIZE = 5;
-    const priceNumber = new Intl.NumberFormat('pt-BR');
-    const priceDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-
-    function priceIVTotal(ivs) {
-      const values = STATS.map(([stat]) => ivs?.[stat]);
-      return values.every(validIV) ? values.reduce((sum, value) => sum + value, 0) : null;
-    }
-
-    function priceVariant(sprite) {
-      return sprite?.getAttribute('src')?.match(/\/assets\/mon\/front\/((\d+)[\w-]*)\.png(?:[?#].*)?$/);
-    }
-
-    function readPriceTarget(main) {
-      if (!main?.parentElement.matches('.mk[data-page="create"]')) return null;
-      const preview = main.querySelector('.mk-ivs-pv')?.parentElement;
-      const variant = priceVariant(preview?.querySelector('.mk-pv-mon img'));
-      const name = preview?.querySelector('.mk-pv-name')?.textContent.trim();
-      const ivs = readIVs(preview?.querySelector('.mk-ivs-pv'));
-      const total = priceIVTotal(ivs);
-      if (!variant || !name || total === null) return null;
-      const level = readPriceLevel([...preview.querySelectorAll('.mk-fact b')].find(el =>
-        /^Nv\./.test(el.textContent.trim())));
-      const own = main.querySelector('[data-own-mon][aria-pressed="true"], [data-own-mon].on');
-      const key = own?.dataset.ownMon ?? JSON.stringify([variant[1], name, ivs, level]);
-      return { key, dex: Number(variant[2]), variant: variant[1], name, ivs, total, level };
-    }
-
-    function defaultPriceCriteria({ ivs, total }) {
-      const perfect = STATS.filter(([stat]) => ivs[stat] === 31);
-      const best = STATS.reduce((a, b) => ivs[b[0]] > ivs[a[0]] ? b : a);
-      const priority = perfect.length ? perfect : [best];
-      return {
-        total: Math.max(0, total - 5),
-        minimums: new Map(priority.map(([stat]) => [stat, Math.max(0, ivs[stat] - (perfect.length ? 0 : 2))])),
-      };
-    }
-
-    function readPriceAmount(raw = '') {
-      const amount = raw.trim().replace(/^₽\s*/, '');
-      if (!/^(?:\d+|\d{1,3}(?:[.\s]\d{3})+)$/.test(amount)) return null;
-      const value = Number(amount.replace(/\D/g, ''));
-      return Number.isSafeInteger(value) && value > 0 ? value : null;
-    }
-
-    function readPriceLevel(node) {
-      return Number(node?.textContent.trim().match(/^Nv\.\s*([\d.]+)$/)?.[1].replaceAll('.', '')) || 0;
-    }
-
-    function readPriceOffers(main) {
-      const variants = new Map();
-      const rows = main.querySelectorAll(OFFER_ROW);
-      for (const row of rows) {
-        const id = row.querySelector('[data-buy]')?.dataset.buy;
-        const variant = priceVariant(row.querySelector('img.mk-front'))?.[1];
-        if (!id || !variant) continue;
-        const { ivs, nature } = readOffer(row);
-        const total = priceIVTotal(ivs);
-        const money = row.querySelector('.mk-coin-n');
-        const gems = row.querySelector('.mk-gem-n');
-        const price = readPriceAmount(money?.title || money?.textContent);
-        if (total === null || price === null) continue;
-        if (!variants.has(variant)) variants.set(variant, new Map());
-        variants.get(variant).set(id, {
-          ivs, total, nature, price,
-          gems: readPriceAmount(gems?.title || gems?.textContent),
-          level: readPriceLevel(row.querySelector('.mk-lv')),
-        });
-      }
-      return {
-        variants: new Map([...variants].map(([variant, offers]) => [variant, [...offers.values()]])),
-        rowCount: rows.length,
-      };
-    }
-
-    function nearestPriceOffers(offers, target, { total, minimums }) {
-      const stats = [...minimums];
-      const matches = offers.flatMap(offer => {
-        if (offer.total < total || stats.some(([stat, min]) => offer.ivs[stat] < min)) return [];
-        const statDistance = stats.reduce((sum, [stat]) => sum + Math.abs(offer.ivs[stat] - target.ivs[stat]), 0);
-        return [{ offer, distance: Math.abs(offer.total - target.total) + 4 * statDistance }];
-      });
-      matches.sort((a, b) => a.distance - b.distance ||
-        Math.abs(a.offer.level - target.level) - Math.abs(b.offer.level - target.level));
-      return { count: matches.length, sample: matches.slice(0, PRICE_SAMPLE_SIZE).map(({ offer }) => offer) };
-    }
-
-    function summarizePrice(values) {
-      if (!values.length) return null;
-      const sorted = [...values].sort((a, b) => a - b);
-      const mid = Math.floor(sorted.length / 2);
-      return {
-        estimate: sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2),
-        min: sorted[0],
-        max: sorted.at(-1),
-      };
-    }
-
-    function readPriceHistory() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(PRICE_HISTORY_KEY) ?? '[]');
-        if (!Array.isArray(saved)) return [];
-        return saved.filter(entry => typeof entry?.variant === 'string'
-          && Date.now() - entry.at < PRICE_HISTORY_AGE && Array.isArray(entry.offers) && entry.offers.length);
-      } catch {
-        return [];
-      }
-    }
-
-    function savePriceHistoryFallback(variant, snapshot) {
-      if (!snapshot.offers.length) return;
-      const previous = readPriceHistory().filter(entry => entry.variant !== variant);
-      try {
-        localStorage.setItem(PRICE_HISTORY_KEY, JSON.stringify([
-          { variant, ...snapshot }, ...previous.slice(0, 11),
-        ]));
-      } catch {
-        // O resultado da consulta continua disponível no formulário.
-      }
-    }
-
-    // ==== src/market/price-book-data.js ====
-    // Vendas públicas individuais e uma observação de preços pedidos por forma e dia.
-    const PRICE_BOOK_DB = 'pokeafk-tools-prices';
-    const PRICE_BOOK_DAY = 24 * 60 * 60 * 1000;
-    const priceBookDay = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' });
-    let priceBookConnection;
-    let priceBookImport;
-    let priceBookRevision = 0;
-
-    const priceBookText = value => value.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
-
-    function openPriceBook() {
-      if (priceBookConnection) return priceBookConnection;
-      priceBookConnection = new Promise((resolve, reject) => {
-        const request = indexedDB.open(PRICE_BOOK_DB, 1);
-        request.onupgradeneeded = () => {
-          for (const kind of ['sales', 'asks']) {
-            const store = request.result.createObjectStore(kind, { keyPath: 'id' });
-            store.createIndex('at', 'at');
-            store.createIndex('variant', 'variant');
-          }
-        };
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-          const db = request.result;
-          db.onversionchange = () => {
-            db.close();
-            priceBookConnection = null;
-          };
-          resolve(db);
-        };
-      }).catch(error => {
-        priceBookConnection = null;
-        throw error;
-      });
-      return priceBookConnection;
-    }
-
-    async function writePriceBook(kind, records) {
-      if (!records.length) return false;
-      const db = await openPriceBook();
-      return new Promise((resolve, reject) => {
-        const transaction = db.transaction(kind, 'readwrite');
-        const store = transaction.objectStore(kind);
-        let changed = false;
-        for (const record of records) {
-          const request = store.get(record.id);
-          request.onsuccess = () => {
-            const previous = request.result;
-            // Uma linha resumida do histórico não pode apagar os IVs de um detalhe já aberto.
-            const newer = kind === 'asks' ? record.at > previous?.at : record.ivs && !previous?.ivs;
-            if (previous && !newer) return;
-            store.put(record);
-            changed = true;
-          };
-        }
-        transaction.oncomplete = () => {
-          if (changed) priceBookRevision++;
-          resolve(changed);
-        };
-        transaction.onabort = () => reject(transaction.error);
-      });
-    }
-
-    function priceBookAsks(variant, at, offers) {
-      return { id: [variant, priceBookDay.format(at)], variant, at, offers };
-    }
-
-    async function readPriceBook(kind, since, variant) {
-      priceBookImport ??= writePriceBook('asks', readPriceHistory().filter(entry => !entry.scoped)
-        .map(entry => priceBookAsks(entry.variant, entry.at, entry.offers)));
-      await priceBookImport.catch(() => { priceBookImport = null; });
-      const db = await openPriceBook();
-      return new Promise((resolve, reject) => {
-        const store = db.transaction(kind).objectStore(kind);
-        const request = variant
-          ? store.index('variant').getAll(variant)
-          : store.index('at').getAll(IDBKeyRange.lowerBound(since));
-        request.onsuccess = () => resolve(request.result.filter(row => row.at >= since));
-        request.onerror = () => reject(request.error);
-      });
-    }
-
-    function readPriceSale(row) {
-      const target = row.querySelector('.mk-history-target');
-      const variant = priceVariant(target?.querySelector('img'))?.[1];
-      const iv = [...(target?.querySelectorAll('small span') ?? [])]
-        .map(el => el.textContent.trim().match(/^IV\s+(\d+)\/186$/)).find(Boolean);
-      const total = Number(iv?.[1]);
-      const id = row.dataset.histDetail;
-      const at = Date.parse(row.querySelector('time')?.dateTime);
-      const value = row.querySelector('.mk-history-value .mk-coin-n, .mk-history-value .mk-gem-n');
-      const amount = readPriceAmount(value?.title || value?.textContent);
-      if (!id || !variant || !Number.isFinite(at) || !amount || !Number.isInteger(total) || total > IV_MAX_TOTAL) return null;
-      const level = [...target.querySelectorAll('small span')].map(readPriceLevel).find(Boolean) ?? 0;
-      const detail = row.nextElementSibling;
-      const ivs = detail?.matches('.mk-history-detail') ? readIVs(detail.querySelector('.mk-ivs')) : null;
-      const currency = value.matches('.mk-coin-n') ? 'money' : 'gems';
-      return { id, variant, at, amount, currency, total, level, ...(priceIVTotal(ivs) === total ? { ivs } : {}) };
-    }
-
-    function priceBookIdentity(variant) {
-      const dex = Number(variant.match(/^\d+/)?.[0]);
-      const shiny = variant.endsWith('s');
-      const form = shiny ? variant.slice(0, -1) : variant;
-      const species = MARKET_GUIDE.species[dex]?.name ?? `Pokémon #${dex}`;
-      const name = MARKET_GUIDE.profiles[form]?.name ?? (form.includes('-')
-        ? `${species} (${form.split('-').slice(1).join(' ')})` : species);
-      return { dex, name, form: shiny ? 'Shiny' : form.includes('-') ? 'Forma especial' : 'Normal' };
-    }
-
-    function priceBookSnapshotSample(snapshot, { min, max, currency }) {
-      return snapshot.offers.flatMap(offer => {
-        const amount = currency === 'gems' ? offer.gems : offer.price;
-        return amount && offer.total >= min && offer.total <= max ? [amount] : [];
-      });
-    }
-
-    function priceBookGroups(records, kind, filters) {
-      const groups = new Map();
-      for (const record of records) {
-        if (!groups.has(record.variant)) groups.set(record.variant, []);
-        groups.get(record.variant).push(record);
-      }
-      return [...groups].flatMap(([variant, group]) => {
-        group.sort((a, b) => b.at - a.at);
-        const sales = kind === 'sales';
-        const observations = sales
-          ? group.filter(({ total, currency }) => total >= filters.min && total <= filters.max && currency === filters.currency)
-          : group;
-        let latest = observations[0];
-        let sample = [];
-        if (sales) sample = observations.map(sale => sale.amount);
-        else {
-          for (const observation of observations) {
-            sample = priceBookSnapshotSample(observation, filters);
-            if (!sample.length) continue;
-            latest = observation;
-            break;
-          }
-        }
-        if (!sample.length) return [];
-        return [{
-          variant, ...priceBookIdentity(variant), at: latest.at, count: sample.length,
-          summary: summarizePrice(sample), observations,
-        }];
-      });
-    }
-
-    // ==== src/market/price-panel.js ====
-    // Painel do comparador. O mesmo nó é recolocado quando o jogo redesenha o anúncio.
-    const pricePanel = document.createElement('section');
-    pricePanel.className = 'pafk-price';
-    pricePanel.dataset.pafk = '';
-    pricePanel.setAttribute('aria-labelledby', 'pafk-price-title');
-    pricePanel.innerHTML = `
-      <h4 id="pafk-price-title">Comparar preços</h4>
-      <p data-price-target></p>
-      <details data-price-filters>
-        <summary>Filtros de IV</summary>
-        <label class="pafk-price-total">IV total mínimo <input type="number" min="0" max="186" step="1" data-price-total></label>
-        <fieldset>
-          <legend>IV mínimo por atributo</legend>
-          <div class="pafk-price-stats">
-            ${STATS.map(([stat, label, short]) => `
-              <div>
-                <label title="${label}"><input type="checkbox" data-price-stat="${stat}"> ${short}</label>
-                <input type="number" min="0" max="31" step="1" aria-label="IV mínimo de ${label}" data-price-min="${stat}">
-              </div>`).join('')}
-          </div>
-        </fieldset>
-        <button type="button" class="pafk-price-link" data-price-reset>Restaurar filtros sugeridos</button>
-      </details>
-      <p class="pafk-price-muted" data-price-criteria></p>
-      <p class="pafk-price-muted" data-price-status role="status"></p>
-      <button type="button" class="pafk-price-link" data-price-old hidden>Ver consulta anterior</button>
-      <div class="pafk-price-result" data-price-result hidden>
-        <div class="pafk-price-estimate">
-          <span>Preço aproximado</span>
-          <strong data-price-estimate></strong>
-          <small data-price-range></small>
-          <small data-price-gap hidden></small>
-          <small data-price-gems hidden></small>
-        </div>
-        <details data-price-comparables>
-          <summary></summary>
-          <ul></ul>
-        </details>
-      </div>
-      <div class="pafk-price-estimate" data-price-sales hidden>
-        <span>Vendas na base por IV total</span>
-        <b></b><small></small>
-      </div>`;
-
-    const priceTotalInput = pricePanel.querySelector('[data-price-total]');
-    const priceStatFields = new Map(STATS.map(([stat, , label]) => [stat, {
-      label,
-      check: pricePanel.querySelector(`[data-price-stat="${stat}"]`),
-      input: pricePanel.querySelector(`[data-price-min="${stat}"]`),
-    }]));
-    const priceResult = pricePanel.querySelector('[data-price-result]');
-    const priceComparables = pricePanel.querySelector('[data-price-comparables]');
-    const priceOld = pricePanel.querySelector('[data-price-old]');
-    const priceStatus = pricePanel.querySelector('[data-price-status]');
-    const priceSales = pricePanel.querySelector('[data-price-sales]');
-
-    function setPriceCriteria(target) {
-      const { total, minimums } = defaultPriceCriteria(target);
-      priceTotalInput.value = total;
-      for (const [stat, { check, input }] of priceStatFields) {
-        check.checked = minimums.has(stat);
-        input.value = minimums.get(stat) ?? target.ivs[stat];
-      }
-    }
-
-    function priceInputNumber(input) {
-      return Math.min(Number(input.max), Math.max(0, Math.round(input.valueAsNumber || 0)));
-    }
-
-    function getPriceCriteria() {
-      return {
-        total: priceInputNumber(priceTotalInput),
-        minimums: new Map([...priceStatFields].flatMap(([stat, { check, input }]) =>
-          check.checked && input.value !== '' ? [[stat, priceInputNumber(input)]] : [])),
-      };
-    }
-
-    const formatPriceMoney = amount => `₽${priceNumber.format(amount)}`;
-
-    function formatPriceComparable(offer, criteria) {
-      const row = document.createElement('li');
-      const strong = document.createElement('b');
-      strong.textContent = formatPriceMoney(offer.price);
-      const iv = document.createElement('span');
-      iv.textContent = [
-        `IV ${offer.total}/${IV_MAX_TOTAL}`,
-        ...[...criteria.minimums].map(([stat]) => `${priceStatFields.get(stat).label} ${offer.ivs[stat]}`),
-      ].join(' · ');
-      const detail = document.createElement('small');
-      detail.textContent = [
-        offer.level && `Nv. ${offer.level}`,
-        offer.nature,
-        offer.gems && `${priceNumber.format(offer.gems)} diam.`,
-      ].filter(Boolean).join(' · ');
-      row.append(strong, iv, detail);
-      return row;
-    }
-
-    function showPriceComparison(state) {
-      const { target, snapshot, previous, error } = state;
-      const criteria = getPriceCriteria();
-      for (const { check, input } of priceStatFields.values()) input.disabled = !check.checked;
-      const { count, sample } = nearestPriceOffers(snapshot?.offers ?? [], target, criteria);
-      const money = summarizePrice(sample.map(offer => offer.price));
-      const gems = summarizePrice(sample.map(offer => offer.gems).filter(Boolean));
-      state.money = money?.estimate;
-      state.gems = gems?.estimate;
-      const filters = [`IV total ≥ ${criteria.total}`, ...[...criteria.minimums].map(([stat, min]) =>
-        `${priceStatFields.get(stat).label} ≥ ${min}`)];
-      pricePanel.querySelector('[data-price-criteria]').textContent = filters.join(' · ');
-      priceOld.hidden = !previous || previous === snapshot || count > 0 ||
-        !nearestPriceOffers(previous.offers, target, criteria).count;
-      priceResult.hidden = !money;
-      const messages = [error];
-      if (snapshot) {
-        messages.push(snapshot.historical
-          ? `Histórico local de ${priceDate.format(snapshot.at)}.`
-          : `Consulta de ${priceDate.format(snapshot.at)}.`);
-        if (snapshot.scoped) messages.push('Limpe os filtros do mercado para ampliar a busca.');
-        if (!snapshot.offers.length) messages.push('Nenhum anúncio disponível para esta forma.');
-        else if (!count) messages.push('Nenhum anúncio comparável. Você pode reduzir os mínimos de IV.');
-        else messages.push(`${count} ${count === 1 ? 'anúncio atende' : 'anúncios atendem'} aos filtros.`);
-      }
-      priceStatus.textContent = messages.filter(Boolean).join(' ');
-      showPriceSales(state, criteria.total);
-      if (!money) return;
-
-      pricePanel.querySelector('[data-price-estimate]').textContent = `≈ ${formatPriceMoney(money.estimate)}`;
-      pricePanel.querySelector('[data-price-range]').textContent = sample.length > 1
-        ? `Preços pedidos de ${formatPriceMoney(money.min)} a ${formatPriceMoney(money.max)}${sample.length < 3 ? ' · amostra pequena' : ''}`
-        : 'Preço pedido em um único anúncio';
-      const gap = sample[0].total - target.total;
-      const gapNote = pricePanel.querySelector('[data-price-gap]');
-      gapNote.hidden = Math.abs(gap) <= 5;
-      if (!gapNote.hidden) {
-        gapNote.textContent = `O mais próximo tem IV ${sample[0].total}/186 (${gap > 0 ? '+' : '−'}${Math.abs(gap)}).`;
-      }
-      const gemsNote = pricePanel.querySelector('[data-price-gems]');
-      gemsNote.hidden = !gems;
-      if (gems) gemsNote.textContent = `Em diamantes: ≈ ${priceNumber.format(gems.estimate)}`;
-      priceComparables.querySelector('summary').textContent = sample.length === 1
-        ? '1 anúncio comparável' : `${sample.length} anúncios mais próximos`;
-      priceComparables.querySelector('ul').replaceChildren(...sample.map(offer => formatPriceComparable(offer, criteria)));
-    }
-
-    function showPriceSales({ target, sales }, minimum) {
-      const min = Math.max(0, minimum, target.total - 10);
-      const max = Math.min(IV_MAX_TOTAL, target.total + 10);
-      const close = (sales ?? []).filter(sale => sale.total >= min && sale.total <= max);
-      priceSales.hidden = !close.length;
-      if (priceSales.hidden) return;
-      const money = summarizePrice(close.filter(sale => sale.currency === 'money').map(sale => sale.amount));
-      const gems = summarizePrice(close.filter(sale => sale.currency === 'gems').map(sale => sale.amount));
-      priceSales.querySelector('b').textContent = [
-        money && `≈ ${formatPriceMoney(money.estimate)}`,
-        gems && `≈ ${priceNumber.format(gems.estimate)} diam.`,
-      ].filter(Boolean).join(' · ');
-      priceSales.querySelector('small').textContent =
-        `${close.length} ${close.length === 1 ? 'venda' : 'vendas'} · IV ${min}–${max}/186 · últimos 30 dias`;
-    }
-
-    function showPriceTarget(target) {
-      const percent = Math.round(target.total / IV_MAX_TOTAL * 100);
-      pricePanel.querySelector('[data-price-target]').textContent =
-        `${target.name} · IV ${target.total}/${IV_MAX_TOTAL} (${percent}%)`;
-      pricePanel.querySelector('[data-price-filters]').open = false;
-      priceComparables.open = false;
-      setPriceCriteria(target);
-    }
-
-    function installPriceStyles() {
-      const style = document.createElement('style');
-      style.textContent = `
-        .mk .pafk-price, .mk .pafk-price-wait {
-          display:grid; gap:8px; padding:11px; border:1px solid #bfd7fa; border-radius:12px;
-          background:#f5f9ff; color:#152a61; font-size:12px; line-height:1.4;
-          font-variant-numeric:tabular-nums;
-        }
-        .mk .pafk-price { margin:0 0 12px; min-width:0; }
-        .mk .pafk-price-wait { margin:0 0 10px; grid-template-columns:1fr auto; align-items:center; }
-        .mk .pafk-price [hidden] { display:none !important; }
-        .mk .pafk-price h4, .mk .pafk-price p { margin:0; }
-        .mk .pafk-price h4 { font-size:14px; text-wrap:balance; }
-        .mk .pafk-price [data-price-target] { font-weight:700; }
-        .mk .pafk-price-muted, .mk .pafk-price small { color:#425b85; }
-        .mk .pafk-price [data-price-status]:empty { display:none; }
-        .mk .pafk-price details { border-top:1px solid #d5e3f7; }
-        .mk .pafk-price summary { cursor:pointer; padding:8px 0 2px; color:#1556b4; font-weight:750; }
-        .mk .pafk-price fieldset { margin:8px 0 4px; padding:0; border:0; min-width:0; }
-        .mk .pafk-price legend { margin-bottom:4px; padding:0; }
-        .mk .pafk-price-total { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:7px; }
-        .mk .pafk-price-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
-        .mk .pafk-price-stats label { display:flex; align-items:center; gap:3px; white-space:nowrap; cursor:pointer; }
-        .mk .pafk-price input[type="checkbox"] { flex:none; margin:0; accent-color:#1556b4; }
-        .mk[data-page="create"] .pafk-price input[type="number"] {
-          box-sizing:border-box; width:100%; min-width:0; min-height:29px; padding:2px 4px;
-          border:1px solid #a9c6ee; border-radius:6px; background:#fff; color:#152a61; font:inherit;
-        }
-        .mk .pafk-price-total input { width:64px !important; }
-        .mk[data-page="create"] .pafk-price input[type="number"]:disabled {
-          color:#4b6082; background:#eaf0fa; opacity:1;
-        }
-        .mk[data-page="create"] .pafk-price button.pafk-price-action {
-          width:100%; min-height:40px; font-size:12px; white-space:normal;
-        }
-        .mk .pafk-price-link {
-          justify-self:start; color:#1556b4; font:inherit; font-weight:750; background:none;
-          border:0; padding:4px 0; cursor:pointer; text-decoration:underline;
-        }
-        .mk .pafk-price :is(button, input, summary):focus-visible, .mk .pafk-price-wait button:focus-visible {
-          outline:2px solid #1556b4; outline-offset:2px;
-        }
-        .mk .pafk-price-result { display:grid; gap:7px; }
-        .mk .pafk-price-estimate {
-          display:grid; gap:1px; padding:8px; border:1px solid #c9ddf7; border-radius:8px; background:#eaf3ff;
-        }
-        .mk .pafk-price-estimate strong { font-size:19px; line-height:1.2; overflow-wrap:anywhere; }
-        .mk .pafk-price ul { margin:5px 0 0; padding:0; list-style:none; }
-        .mk .pafk-price li { display:grid; gap:1px; padding:5px 0; border-bottom:1px solid #d5e3f7; }
-        .mk .pafk-price li:last-child { border-bottom:0; }
-      `;
-      document.head.append(style);
-    }
-
-    // ==== src/market/price-search.js ====
-    // Comparador de preços do anúncio novo. Usa só os anúncios que a base de preços guardou quando o
-    // jogador abriu a página da espécie (a consulta automática saiu na 2.0.0: o jogo bloqueia cliques
-    // enviados por scripts).
-    let priceState = null;
-    let priceStylesInstalled = false;
-    let priceBrowseFilters = false;
-    let priceBrowseQuery = '';
-
-    function syncPriceComparison(main) {
-      if (!main) {
-        pricePanel.remove();
-        priceState = null;
-        return;
-      }
-      const page = main.parentElement.dataset.page;
-      if (page === 'mons') {
-        const region = main.querySelector('[data-dd="region"] span');
-        const type = main.querySelector('[data-dd="mon-type"] span');
-        priceBrowseQuery = priceBookText(main.querySelector('[data-mon-q]')?.value ?? '');
-        priceBrowseFilters = Boolean((region && region.textContent.trim() !== 'Todas as regiões') ||
-          (type && type.textContent.trim() !== 'Todos'));
-      }
-
-      const field = main.querySelector('.mk-conf [data-price]')?.closest('.mk-field');
-      const target = field && readPriceTarget(main);
-      if (!target) {
-        pricePanel.remove();
-        return;
-      }
-      if (!priceStylesInstalled) {
-        installPriceStyles();
-        priceStylesInstalled = true;
-      }
-      if (priceState?.target.key !== target.key) {
-        const cached = readPriceHistory().find(entry => entry.variant === target.variant);
-        priceState = { target, snapshot: cached ? { ...cached, historical: true } : null };
-        showPriceTarget(target);
-        showPriceComparison(priceState);
-      }
-      if (field.previousElementSibling !== pricePanel) field.before(pricePanel);
-      loadPriceBookComparison(priceState);
-    }
-
-    function priceSpeciesDex(main) {
-      if (main?.parentElement.dataset.page !== 'species') return null;
-      return Number(main.querySelector('.mk-dexno')?.textContent.trim().slice(1)) || null;
-    }
-
-    function speciesPriceTotal(main, dex) {
-      if (priceSpeciesDex(main) !== dex) return null;
-      const text = main.querySelector('.mk-stat-total b')?.textContent.trim();
-      return text === '0' ? 0 : readPriceAmount(text);
-    }
-
-    function nativePriceFilters(main) {
-      const side = main.parentElement.querySelector('.mk-side');
-      const name = priceBookText(main.querySelector('.mk-spec-name h2')?.textContent ?? '');
-      return priceBrowseFilters || (priceBrowseQuery && !name.includes(priceBrowseQuery)) || Boolean(side?.querySelector(
-        '[data-rar][aria-pressed="true"], [data-tier][aria-pressed="true"], ' +
-        '[data-favs-only][aria-pressed="true"], [data-cur]:not([data-cur="all"])[aria-pressed="true"]',
-      )) || [...(side?.querySelectorAll('[data-range]') ?? [])].some(input => readPriceAmount(input.value));
-    }
-
-    function readSpeciesPriceSnapshot(main, total) {
-      const { variants, rowCount } = readPriceOffers(main);
-      return { at: Date.now(), variants, scoped: rowCount !== total || Boolean(nativePriceFilters(main)) };
-    }
-
-    function loadPriceBookComparison(state) {
-      const revision = priceBookRevision;
-      if (state.bookRevision === revision) return;
-      state.bookRevision = revision;
-      const now = Date.now();
-      const { variant } = state.target;
-      Promise.all([
-        readPriceBook('sales', now - 30 * PRICE_BOOK_DAY, variant),
-        readPriceBook('asks', now - PRICE_HISTORY_AGE, variant),
-      ]).then(([sales, asks]) => {
-        if (priceState !== state || state.bookRevision !== revision) return;
-        state.sales = sales;
-        const latest = asks.reduce((a, b) => !a || b.at > a.at ? b : a, null);
-        if (latest && (!state.snapshot || (state.snapshot.historical && latest.at > state.snapshot.at))) {
-          state.snapshot = { ...latest, historical: true };
-        }
-        if (pricePanel.isConnected) showPriceComparison(state);
-      }).catch(() => {
-        // O preço do anúncio pode ser consultado normalmente sem armazenamento local.
-      });
-    }
-
-    priceOld.onclick = () => {
-      priceState.snapshot = priceState.previous;
-      showPriceComparison(priceState);
-    };
-    pricePanel.querySelector('[data-price-reset]').onclick = () => {
-      setPriceCriteria(priceState.target);
-      showPriceComparison(priceState);
-    };
-    pricePanel.addEventListener('click', event => event.stopPropagation());
-    pricePanel.addEventListener('input', () => {
-      showPriceComparison(priceState);
-    });
-    pricePanel.addEventListener('change', ({ target }) => {
-      if (target.matches('input[type="number"]') && target.value !== '') target.value = priceInputNumber(target);
-    });
-
-    // ==== src/market/price-book.js ====
-    // Consulta e coleta passiva das páginas de mercado que o jogador abriu.
-    const priceBookTrigger = document.createElement('button');
-    priceBookTrigger.type = 'button';
-    priceBookTrigger.className = 'mk-nav';
-    priceBookTrigger.dataset.pafk = '';
-    priceBookTrigger.textContent = 'Base de preços';
-    priceBookTrigger.setAttribute('aria-haspopup', 'dialog');
-
-    const priceBookDialog = document.createElement('dialog');
-    priceBookDialog.className = 'pafk-book';
-    priceBookDialog.dataset.pafk = '';
-    priceBookDialog.setAttribute('aria-labelledby', 'pafk-book-title');
-    priceBookDialog.innerHTML = `
-      <header class="pafk-book-head">
-        <h2 id="pafk-book-title">Base de preços</h2>
-        <button type="button" data-book-close aria-label="Fechar base de preços">✕</button>
-      </header>
-      <div class="pafk-book-body">
-        <div class="pafk-book-tabs" role="group" aria-label="Origem dos preços">
-          <button type="button" data-book-source="sales" aria-pressed="true">Vendas concluídas</button>
-          <button type="button" data-book-source="asks" aria-pressed="false">Preços anunciados</button>
-        </div>
-        <div class="pafk-book-controls">
-          <label>Pokémon <input type="search" data-book-query placeholder="Buscar espécie ou nº da Pokédex"></label>
-          <label>Moeda <select data-book-currency aria-label="Moeda"><option value="money">₽</option><option value="gems">Diamantes</option></select></label>
-          <label>Período <select data-book-days aria-label="Período"><option value="7">7 dias</option><option value="30" selected>30 dias</option>
-            <option value="90">90 dias</option><option value="0">Todo o período</option></select></label>
-          <label>IV mínimo <input type="number" min="0" max="186" step="1" placeholder="0" data-book-min></label>
-          <label>IV máximo <input type="number" min="0" max="186" step="1" placeholder="186" data-book-max></label>
-        </div>
-        <p class="pafk-book-muted" data-book-status role="status"></p>
-        <div class="pafk-book-content" data-book-content hidden>
-          <div class="pafk-book-scroll" tabindex="0" aria-label="Tabela de preços">
-            <table>
-              <thead><tr><th scope="col">Pokémon</th><th scope="col">Mediana</th><th scope="col">Faixa observada</th>
-                <th scope="col">Amostra</th><th scope="col">Mais recente</th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
-          <section class="pafk-book-detail" aria-labelledby="pafk-book-detail-title" hidden>
-            <h3 id="pafk-book-detail-title"></h3>
-            <p class="pafk-book-muted"></p>
-            <ul></ul>
-          </section>
-        </div>
-      </div>
-      <footer class="pafk-book-footer">
-        <span>Registros salvos neste navegador. Abra o histórico e as páginas das espécies no próprio mercado para guardar mais.</span>
-      </footer>`;
-
-    const bookStatus = priceBookDialog.querySelector('[data-book-status]');
-    const bookQuery = priceBookDialog.querySelector('[data-book-query]');
-    const bookCurrency = priceBookDialog.querySelector('[data-book-currency]');
-    const bookDays = priceBookDialog.querySelector('[data-book-days]');
-    const bookMin = priceBookDialog.querySelector('[data-book-min]');
-    const bookMax = priceBookDialog.querySelector('[data-book-max]');
-    const bookContent = priceBookDialog.querySelector('[data-book-content]');
-    const bookBody = priceBookDialog.querySelector('tbody');
-    const bookDetail = priceBookDialog.querySelector('.pafk-book-detail');
-    const bookSources = [...priceBookDialog.querySelectorAll('[data-book-source]')];
-    let bookSource = 'sales';
-    let bookRecords = [];
-    let bookSelection = null;
-    let bookRequest = 0;
-    let bookLoading = false;
-    let bookError = false;
-    let bookWriteError = false;
-    const observedBookSpecies = new WeakSet();
-    const observedBookHistory = new WeakSet();
-    const observedBookSales = new Map();
-    const observedBookAsks = new Map();
-
-    function recordPriceBook(kind, records) {
-      return writePriceBook(kind, records).then(changed => {
-        bookWriteError = false;
-        if (changed && pricePanel.isConnected && priceState) loadPriceBookComparison(priceState);
-        if (changed && priceBookDialog.open && kind === bookSource) refreshPriceBook();
-        return true;
-      }).catch(() => {
-        bookWriteError = true;
-        if (priceBookDialog.open) renderPriceBook();
-        return false;
-      });
-    }
-
-    function recordPriceBookAsks(variants, at) {
-      const records = [];
-      for (const [variant, offers] of variants) {
-        const snapshot = priceBookAsks(variant, at, offers);
-        const signature = `${snapshot.id[1]}|${offers.map(offer => JSON.stringify(offer)).sort().join('|')}`;
-        if (observedBookAsks.get(variant) === signature) continue;
-        observedBookAsks.set(variant, signature);
-        records.push(snapshot);
-      }
-      return recordPriceBook('asks', records).then(ok => {
-        if (!ok) for (const { variant } of records) observedBookAsks.delete(variant);
-        return ok;
-      });
-    }
-
-    function capturePriceBookSales(main) {
-      const table = main.querySelector('.mk-history-table');
-      if (!table) return;
-      const repeated = observedBookHistory.has(table);
-      observedBookHistory.add(table);
-      const selector = repeated ? '[data-hist-detail^="general:"][aria-expanded="true"]' : '[data-hist-detail^="general:"]';
-      const records = [...table.querySelectorAll(selector)].flatMap(row => {
-        const seen = observedBookSales.get(row.dataset.histDetail);
-        if (seen === true || (seen === false && row.getAttribute('aria-expanded') !== 'true')) return [];
-        const sale = readPriceSale(row);
-        if (!sale || (seen === false && !sale.ivs)) return [];
-        observedBookSales.set(sale.id, Boolean(sale.ivs));
-        return [sale];
-      });
-      if (records.length) recordPriceBook('sales', records).then(ok => {
-        if (!ok) for (const { id } of records) observedBookSales.delete(id);
-      });
-    }
-
-    function syncPriceBook(main) {
-      if (!main) {
-        if (priceBookDialog.open) priceBookDialog.close();
-        return;
-      }
-      const nav = main.parentElement.querySelector('.mk-side .mk-navs');
-      if (nav && priceBookTrigger.parentElement !== nav) nav.append(priceBookTrigger);
-      const page = main.parentElement.dataset.page;
-      if (page === 'history') capturePriceBookSales(main);
-      if (page !== 'species') return;
-      const list = main.querySelector(OFFER_LIST);
-      const total = speciesPriceTotal(main, priceSpeciesDex(main));
-      if (!list || !total || observedBookSpecies.has(list)) return;
-      observedBookSpecies.add(list);
-      const { variants, at, scoped } = readSpeciesPriceSnapshot(main, total);
-      if (!scoped) recordPriceBookAsks(variants, at);
-    }
-
-    function bookAmount(amount, currency) {
-      return currency === 'money' ? formatPriceMoney(amount) : `${priceNumber.format(amount)} diam.`;
-    }
-
-    function bookRange({ min, max }, currency) {
-      return min === max ? bookAmount(min, currency) : `${bookAmount(min, currency)} a ${bookAmount(max, currency)}`;
-    }
-
-    function bookFilters() {
-      return {
-        currency: bookCurrency.value,
-        min: bookMin.value === '' ? 0 : priceInputNumber(bookMin),
-        max: bookMax.value === '' ? IV_MAX_TOTAL : priceInputNumber(bookMax),
-      };
-    }
-
-    function bookDetailRows(group, filters) {
-      const sales = bookSource === 'sales';
-      return group.observations.flatMap(observation => {
-        if (sales) {
-          const stats = observation.ivs && STATS.map(([stat, , label]) => `${label} ${observation.ivs[stat]}`).join(' ');
-          return [{
-            at: observation.at,
-            amount: bookAmount(observation.amount, filters.currency),
-            detail: [`IV ${observation.total}/186`, observation.level && `Nv. ${observation.level}`, stats]
-              .filter(Boolean).join(' · '),
-          }];
-        }
-        const sample = priceBookSnapshotSample(observation, filters);
-        const summary = summarizePrice(sample);
-        return summary ? [{
-          at: observation.at,
-          amount: `≈ ${bookAmount(summary.estimate, filters.currency)}`,
-          detail: `${sample.length} ${sample.length === 1 ? 'anúncio' : 'anúncios'} · ${bookRange(summary, filters.currency)}`,
-        }] : [];
-      });
-    }
-
-    function renderBookDetail(group, filters) {
-      bookDetail.hidden = !group;
-      bookContent.classList.toggle('pafk-book-has-detail', Boolean(group));
-      if (!group) return;
-      const rows = bookDetailRows(group, filters);
-      const visible = rows.slice(0, 12);
-      bookDetail.querySelector('h3').textContent = `${group.name} · ${group.form}`;
-      bookDetail.querySelector('p').textContent = bookSource === 'sales'
-        ? `${visible.length} de ${rows.length} vendas na faixa de IV.`
-        : `${visible.length} de ${rows.length} dias com anúncios na faixa de IV.`;
-      bookDetail.querySelector('ul').replaceChildren(...visible.map(row => {
-        const item = document.createElement('li');
-        const amount = document.createElement('b');
-        amount.textContent = row.amount;
-        const date = document.createElement('time');
-        date.dateTime = new Date(row.at).toISOString();
-        date.textContent = priceDate.format(row.at);
-        const detail = document.createElement('small');
-        detail.textContent = row.detail;
-        item.append(amount, date, detail);
-        return item;
-      }));
-    }
-
-    function renderPriceBook() {
-      if (!priceBookDialog.open) return;
-      const filters = bookFilters();
-      const query = priceBookText(bookQuery.value);
-      let message = '';
-      let groups = [];
-      if (bookLoading) message = 'Carregando a base de preços…';
-      else if (bookError) message = 'A base local está indisponível. Feche e abra de novo para tentar novamente.';
-      else if (filters.min > filters.max) message = 'O IV mínimo deve ser menor ou igual ao máximo.';
-      else {
-        groups = priceBookGroups(bookRecords, bookSource, filters)
-          .filter(group => priceBookText(`${group.name} ${group.form} #${group.dex}`).includes(query))
-          .sort((a, b) => b.at - a.at || a.name.localeCompare(b.name, 'pt-BR'));
-        if (groups.length) {
-          const scope = bookSource === 'sales'
-            ? 'Valores pagos no histórico público.'
-            : 'Preços pedidos na consulta mais recente que atende aos filtros.';
-          message = `${groups.length} ${groups.length === 1 ? 'forma encontrada' : 'formas encontradas'}. ${scope}`;
-        } else if (bookRecords.length) message = 'Nenhum preço encontrado com esses filtros.';
-        else message = bookSource === 'sales'
-          ? 'Abra o histórico do jogo para registrar as vendas exibidas.'
-          : 'Abra a página de uma espécie para registrar os anúncios exibidos.';
-      }
-      bookStatus.textContent = bookWriteError ? `${message} Não foi possível salvar a última leitura.` : message;
-      bookContent.hidden = !groups.length;
-      renderBookDetail(groups.find(group => group.variant === bookSelection), filters);
-      bookBody.replaceChildren(...groups.map(group => {
-        const row = document.createElement('tr');
-        row.classList.toggle('pafk-book-selected', group.variant === bookSelection);
-        const species = document.createElement('button');
-        species.type = 'button';
-        species.className = 'pafk-book-name';
-        species.dataset.bookVariant = group.variant;
-        species.setAttribute('aria-expanded', String(group.variant === bookSelection));
-        const sprite = document.createElement('img');
-        sprite.src = `/assets/mon/front/${group.variant}.png`;
-        sprite.alt = '';
-        sprite.loading = 'lazy';
-        const identity = document.createElement('span');
-        const name = document.createElement('b');
-        name.textContent = group.name;
-        const form = document.createElement('small');
-        form.textContent = group.form;
-        identity.append(name, form);
-        species.append(sprite, identity);
-        row.insertCell().append(species);
-        row.insertCell().textContent = `≈ ${bookAmount(group.summary.estimate, filters.currency)}`;
-        row.insertCell().textContent = bookRange(group.summary, filters.currency);
-        const sample = row.insertCell();
-        sample.textContent = priceNumber.format(group.count);
-        if (group.count < 3) {
-          const small = document.createElement('small');
-          small.textContent = 'Poucos dados';
-          sample.append(small);
-        }
-        row.insertCell().textContent = priceDate.format(group.at);
-        return row;
-      }));
-    }
-
-    async function refreshPriceBook() {
-      const request = ++bookRequest;
-      const days = Number(bookDays.value);
-      bookLoading = true;
-      renderPriceBook();
-      try {
-        const records = await readPriceBook(bookSource, days ? Date.now() - days * PRICE_BOOK_DAY : 0);
-        if (request !== bookRequest) return;
-        bookRecords = records;
-        bookError = false;
-      } catch {
-        if (request !== bookRequest) return;
-        bookError = true;
-      } finally {
-        if (request === bookRequest) {
-          bookLoading = false;
-          renderPriceBook();
-        }
-      }
-    }
-
-    priceBookTrigger.onclick = event => {
-      event.stopPropagation();
-      if (!priceBookDialog.isConnected) {
-        installPriceBookStyles();
-        document.body.append(priceBookDialog);
-      }
-      if (priceBookDialog.open) return;
-      priceBookDialog.showModal();
-      bookQuery.focus();
-      refreshPriceBook();
-    };
-    priceBookDialog.querySelector('[data-book-close]').onclick = () => priceBookDialog.close();
-    priceBookDialog.addEventListener('keydown', event => {
-      event.stopPropagation();
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        priceBookDialog.close();
-      }
-    });
-    priceBookDialog.addEventListener('close', () => {
-      if (priceBookTrigger.isConnected) priceBookTrigger.focus();
-    });
-    for (const button of bookSources) button.onclick = () => {
-      if (bookSource === button.dataset.bookSource) return;
-      bookSource = button.dataset.bookSource;
-      for (const tab of bookSources) tab.setAttribute('aria-pressed', String(tab === button));
-      refreshPriceBook();
-    };
-    bookDays.onchange = refreshPriceBook;
-    bookCurrency.onchange = renderPriceBook;
-    bookQuery.oninput = bookMin.oninput = bookMax.oninput = renderPriceBook;
-    for (const input of [bookMin, bookMax]) input.onchange = () => {
-      if (input.value !== '') input.value = priceInputNumber(input);
-      renderPriceBook();
-    };
-    bookBody.onclick = ({ target }) => {
-      const button = target.closest('[data-book-variant]');
-      if (!button) return;
-      const { bookVariant } = button.dataset;
-      bookSelection = bookVariant === bookSelection ? null : bookVariant;
-      renderPriceBook();
-      bookBody.querySelector(`[data-book-variant="${CSS.escape(bookVariant)}"]`)?.focus({ preventScroll: true });
-      if (!bookDetail.hidden) bookDetail.scrollIntoView({ block: 'nearest' });
-    };
-
-    // ==== src/market/price-book-styles.js ====
-    function installPriceBookStyles() {
-      const style = document.createElement('style');
-      style.textContent = `
-        .pafk-book {
-          box-sizing:border-box; width:min(1060px, calc(100% - 24px)); max-width:none; max-height:calc(100% - 24px);
-          padding:0; border:1px solid #b4ccef; border-radius:15px; color:#152a61; background:#f5f9ff;
-          font:13px/1.45 system-ui, sans-serif; font-variant-numeric:tabular-nums;
-          box-shadow:0 10px 28px #112f673d, 0 2px 6px #112f6730;
-        }
-        .pafk-book::backdrop { background:#071a499c; }
-        .pafk-book [hidden] { display:none !important; }
-        .pafk-book :is(h2,h3,p) { margin:0; }
-        .pafk-book-head, .pafk-book-footer {
-          display:flex; align-items:center; gap:8px; padding:12px 16px; background:#fff;
-        }
-        .pafk-book-head { justify-content:space-between; border-bottom:1px solid #d6e3f7; }
-        .pafk-book-head h2 { font-size:21px; text-wrap:balance; }
-        .pafk-book-footer { flex-wrap:wrap; border-top:1px solid #d6e3f7; }
-        .pafk-book-footer span { flex:1 1 150px; color:#425b85; }
-        .pafk-book-body { display:grid; gap:12px; padding:14px 16px; }
-        .pafk-book-tabs { display:flex; flex-wrap:wrap; gap:6px; }
-        .pafk-book button {
-          min-height:40px; padding:6px 11px; border:1px solid #aac6ee; border-radius:8px;
-          color:#1554ad; background:#fff; cursor:pointer; font:inherit; font-weight:700;
-        }
-        .pafk-book button:hover { background:#eaf3ff; }
-        .pafk-book button[aria-pressed="true"] { color:#fff; background:#195cb5; border-color:#195cb5; }
-        .pafk-book [data-book-close] { min-width:40px; font-size:16px; }
-        .pafk-book :is(button,input,select,[tabindex]):focus-visible { outline:2px solid #1556b4; outline-offset:2px; }
-        .pafk-book-controls { display:grid; grid-template-columns:minmax(185px, 2fr) repeat(4, minmax(95px, 1fr)); gap:8px; }
-        .pafk-book-controls label { display:grid; gap:4px; min-width:0; color:#294378; font-size:12px; font-weight:700; }
-        .pafk-book-controls :is(input,select) {
-          box-sizing:border-box; width:100%; min-width:0; min-height:40px; padding:5px 8px;
-          border:1px solid #aac6ee; border-radius:7px; background:#fff; color:#152a61; font:inherit;
-        }
-        .pafk-book-controls input::placeholder { color:#51668b; font-weight:400; opacity:1; }
-        .pafk-book-muted { color:#425b85; text-wrap:pretty; }
-        .pafk-book-content { display:grid; align-items:start; gap:12px; min-width:0; }
-        .pafk-book-has-detail { grid-template-columns:minmax(0, 1fr) 252px; }
-        .pafk-book-scroll, .pafk-book-detail {
-          min-width:0; max-height:clamp(200px, 47vh, 474px); overflow:auto;
-          border:1px solid #c9ddf7; border-radius:9px; background:#fff;
-        }
-        .pafk-book table { width:100%; border-collapse:separate; border-spacing:0; text-align:left; }
-        .pafk-book :is(th,td) { border-bottom:1px solid #dce8f9; padding:6px 9px; white-space:nowrap; }
-        .pafk-book th { position:sticky; top:0; z-index:1; background:#eaf3ff; color:#294378; font-size:12px; }
-        .pafk-book tr:last-child td { border-bottom:0; }
-        .pafk-book td:nth-child(2) { font-weight:750; }
-        .pafk-book .pafk-book-name {
-          display:flex; align-items:center; gap:6px; text-align:left; padding:0 4px;
-          border:0; color:#152a61; background:transparent;
-        }
-        .pafk-book-name span, .pafk-book td small { display:block; }
-        .pafk-book small { color:#425b85; font-size:11px; font-weight:400; }
-        .pafk-book-name img { width:36px; height:36px; object-fit:contain; image-rendering:pixelated; }
-        .pafk-book .pafk-book-name:hover b { text-decoration:underline; }
-        .pafk-book tr.pafk-book-selected { background:#eaf3ff; }
-        .pafk-book-detail { padding:10px; }
-        .pafk-book-detail h3 { font-size:15px; }
-        .pafk-book-detail ul { list-style:none; padding:0; margin:5px 0 10px; }
-        .pafk-book-detail li {
-          display:grid; grid-template-columns:1fr auto; gap:2px 5px; align-items:baseline;
-          padding:5px 0; border-bottom:1px solid #dce8f9;
-        }
-        .pafk-book-detail time { font-size:10px; color:#425b85; }
-        .pafk-book-detail small { grid-column:1 / -1; }
-        @media (max-width:840px) {
-          .pafk-book-has-detail { grid-template-columns:minmax(0, 1fr); }
-        }
-        @media (max-width:630px) {
-          .pafk-book-head, .pafk-book-footer, .pafk-book-body { padding:10px; }
-          .pafk-book-controls { grid-template-columns:repeat(2, minmax(0, 1fr)); }
-          .pafk-book-controls label:first-child { grid-column:1 / -1; }
-          .pafk-book-has-detail .pafk-book-scroll { max-height:220px; }
-        }
-      `;
-      document.head.append(style);
     }
 
     // ==== src/tiers/nature-tips.js ====
@@ -4307,8 +3290,6 @@
         decorateTierBadges();
       }
       if (main) decorateMarketOffers(main);
-      syncPriceComparison(main);
-      syncPriceBook(main);
       const speciesTools = main?.querySelector(':scope > .mk-offer-tools');
       const species = main?.querySelector(':scope > .mk-spec');
       const market = main?.parentElement;
@@ -4391,6 +3372,10 @@
       attributeFilter: ['aria-pressed', 'data-page'],
     });
     syncKeepingScroll();
+
+    // A base e o comparador de preços saíram na 2.11.0 (pedido do usuário): apaga o que eles guardavam.
+    try { localStorage.removeItem('pokeafk-market-filtros:price-history'); } catch {}
+    try { indexedDB.deleteDatabase('pokeafk-tools-prices'); } catch {}
   })();
 
   if (ON_GAME && moduleEnabled('monitor')) (() => {
@@ -5041,8 +4026,6 @@
         </header>
         <ul class="pafk-mon-list" data-mon-list></ul>
         <p class="pafk-mon-empty" hidden data-mon-empty>Nenhuma conta ainda. Abra o jogo em outras abas com este script ligado.</p>
-        <p class="pafk-mon-foot">⚠ com menos de ${LOW_BALLS} bolas ou ${LOW_POTIONS} poções.<span class="pafk-mon-hover-hint"> Passe o mouse nos números para ver cada tipo.</span></p>
-        <p class="pafk-mon-foot">Liga e raid: o que a conta viu por último em Mecânicas → Indigo Plateau e na Guilda (aba Raid para a doação).</p>
         <p class="pafk-mon-foot pafk-mon-sound"><button type="button" data-mon-sound aria-pressed="true"></button><button type="button" data-mon-sound-test>Testar</button></p>
       </div>`;
     const body = $('[data-mon-body]', box);
@@ -5135,7 +4118,6 @@
       @keyframes pafk-mon-bob { 0%, 49.9% { background-position: 0 0; } 50%, 100% { background-position: 0 calc(var(--s) * -1); } }
       @media (prefers-reduced-motion: reduce) { #pafk-monitor .pafk-mon-foe-ic { animation: none; } }
       /* Touch screens have no hover, so the per-type tooltips never show. */
-      @media (hover: none) { #pafk-monitor .pafk-mon-hover-hint { display: none; } }
       /* On a phone the game's windows (market, MAPA, ficha) fill the screen; stay under them. */
       @media (max-height: 500px) { body:has(.hud .modal.open) #pafk-monitor { display: none; } }
       #pafk-monitor .pafk-mon-hp {
@@ -5311,7 +4293,8 @@
       const ballList = (record.balls ?? []).filter(ball => ball.id !== AFK_BALL && (ball.n > 0 || ball.auto))
         .map(ball => `${ball.label}: ${fmt(ball.n)}${ball.auto ? ' (captura automática)' : ''}`).join('\n');
       const potionList = (record.potions ?? []).map(potion => `${potion.label}: ${fmt(potion.n)}`).join('\n');
-      const cell = (img, n, unit, title, low) => `<span class="pafk-mon-n" title="${esc(title)}"${low ? ' data-low' : ''}>`
+      const cell = (img, n, unit, title, low) => `<span class="pafk-mon-n" title="${esc(low ? `${title}
+    ⚠ Menos de ${unit === 'bolas' ? LOW_BALLS : LOW_POTIONS} ${unit}` : title)}"${low ? ' data-low' : ''}>`
         + `<img src="${img}" alt="" draggable="false">${low ? '⚠' : ''}${n}<span class="pafk-mon-sr"> ${unit}</span></span>`;
       const balls = cell(IMG.ball, fmt(record.ballsTotal), 'bolas', ballList || 'Sem bolas', lowBalls(record));
       const potions = record.potionsTotal === null

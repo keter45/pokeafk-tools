@@ -51,7 +51,7 @@ A lista se atualiza sozinha todo dia com a Poképédia do jogo: um patch de bala
 **Só leitura.** Desde a versão 2.0.0 o script não clica nem aperta teclas no jogo: ele só lê a tela e acrescenta informação. Mesmo assim, o jogo consegue perceber que um script está instalado. Use por sua conta.
 
 O que ele acrescenta:
-- **Mercado:** selo de tier Geral, Hunt, Boss e Competitivo em cada espécie; filtros por espécie, tier, potencial, natureza e IV mínimo; destaque dos IVs que contam em cada anúncio (verde atinge o mínimo, vermelho fica abaixo) e da natureza (▲/▼); painel com natureza, IVs, moveset recomendado e contra quais tipos caçar; base de preços com as vendas e os preços que você viu.
+- **Mercado:** selo de tier Geral, Hunt, Boss e Competitivo em cada espécie; filtros por espécie, tier, potencial, natureza e IV mínimo; destaque dos IVs que contam em cada anúncio (verde atinge o mínimo, vermelho fica abaixo) e da natureza (▲/▼); painel com natureza, IVs, moveset recomendado e contra quais tipos caçar.
 - **PC:** os 3 IVs que contam para a build de cada Pokémon com contorno verde ou vermelho, a tag **POT** em quem passa nos mínimos que você escolhe, e o efeito da natureza no texto de ajuda.
 - **MAPA:** selos Hunt, Boss e Competitivo e média de Ultra Balls para capturar o Pokémon principal de cada hunt, com VIP e sem bônus.
 - **Ficha do Pokémon:** selo de tier, seção **Moveset recomendado** (hunt, boss e competitivo, com avisos como o custo do Belly Drum) e o link **Simular hunts deste Pokémon ↗**.

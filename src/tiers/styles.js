@@ -452,16 +452,15 @@ function installStyles() {
     .pafk-sheet .pafk-sheet-col { padding: 10px 12px; border: 1px solid #d8e4f5; border-radius: 10px; background: #f6f9ff; color: #152964; min-width: 0; }
     .pafk-sheet .pafk-sheet-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
     .pafk-sheet .pafk-sheet-title .${TIER_BADGE} { margin: 0; }
-    .pafk-sheet .pafk-sheet-title > span:last-child { color: #465982; font-variant-numeric: tabular-nums; }
+    .pafk-sheet .pafk-sheet-title > span:not(.${TIER_BADGE}) { color: #465982; font-variant-numeric: tabular-nums; }
     .pafk-sheet .pafk-sheet-moves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
     .pafk-sheet .pafk-sheet-moves li { padding: 6px 8px; border: 1px solid #c9d8ef; border-radius: 6px; background: #fff; font-weight: 700; overflow-wrap: anywhere; }
     .pafk-sheet .pafk-sheet-moves li.is-known { border-color: #8fcf9f; background: #ecf9ef; color: #1d6b34; }
     .pafk-sheet .pafk-sheet-moves li.is-known::before { content: '✓ '; }
     .pafk-sheet .pafk-sheet-col p { margin: 0 0 4px; text-wrap: pretty; }
     .pafk-sheet .pafk-sheet-col p > span { color: #465982; }
-    .pafk-sheet .pafk-sheet-sum { color: #465982; font-variant-numeric: tabular-nums; }
+    .pafk-sheet .pafk-sheet-sum { margin-inline-start: auto; color: #1d6b34 !important; font-weight: 700; }
     .pafk-sheet .pafk-sheet-warn, #pafk-market-filters [data-build-warn] { margin: 6px 0 0 !important; padding: 6px 8px; border-radius: 6px; background: #fff1dc; border: 1px solid #f0b866; color: #6b3d00; font-size: 12px; font-weight: 700; }
-    .pafk-sheet .pafk-sheet-note { margin-top: 6px !important; font-size: 12px; color: #465982; }
     #pafk-tier-dialog .pafk-tier-pagination {
       display: flex;
       flex-wrap: wrap;

@@ -94,7 +94,10 @@ function sheetColumn(profile, mode, known) {
   badge.append(tierSegment(mode, build.tier, false));
   const score = document.createElement('span');
   score.textContent = `nota ${scoreFormat.format(build.score)}`;
-  head.append(title, badge, score);
+  if (build.note) score.title = build.note;
+  const learnedCount = document.createElement('span');
+  learnedCount.className = 'pafk-sheet-sum';
+  head.append(title, badge, score, learnedCount);
 
   const list = document.createElement('ul');
   list.className = 'pafk-sheet-moves';
@@ -108,34 +111,28 @@ function sheetColumn(profile, mode, known) {
     if (has) item.title = 'Este Pokémon já conhece';
     list.append(item);
   }
-  const summary = document.createElement('p');
-  summary.className = 'pafk-sheet-sum';
-  summary.textContent = `${learned} de ${build.moves.length} golpes já aprendidos`;
+  learnedCount.textContent = `✓ ${learned}/${build.moves.length}`;
+  learnedCount.title = `${learned} de ${build.moves.length} golpes que este Pokémon já conhece`;
   const nature = document.createElement('p');
   const [best, ...others] = build.natures ?? [];
   nature.innerHTML = '<span>Natureza</span> <b></b>';
-  nature.querySelector('b').textContent = best
-    ? natureWithEffect(best) + (others.length ? ` · ou ${others.map(natureWithEffect).join(', ')}` : '')
-    : '—';
+  nature.querySelector('b').textContent = best ? natureWithEffect(best) : '—';
+  if (others.length) nature.title = `Também servem: ${others.map(natureWithEffect).join(', ')}`;
   const ivs = document.createElement('p');
-  ivs.innerHTML = '<span>IVs prioritários</span> <b></b>';
+  ivs.innerHTML = '<span>IVs</span> <b></b>';
   ivs.querySelector('b').textContent = priorityText(build) || '—';
   const huntText = huntTargetsText(build);
   const hunt = document.createElement('p');
   hunt.innerHTML = '<span>Caçar contra</span> <b></b>';
   hunt.querySelector('b').textContent = huntText;
   hunt.hidden = !huntText;
-  const note = document.createElement('p');
-  note.className = 'pafk-sheet-note';
-  note.textContent = build.note ?? '';
-  column.append(head, list, summary, nature, ivs, hunt);
+  column.append(head, list, nature, ivs, hunt);
   if (build.warn?.length) {
     const warn = document.createElement('p');
     warn.className = 'pafk-sheet-warn';
     warn.textContent = '⚠ ' + build.warn.join(' ');
     column.append(warn);
   }
-  column.append(note);
   return column;
 }
 
@@ -148,7 +145,7 @@ function createSheetPanel(dex, known) {
   section.dataset.pafkSheet = '';
   section.innerHTML = `
     <header class="lab-head pafk-sheet-head">
-      <div><h3>Moveset recomendado</h3><p>Golpes por nível da linha evolutiva e HMs da Loja de Celadon (Cut, Rock Smash, Strength, Surf, Waterfall, Fly e Dive). TMs ficam de fora porque só saem da TM Box. ✓ marca os que este Pokémon já conhece.</p></div>
+      <h3 title="Golpes por nível da linha evolutiva e HMs da Loja de Celadon (Cut, Rock Smash, Strength, Surf, Waterfall, Fly e Dive). TMs ficam de fora porque só saem da TM Box. ✓ marca os que este Pokémon já conhece.">Moveset recomendado</h3>
       <label class="pafk-sheet-ref" hidden>Forma de referência <select></select></label>
       <a class="pafk-hunt-link" data-pafk-hunt target="_blank" rel="noopener" title="Abre a Sugestão de hunt da tier list com os atributos, o nível e os golpes deste Pokémon">Simular hunts deste Pokémon ↗</a>
     </header>
@@ -172,7 +169,7 @@ function createSheetPanel(dex, known) {
     const profile = candidates.find(candidate => String(candidate.id) === select.value) ?? candidates[0];
     grid.replaceChildren(...Object.keys(MODES).map(mode => sheetColumn(profile, mode, known)));
     referenceNote.hidden = String(profile.id) === String(dex);
-    referenceNote.textContent = `Recomendação para ${profile.name}, a forma final usada como referência.`;
+    referenceNote.textContent = `Referência: ${profile.name}`;
   }
   select.addEventListener('change', () => {
     sheetReference.set(String(dex), select.value);
