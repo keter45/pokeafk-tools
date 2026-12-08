@@ -1,7 +1,8 @@
 // Assembles poke-tools.user.js from the files in src/. Every module of the "tiers" group shares
 // one scope (they were one file and call each other's functions), so their order matters for the
 // top-level constants. The monitor and the OBS widget run in their own scopes. Each group
-// runs only if it is turned on in the userscript manager's menu (src/settings.js).
+// runs only if it is turned on in the userscript manager's menu (src/settings.js), and only outside the
+// Liga guide page, where the bridge (src/league-bridge.js) runs instead.
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 
 const OUTPUT = 'poke-tools.user.js';
@@ -30,8 +31,9 @@ if (!meta.startsWith('// ==UserScript==') || !meta.endsWith('// ==/UserScript=='
 const parts = [await section('settings.js'), await section('data/guide.js'), await section('data/dex.js')];
 for (const { id, files } of GROUPS) {
   const body = (await Promise.all(files.map(section))).join('\n\n');
-  parts.push(`if (moduleEnabled('${id}')) (() => {\n${indent(body, 2)}\n})();`);
+  parts.push(`if (ON_GAME && moduleEnabled('${id}')) (() => {\n${indent(body, 2)}\n})();`);
 }
+parts.push(`if (ON_GUIDE) (() => {\n${indent(await section('league-bridge.js'), 2)}\n})();`);
 
 const output = `${meta}
 

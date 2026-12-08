@@ -223,6 +223,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="pokeafk-guide" content="liga">
 <title>Tier list pokeAFK</title>
 <style>
   :root {

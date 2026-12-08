@@ -2,6 +2,8 @@ const leagueRoot = document.getElementById('league');
 const leagueStorage = 'pafk-league-v1';
 const leagueV = { profile: '', region: '', stage: null, results: [], plan: null, version: 0, signature: '' };
 // goal: 'next' = the first fight still below the goal, with the team as it is now; 'champion' or 'series' = the League ahead.
+// Data the userscript sends from the game tabs (src/league-bridge.js), by account.
+const leagueSync = { accounts: new Map(), installed: false, settled: false, wanted: '', timer: 0, wantedTimer: 0, pending: false };
 const leagueCatches = { goal: 'next', nowOnly: false, target: null, signature: '', version: 0, result: null };
 const leagueName = dex => HUNT.species[dex]?.name ?? '';
 const leagueNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
@@ -112,10 +114,12 @@ const leagueToolbar = profile => '<div class="league-bar"><div class="league-lin
   + Object.entries(leagueStore.profiles).map(([id, other]) => leagueOption(id, other.name, leagueStore.current)).join('')
   + '</select></label><button type="button" class="league-quiet" data-league-action="new-profile">Novo perfil</button>'
   + '<button type="button" class="league-quiet" data-league-action="settings">Ajustes</button>'
-  + '<button type="button" data-league-action="import">Importar do jogo</button></div></div>';
+  + '<button type="button" data-league-action="import">Importar do jogo</button></div></div>'
+  + '<div class="league-sync" data-league-sync hidden></div>';
 
 const leagueExportHelp = 'No jogo, com o PokeAFK Tools instalado, abra o PC, os Ginásios, a ficha de um Pokémon ou Mecânicas e toque em '
-  + '<b>Abrir Guia da Liga</b>. O botão também fica no menu do Tampermonkey. Se preferir, use <b>Copiar para Liga</b> e cole os dados aqui.';
+  + '<b>Abrir Guia da Liga</b>. O botão também fica no menu do Tampermonkey. A partir da versão 2.10, o que o script leu chega sozinho a esta página '
+  + 'neste navegador. Em outro aparelho, use <b>Copiar para Liga</b> e cole os dados aqui.';
 
 function leagueStartScreen(profile) {
   return leagueToolbar(profile) + '<section class="league-panel league-onboard"><div class="league-card-title"><div>'
@@ -604,12 +608,14 @@ function renderLeague() {
     leagueCatches.signature = '';
     leagueCatches.version++;
     leagueRoot.innerHTML = leagueStartScreen(profile);
+    leagueDrawSync();
     return;
   }
   if (!leagueV.region) leagueV.region = leagueDefaultRegion(profile);
   const region = leagueRegion();
   const stages = leagueOpponents(LEAGUE, region, profile);
   leagueRoot.innerHTML = leagueMainScreen(profile, region, stages);
+  leagueDrawSync();
   leagueSchedule(profile, region, stages);
   leagueScheduleCaptures(profile, region, stages);
 }
@@ -1007,7 +1013,15 @@ function leagueReadImport(text) {
   if (/^(?:https?:\/\/|#liga\?)/i.test(text)) {
     const hash = new URL(text, location.href).hash;
     if (!hash.startsWith('#liga?')) throw new Error('Cole um link de importação do Guia da Liga.');
-    text = new URLSearchParams(hash.slice(6)).get('dados') ?? '';
+    const params = new URLSearchParams(hash.slice(6));
+    const account = params.get('conta');
+    if (account && !params.has('dados')) {
+      const synced = leagueSync.accounts.get(account);
+      if (synced) return synced;
+      throw new Error('Este link só traz o nome da conta (' + account + '). Abra o guia neste navegador, com o PokeAFK Tools 2.10 ou mais novo, '
+        + 'ou use Copiar para Liga no jogo e cole os dados aqui.');
+    }
+    text = params.get('dados') ?? '';
   }
   if (text.length > 300000) throw new Error('Dados muito grandes. Importe em partes.');
   let raw;
@@ -1015,9 +1029,14 @@ function leagueReadImport(text) {
     if (!(error instanceof SyntaxError)) throw error;
     throw new Error('A exportação está incompleta ou ilegível. Copie os dados novamente no PokeAFK Tools.');
   }
+  return leagueParseImport(raw);
+}
+
+function leagueParseImport(raw) {
   if (raw?.v !== 1 || raw.type && raw.type !== 'pokeafk-liga') throw new Error('Use uma exportação válida do PokeAFK Tools.');
   const result = { account: typeof raw.account === 'string' ? raw.account.trim().slice(0, 48) : '', progress: {} };
-  for (const [field, min, max] of [['trainer', 1, 99999], ['trainerXp', 0, 1e15], ['budget', 0, 1e12], ['candies', 0, 999], ['bonus', 0, 10000]]) {
+  for (const [field, min, max] of [['trainer', 1, 99999], ['trainerXp', 0, 1e15], ['budget', 0, 1e12], ['candies', 0, 999], ['bonus', 0, 10000],
+    ['partySize', 0, 6], ['boxSize', 0, 100000], ['at', 0, 1e14]]) {
     const value = leagueSafeNumber(raw[field], min, max);
     if (value !== null) result[field] = value;
   }
@@ -1048,7 +1067,6 @@ function leagueReadImport(text) {
     if (Array.isArray(source.badges)) entry.badges = [...new Set(source.badges.filter(badge => Number.isInteger(badge) && badge >= 1 && badge <= 8))];
     if (typeof source.won === 'boolean') entry.won = source.won;
     if (typeof source.pass === 'boolean') entry.pass = source.pass;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(source.today)) entry.today = source.today;
     const attempt = leagueSafeNumber(source.attempt, 0, 4);
     if (attempt !== null) entry.attempt = attempt;
     result.progress[id] = entry;
@@ -1090,10 +1108,24 @@ function leagueClearManual(profile) {
   for (const mon of [...profile.party, ...profile.box]) mon.manual = {};
 }
 
-function leagueApplyImport(id, data, override = false) {
+// A profile nobody touched (the one the page creates on first visit) is replaced by the first import.
+const leagueUntouched = profile => profile && !profile.party.length && !profile.box.length && !(profile.starter > 0)
+  && !Object.keys(profile.progress).length && !profile.account && profile.name === leagueDefault().name;
+
+function leagueApplyImport(id, data, override = false, silent = false) {
   const profile = id === '+' ? leagueDefault(data.account || 'Treinador importado') : leagueStore.profiles[id];
   if (!profile) return;
-  if (id === '+') id = 'importado-' + Date.now();
+  if (id === '+') {
+    id = 'importado-' + Date.now();
+    if (leagueUntouched(leagueStore.profiles[leagueStore.current]) && Object.keys(leagueStore.profiles).length === 1) {
+      delete leagueStore.profiles[leagueStore.current];
+    }
+  }
+  // One game account feeds one profile.
+  if (data.account) {
+    for (const other of Object.values(leagueStore.profiles)) if (other !== profile && other.account === data.account) delete other.account;
+    profile.account = data.account;
+  }
   if (override) leagueClearManual(profile);
   for (const field of ['trainer', 'trainerXp', 'budget', 'candies', 'bonus', 'starter', 'diver', 'surf', 'vip']) {
     if (data[field] !== undefined && !profile.manual[field]) profile[field] = data[field];
@@ -1122,7 +1154,9 @@ function leagueApplyImport(id, data, override = false) {
       profile.party = profile.manual.party
         ? [...originals.map(item => updated.get(item) ?? item), ...additions].slice(0, 6) : incoming;
     } else {
-      const unseen = originals.filter(item => !updated.has(item));
+      // With every box Pokémon read, the ones not in it left the game's PC; hand-added ones (no id) stay.
+      const complete = data.boxSize !== undefined && data.box.length >= data.boxSize;
+      const unseen = originals.filter(item => !updated.has(item) && !(complete && item.id));
       profile.box = [...unseen, ...incoming].slice(0, 600);
     }
   }
@@ -1141,25 +1175,44 @@ function leagueApplyImport(id, data, override = false) {
   if (data.offer && !profile.wanted.some(mon => mon.kind === 'buy' && mon.dex === data.offer.dex && mon.price === data.offer.price && mon.level === data.offer.level)) {
     profile.wanted.push(data.offer);
   }
-  if (!profile.starter) profile.starter = -1;
+  if (!(profile.starter > 0) && !profile.manual.starter) {
+    // The Kanto starter is the only starter line in the team, else the only one in the team and the PC.
+    const lines = mons => LEAGUE.starters.filter(dex => leagueLine(LEAGUE, dex).some(stage => mons.some(mon => mon.dex === stage)));
+    const party = lines(profile.party);
+    const all = lines([...profile.party, ...profile.box]);
+    profile.starter = party.length === 1 ? party[0] : all.length === 1 ? all[0] : -1;
+  }
   profile.observed = Date.now();
+  if (data.at) profile.syncedAt = data.at;
   leagueStore.profiles[id] = profile;
+  if (silent) {
+    leagueSave();
+    if (id === leagueStore.current && state.mode === 'league') leagueChanged();
+    return;
+  }
   leagueStore.current = id;
   leagueDone({ progress: true });
 }
 
+const leagueProgressCount = data => Object.values(data.progress).filter(entry => entry.won || entry.pass || entry.attempt
+  || entry.badges?.length).length;
+
 function leaguePreviewImport(data) {
-  const matching = Object.keys(leagueStore.profiles).find(id => key(leagueStore.profiles[id].name) === key(data.account));
+  const matching = Object.keys(leagueStore.profiles).find(id => data.account && leagueStore.profiles[id].account === data.account)
+    ?? Object.keys(leagueStore.profiles).find(id => !leagueStore.profiles[id].account && key(leagueStore.profiles[id].name) === key(data.account));
   const defaultId = matching ?? (data.account ? '+' : leagueStore.current);
   const facts = [data.trainer ? 'Treinador Nv. ' + data.trainer : '', data.budget !== undefined ? 'Saldo ₽ ' + leagueNumber.format(data.budget) : '',
     data.party ? data.party.length + ' no time' : '',
-    data.box?.length ? data.box.length + ' no PC' : '', data.sheets?.length ? data.sheets.length + ' fichas' : '',
+    data.box?.length ? data.box.length + (data.boxSize > data.box.length ? ' de ' + data.boxSize : '') + ' no PC' : '',
+    data.sheets?.length ? leaguePlural(data.sheets.length, 'ficha', 'fichas') : '',
     data.offer ? '1 oferta' : data.offers?.length ? data.offers.length + ' ofertas' : '',
-    Object.keys(data.progress).length ? 'Progresso de ' + leaguePlural(Object.keys(data.progress).length, 'região', 'regiões') : ''].filter(Boolean);
+    leagueProgressCount(data) ? 'Progresso de ' + leaguePlural(leagueProgressCount(data), 'região', 'regiões') : ''].filter(Boolean);
   const form = leagueOpen('Conferir importação', '<p><b>' + leagueEscape(data.account || 'Exportação do jogo') + '</b></p><p class="league-muted">'
     + leagueEscape(facts.join(' · ') || 'Nenhum dado de equipe ou de progresso nesta exportação.') + '</p>'
     + leagueFields(leagueField('profile', 'Aplicar ao perfil', Object.entries(leagueStore.profiles).map(([id, profile]) => leagueOption(id, profile.name, defaultId)).join('')
-      + leagueOption('+', '+ Criar perfil', defaultId)) + '<div class="league-wide" data-league-manual></div>'),
+      + leagueOption('+', '+ Criar perfil', defaultId)) + '<div class="league-wide" data-league-manual></div>')
+    + (data.at ? '<p class="league-hint">O perfil fica vinculado à conta ' + leagueEscape(data.account)
+      + ': os dados novos do jogo entram sozinhos enquanto o guia estiver aberto neste navegador.</p>' : ''),
     fields => { leagueApplyImport(fields.get('profile'), data, fields.has('override')); }, '', 'Aplicar importação');
   const box = form.querySelector('[data-league-manual]');
   const sync = () => {
@@ -1187,13 +1240,120 @@ function leagueHash() {
   if (!/^#liga(?:\?|$)/.test(location.hash) || !LEAGUE) return;
   const params = new URLSearchParams(location.hash.split('?')[1]);
   const payload = params.get('dados');
+  const account = params.get('conta');
   state.mode = 'league';
   history.replaceState(null, '', location.pathname + location.search + '#liga');
+  if (account && !payload) {
+    leagueSync.wanted = account;
+    clearTimeout(leagueSync.wantedTimer);
+    if (leagueSync.accounts.has(account)) leagueSyncWanted();
+    else leagueSync.wantedTimer = setTimeout(leagueSyncMissing, 3000);
+    return;
+  }
   if (payload) {
     try { leaguePreviewImport(leagueReadImport(payload)); }
     catch (error) { leagueOpen('Importação da Liga', '<p>' + leagueEscape(error.message) + '</p>'); }
   }
 }
+
+// ---- Sincronização com o PokeAFK Tools ----
+const leagueAgo = at => {
+  const minutes = Math.round((Date.now() - at) / 60000);
+  if (minutes < 1) return 'agora';
+  if (minutes < 60) return 'há ' + minutes + ' min';
+  if (minutes < 1440) return 'há ' + Math.round(minutes / 60) + ' h';
+  return 'há ' + Math.round(minutes / 1440) + ' d';
+};
+
+// New game data goes into the linked profiles by itself; hand edits stay (manual marks), as in an import.
+function leagueSyncApply() {
+  leagueSync.timer = 0;
+  if (leagueDialog.open) { leagueSync.pending = true; return; }
+  for (const [id, profile] of Object.entries(leagueStore.profiles)) {
+    const data = profile.account && leagueSync.accounts.get(profile.account);
+    if (data?.at > (profile.syncedAt ?? 0)) leagueApplyImport(id, data, false, true);
+  }
+  leagueSyncWanted();
+  if (LEAGUE && state.mode === 'league') leagueDrawSync();
+}
+
+// "Abrir Guia da Liga" in the game names the account: show its profile, or offer to create one.
+function leagueSyncWanted() {
+  const account = leagueSync.wanted;
+  const data = account && leagueSync.accounts.get(account);
+  if (!data) return;
+  leagueSync.wanted = '';
+  clearTimeout(leagueSync.wantedTimer);
+  const id = Object.keys(leagueStore.profiles).find(other => leagueStore.profiles[other].account === account);
+  if (!id) { leaguePreviewImport(data); return; }
+  if (leagueStore.current === id) return;
+  leagueStore.current = id;
+  leagueChanged({ progress: true });
+}
+
+function leagueSyncMissing() {
+  const account = leagueSync.wanted;
+  if (!account) return;
+  leagueSync.wanted = '';
+  leagueOpen('Importação da Liga', '<p>' + leagueEscape(leagueSync.installed
+    ? 'O PokeAFK Tools está ativo nesta página, mas ainda não salvou dados da conta ' + account
+      + '. No jogo, abra o PC ou os Ginásios e toque de novo em Abrir Guia da Liga.'
+    : 'Os dados da conta ' + account + ' não chegaram. O guia recebe os dados do PokeAFK Tools 2.10 ou mais novo, '
+      + 'no mesmo navegador do jogo. Atualize o script ou, no jogo, use Copiar para Liga e cole em Importar do jogo.') + '</p>');
+}
+
+function leagueDrawSync() {
+  const slot = leagueRoot.querySelector('[data-league-sync]');
+  if (!slot) return;
+  const profile = leagueProfile();
+  const linked = profile.account && leagueSync.accounts.get(profile.account);
+  const others = [...leagueSync.accounts.values()].filter(data =>
+    !Object.values(leagueStore.profiles).some(other => other.account === data.account));
+  const rows = [];
+  if (profile.account) {
+    const text = linked ? 'Conta ' + profile.account + ' · dados do jogo ' + leagueAgo(linked.at)
+      : 'Vinculado à conta ' + profile.account + (leagueSync.installed ? ' · sem dados salvos: abra o PC no jogo'
+        : leagueSync.settled ? ' · os dados novos chegam com o PokeAFK Tools 2.10 neste navegador' : '');
+    rows.push('<div class="league-sync-row" data-status="' + (linked ? 'won' : 'warn') + '"><span>' + (linked ? leagueIcons.won : leagueIcons.warn)
+      + leagueEscape(text) + '</span><button type="button" class="league-quiet" data-league-action="unlink">Desvincular</button></div>');
+  }
+  for (const data of others) {
+    rows.push('<div class="league-sync-row"><span>' + leagueEscape('Conta do jogo encontrada: ' + data.account + ' · ' + leagueAgo(data.at))
+      + '</span><button type="button" data-league-sync-use="' + leagueEscape(data.account) + '">Usar dados</button></div>');
+  }
+  slot.innerHTML = rows.join('');
+  slot.hidden = !rows.length;
+}
+
+window.addEventListener('message', event => {
+  const message = event.data;
+  if (event.origin !== location.origin || message?.source !== 'pokeafk-tools' || message.type !== 'liga-sync'
+    || typeof message.accounts !== 'string' || !LEAGUE) return;
+  let list;
+  try { list = JSON.parse(message.accounts); } catch { return; }
+  const accounts = new Map();
+  for (const raw of Array.isArray(list) ? list : []) {
+    let data;
+    // An account saved by an older or newer format is skipped; the others still sync.
+    try { data = leagueParseImport(raw); } catch (error) { console.warn('Guia da Liga: conta ignorada.', error.message); continue; }
+    if (data.account && data.at) accounts.set(data.account, data);
+  }
+  leagueSync.installed = true;
+  leagueSync.accounts = accounts;
+  clearTimeout(leagueSync.timer);
+  // While the player browses the PC, a game tab saves every few seconds: wait for it to settle.
+  leagueSync.timer = setTimeout(leagueSyncApply, leagueSync.settled ? 2500 : 0);
+  leagueSync.settled = true;
+  if (state.mode === 'league') leagueDrawSync();
+});
+leagueDialog.addEventListener('close', () => {
+  if (!leagueSync.pending) return;
+  leagueSync.pending = false;
+  leagueSyncApply();
+});
+window.postMessage({ source: 'pokeafk-guide', type: 'liga-request' }, location.origin);
+setTimeout(() => { leagueSync.settled = true; if (LEAGUE && state.mode === 'league') leagueDrawSync(); }, 2000);
+setInterval(() => { if (LEAGUE && state.mode === 'league') leagueDrawSync(); }, 60000);
 
 leagueRoot.addEventListener('change', event => {
   const filter = event.target.dataset.leagueCapture;
@@ -1291,6 +1451,17 @@ leagueRoot.addEventListener('click', event => {
   const control = event.target.closest('button');
   if (!control || !LEAGUE) return;
   const profile = leagueProfile();
+  if (control.hasAttribute('data-league-sync-use')) {
+    const data = leagueSync.accounts.get(control.dataset.leagueSyncUse);
+    if (data) leaguePreviewImport(data);
+    return;
+  }
+  if (control.dataset.leagueAction === 'unlink') {
+    delete profile.account;
+    delete profile.syncedAt;
+    leagueChanged();
+    return;
+  }
   if (control.hasAttribute('data-league-save-capture')) {
     const captured = leagueCatches.result?.ideas.find(idea => idea.caught.dex === Number(control.dataset.leagueSaveCapture));
     if (captured && !profile.wanted.some(mon => mon.kind === 'catch' && mon.dex === captured.caught.dex)) {

@@ -1,6 +1,12 @@
-// Captura o que as janelas abertas pelo jogador efetivamente mostram.
+// Captura o que as janelas abertas pelo jogador efetivamente mostram. O que foi lido fica guardado
+// por conta no armazenamento do Tampermonkey (o jogo não vê), sobrevive ao recarregar a página e é
+// entregue ao Guia da Liga por src/league-bridge.js, na página do guia.
 const LEAGUE_EXPORT_PC = '.t5-pc [data-pc-zone] .t5-mon.pcx[data-pc]';
+const LEAGUE_STORE_PREFIX = 'liga:';
+const LEAGUE_STORE_PING = 'liga-at';
+const leagueStoreReady = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
 const leagueExportCache = new Map();
+const leagueExportSaved = new Map();
 const leagueExportNames = ['kanto', 'johto', 'hoenn'];
 const leagueExportInt = value => {
   const digits = String(value ?? '').match(/\d[\d.]*/)?.[0];
@@ -21,7 +27,7 @@ function leagueExportCard(card) {
   const nature = leagueExportText(card, '.pcx-nat');
   const candy = [...card.querySelectorAll('[title]')].some(node => /Doce Dourado.*sobe até/i.test(node.title));
   return {
-    id: card.dataset.pc, dex, level, shiny: card.classList.contains('shiny'),
+    id: card.dataset.pc, dex, level, shiny: card.classList.contains('shiny'), seen: Date.now(),
     ...(ivs.length === 6 && ivs.every(value => value >= 0 && value <= 31) ? { ivs } : {}),
     ...(nature ? { nature } : {}), ...(candy || level > 100 ? { candy: true } : {}),
   };
@@ -65,6 +71,9 @@ function leagueReadProgress(cache) {
       const row = cache.progress[region] ??= {};
       const label = leagueExportText(node, '.gy-region-t small') ?? '';
       if (/Hall da Fama/i.test(label)) row.won = true;
+      // Other regions only show how many badges they have; the gyms are won in order.
+      const count = leagueExportInt(leagueExportText(node, '.gy-region-n'));
+      if (count !== undefined && count <= 8 && row.badges?.length !== count) row.badges = Array.from({ length: count }, (_, i) => i + 1);
       if (node.getAttribute('aria-pressed') !== 'true') continue;
       const badges = [...gyms.querySelectorAll('.gy-badges .gy-slot')];
       if (badges.length === 8) row.badges = badges.flatMap((slot, index) => slot.classList.contains('got') ? [index + 1] : []);
@@ -79,8 +88,6 @@ function leagueReadProgress(cache) {
     if (stages.length === 5) row.attempt = Math.min(4, league.querySelectorAll(':scope > li.is-won').length);
     const prize = panel.querySelector('.mc-prizes article em.is-ok');
     if (prize && /Recebido/i.test(prize.textContent)) row.won = true;
-    if (/Você já venceu hoje/i.test(panel.textContent)) row.today = new Intl.DateTimeFormat('en-CA',
-      { timeZone: 'America/Sao_Paulo' }).format(new Date());
   }
   for (const region of ['johto', 'hoenn']) if (document.querySelector('.modal.open .bag-card[data-card="' + region + '-pass"]')) {
     (cache.progress[region] ??= {}).pass = true;
@@ -91,7 +98,7 @@ function leagueObserveVisible() {
   const hud = document.querySelector('.hud.world-hud');
   const account = leagueExportAccount(hud);
   if (account === undefined || !account) return null;
-  const cache = leagueExportCache.get(account) ?? { account, v: 1, type: 'pokeafk-liga', box: new Map(), sheets: new Map(), progress: {} };
+  const cache = leagueExportCache.get(account) ?? leagueLoadStored(account);
   leagueExportCache.set(account, cache);
   const trainerNode = hud.querySelector('.hud-trainer-level');
   const trainer = leagueExportInt(trainerNode?.getAttribute('aria-label') ?? trainerNode?.textContent);
@@ -114,6 +121,10 @@ function leagueObserveVisible() {
   const bonus = leagueExportInt(leagueExportText(vote, '.hud-pm-vote-top em'));
   if (bonus !== undefined) cache.bonus = bonus;
   const party = [];
+  for (const zone of ['party', 'box']) {
+    const size = leagueExportInt(document.querySelector('.modal.open .t5-pc [data-pc-zone="' + zone + '"] .t5-count')?.textContent);
+    if (size !== undefined) cache[zone + 'Size'] = size;
+  }
   for (const card of document.querySelectorAll(LEAGUE_EXPORT_PC)) {
     if (card.closest('.modal') && !card.closest('.modal.open')) continue;
     const mon = leagueExportCard(card);
@@ -156,17 +167,79 @@ function leagueExportData(cache) {
   if (!cache) return { v: 1, type: 'pokeafk-liga' };
   const { box, sheets, offers, ...summary } = cache;
   const known = new Map([...(summary.party ?? []).map(mon => [mon.id, mon]), ...box]);
+  // Released or traded Pokémon are never seen again: with the box size known, keep the most recently seen.
+  let stored = [...box.values()];
+  if (summary.boxSize !== undefined && stored.length > summary.boxSize) {
+    stored = stored.sort((a, b) => (b.seen ?? 0) - (a.seen ?? 0)).slice(0, summary.boxSize);
+  }
   return { ...summary,
-    ...(box.size ? { box: [...box.values()].slice(0, 600) } : {}),
+    ...(stored.length ? { box: stored.slice(0, 600) } : {}),
     ...(offers ? { offers } : {}),
     sheets: [...sheets.values()].filter(sheet => !known.has(sheet.id) || leagueSameObservedMon(known.get(sheet.id), sheet)).slice(-120),
   };
 }
 
+// The link only names the account: the guide page receives the data from the userscript itself,
+// so nothing about the account goes into the address or the browser history.
 function leagueExportUrl(cache) {
   if (!cache) return HUNT_PAGE + '#liga';
-  const params = new URLSearchParams({ dados: JSON.stringify(leagueExportData(cache)) });
-  return HUNT_PAGE + '#liga?' + params.toString();
+  leagueSaveStored(cache, true);
+  return HUNT_PAGE + '#liga?' + new URLSearchParams({ conta: cache.account }).toString();
+}
+
+function leagueLoadStored(account) {
+  const cache = { account, v: 1, type: 'pokeafk-liga', box: new Map(), sheets: new Map(), progress: {} };
+  let saved = null;
+  try { saved = leagueStoreReady ? GM_getValue(LEAGUE_STORE_PREFIX + account, null) : null; } catch {}
+  if (!saved || saved.type !== 'pokeafk-liga' || saved.account !== account) return cache;
+  const { box, sheets, at, ...summary } = saved;
+  Object.assign(cache, summary, { progress: summary.progress ?? {} });
+  for (const mon of box ?? []) if (mon.id) cache.box.set(mon.id, mon);
+  for (const sheet of sheets ?? []) cache.sheets.set(sheet.id ?? [sheet.dex, sheet.level, sheet.shiny].join(':'), sheet);
+  leagueExportSaved.set(account, { text: JSON.stringify(leagueExportData(cache)), at: 0 });
+  return cache;
+}
+
+// Saves at most every 3 s while the player browses the PC; opening the guide saves at once.
+function leagueSaveStored(cache, now = false) {
+  if (!leagueStoreReady) return;
+  const data = leagueExportData(cache);
+  const text = JSON.stringify(data);
+  const last = leagueExportSaved.get(cache.account);
+  if (last?.text === text) return;
+  if (!now && last && Date.now() - last.at < 3000) {
+    clearTimeout(last.timer);
+    last.timer = setTimeout(() => leagueSaveStored(cache, true), 3000);
+    return;
+  }
+  clearTimeout(last?.timer);
+  const at = Date.now();
+  leagueExportSaved.set(cache.account, { text, at });
+  GM_setValue(LEAGUE_STORE_PREFIX + cache.account, { ...data, at });
+  GM_setValue(LEAGUE_STORE_PING, at);
+}
+
+// What the guide already has and what is still missing, next to the buttons.
+function leagueExportSummary(cache) {
+  const party = cache.party ?? [];
+  const hasMoves = mon => mon.moves?.length || [...cache.sheets.values()].some(sheet => sheet.moves?.length
+    && (!sheet.id || !mon.id || sheet.id === mon.id) && leagueSameObservedMon(sheet, mon));
+  const noMoves = party.filter(mon => !hasMoves(mon)).map(mon => DEX[mon.dex]?.split(':')[0] || '#' + mon.dex);
+  const region = leagueExportNames.find(id => cache.progress[id]?.badges?.length && !cache.progress[id].won)
+    ?? leagueExportNames.findLast(id => cache.progress[id]?.won) ?? (cache.progress.kanto?.badges ? 'kanto' : undefined);
+  const parts = [
+    party.length ? 'Time ' + party.length : 'Time: abra o PC',
+    cache.boxSize !== undefined ? 'PC ' + Math.min(cache.box.size, cache.boxSize) + '/' + cache.boxSize : '',
+    party.length ? (noMoves.length ? 'Golpes: falta ' + noMoves.length : 'Golpes ✓') : '',
+    region ? region[0].toUpperCase() + region.slice(1) + ' ' + (cache.progress[region].won ? '✓' : cache.progress[region].badges.length + '/8')
+      : 'Insígnias: abra os Ginásios',
+  ].filter(Boolean);
+  const tips = [
+    noMoves.length ? 'Abra a ficha de ' + noMoves.join(', ') + ' para o guia saber os golpes.' : '',
+    cache.boxSize !== undefined && cache.box.size < cache.boxSize ? 'Passe pelas páginas da caixa para incluir o PC inteiro.' : '',
+    'Os dados ficam salvos neste navegador e chegam ao Guia da Liga quando ele é aberto.',
+  ].filter(Boolean);
+  return { text: parts.join(' · '), title: tips.join(' ') };
 }
 
 function syncLeagueExport() {
@@ -177,6 +250,7 @@ function syncLeagueExport() {
   if (!host && !sheet && !mechanics && !market && !document.querySelector('.modal.open .bag-card[data-card]')) return;
   const cache = leagueObserveVisible();
   if (!cache) return;
+  leagueSaveStored(cache);
   const target = host?.querySelector('.t5-sec-h, .gy-case') ?? sheet?.querySelector('.lab-foot-btns') ?? mechanics?.parentElement
     ?? market?.querySelector('.mk-tools-bar, .mk-spec');
   if (!target) return;
@@ -205,15 +279,24 @@ function syncLeagueExport() {
         const visible = leagueObserveVisible();
         if (!visible) { status.textContent = 'Nenhum treinador encontrado na aba.'; return; }
         await navigator.clipboard.writeText(JSON.stringify(leagueExportData(visible)));
-        status.textContent = 'Dados copiados';
+        status.dataset.message = 'Dados copiados';
       } catch (error) {
-        status.textContent = 'Falha ao copiar: ' + error.message;
+        status.dataset.message = 'Falha ao copiar: ' + error.message;
       }
+      status.textContent = status.dataset.message;
+      setTimeout(() => { delete status.dataset.message; }, 2500);
     });
     actions.append(open, copy, status);
     target.append(actions);
   }
+  const status = actions.querySelector('small');
+  if (status.dataset.message) return;
+  const summary = leagueExportSummary(cache);
+  if (status.textContent !== summary.text) status.textContent = summary.text;
+  if (status.title !== summary.title) status.title = summary.title;
 }
+
+addEventListener('pagehide', () => { for (const cache of leagueExportCache.values()) leagueSaveStored(cache, true); });
 
 if (typeof GM_registerMenuCommand === 'function' && typeof GM_openInTab === 'function') {
   GM_registerMenuCommand('Abrir Guia da Liga', () => GM_openInTab(leagueExportUrl(leagueObserveVisible()), { active: true }));

@@ -1,3 +1,9 @@
+// ---- Onde o script está ----
+// On the Liga guide page (GitHub Pages) only the bridge runs (src/league-bridge.js); the game modules run
+// everywhere else that @match allows (the game, and local test pages).
+const ON_GUIDE = !!document.querySelector('meta[name="pokeafk-guide"]');
+const ON_GAME = !ON_GUIDE && location.hostname !== 'keter45.github.io';
+
 // ---- Módulos ----
 // Each part of the script can be turned off in the userscript manager's menu. The choice lives in
 // the manager's storage (shared by every tab and container) and applies on the next page load.
@@ -22,7 +28,7 @@ function readModules() {
 const enabledModules = readModules();
 const moduleEnabled = id => enabledModules[id] === true;
 
-if (hasModuleStore && typeof GM_registerMenuCommand === 'function') {
+if (ON_GAME && hasModuleStore && typeof GM_registerMenuCommand === 'function') {
   for (const [id, label] of Object.entries(MODULES)) {
     const on = moduleEnabled(id);
     GM_registerMenuCommand(`${on ? '✅' : '⬜'} ${label}`, () => {
@@ -35,4 +41,4 @@ if (hasModuleStore && typeof GM_registerMenuCommand === 'function') {
 }
 
 // Lets the old separate scripts know this one is installed, so they stay quiet.
-document.documentElement.dataset.pokeTools = '';
+if (ON_GAME) document.documentElement.dataset.pokeTools = '';

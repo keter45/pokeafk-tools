@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste da exportação da Liga</title>
+<style>body{font:14px system-ui;background:#111;color:#eee}.modal{display:none;border:1px solid #555;padding:10px;margin:10px}.modal.open{display:block}
+.t5-mon{display:inline-block;border:1px solid #444;margin:4px;padding:4px}</style></head>
+<body>
+<div class="hud world-hud">
+  <span class="hud-trainer-name"><span translate="no">Ash Teste</span></span>
+  <button class="hud-trainer-level" aria-label="Ficha do treinador, nível 40">Nv. 40</button>
+  <span class="hud-trainer-xp" title="511.795 / 549.646 XP de treinador neste nível. XP total: 6.681.268."></span>
+  <span class="hud-wallet" title="Dinheiro: ₽1.234.567"><span class="hud-amt">₽1,2M</span></span>
+  <button class="capture-ball" data-capture-ball="ultra-ball" title="Ultra Ball"><span>320</span></button>
+  <button class="capture-ball" data-capture-ball="poke-ball" title="Poké Ball"><span>1.500</span></button>
+  <button class="hud-vip-status" aria-label="VIP, VIP ativo. Abrir opções VIP">VIP</button>
+</div>
+<div class="modal" id="modal"></div>
+<script src="/.claude/gm-shim.js"></script>
+<script>
+const card = (uid, dex, lv, ivs, nat, shiny) => '<button type="button" class="t5-mon pcx t2' + (shiny ? ' shiny' : '') + '" data-pc="' + uid + '">'
+  + '<img class="pcx-spr" src="/assets/mon/icon/' + dex + (shiny ? 's' : '') + '.png"><span class="pcx-lv">Nv. ' + lv + '</span>'
+  + ivs.map((v, i) => '<span class="pcx-ivc"><small>' + ['HP','ATQ','DEF','AT.E','DF.E','VEL'][i] + '</small><b>' + v + '</b></span>').join('')
+  + '<span class="pcx-nat" title="Natureza">' + nat + '</span></button>';
+const sim = {
+  pc(page = 0) {
+    const box = [
+      [card('u3', 25, 30, [20, 31, 10, 25, 12, 30], 'Timid'), card('u4', 7, 18, [5, 6, 7, 8, 9, 10], 'Bold')],
+      [card('u5', 131, 35, [31, 31, 31, 31, 31, 31], 'Modest')],
+    ][page];
+    modal.className = 'modal open';
+    modal.innerHTML = '<div class="t5-pc"><section class="t5-sec" data-pc-zone="party"><header class="t5-sec-h"><strong>Equipe</strong><span class="t5-count">2</span></header>'
+      + card('u1', 6, 40, [31, 28, 20, 31, 25, 30], 'Modest') + card('u2', 18, 38, [25, 30, 22, 10, 18, 31], 'Jolly')
+      + '</section><section class="t5-sec" data-pc-zone="box"><header class="t5-sec-h"><strong>Caixa</strong><span class="t5-count">3</span></header>'
+      + box.join('') + '</section></div>';
+  },
+  sheet(uid = 'u1', dex = 6, lv = 40) {
+    modal.className = 'modal open';
+    modal.innerHTML = '<div class="lab lab-tier2 lab-own" data-lab-dex="' + dex + '"><div class="lab-tags"><span class="lab-level">NÍVEL ' + lv + '</span></div>'
+      + '<div class="lab-xp"><div><span>XP acumulada</span><strong>64.000</strong></div></div>'
+      + '<div class="lab-stats">' + [120, 90, 85, 130, 95, 110].map(v => '<article class="lab-stat"><div class="lab-stat-n"><strong>' + v + '</strong></div></article>').join('') + '</div>'
+      + '<section class="lab-panel" data-lab-section="golpes">' + ['FLAMETHROWER', 'WING ATTACK', 'SLASH', 'DRAGON RAGE'].map(n => '<span class="mv-name">' + n + '</span>').join('') + '</section>'
+      + '<footer><div class="lab-foot-btns"><button data-tobox="' + uid + '">Guardar no PC</button></div></footer></div>';
+  },
+  gyms(region = 'kanto', got = [1, 2, 3, 4, 5]) {
+    modal.className = 'modal open';
+    modal.innerHTML = '<div class="gy-shell">' + ['kanto', 'johto', 'hoenn'].map(id => '<button class="gy-region" data-gyr="' + id + '" aria-pressed="' + (id === region)
+      + '"><span class="gy-region-t"><b>' + id + '</b><small>' + (id === 'kanto' ? got.length + ' de 8 insígnias' : 'Em breve') + '</small></span><span class="gy-region-n">'
+      + (id === 'kanto' ? got.length : 0) + '/8</span></button>').join('')
+      + '<div class="gy-case"><h3>Estojo</h3><div class="gy-badges">' + [1, 2, 3, 4, 5, 6, 7, 8].map(b => '<span class="gy-slot' + (got.includes(b) ? ' got' : ' no') + '"></span>').join('') + '</div></div></div>';
+  },
+  close() { modal.className = 'modal'; modal.innerHTML = ''; },
+  account(name) { document.querySelector('.hud-trainer-name [translate]').textContent = name; },
+  status() { return document.querySelector('[data-pafk-league-export] small')?.textContent; },
+  link() {
+    const a = document.querySelector('[data-pafk-league-export] a');
+    if (!a) return null;
+    a.dispatchEvent(new Event('contextmenu'));
+    return a.href;
+  },
+};
+</script>
+<script src="/poke-tools.user.js"></script>
+</body></html>

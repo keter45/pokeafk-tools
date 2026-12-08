@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.9.1
-// @description  Ferramentas para o pokeAFK só de leitura: filtros e base de preços no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas e widget do OBS para lives. Não clica nem aperta teclas no jogo.
+// @version      2.10.0
+// @description  Ferramentas para o pokeAFK só de leitura: filtros e base de preços no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
 // @updateURL    https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js
 // @downloadURL  https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js
 // @match        https://pokeafk.io/*
+// @match        https://keter45.github.io/pokeafk-tools/*
 // @run-at       document-idle
 // @sandbox      JavaScript
 // @grant        GM_getValue
@@ -28,6 +29,12 @@
   'use strict';
 
   // ==== src/settings.js ====
+  // ---- Onde o script está ----
+  // On the Liga guide page (GitHub Pages) only the bridge runs (src/league-bridge.js); the game modules run
+  // everywhere else that @match allows (the game, and local test pages).
+  const ON_GUIDE = !!document.querySelector('meta[name="pokeafk-guide"]');
+  const ON_GAME = !ON_GUIDE && location.hostname !== 'keter45.github.io';
+  
   // ---- Módulos ----
   // Each part of the script can be turned off in the userscript manager's menu. The choice lives in
   // the manager's storage (shared by every tab and container) and applies on the next page load.
@@ -40,7 +47,7 @@
   const MODULE_DEFAULTS = { obs: false };
   const MODULES_KEY = 'modules';
   const hasModuleStore = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
-
+  
   function readModules() {
     let saved = {};
     try {
@@ -48,11 +55,11 @@
     } catch {}
     return Object.fromEntries(Object.keys(MODULES).map(id => [id, typeof saved[id] === 'boolean' ? saved[id] : MODULE_DEFAULTS[id] !== false]));
   }
-
+  
   const enabledModules = readModules();
   const moduleEnabled = id => enabledModules[id] === true;
-
-  if (hasModuleStore && typeof GM_registerMenuCommand === 'function') {
+  
+  if (ON_GAME && hasModuleStore && typeof GM_registerMenuCommand === 'function') {
     for (const [id, label] of Object.entries(MODULES)) {
       const on = moduleEnabled(id);
       GM_registerMenuCommand(`${on ? '✅' : '⬜'} ${label}`, () => {
@@ -63,9 +70,9 @@
       });
     }
   }
-
+  
   // Lets the old separate scripts know this one is installed, so they stay quiet.
-  document.documentElement.dataset.pokeTools = '';
+  if (ON_GAME) document.documentElement.dataset.pokeTools = '';
 
   // ==== src/data/guide.js ====
   // Gerado por build-data.mjs a partir de pokepedia-data.json e competitive-data.json. Não edite à mão.
@@ -721,7 +728,7 @@
   // Gerado por build-data.mjs: espécies por número da Pokédex, "Nome:tipo". Não edite à mão.
   const DEX = /* DEX_DATA_START */ ["","Bulbasaur:grass","Ivysaur:grass","Venusaur:grass","Charmander:fire","Charmeleon:fire","Charizard:fire","Squirtle:water","Wartortle:water","Blastoise:water","Caterpie:bug","Metapod:bug","Butterfree:bug","Weedle:bug","Kakuna:bug","Beedrill:bug","Pidgey:normal","Pidgeotto:normal","Pidgeot:normal","Rattata:normal","Raticate:normal","Spearow:normal","Fearow:normal","Ekans:poison","Arbok:poison","Pikachu:electric","Raichu:electric","Sandshrew:ground","Sandslash:ground","Nidoran♀:poison","Nidorina:poison","Nidoqueen:poison","Nidoran♂:poison","Nidorino:poison","Nidoking:poison","Clefairy:fairy","Clefable:fairy","Vulpix:fire","Ninetales:fire","Jigglypuff:normal","Wigglytuff:normal","Zubat:poison","Golbat:poison","Oddish:grass","Gloom:grass","Vileplume:grass","Paras:bug","Parasect:bug","Venonat:bug","Venomoth:bug","Diglett:ground","Dugtrio:ground","Meowth:normal","Persian:normal","Psyduck:water","Golduck:water","Mankey:fighting","Primeape:fighting","Growlithe:fire","Arcanine:fire","Poliwag:water","Poliwhirl:water","Poliwrath:water","Abra:psychic","Kadabra:psychic","Alakazam:psychic","Machop:fighting","Machoke:fighting","Machamp:fighting","Bellsprout:grass","Weepinbell:grass","Victreebel:grass","Tentacool:water","Tentacruel:water","Geodude:rock","Graveler:rock","Golem:rock","Ponyta:fire","Rapidash:fire","Slowpoke:water","Slowbro:water","Magnemite:electric","Magneton:electric","Farfetch'd:normal","Doduo:normal","Dodrio:normal","Seel:water","Dewgong:water","Grimer:poison","Muk:poison","Shellder:water","Cloyster:water","Gastly:ghost","Haunter:ghost","Gengar:ghost","Onix:rock","Drowzee:psychic","Hypno:psychic","Krabby:water","Kingler:water","Voltorb:electric","Electrode:electric","Exeggcute:grass","Exeggutor:grass","Cubone:ground","Marowak:ground","Hitmonlee:fighting","Hitmonchan:fighting","Lickitung:normal","Koffing:poison","Weezing:poison","Rhyhorn:ground","Rhydon:ground","Chansey:normal","Tangela:grass","Kangaskhan:normal","Horsea:water","Seadra:water","Goldeen:water","Seaking:water","Staryu:water","Starmie:water","Mr. Mime:psychic","Scyther:bug","Jynx:ice","Electabuzz:electric","Magmar:fire","Pinsir:bug","Tauros:normal","Magikarp:water","Gyarados:water","Lapras:water","Ditto:normal","Eevee:normal","Vaporeon:water","Jolteon:electric","Flareon:fire","Porygon:normal","Omanyte:rock","Omastar:rock","Kabuto:rock","Kabutops:rock","Aerodactyl:rock","Snorlax:normal","Articuno:ice","Zapdos:electric","Moltres:fire","Dratini:dragon","Dragonair:dragon","Dragonite:dragon","Mewtwo:psychic","Mew:psychic","Chikorita:grass","Bayleef:grass","Meganium:grass","Cyndaquil:fire","Quilava:fire","Typhlosion:fire","Totodile:water","Croconaw:water","Feraligatr:water","Sentret:normal","Furret:normal","Hoothoot:normal","Noctowl:normal","Ledyba:bug","Ledian:bug","Spinarak:bug","Ariados:bug","Crobat:poison","Chinchou:water","Lanturn:water","Pichu:electric","Cleffa:fairy","Igglybuff:normal","Togepi:fairy","Togetic:fairy","Natu:psychic","Xatu:psychic","Mareep:electric","Flaaffy:electric","Ampharos:electric","Bellossom:grass","Marill:water","Azumarill:water","Sudowoodo:rock","Politoed:water","Hoppip:grass","Skiploom:grass","Jumpluff:grass","Aipom:normal","Sunkern:grass","Sunflora:grass","Yanma:bug","Wooper:water","Quagsire:water","Espeon:psychic","Umbreon:dark","Murkrow:dark","Slowking:water","Misdreavus:ghost","Unown:psychic","Wobbuffet:psychic","Girafarig:normal","Pineco:bug","Forretress:bug","Dunsparce:normal","Gligar:ground","Steelix:steel","Snubbull:fairy","Granbull:fairy","Qwilfish:water","Scizor:bug","Shuckle:bug","Heracross:bug","Sneasel:dark","Teddiursa:normal","Ursaring:normal","Slugma:fire","Magcargo:fire","Swinub:ice","Piloswine:ice","Corsola:water","Remoraid:water","Octillery:water","Delibird:ice","Mantine:water","Skarmory:steel","Houndour:dark","Houndoom:dark","Kingdra:water","Phanpy:ground","Donphan:ground","Porygon2:normal","Stantler:normal","Smeargle:normal","Tyrogue:fighting","Hitmontop:fighting","Smoochum:ice","Elekid:electric","Magby:fire","Miltank:normal","Blissey:normal","Raikou:electric","Entei:fire","Suicune:water","Larvitar:rock","Pupitar:rock","Tyranitar:rock","Lugia:psychic","Ho-Oh:fire","Celebi:psychic","Treecko:grass","Grovyle:grass","Sceptile:grass","Torchic:fire","Combusken:fire","Blaziken:fire","Mudkip:water","Marshtomp:water","Swampert:water","Poochyena:dark","Mightyena:dark","Zigzagoon:normal","Linoone:normal","Wurmple:bug","Silcoon:bug","Beautifly:bug","Cascoon:bug","Dustox:bug","Lotad:water","Lombre:water","Ludicolo:water","Seedot:grass","Nuzleaf:grass","Shiftry:grass","Taillow:normal","Swellow:normal","Wingull:water","Pelipper:water","Ralts:psychic","Kirlia:psychic","Gardevoir:psychic","Surskit:bug","Masquerain:bug","Shroomish:grass","Breloom:grass","Slakoth:normal","Vigoroth:normal","Slaking:normal","Nincada:bug","Ninjask:bug","Shedinja:bug","Whismur:normal","Loudred:normal","Exploud:normal","Makuhita:fighting","Hariyama:fighting","Azurill:normal","Nosepass:rock","Skitty:normal","Delcatty:normal","Sableye:dark","Mawile:steel","Aron:steel","Lairon:steel","Aggron:steel","Meditite:fighting","Medicham:fighting","Electrike:electric","Manectric:electric","Plusle:electric","Minun:electric","Volbeat:bug","Illumise:bug","Roselia:grass","Gulpin:poison","Swalot:poison","Carvanha:water","Sharpedo:water","Wailmer:water","Wailord:water","Numel:fire","Camerupt:fire","Torkoal:fire","Spoink:psychic","Grumpig:psychic","Spinda:normal","Trapinch:ground","Vibrava:ground","Flygon:ground","Cacnea:grass","Cacturne:grass","Swablu:normal","Altaria:dragon","Zangoose:normal","Seviper:poison","Lunatone:rock","Solrock:rock","Barboach:water","Whiscash:water","Corphish:water","Crawdaunt:water","Baltoy:ground","Claydol:ground","Lileep:rock","Cradily:rock","Anorith:rock","Armaldo:rock","Feebas:water","Milotic:water","Castform:normal","Kecleon:normal","Shuppet:ghost","Banette:ghost","Duskull:ghost","Dusclops:ghost","Tropius:grass","Chimecho:psychic","Absol:dark","Wynaut:psychic","Snorunt:ice","Glalie:ice","Spheal:ice","Sealeo:ice","Walrein:ice","Clamperl:water","Huntail:water","Gorebyss:water","Relicanth:water","Luvdisc:water","Bagon:dragon","Shelgon:dragon","Salamence:dragon","Beldum:steel","Metang:steel","Metagross:steel","Regirock:rock","Regice:ice","Registeel:steel","Latias:dragon","Latios:dragon","Kyogre:water","Groudon:ground","Rayquaza:dragon","Jirachi:steel","Deoxys:psychic"] /* DEX_DATA_END */;
 
-  if (moduleEnabled('tiers')) (() => {
+  if (ON_GAME && moduleEnabled('tiers')) (() => {
     // ==== src/data/capture.js ====
     // Gerado por build-data.mjs: preço de captura do Pokémon principal de cada hunt. Não edite à mão.
     const CAPTURE = /* CAPTURE_DATA_START */ {"certainAt":3,"profitSchedule":{"start":"2026-11-20","from":0.1,"stepPerDay":-0.025,"to":0.05},"ultraBallValue":130,"hunts":{"hoenn-zigzagoon":[263,30,90000],"hoenn-seedot":[273,15,90000],"hoenn-wurmple":[265,15,90000],"hoenn-lotad":[270,15,90000],"hoenn-ralts":[280,15,135000],"hoenn-poochyena":[261,30,90000],"hoenn-taillow":[276,30,90000],"hoenn-shroomish":[285,30,90000],"hoenn-azurill":[298,15,90000],"hoenn-slakoth":[287,15,135000],"hoenn-meditite":[307,30,90000],"hoenn-surskit":[283,30,90000],"hoenn-nincada":[290,30,90000],"hoenn-whismur":[293,15,90000],"hoenn-beldum":[374,15,135000],"hoenn-cascoon":[268,30,90000],"hoenn-silcoon":[266,30,90000],"hoenn-skitty":[300,30,90000],"hoenn-makuhita":[296,30,90000],"hoenn-mudkip":[258,15,135000],"hoenn-torchic":[255,15,135000],"hoenn-treecko":[252,15,135000],"hoenn-wynaut":[360,30,90000],"hoenn-aron":[304,15,90000],"hoenn-sableye":[302,75,96000],"hoenn-electrike":[309,30,90000],"hoenn-gulpin":[316,30,90000],"hoenn-minun":[312,75,96000],"hoenn-plusle":[311,75,96000],"hoenn-volbeat":[313,75,96000],"hoenn-barboach":[339,30,90000],"hoenn-illumise":[314,75,96000],"hoenn-carvanha":[318,30,90000],"hoenn-corphish":[341,30,90000],"hoenn-luvdisc":[370,75,90000],"hoenn-nosepass":[299,75,90000],"hoenn-wailmer":[320,30,90000],"hoenn-beautifly":[267,75,96000],"hoenn-wingull":[278,30,90000],"hoenn-dustox":[269,75,96000],"hoenn-spinda":[327,75,90000],"hoenn-torkoal":[324,75,96000],"hoenn-delcatty":[301,75,96000],"hoenn-lunatone":[337,75,96000],"hoenn-seviper":[336,75,96000],"hoenn-solrock":[338,75,96000],"hoenn-zangoose":[335,75,96000],"hoenn-anorith":[347,30,90000],"hoenn-lileep":[345,30,90000],"hoenn-numel":[322,30,90000],"hoenn-lombre":[271,30,90000],"hoenn-baltoy":[343,30,90000],"hoenn-nuzleaf":[274,30,90000],"hoenn-swablu":[333,30,90000],"hoenn-combusken":[256,30,135000],"hoenn-grovyle":[253,30,135000],"hoenn-cacnea":[331,30,90000],"hoenn-marshtomp":[259,30,135000],"hoenn-spoink":[325,30,90000],"hoenn-trapinch":[328,15,135000],"hoenn-mightyena":[262,75,96000],"hoenn-vigoroth":[288,30,135000],"hoenn-clamperl":[366,30,90000],"hoenn-feebas":[349,30,90000],"hoenn-roselia":[315,75,96000],"hoenn-kirlia":[281,30,135000],"hoenn-linoone":[264,75,96000],"hoenn-loudred":[294,30,90000],"hoenn-metang":[375,30,135000],"hoenn-kecleon":[352,75,96000],"hoenn-ninjask":[291,75,96000],"hoenn-shedinja":[292,75,90000],"hoenn-absol":[359,75,96000],"hoenn-shuppet":[353,30,90000],"hoenn-tropius":[357,75,96000],"hoenn-bagon":[371,15,135000],"hoenn-masquerain":[284,75,96000],"hoenn-swellow":[277,75,96000],"hoenn-castform":[351,75,96000],"hoenn-breloom":[286,75,96000],"hoenn-duskull":[355,30,90000],"hoenn-snorunt":[361,30,90000],"hoenn-chimecho":[358,75,96000],"hoenn-hariyama":[297,75,96000],"hoenn-spheal":[363,15,90000],"hoenn-pelipper":[279,75,96000],"hoenn-manectric":[310,75,96000],"hoenn-swalot":[317,75,96000],"hoenn-ludicolo":[272,75,481000],"hoenn-milotic":[350,75,962000],"hoenn-shiftry":[275,75,481000],"hoenn-relicanth":[369,75,481000],"hoenn-crawdaunt":[342,75,96000],"hoenn-sharpedo":[319,75,96000],"hoenn-shelgon":[372,30,135000],"hoenn-gardevoir":[282,75,962000],"hoenn-whiscash":[340,75,96000],"hoenn-cacturne":[332,75,96000],"hoenn-gorebyss":[368,75,481000],"hoenn-grumpig":[326,75,96000],"hoenn-huntail":[367,75,481000],"hoenn-lairon":[305,30,90000],"hoenn-sealeo":[364,30,90000],"hoenn-camerupt":[323,75,96000],"hoenn-altaria":[334,75,481000],"hoenn-mawile":[303,75,96000],"hoenn-vibrava":[329,30,135000],"hoenn-banette":[354,75,96000],"hoenn-claydol":[344,75,481000],"hoenn-dusclops":[356,75,96000],"hoenn-medicham":[308,75,96000],"hoenn-blaziken":[257,75,962000],"hoenn-sceptile":[254,75,962000],"hoenn-swampert":[260,75,962000],"hoenn-armaldo":[348,75,481000],"hoenn-cradily":[346,75,481000],"hoenn-exploud":[295,75,481000],"hoenn-slaking":[289,75,962000],"hoenn-wailord":[321,75,481000],"hoenn-aggron":[306,75,481000],"hoenn-glalie":[362,75,481000],"hoenn-walrein":[365,75,481000],"hoenn-flygon":[330,75,962000],"hoenn-metagross":[376,75,962000],"hoenn-salamence":[373,75,962000],"kanto-pidgey":[16,5,30],"kanto-rattata":[19,5,30],"kanto-caterpie":[10,5,30],"kanto-mankey-route22":[56,5,90],"kanto-spearow-route22":[21,5,60],"kanto-weedle":[13,5,30],"kanto-kakuna":[14,8,140],"kanto-fish-route22":[118,6,130],"kanto-fish-viridian":[60,6,130],"kanto-metapod":[11,8,140],"kanto-geodude":[74,6,130],"kanto-paras":[46,9,260],"kanto-horsea":[116,9,260],"kanto-krabby":[98,9,260],"kanto-magikarp":[129,7,110],"kanto-psyduck":[54,15,540],"kanto-seel":[86,9,260],"kanto-slowpoke":[79,15,540],"kanto-tentacool":[72,9,260],"kanto-abra":[63,11,360],"kanto-drowzee":[96,19,1100],"kanto-eevee":[133,19,2500],"kanto-ekans":[23,13,450],"kanto-spearow":[21,9,170],"kanto-diglett":[50,10,210],"kanto-pikachu":[25,10,700],"kanto-zubat":[41,10,210],"kanto-beedrill":[15,19,2500],"kanto-butterfree":[12,19,2500],"kanto-meowth":[52,13,450],"kanto-nidoran-f":[29,11,240],"kanto-nidoran-m":[32,11,240],"kanto-onix":[95,34,17000],"kanto-bellsprout":[69,9,260],"kanto-oddish":[43,9,260],"kanto-farfetchd":[83,21,1600],"kanto-machop":[66,19,1100],"kanto-cubone":[104,17,800],"kanto-growlithe":[58,13,450],"kanto-mankey":[56,13,450],"kanto-sandshrew":[27,19,1100],"kanto-vulpix":[37,13,450],"kanto-clefairy":[35,14,1100],"kanto-jigglypuff":[39,14,1100],"kanto-voltorb":[100,13,450],"kanto-dratini":[147,24,5300],"kanto-shellder":[90,19,1100],"kanto-kadabra":[64,30,12000],"kanto-nidorina":[30,19,2500],"kanto-nidorino":[33,19,2500],"kanto-tangela":[114,24,5300],"kanto-doduo":[84,13,450],"kanto-gastly-tower":[92,17,800],"kanto-lickitung":[108,19,2500],"kanto-pidgeotto":[17,19,2500],"kanto-magnemite":[81,17,800],"kanto-venonat":[48,17,800],"kanto-chansey":[113,32,15000],"kanto-exeggcute":[102,19,1100],"kanto-fearow":[22,34,17000],"kanto-fish-gyarados":[130,41,290000],"kanto-hitmonchan":[107,32,15000],"kanto-hitmonlee":[106,32,15000],"kanto-raticate":[20,24,5300],"kanto-fish-seaking":[119,24,5300],"kanto-fish-staryu":[120,15,540],"kanto-gloom":[44,24,5300],"kanto-pinsir":[127,32,73000],"kanto-rhyhorn":[111,26,3100],"kanto-scyther":[123,41,145000],"kanto-weepinbell":[70,15,1200],"kanto-arbok":[24,24,5300],"kanto-golbat":[42,28,9200],"kanto-jolteon":[135,41,290000],"kanto-kangaskhan":[115,41,145000],"kanto-sandslash":[28,34,17000],"kanto-tauros":[128,28,46000],"kanto-vaporeon":[134,41,145000],"kanto-bulbasaur":[1,21,3500],"kanto-charmander":[4,21,3500],"kanto-ivysaur":[2,30,12000],"kanto-squirtle":[7,21,3500],"kanto-grimer":[88,21,1600],"kanto-koffing":[109,24,2400],"kanto-parasect":[47,26,7000],"kanto-charmeleon":[5,30,12000],"kanto-graveler":[75,24,5300],"kanto-haunter":[93,24,5300],"kanto-kabuto":[140,23,2100],"kanto-omanyte":[138,23,2100],"kanto-poliwhirl":[61,24,5300],"kanto-wartortle":[8,30,12000],"kanto-clefable":[36,26,7000],"kanto-dugtrio":[51,26,7000],"kanto-raichu":[26,34,17000],"kanto-wigglytuff":[40,24,5300],"kanto-machoke":[67,34,17000],"kanto-kingler":[99,23,4600],"kanto-marowak":[105,34,17000],"kanto-nidoking":[34,38,118000],"kanto-nidoqueen":[31,38,118000],"kanto-persian":[53,26,7000],"kanto-ponyta":[77,30,12000],"kanto-primeape":[57,28,9200],"kanto-dragonair":[148,38,24000],"kanto-electabuzz":[125,41,145000],"kanto-electrode":[101,26,35000],"kanto-jynx":[124,26,7000],"kanto-magneton":[82,26,7000],"kanto-mr-mime":[122,36,20000],"kanto-dodrio":[85,26,7000],"kanto-venomoth":[49,26,7000],"kanto-seadra":[117,30,12000],"kanto-tentacruel":[73,36,102000],"kanto-seaking":[119,28,9200],"kanto-victreebel":[71,34,87000],"kanto-vileplume":[45,30,60000],"kanto-dewgong":[87,30,12000],"kanto-venusaur":[3,41,290000],"kanto-golduck":[55,30,60000],"kanto-weezing":[110,30,60000],"kanto-pidgeot":[18,36,20000],"kanto-hypno":[97,38,118000],"kanto-slowbro":[80,34,87000],"kanto-blastoise":[9,41,290000],"kanto-charizard":[6,41,290000],"kanto-machamp":[68,34,87000],"kanto-flareon":[136,41,145000],"kanto-magmar":[126,41,145000],"kanto-ninetales":[38,34,87000],"kanto-poliwrath":[62,38,118000],"kanto-kabutops":[141,45,174000],"kanto-muk":[89,38,118000],"kanto-omastar":[139,45,174000],"kanto-rapidash":[78,34,87000],"kanto-cloyster":[91,41,145000],"kanto-exeggutor":[103,41,145000],"kanto-lapras":[131,49,207000],"kanto-starmie":[121,41,290000],"kanto-alakazam":[65,41,290000],"kanto-arcanine":[59,49,413000],"kanto-golem":[76,49,207000],"kanto-snorlax":[143,49,413000],"kanto-gengar":[94,45,349000],"kanto-rhydon":[112,49,207000],"kanto-aerodactyl":[142,50,184200000],"kanto-dragonite":[149,50,430000],"johto-phanpy":[231,30,45000],"johto-teddiursa":[216,30,45000],"johto-dunsparce":[206,65,72000],"johto-sentret":[161,30,45000],"johto-hoppip":[187,15,45000],"johto-hoothoot":[163,30,45000],"johto-unown":[201,65,45000],"johto-cleffa":[173,15,45000],"johto-igglybuff":[174,15,45000],"johto-mareep":[179,15,45000],"johto-pichu":[172,15,45000],"johto-slugma":[218,30,45000],"johto-togepi":[175,30,45000],"johto-tyrogue":[236,30,45000],"johto-ledyba":[165,30,45000],"johto-spinarak":[167,30,45000],"johto-larvitar":[246,15,70000],"johto-cyndaquil":[155,15,70000],"johto-remoraid":[223,30,45000],"johto-smoochum":[238,30,45000],"johto-aipom":[190,65,45000],"johto-heracross":[214,65,724000],"johto-pineco":[204,30,45000],"johto-chikorita":[152,15,70000],"johto-snubbull":[209,30,45000],"johto-totodile":[158,15,70000],"johto-yanma":[193,65,72000],"johto-houndour":[228,30,45000],"johto-miltank":[241,65,362000],"johto-stantler":[234,65,72000],"johto-sunkern":[191,30,45000],"johto-shuckle":[213,65,72000],"johto-wooper":[194,30,45000],"johto-marill":[183,30,45000],"johto-steelix":[208,65,362000],"johto-elekid":[239,30,45000],"johto-magby":[240,30,45000],"johto-quilava":[156,30,70000],"johto-togetic":[176,65,72000],"johto-flaaffy":[180,30,45000],"johto-furret":[162,65,72000],"johto-mantine":[226,65,72000],"johto-wobbuffet":[202,65,72000],"johto-bayleef":[153,30,70000],"johto-natu":[177,30,45000],"johto-smeargle":[235,65,45000],"johto-skiploom":[188,30,45000],"johto-sunflora":[192,65,72000],"johto-croconaw":[159,30,70000],"johto-ledian":[166,65,72000],"johto-azumarill":[184,65,72000],"johto-chinchou":[170,30,45000],"johto-delibird":[225,65,45000],"johto-sneasel":[215,65,72000],"johto-swinub":[220,30,45000],"johto-gligar":[207,65,72000],"johto-corsola":[222,65,72000],"johto-hitmontop":[237,65,72000],"johto-noctowl":[164,65,72000],"johto-quagsire":[195,65,72000],"johto-espeon":[196,65,724000],"johto-murkrow":[198,65,72000],"johto-umbreon":[197,65,362000],"johto-ariados":[168,65,72000],"johto-skarmory":[227,65,72000],"johto-sudowoodo":[185,65,72000],"johto-granbull":[210,65,72000],"johto-slowking":[199,65,362000],"johto-octillery":[224,65,362000],"johto-houndoom":[229,65,362000],"johto-xatu":[178,65,72000],"johto-donphan":[232,65,362000],"johto-misdreavus":[200,65,72000],"johto-lanturn":[171,65,72000],"johto-jumpluff":[189,65,72000],"johto-girafarig":[203,65,72000],"johto-pupitar":[247,30,70000],"johto-forretress":[205,65,72000],"johto-ursaring":[217,65,362000],"johto-ampharos":[181,65,362000],"johto-feraligatr":[160,65,724000],"johto-porygon2":[233,65,362000],"johto-piloswine":[221,65,72000],"johto-bellossom":[182,65,362000],"johto-meganium":[154,65,724000],"johto-qwilfish":[211,65,72000],"johto-crobat":[169,65,724000],"johto-typhlosion":[157,65,724000],"johto-magcargo":[219,65,72000],"johto-politoed":[186,65,362000],"johto-blissey":[242,65,362000],"johto-kingdra":[230,65,724000],"johto-scizor":[212,65,724000],"johto-tyranitar":[248,65,724000],"outland-east":[208,75,481000],"outland-north":[154,75,962000],"outland-south":[157,75,962000],"outland-feraligatr":[160,75,962000],"outland-blastoise":[9,75,962000],"outland-gyarados":[130,75,962000],"outland-mantine":[226,75,96000],"outland-pinsir":[127,75,481000],"outland-scyther":[123,75,481000],"outland-heracross":[214,75,962000],"outland-parasect":[47,75,96000],"outland-girafarig":[203,75,96000],"outland-xatu":[178,75,96000],"outland-alakazam":[65,75,962000],"outland-hypno":[97,75,481000],"outland-meganium":[154,75,962000],"outland-venusaur":[3,75,962000],"outland-remoraid":[223,75,45000],"outland-octillery":[224,75,481000],"outland-corsola":[222,75,96000],"outland-seadra":[117,75,96000],"outland-kingdra":[230,75,962000],"outland-charmeleon":[5,75,96000],"outland-magby":[240,75,45000],"outland-magmar":[126,75,481000],"outland-arcanine":[59,75,962000],"outland-charizard":[6,75,962000],"outland-magnemite":[81,75,43000],"outland-magneton":[82,75,96000],"outland-electrode":[101,75,481000],"outland-elekid":[239,75,45000],"outland-electabuzz":[125,75,481000],"outland-golem":[76,75,481000],"outland-rhydon":[112,75,481000],"outland-pupitar":[247,75,96000],"outland-steelix":[208,75,481000],"outland-gengar":[94,75,962000],"outland-misdreavus":[200,75,96000],"outland-murkrow":[198,75,96000],"outland-hitmonchan":[107,75,96000],"outland-hitmonlee":[106,75,96000],"outland-hitmontop":[237,75,96000],"outland-nidoking":[34,75,481000],"outland-nidoqueen":[31,75,481000],"outland-donphan":[232,75,481000],"outland-sandslash":[28,75,96000],"outland-marowak":[105,75,96000],"outland-skarmory":[227,75,96000],"outland-noctowl":[164,75,96000],"outland-pidgeot":[18,75,96000],"outland-raichu":[26,75,96000],"outland-ampharos":[181,75,481000],"outland-miltank":[241,75,481000],"outland-wigglytuff":[40,75,96000],"outland-granbull":[210,75,96000],"outland-typhlosion":[157,75,962000],"outland-piloswine":[221,75,96000],"outland-jynx":[124,75,96000],"outland-dewgong":[87,75,96000],"outland-cloyster":[91,75,481000],"outland-dragonair":[148,75,96000],"outland-crobat":[169,75,962000],"frontier-300-normal":[217,50,215000],"frontier-300-fire":[126,50,215000],"frontier-300-water":[319,50,90000],"frontier-300-grass":[103,50,215000],"frontier-300-electric":[125,50,215000],"frontier-300-ice":[124,50,43000],"frontier-300-fighting":[67,50,43000],"frontier-300-poison":[34,50,215000],"frontier-300-ground":[75,50,43000],"frontier-300-flying":[123,50,215000],"frontier-300-psychic":[64,50,43000],"frontier-300-bug":[205,50,45000],"frontier-300-rock":[247,50,70000],"frontier-300-ghost":[93,50,43000],"frontier-300-dragon":[372,50,135000],"frontier-300-dark":[359,50,90000],"frontier-300-steel":[375,50,135000],"frontier-300-fairy":[184,50,45000],"frontier-320-normal":[264,50,90000],"frontier-320-fire":[157,50,430000],"frontier-320-water":[171,50,45000],"frontier-320-grass":[272,50,215000],"frontier-320-electric":[82,50,43000],"frontier-320-ice":[91,50,215000],"frontier-320-fighting":[237,50,45000],"frontier-320-poison":[89,50,215000],"frontier-320-ground":[51,50,43000],"frontier-320-flying":[85,50,43000],"frontier-320-psychic":[80,50,215000],"frontier-320-bug":[49,50,43000],"frontier-320-rock":[141,50,215000],"frontier-320-ghost":[200,50,45000],"frontier-320-dragon":[334,50,215000],"frontier-320-dark":[332,50,90000],"frontier-320-steel":[205,50,45000],"frontier-320-fairy":[210,50,45000],"frontier-340-normal":[335,50,90000],"frontier-340-fire":[38,50,215000],"frontier-340-water":[134,50,215000],"frontier-340-grass":[71,50,215000],"frontier-340-electric":[310,50,90000],"frontier-340-ice":[362,50,215000],"frontier-340-fighting":[286,50,90000],"frontier-340-poison":[110,50,215000],"frontier-340-ground":[195,50,45000],"frontier-340-flying":[227,50,45000],"frontier-340-psychic":[65,50,430000],"frontier-340-bug":[127,50,215000],"frontier-340-rock":[139,50,215000],"frontier-340-ghost":[354,50,90000],"frontier-340-dragon":[330,50,430000],"frontier-340-dark":[319,50,90000],"frontier-340-steel":[208,50,215000],"frontier-340-fairy":[184,50,45000],"frontier-360-normal":[128,50,215000],"frontier-360-fire":[257,50,430000],"frontier-360-water":[260,50,430000],"frontier-360-grass":[154,50,430000],"frontier-360-electric":[26,50,43000],"frontier-360-ice":[365,50,215000],"frontier-360-fighting":[297,50,90000],"frontier-360-poison":[169,50,430000],"frontier-360-ground":[112,50,215000],"frontier-360-flying":[130,50,430000],"frontier-360-psychic":[121,50,430000],"frontier-360-bug":[214,50,430000],"frontier-360-rock":[306,50,215000],"frontier-360-ghost":[356,50,90000],"frontier-360-dragon":[230,50,430000],"frontier-360-dark":[229,50,215000],"frontier-360-steel":[82,50,43000],"frontier-360-fairy":[36,50,43000],"frontier-380-normal":[143,50,430000],"frontier-380-fire":[59,50,430000],"frontier-380-water":[350,50,430000],"frontier-380-grass":[254,50,430000],"frontier-380-electric":[181,50,215000],"frontier-380-ice":[131,50,215000],"frontier-380-fighting":[68,50,215000],"frontier-380-poison":[3,50,430000],"frontier-380-ground":[232,50,215000],"frontier-380-flying":[142,50,184200000],"frontier-380-psychic":[196,50,430000],"frontier-380-bug":[212,50,430000],"frontier-380-rock":[248,50,430000],"frontier-380-ghost":[94,50,430000],"frontier-380-dragon":[373,50,430000],"frontier-380-dark":[197,50,215000],"frontier-380-steel":[376,50,430000],"frontier-380-fairy":[282,50,430000],"orre-venusaur-mega":[3,90,1381000],"orre-sceptile-mega":[254,90,1381000],"orre-beedrill-mega":[15,90,138000],"orre-pinsir-mega":[127,90,690000],"orre-scizor-mega":[212,90,1381000],"orre-blastoise-mega":[9,90,1381000],"orre-swampert-mega":[260,90,1381000],"orre-gyarados-mega":[130,90,1381000],"orre-sharpedo-mega":[319,90,138000],"orre-slowbro-mega":[80,90,690000],"orre-tyranitar-mega":[248,90,1381000],"orre-aggron-mega":[306,90,690000],"orre-steelix-mega":[208,90,690000],"orre-camerupt-mega":[323,90,138000],"orre-ampharos-mega":[181,90,690000],"orre-manectric-mega":[310,90,138000],"orre-metagross-mega":[376,90,1381000],"orre-glalie-mega":[362,90,690000],"orre-sableye-mega":[302,90,138000],"orre-mawile-mega":[303,90,138000],"orre-absol-mega":[359,90,138000],"orre-alakazam-mega":[65,90,1381000],"orre-gardevoir-mega":[282,90,1381000],"orre-charizard-mega-x":[6,90,1381000],"orre-charizard-mega-y":[6,90,1381000],"orre-blaziken-mega":[257,90,1381000],"orre-medicham-mega":[308,90,138000],"orre-heracross-mega":[214,90,1381000],"orre-kangaskhan-mega":[115,90,690000],"orre-gengar-mega":[94,90,1381000],"orre-banette-mega":[354,90,138000],"orre-houndoom-mega":[229,90,690000],"orre-aerodactyl-mega":[142,90,184200000],"orre-salamence-mega":[373,90,1381000],"orre-altaria-mega":[334,90,690000],"orre-pidgeot-mega":[18,90,138000],"nightmare-scizor":[212,90,1381000],"nightmare-sceptile":[254,90,1381000],"nightmare-crobat":[169,90,1381000],"nightmare-nidoking":[34,90,690000],"nightmare-gengar":[94,90,1381000],"nightmare-dusclops":[356,90,138000],"nightmare-absol":[359,90,138000],"nightmare-umbreon":[197,90,690000],"nightmare-alakazam":[65,90,1381000],"nightmare-espeon":[196,90,1381000],"nightmare-ampharos":[181,90,690000],"nightmare-jolteon":[135,90,1381000],"nightmare-charizard":[6,90,1381000],"nightmare-ninetales":[38,90,690000],"nightmare-houndoom":[229,90,690000],"nightmare-mightyena":[262,90,138000],"nightmare-gyarados":[130,90,1381000],"nightmare-milotic":[350,90,1381000],"nightmare-lapras":[131,90,690000],"nightmare-kingdra":[230,90,1381000],"nightmare-swampert":[260,90,1381000],"nightmare-vaporeon":[134,90,690000],"nightmare-dragonite":[149,90,1381000],"nightmare-salamence":[373,90,1381000],"nightmare-flygon":[330,90,1381000],"nightmare-dragonair":[148,90,138000],"nightmare-tyranitar":[248,90,1381000],"nightmare-steelix":[208,90,690000],"nightmare-aerodactyl":[142,90,184200000],"nightmare-metagross":[376,90,1381000],"castelo-viridian":[137,50,20592000],"castelo-cerulean":[137,50,20592000],"castelo-pewter":[137,50,20592000],"castelo-vermilion":[137,50,20592000],"castelo-celadon":[137,50,20592000],"castelo-fuchsia":[137,50,20592000],"castelo-saffron":[137,50,20592000],"castelo-cinnabar":[137,50,20592000],"castelo-viridian-campo":[351,50,90000],"castelo-cerulean-campo":[235,50,45000],"castelo-pewter-campo":[327,50,90000],"castelo-vermilion-campo":[83,50,19000],"castelo-celadon-campo":[137,50,20592000],"castelo-fuchsia-campo":[335,50,90000],"castelo-saffron-campo":[201,50,45000],"castelo-cinnabar-campo":[132,50,19000]}} /* CAPTURE_DATA_END */;
@@ -3914,9 +3921,15 @@
     }
 
     // ==== src/tiers/league-export.js ====
-    // Captura o que as janelas abertas pelo jogador efetivamente mostram.
+    // Captura o que as janelas abertas pelo jogador efetivamente mostram. O que foi lido fica guardado
+    // por conta no armazenamento do Tampermonkey (o jogo não vê), sobrevive ao recarregar a página e é
+    // entregue ao Guia da Liga por src/league-bridge.js, na página do guia.
     const LEAGUE_EXPORT_PC = '.t5-pc [data-pc-zone] .t5-mon.pcx[data-pc]';
+    const LEAGUE_STORE_PREFIX = 'liga:';
+    const LEAGUE_STORE_PING = 'liga-at';
+    const leagueStoreReady = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
     const leagueExportCache = new Map();
+    const leagueExportSaved = new Map();
     const leagueExportNames = ['kanto', 'johto', 'hoenn'];
     const leagueExportInt = value => {
       const digits = String(value ?? '').match(/\d[\d.]*/)?.[0];
@@ -3937,7 +3950,7 @@
       const nature = leagueExportText(card, '.pcx-nat');
       const candy = [...card.querySelectorAll('[title]')].some(node => /Doce Dourado.*sobe até/i.test(node.title));
       return {
-        id: card.dataset.pc, dex, level, shiny: card.classList.contains('shiny'),
+        id: card.dataset.pc, dex, level, shiny: card.classList.contains('shiny'), seen: Date.now(),
         ...(ivs.length === 6 && ivs.every(value => value >= 0 && value <= 31) ? { ivs } : {}),
         ...(nature ? { nature } : {}), ...(candy || level > 100 ? { candy: true } : {}),
       };
@@ -3981,6 +3994,9 @@
           const row = cache.progress[region] ??= {};
           const label = leagueExportText(node, '.gy-region-t small') ?? '';
           if (/Hall da Fama/i.test(label)) row.won = true;
+          // Other regions only show how many badges they have; the gyms are won in order.
+          const count = leagueExportInt(leagueExportText(node, '.gy-region-n'));
+          if (count !== undefined && count <= 8 && row.badges?.length !== count) row.badges = Array.from({ length: count }, (_, i) => i + 1);
           if (node.getAttribute('aria-pressed') !== 'true') continue;
           const badges = [...gyms.querySelectorAll('.gy-badges .gy-slot')];
           if (badges.length === 8) row.badges = badges.flatMap((slot, index) => slot.classList.contains('got') ? [index + 1] : []);
@@ -3995,8 +4011,6 @@
         if (stages.length === 5) row.attempt = Math.min(4, league.querySelectorAll(':scope > li.is-won').length);
         const prize = panel.querySelector('.mc-prizes article em.is-ok');
         if (prize && /Recebido/i.test(prize.textContent)) row.won = true;
-        if (/Você já venceu hoje/i.test(panel.textContent)) row.today = new Intl.DateTimeFormat('en-CA',
-          { timeZone: 'America/Sao_Paulo' }).format(new Date());
       }
       for (const region of ['johto', 'hoenn']) if (document.querySelector('.modal.open .bag-card[data-card="' + region + '-pass"]')) {
         (cache.progress[region] ??= {}).pass = true;
@@ -4007,7 +4021,7 @@
       const hud = document.querySelector('.hud.world-hud');
       const account = leagueExportAccount(hud);
       if (account === undefined || !account) return null;
-      const cache = leagueExportCache.get(account) ?? { account, v: 1, type: 'pokeafk-liga', box: new Map(), sheets: new Map(), progress: {} };
+      const cache = leagueExportCache.get(account) ?? leagueLoadStored(account);
       leagueExportCache.set(account, cache);
       const trainerNode = hud.querySelector('.hud-trainer-level');
       const trainer = leagueExportInt(trainerNode?.getAttribute('aria-label') ?? trainerNode?.textContent);
@@ -4030,6 +4044,10 @@
       const bonus = leagueExportInt(leagueExportText(vote, '.hud-pm-vote-top em'));
       if (bonus !== undefined) cache.bonus = bonus;
       const party = [];
+      for (const zone of ['party', 'box']) {
+        const size = leagueExportInt(document.querySelector('.modal.open .t5-pc [data-pc-zone="' + zone + '"] .t5-count')?.textContent);
+        if (size !== undefined) cache[zone + 'Size'] = size;
+      }
       for (const card of document.querySelectorAll(LEAGUE_EXPORT_PC)) {
         if (card.closest('.modal') && !card.closest('.modal.open')) continue;
         const mon = leagueExportCard(card);
@@ -4072,17 +4090,79 @@
       if (!cache) return { v: 1, type: 'pokeafk-liga' };
       const { box, sheets, offers, ...summary } = cache;
       const known = new Map([...(summary.party ?? []).map(mon => [mon.id, mon]), ...box]);
+      // Released or traded Pokémon are never seen again: with the box size known, keep the most recently seen.
+      let stored = [...box.values()];
+      if (summary.boxSize !== undefined && stored.length > summary.boxSize) {
+        stored = stored.sort((a, b) => (b.seen ?? 0) - (a.seen ?? 0)).slice(0, summary.boxSize);
+      }
       return { ...summary,
-        ...(box.size ? { box: [...box.values()].slice(0, 600) } : {}),
+        ...(stored.length ? { box: stored.slice(0, 600) } : {}),
         ...(offers ? { offers } : {}),
         sheets: [...sheets.values()].filter(sheet => !known.has(sheet.id) || leagueSameObservedMon(known.get(sheet.id), sheet)).slice(-120),
       };
     }
 
+    // The link only names the account: the guide page receives the data from the userscript itself,
+    // so nothing about the account goes into the address or the browser history.
     function leagueExportUrl(cache) {
       if (!cache) return HUNT_PAGE + '#liga';
-      const params = new URLSearchParams({ dados: JSON.stringify(leagueExportData(cache)) });
-      return HUNT_PAGE + '#liga?' + params.toString();
+      leagueSaveStored(cache, true);
+      return HUNT_PAGE + '#liga?' + new URLSearchParams({ conta: cache.account }).toString();
+    }
+
+    function leagueLoadStored(account) {
+      const cache = { account, v: 1, type: 'pokeafk-liga', box: new Map(), sheets: new Map(), progress: {} };
+      let saved = null;
+      try { saved = leagueStoreReady ? GM_getValue(LEAGUE_STORE_PREFIX + account, null) : null; } catch {}
+      if (!saved || saved.type !== 'pokeafk-liga' || saved.account !== account) return cache;
+      const { box, sheets, at, ...summary } = saved;
+      Object.assign(cache, summary, { progress: summary.progress ?? {} });
+      for (const mon of box ?? []) if (mon.id) cache.box.set(mon.id, mon);
+      for (const sheet of sheets ?? []) cache.sheets.set(sheet.id ?? [sheet.dex, sheet.level, sheet.shiny].join(':'), sheet);
+      leagueExportSaved.set(account, { text: JSON.stringify(leagueExportData(cache)), at: 0 });
+      return cache;
+    }
+
+    // Saves at most every 3 s while the player browses the PC; opening the guide saves at once.
+    function leagueSaveStored(cache, now = false) {
+      if (!leagueStoreReady) return;
+      const data = leagueExportData(cache);
+      const text = JSON.stringify(data);
+      const last = leagueExportSaved.get(cache.account);
+      if (last?.text === text) return;
+      if (!now && last && Date.now() - last.at < 3000) {
+        clearTimeout(last.timer);
+        last.timer = setTimeout(() => leagueSaveStored(cache, true), 3000);
+        return;
+      }
+      clearTimeout(last?.timer);
+      const at = Date.now();
+      leagueExportSaved.set(cache.account, { text, at });
+      GM_setValue(LEAGUE_STORE_PREFIX + cache.account, { ...data, at });
+      GM_setValue(LEAGUE_STORE_PING, at);
+    }
+
+    // What the guide already has and what is still missing, next to the buttons.
+    function leagueExportSummary(cache) {
+      const party = cache.party ?? [];
+      const hasMoves = mon => mon.moves?.length || [...cache.sheets.values()].some(sheet => sheet.moves?.length
+        && (!sheet.id || !mon.id || sheet.id === mon.id) && leagueSameObservedMon(sheet, mon));
+      const noMoves = party.filter(mon => !hasMoves(mon)).map(mon => DEX[mon.dex]?.split(':')[0] || '#' + mon.dex);
+      const region = leagueExportNames.find(id => cache.progress[id]?.badges?.length && !cache.progress[id].won)
+        ?? leagueExportNames.findLast(id => cache.progress[id]?.won) ?? (cache.progress.kanto?.badges ? 'kanto' : undefined);
+      const parts = [
+        party.length ? 'Time ' + party.length : 'Time: abra o PC',
+        cache.boxSize !== undefined ? 'PC ' + Math.min(cache.box.size, cache.boxSize) + '/' + cache.boxSize : '',
+        party.length ? (noMoves.length ? 'Golpes: falta ' + noMoves.length : 'Golpes ✓') : '',
+        region ? region[0].toUpperCase() + region.slice(1) + ' ' + (cache.progress[region].won ? '✓' : cache.progress[region].badges.length + '/8')
+          : 'Insígnias: abra os Ginásios',
+      ].filter(Boolean);
+      const tips = [
+        noMoves.length ? 'Abra a ficha de ' + noMoves.join(', ') + ' para o guia saber os golpes.' : '',
+        cache.boxSize !== undefined && cache.box.size < cache.boxSize ? 'Passe pelas páginas da caixa para incluir o PC inteiro.' : '',
+        'Os dados ficam salvos neste navegador e chegam ao Guia da Liga quando ele é aberto.',
+      ].filter(Boolean);
+      return { text: parts.join(' · '), title: tips.join(' ') };
     }
 
     function syncLeagueExport() {
@@ -4093,6 +4173,7 @@
       if (!host && !sheet && !mechanics && !market && !document.querySelector('.modal.open .bag-card[data-card]')) return;
       const cache = leagueObserveVisible();
       if (!cache) return;
+      leagueSaveStored(cache);
       const target = host?.querySelector('.t5-sec-h, .gy-case') ?? sheet?.querySelector('.lab-foot-btns') ?? mechanics?.parentElement
         ?? market?.querySelector('.mk-tools-bar, .mk-spec');
       if (!target) return;
@@ -4121,15 +4202,24 @@
             const visible = leagueObserveVisible();
             if (!visible) { status.textContent = 'Nenhum treinador encontrado na aba.'; return; }
             await navigator.clipboard.writeText(JSON.stringify(leagueExportData(visible)));
-            status.textContent = 'Dados copiados';
+            status.dataset.message = 'Dados copiados';
           } catch (error) {
-            status.textContent = 'Falha ao copiar: ' + error.message;
+            status.dataset.message = 'Falha ao copiar: ' + error.message;
           }
+          status.textContent = status.dataset.message;
+          setTimeout(() => { delete status.dataset.message; }, 2500);
         });
         actions.append(open, copy, status);
         target.append(actions);
       }
+      const status = actions.querySelector('small');
+      if (status.dataset.message) return;
+      const summary = leagueExportSummary(cache);
+      if (status.textContent !== summary.text) status.textContent = summary.text;
+      if (status.title !== summary.title) status.title = summary.title;
     }
+
+    addEventListener('pagehide', () => { for (const cache of leagueExportCache.values()) leagueSaveStored(cache, true); });
 
     if (typeof GM_registerMenuCommand === 'function' && typeof GM_openInTab === 'function') {
       GM_registerMenuCommand('Abrir Guia da Liga', () => GM_openInTab(leagueExportUrl(leagueObserveVisible()), { active: true }));
@@ -4289,7 +4379,7 @@
     syncKeepingScroll();
   })();
 
-  if (moduleEnabled('monitor')) (() => {
+  if (ON_GAME && moduleEnabled('monitor')) (() => {
     // ==== src/monitor.js ====
     // ---- Monitor de contas ----
     // Each game tab reads its own HUD (DOM only) and saves a small record in the userscript manager's
@@ -5686,7 +5776,7 @@
     tick();
   })();
 
-  if (moduleEnabled('obs')) (() => {
+  if (ON_GAME && moduleEnabled('obs')) (() => {
     // ==== src/obs.js ====
     // ---- Widget do OBS ----
     // Sends this tab's account to the OBS widget (obs-widget/widget.html), shown on stream by an OBS
@@ -6307,5 +6397,35 @@
         lastSent = '';
       });
     }
+  })();
+
+  if (ON_GUIDE) (() => {
+    // ==== src/league-bridge.js ====
+    // ---- Ponte do Guia da Liga ----
+    // Roda só na página do guia (GitHub Pages), nunca no jogo. Entrega à página os dados que
+    // src/tiers/league-export.js guardou por conta no armazenamento do Tampermonkey e manda de novo
+    // quando uma aba do jogo grava. O armazenamento é o mesmo em todas as abas e contêineres, então o
+    // guia recebe todas as contas abertas neste navegador.
+    const LIGA_PREFIX = 'liga:';
+    const LIGA_PING = 'liga-at';
+
+    function ligaAccounts() {
+      if (typeof GM_listValues !== 'function' || typeof GM_getValue !== 'function') return [];
+      return GM_listValues().filter(key => key.startsWith(LIGA_PREFIX)).map(key => GM_getValue(key, null))
+        .filter(data => data && data.type === 'pokeafk-liga' && typeof data.account === 'string');
+    }
+
+    // A JSON string crosses the userscript sandbox without wrapper objects.
+    function ligaSend() {
+      window.postMessage({ source: 'pokeafk-tools', type: 'liga-sync', v: 1, accounts: JSON.stringify(ligaAccounts()) }, location.origin);
+    }
+
+    window.addEventListener('message', event => {
+      if (event.origin !== location.origin) return;
+      const data = event.data;
+      if (data && data.source === 'pokeafk-guide' && data.type === 'liga-request') ligaSend();
+    });
+    if (typeof GM_addValueChangeListener === 'function') GM_addValueChangeListener(LIGA_PING, () => ligaSend());
+    ligaSend();
   })();
 })();
