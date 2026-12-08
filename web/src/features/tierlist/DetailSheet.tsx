@@ -1,3 +1,4 @@
+import { createContext, useContext, useState } from 'react';
 import { AlertTriangle, ExternalLink, Gauge } from 'lucide-react';
 import { MoveChip } from '@/components/move-chip';
 import { Sprite } from '@/components/sprite';
@@ -12,6 +13,10 @@ import { iconUrl } from '@/lib/sprites';
 import { LIST, MOVES, machineOf, noteLines, pickBuild, type Entry, type MoveSet, type Shown } from './data';
 import { LIST_ICONS } from './icons';
 import { huntMoveByName } from '../hunt/data';
+import { MoveDialog } from '../moves/MoveDialog';
+
+// A move of the moveset opens its details (the same window as the Golpes tab).
+const OpenMove = createContext<(name: string) => void>(() => {});
 
 const LIST_NAMES = { pve: 'Hunt', boss: 'Boss', pvp: 'Competitivo' } as const;
 type ListKey = keyof typeof LIST_NAMES;
@@ -20,10 +25,14 @@ type ListKey = keyof typeof LIST_NAMES;
 export function DetailSheet({ entry, mode, moveSet, bossId, onClose }: {
   entry: Entry | null; mode: ListMode; moveSet: MoveSet; bossId: string; onClose: () => void;
 }) {
+  const [move, setMove] = useState<string | null>(null);
   return (
     <Sheet open={!!entry} onOpenChange={open => { if (!open) onClose(); }}>
       <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-lg">
-        {entry && <Detail entry={entry} mode={mode} moveSet={moveSet} bossId={bossId} />}
+        <OpenMove.Provider value={setMove}>
+          {entry && <Detail entry={entry} mode={mode} moveSet={moveSet} bossId={bossId} />}
+        </OpenMove.Provider>
+        <MoveDialog name={move} moveSet={moveSet} onClose={() => setMove(null)} />
       </SheetContent>
     </Sheet>
   );
@@ -92,6 +101,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function BuildDetail({ build, kind }: { build: Shown; kind: ListKey }) {
+  const openMove = useContext(OpenMove);
   return (
     <div className="grid gap-5">
       <div className="grid gap-1">
@@ -115,7 +125,9 @@ function BuildDetail({ build, kind }: { build: Shown; kind: ListKey }) {
             const move = MOVES.get(name);
             return (
               <li key={name} className="grid grid-cols-[9rem_1fr] items-start gap-3">
-                <MoveChip name={name} type={move?.type} machine={machineOf(build, name)} />
+                <button type="button" onClick={() => openMove(name)} aria-label={'Detalhes de ' + name} className="rounded-md outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring">
+                  <MoveChip name={name} type={move?.type} machine={machineOf(build, name)} />
+                </button>
                 {move ? (
                   <div className="grid gap-0.5 text-xs">
                     <span className="font-medium">

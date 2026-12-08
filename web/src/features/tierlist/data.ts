@@ -21,7 +21,7 @@ export interface Entry extends Lists {
 }
 export interface MoveRow {
   name: string; type: string; category: string; power: number | null; hits: number; accuracy: number | null; cooldown: number | null;
-  cast: number | null; shape: string; range: number | null; radius: number | null; tiles: number; targets: number; huntMult: number;
+  cast: number | null; shape: string; range: number | null; radius: number | null; reach: number; damage: number | null; tiles: number; targets: number; huntMult: number;
   dodge: number; dps: number | null; hunt: number | null; pvp: number | null; kind: string; fixed: boolean; variable: boolean;
   learn: number; machine: string | null; desc: string; huntTier: Tier | null; pvpTier: Tier | null;
 }

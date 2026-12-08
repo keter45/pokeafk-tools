@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { FarmsPage } from '@/features/farms/FarmsPage';
 import { HuntPage } from '@/features/hunt/HuntPage';
+import { MovesPage } from '@/features/moves/MovesPage';
 import { TierListPage } from '@/features/tierlist/TierListPage';
 import { useRoute, type Route } from '@/lib/router';
 import { cn } from '@/lib/utils';
@@ -13,7 +14,7 @@ const NAV: { label: string; href: string; page?: Route['page'] }[] = [
   { label: 'Farms de shiny', href: '#farms', page: 'farms' },
   { label: 'Sugestão de hunt', href: '#hunt', page: 'hunt' },
   { label: 'Guia da Liga', href: 'tierlist.html#liga' },
-  { label: 'Golpes', href: 'tierlist.html' },
+  { label: 'Golpes', href: '#moves', page: 'moves' },
 ];
 
 export function App() {
@@ -51,12 +52,13 @@ export function App() {
         </div>
       </header>
       <p className="border-b bg-muted/40 px-4 py-1.5 text-center text-xs text-muted-foreground">
-        Visual novo em teste. Guia da Liga e Golpes ainda abrem a <a href="tierlist.html" className="font-medium text-primary hover:underline">página atual</a>.
+        Visual novo em teste. O Guia da Liga ainda abre a <a href="tierlist.html" className="font-medium text-primary hover:underline">página atual</a>.
       </p>
       <main>
         {route.page === 'tier' && <TierListPage mode={route.mode} />}
         {route.page === 'farms' && <FarmsPage />}
         {route.page === 'hunt' && <HuntPage query={route.query} />}
+        {route.page === 'moves' && <MovesPage />}
       </main>
     </>
   );

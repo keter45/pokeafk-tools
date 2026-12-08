@@ -22,7 +22,7 @@ const CATEGORY_NAMES: Record<Category, string> = { normal: 'Espécies normais', 
 type Set = <K extends keyof ListFilters>(key: K, value: ListFilters[K]) => void;
 
 /** A menu of the 18 types (PatternFly filter: stays open while several are marked; Esc or a click outside closes). */
-function TypeMenu({ label, title, hint, value, onChange, max }: {
+export function TypeMenu({ label, title, hint, value, onChange, max }: {
   label: string; title: string; hint: string; value: string[]; onChange: (value: string[]) => void; max?: number;
 }) {
   const toggle = (type: string) => onChange(value.includes(type) ? value.filter(other => other !== type) : max ? [...value, type].slice(-max) : [...value, type]);
