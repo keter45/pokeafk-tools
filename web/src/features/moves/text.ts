@@ -1,7 +1,7 @@
 import { decimal, integer } from '@/lib/format';
 import type { MoveRow } from '../tierlist/data';
 
-// Texts of a move, the same as tierlist.html (shapeText, damageText, originText in build-tierlist-page.mjs).
+// Texts of a move, first written for the old generated page (shapeText, damageText, originText).
 export const seconds = (value: number) => decimal.format(value) + ' s';
 export const percent = (value: number) => Math.round(value * 100) + '%';
 const steps = (value: number) => value + (value === 1 ? ' passo' : ' passos');

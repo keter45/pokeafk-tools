@@ -2,9 +2,8 @@
 // IVs, shiny, 4 moves) against every hunt of the game, with the formulas of the game's own "Caças"
 // page (Mecânicas → Caças, function OMe/G3 in main-*.js, read 2026-12-02; see referencia/caca-do-jogo.md).
 //
-// No imports and no Node APIs: build-tierlist-page.mjs inlines this file into tierlist.html (the
-// "export" keywords are stripped there), and the same code runs in Node for tests. No backticks or
-// template strings in this file: it is pasted inside the page's template literal.
+// No imports and no Node APIs: the page (web/src/features/hunt) imports this file in the browser, and the
+// same code runs in Node for build-tierlist-page.mjs, the League model and tests.
 //
 // data = {
 //   species: {id: {name, types, base:{hp,atk,def,spa,spd,spe}, expYield, learn:[[level, moveKey]]}},

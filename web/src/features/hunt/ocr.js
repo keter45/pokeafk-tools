@@ -1,5 +1,5 @@
 // Screenshot reader of the Sugestão de hunt (OCR in the browser; Tesseract.js loaded only when used).
-// Copied from scripts/build-tierlist-page.mjs (2026-12-08) while tierlist.html still exists: a fix here goes there too.
+// Reader of the game screenshots (moved from the old generated page, 2026-12-08).
 /* eslint-disable */
 // @ts-nocheck
 import { NATURES, statsOf } from '../../../../modelo/hunt-sim.mjs';

@@ -22,7 +22,7 @@ import {
 } from './store';
 import { captureTarget, useCaptures, useChances, type CaptureResult, type Chances } from './useSimulation';
 
-// Guia da Liga in the beta page (phase 5). The same model and profiles as tierlist.html; the layout follows
+// Guia da Liga (phase 5 of the new page). The same model and profiles as the old page; the layout follows
 // the old guide: what to do next first, the selected fight beside it, the journey as a progress stepper
 // (PatternFly: icon and text on every state), then the team, the chances and the captures.
 

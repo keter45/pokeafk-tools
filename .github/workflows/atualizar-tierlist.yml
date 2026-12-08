@@ -38,16 +38,15 @@ jobs:
         with:
           node-version: 24
 
+      # A página (web/, React + shadcn/ui) é montada pelo atualizar-tierlist.mjs depois de recalcular.
+      - name: Instalar as dependências da página
+        run: npm ci --prefix web
+
       - name: Coletar, comparar e recalcular
         id: run
         env:
           FORCAR: ${{ inputs.forcar && '--forcar' || '' }}
         run: node scripts/atualizar-tierlist.mjs $FORCAR
-
-      # A página beta (web/, React + shadcn/ui) lê web/src/data/*.json, gravados pelo passo acima.
-      - name: Montar a página beta
-        if: steps.run.outputs.changed == 'true'
-        run: npm ci --prefix web && npm run build --prefix web
 
       - name: Publicar na main
         if: steps.run.outputs.changed == 'true' && steps.run.outputs.review != 'true' && inputs.revisar != true

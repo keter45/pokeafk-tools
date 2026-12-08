@@ -86,13 +86,15 @@ Outras opções do endereço, problemas comuns e o servidor próprio (avançado)
 
 ## Para desenvolver
 
-Node.js 18 ou mais recente; sem dependências.
+Node.js 18 ou mais recente. Os scripts não têm dependências; a página (`web/`, React com shadcn/ui) usa npm.
 
 ```sh
 node scripts/atualizar-tierlist.mjs       # baixa a Poképédia, recalcula tudo e escreve o relatório do patch
 node scripts/auditar-tierlist.mjs [tm]    # procura anomalias na tier list
 node scripts/build-userscript.mjs         # junta src/ em poke-tools.user.js
-node scripts/build-tierlist-page.mjs      # regenera tierlist.html
+node scripts/build-tierlist-page.mjs      # recalcula os dados da página (web/src/data/)
+npm ci --prefix web                       # instala as dependências da página (uma vez)
+npm run build --prefix web                # monta tierlist.html a partir de web/
 ```
 
 | Pasta ou arquivo | Papel |
@@ -102,8 +104,9 @@ node scripts/build-tierlist-page.mjs      # regenera tierlist.html
 | `modelo/` | Motor da tier list (`rank-pokemon.mjs`: simula caça e duelo e escolhe golpes, natureza e IVs), simulador da Sugestão de hunt, farms de shiny e captura. |
 | `dados/` | Dados coletados da Poképédia e da Smogon (gerados). |
 | `referencia/` | Regras do modelo, mecânicas do jogo com a fonte, golpes, desvio, contrapartidas e relatórios de patch. |
+| `web/` | A página (Vite, React, Tailwind e shadcn/ui); o build gera `tierlist.html`. |
 | `obs-widget/` | Widget do OBS e a página de instalação. |
-| `tierlist.html`, `index.html` | A página publicada no GitHub Pages (gerada). |
+| `tierlist.html`, `index.html`, `beta.html` | A página publicada no GitHub Pages (gerada); `index.html` e `beta.html` redirecionam para ela. |
 | `.github/workflows/` | Atualização diária da tier list. |
 
 Ao mudar `src/`, suba o `@version` em `src/meta.js` e rode `node scripts/build-userscript.mjs`. Detalhes do modelo, dos seletores do jogo e das decisões estão em [AGENTS.md](AGENTS.md).

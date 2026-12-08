@@ -1,15 +1,17 @@
 import { useEffect, useRef } from 'react';
-import { Badge } from '@/components/ui/badge';
+import { RefreshCw } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
 import { FarmsPage } from '@/features/farms/FarmsPage';
 import { HuntPage } from '@/features/hunt/HuntPage';
 import { LeaguePage } from '@/features/league/LeaguePage';
 import { MovesPage } from '@/features/moves/MovesPage';
+import { LIST } from '@/features/tierlist/data';
 import { TierListPage } from '@/features/tierlist/TierListPage';
 import { useRoute, type Route } from '@/lib/router';
 import { cn } from '@/lib/utils';
 
-// Beta page (React + shadcn/ui; pedido do usuário, 2026-12-08). Every tab of tierlist.html lives here
-// (hash routes); tierlist.html stays up until the beta replaces it (phase 6).
+// tierlist.html (React + shadcn/ui; pedido do usuário, 2026-12-08: the old page, rebuilt in five phases,
+// replaced it in the sixth). One tab per hash route.
 const NAV: { label: string; href: string; page?: Route['page'] }[] = [
   { label: 'Tier list', href: '#tier/general', page: 'tier' },
   { label: 'Farms de shiny', href: '#farms', page: 'farms' },
@@ -17,6 +19,30 @@ const NAV: { label: string; href: string; page?: Route['page'] }[] = [
   { label: 'Guia da Liga', href: '#liga', page: 'liga' },
   { label: 'Golpes', href: '#moves', page: 'moves' },
 ];
+
+/** Where the data comes from, the last balance update and the button that recalculates (GitHub Actions). */
+function Footer() {
+  const { repo, assets, generated, lastUpdate } = LIST;
+  const link = 'font-medium text-primary underline-offset-4 hover:underline';
+  return (
+    <footer className="mt-6 border-t bg-card/60">
+      <div className="mx-auto grid max-w-[1400px] gap-2 px-4 py-4 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p>
+            Dados do jogo <code className="rounded bg-muted px-1">{assets}</code>, recalculado em {generated}.
+            {lastUpdate && <> Último balanceamento: <a className={link} href={repo + '/blob/main/' + lastUpdate.report}>{lastUpdate.date}</a> ({lastUpdate.tierChanges} mudanças de tier ou moveset).</>}
+            {' '}<a className={link} href={repo + '/blob/main/referencia/regras.md'}>Como a lista é feita</a>.
+          </p>
+          <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={repo + '/actions/workflows/atualizar-tierlist.yml'} target="_blank" rel="noopener"
+            title="Abre o GitHub Actions (botão Run workflow). Só quem mantém o repositório pode rodar; a lista já se atualiza sozinha todo dia.">
+            <RefreshCw aria-hidden />Atualizar com a Poképédia
+          </a>
+        </div>
+        <p>Dados da Poképédia e referências da Smogon (Gen 3). Imagens dos Pokémon: PokeAPI/sprites. Código no <a className={link} href={repo}>GitHub</a>.</p>
+      </div>
+    </footer>
+  );
+}
 
 export function App() {
   const route = useRoute();
@@ -33,9 +59,7 @@ export function App() {
     <>
       <header ref={header} className="z-30 border-b bg-card/95 backdrop-blur md:sticky md:top-0">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
-          <a href="#tier/general" className="mr-auto flex items-center gap-2 text-lg font-extrabold">
-            pokeAFK Tools <Badge variant="outline" className="text-[10px] uppercase">beta</Badge>
-          </a>
+          <a href="#tier/general" className="mr-auto text-lg font-extrabold">pokeAFK Tools</a>
           <nav aria-label="Seções" className="-mx-1 flex max-w-full overflow-x-auto [scrollbar-width:none]">
             <ul className="flex gap-1 px-1">
               {NAV.map(item => {
@@ -52,9 +76,6 @@ export function App() {
           </nav>
         </div>
       </header>
-      <p className="border-b bg-muted/40 px-4 py-1.5 text-center text-xs text-muted-foreground">
-        Visual novo em teste. A <a href="tierlist.html" className="font-medium text-primary hover:underline">página atual</a> continua no ar, com os mesmos dados e perfis.
-      </p>
       <main>
         {route.page === 'tier' && <TierListPage mode={route.mode} />}
         {route.page === 'farms' && <FarmsPage />}
@@ -62,6 +83,7 @@ export function App() {
         {route.page === 'moves' && <MovesPage />}
         {route.page === 'liga' && <LeaguePage query={route.query} />}
       </main>
+      <Footer />
     </>
   );
 }

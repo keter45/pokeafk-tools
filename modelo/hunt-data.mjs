@@ -1,5 +1,5 @@
 // Data for the hunt suggestion (hunt-sim.mjs), from pokepedia-data.json. Used by
-// build-tierlist-page.mjs (embedded in the page) and by tests in Node.
+// build-tierlist-page.mjs (written to web/src/data/hunt.json for the page) and by tests in Node.
 import { lootRules } from './loot.mjs';
 
 const lower = value => String(value ?? '').toLowerCase();

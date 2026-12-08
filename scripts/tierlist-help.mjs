@@ -121,9 +121,3 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
   return pages;
 }
 
-export function tierlistHelp(repo, options) {
-  return Object.entries(helpPages(repo, options)).map(([mode, { lead, summary, body }]) => `<template data-help="${mode}">
-  <p class="help-lead">${lead}</p>
-  <details id="help-more"><summary>${summary}</summary><div class="help-body">${body}</div></details>
-</template>`).join('\n');
-}

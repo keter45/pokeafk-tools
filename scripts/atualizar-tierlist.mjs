@@ -135,8 +135,14 @@ if (relevant) {
     : '\nRecalculado com o catálogo igual: nenhuma tier ou moveset mudou nas duas listas.');
 }
 
-// The page shows the last report, so it is built after the report is written.
+// The page shows the last report, so it is built after the report is written: the generator writes the data
+// (web/src/data/*.json) and the app in web/ turns it into tierlist.html.
 run('scripts/build-tierlist-page.mjs');
+if (existsSync(new URL('web/node_modules/', here))) {
+  execFileSync('npm', ['run', 'build', '--prefix', 'web'], { cwd: here, stdio: 'inherit', shell: process.platform === 'win32' });
+} else {
+  console.warn('\nweb/node_modules não existe: rode npm ci --prefix web e npm run build --prefix web para montar tierlist.html.');
+}
 
 await output({ changed: String(relevant || catalogChanged), review: String(warnings.length > 0), report, version: versionAfter });
 if (process.env.GITHUB_STEP_SUMMARY) {
