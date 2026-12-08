@@ -74,7 +74,7 @@ Depois de acertar, fica 1,5 s sem agir (no PvP, parado e sem desviar). Se errar 
 
 | Golpe | Poder | Recarga | Preparo | Poder/s | Caça | PvP |
 |---|---:|---:|---:|---:|:-:|:-:|
-| Hyper Beam | 150 | 10 s | 0,6 s | 13,5 | B | C |
+| Hyper Beam | 150 | 10 s | 0,6 s | 13,5 | C | C |
 
 ### Hyper Beam
 

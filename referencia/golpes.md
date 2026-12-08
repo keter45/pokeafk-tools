@@ -1,6 +1,6 @@
 # Golpes por forma
 
-Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes de nível, HM e TM). Não edite à mão.
+Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (353 golpes de nível, HM e TM). Não edite à mão.
 
 - **Recarga**: espera do próprio golpe. A espera real é o maior entre ela, o intervalo do Pokémon (pela Velocidade) e o preparo.
 - **Preparo**: tempo até o golpe sair (cast + duração dos acertos). Na caça só atrasa; no PvP dá tempo de desviar.
@@ -60,13 +60,14 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes d
 | Stun Spore | grass | Status | — | 75% | 4 s | 0,3 s | 2 | 2 | — | — | — | — | — | — | nível (21) | Paralisa o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
 | Tail Whip | normal | Status | — | 100% | 4 s | 0,3 s | 3 | 3 | — | — | — | — | — | — | nível (47) | Baixa a DEFESA do alvo por 10 s. |
 
-## Círculo em volta do usuário (17)
+## Círculo em volta do usuário (18)
 
 | Golpe | Tipo | Cat. | Poder | Prec. | Recarga | Preparo | Alcance | Raio | Alvos na caça | Dano na caça | Desvio PvP | Poder/s | Caça | PvP | Origem | Descrição do jogo |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:-:|:-:|---|---|
 | Spark | electric | Físico | 65 | 100% | 3 s | 0,4 s | — | 2 | 2,83 | 213% | — | 21,7 | S | B | nível (11) | Uma descarga elétrica atinge os inimigos até 2 passos ao redor do seu Pokémon. 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
 | Stomp | normal | Físico | 65 | 100% | 3 s | 0,4 s | — | 2 | 2,83 | 213% | — | 21,7 | S | B | nível (16) | Um pisão atinge os inimigos até 2 passos ao redor do seu Pokémon. 30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
 | Earthquake | ground | Físico | 100 | 100% | 6 s | 0,6 s | — | 3 | 3 | 225% | — | 16,7 | S | C | nível (20) + TM |  |
+| Discharge | electric | Especial | 80 | 100% | 5 s | 0,4 s | — | 2 | 2,83 | 213% | — | 16 | A | C | nível (20) | 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
 | Psychic | psychic | Especial | 90 | 100% | 6 s | 0,6 s | — | 3 | 3 | 225% | — | 15 | A | C | nível (32) + TM | 10% de chance de baixar a DEF. ESP. do alvo por 10 s. |
 | Dazzling Gleam | fairy | Especial | 80 | 100% | 6 s | 0,4 s | — | 3 | 3 | 225% | — | 13,3 | B | C | nível (5) |  |
 | Rapid Spin | normal | Físico | 20 | 100% | 1,5 s | 0,4 s | — | 1 | 1,5 | 125% | — | 13,3 | C | C | nível (11) |  |
@@ -110,7 +111,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes d
 | Psycho Boost | psychic | Especial | 140 | 90% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 19% | 10,5 | B | C | nível (1) | Baixa muito o AT. ESP. do seu Pokémon por 10 s. |
 | Sludge Bomb | poison | Especial | 90 | 100% | 6 s | 0,6 s | 6 | 1 | 1,67 | 133% | 28% | 15 | C | C | nível (8) + TM | 30% de chance de envenenar o alvo por 10 s: perde vida aos poucos. |
 | Fire Blast | fire | Especial | 120 | 85% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 70% | 8,5 | C | D | nível (7) + TM | 10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
-| Thunder | electric | Especial | 120 | 70% | 6 s | 0,8 s | 6 | 1 | 1,67 | 133% | 56% | 14 | C | D | nível (13) + TM | Na chuva, nunca erra e sai em 0,3 s. Acerta até quem está no meio de um salto. 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
+| Thunder | electric | Especial | 120 | 70% | 6 s | 0,3 s | 6 | 1 | 1,67 | 133% | — | 14 | C | C | nível (13) + TM | Na chuva, nunca erra e sai em 0,3 s. Acerta até quem está no meio de um salto. 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
 | Egg Bomb | normal | Físico | 100 | 75% | 6 s | 0,8 s | 6 | 1 | 1,67 | 133% | 56% | 12,5 | C | D | nível (3) |  |
 | Blizzard | ice | Especial | 120 | 70% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 19% | 7 | C | D | nível (10) + TM | 10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela). |
 | Rock Slide | rock | Físico | 75 | 90% | 6 s | 0,6 s | 6 | 1 | 1,67 | 133% | 28% | 11,3 | C | D | nível (9) | 30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
@@ -145,7 +146,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes d
 | Signal Beam | bug | Especial | 75 | 100% | 4 s | 0,4 s | 7 | — | 2 | 150% | — | 18,8 | B | B | nível (1) | 10% de chance de confundir o alvo por 4 s: às vezes ele bate em si mesmo. |
 | Ice Beam | ice | Especial | 95 | 100% | 6 s | 0,4 s | 8 | — | 2,17 | 163% | — | 15,8 | B | B | nível (10) + TM | 10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela). |
 | Water Gun | water | Especial | 40 | 100% | 2,4 s | 0,4 s | 6 | — | 1,83 | 142% | — | 16,7 | B | B | nível (51) + TM |  |
-| Hyper Beam | normal | Especial | 150 | 90% | 10 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 13,5 | B | C | nível (22) + TM | Depois de acertar, o seu Pokémon fica 1,5 s sem agir. |
+| Hyper Beam | normal | Especial | 150 | 90% | 10 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 13,5 | C | C | nível (22) + TM | Depois de acertar, o seu Pokémon fica 1,5 s sem agir. |
 | Comet Punch | normal | Físico | 18×3 | 85% | 4 s | 0,4 s | 3 | — | 1,33 | 117% | — | 11,5 | C | C | nível (4) | Uma sequência de socos atinge os inimigos numa faixa de 3 passos à frente. Acerta de 2 a 5 vezes seguidas. |
 | Hydro Pump | water | Especial | 120 | 80% | 12 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 8 | C | D | nível (38) |  |
 | Aeroblast | flying | Especial | 100 | 95% | 12 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 7,9 | C | D | nível (1) | Mais chance de acerto crítico. |
@@ -233,8 +234,8 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes d
 | Submission | fighting | Físico | 80 | 80% | 2 s | — | 1 | — | 1 | 100% | — | 32 | A | A | nível (5) | O seu Pokémon perde 1/4 do dano que causar. |
 | Cut | normal | Físico | 50 | 95% | 1,5 s | — | 1 | — | 1 | 100% | — | 31,7 | A | A | HM |  |
 | Body Slam | normal | Físico | 85 | 100% | 2,7 s | — | 1 | — | 1 | 100% | — | 31,5 | A | A | nível (20) | 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
-| Karate Chop | fighting | Físico | 50 | 100% | 1,6 s | — | 1 | — | 1 | 100% | — | 31,3 | A | A | nível (5) + TM | Mais chance de acerto crítico. |
-| Poison Tail | poison | Físico | 50 | 100% | 1,6 s | — | 1 | — | 1 | 100% | — | 31,3 | A | A | nível (1) | Mais chance de acerto crítico. 10% de chance de envenenar o alvo por 10 s: perde vida aos poucos. |
+| Karate Chop | fighting | Físico | 50 | 100% | 1,6 s | — | 1 | — | 1 | 100% | — | 31,3 | B | A | nível (5) + TM | Mais chance de acerto crítico. |
+| Poison Tail | poison | Físico | 50 | 100% | 1,6 s | — | 1 | — | 1 | 100% | — | 31,3 | B | A | nível (1) | Mais chance de acerto crítico. 10% de chance de envenenar o alvo por 10 s: perde vida aos poucos. |
 | Shadow Punch | ghost | Físico | 60 | 100% | 2 s | — | 1 | — | 1 | 100% | — | 30 | B | A | nível (3) |  |
 | Slam | normal | Físico | 80 | 75% | 2 s | — | 1 | — | 1 | 100% | — | 30 | B | A | nível (19) |  |
 | Crunch | dark | Físico | 80 | 100% | 2,7 s | — | 1 | — | 1 | 100% | — | 29,6 | B | A | nível (28) | 20% de chance de baixar a DEF. ESP. do alvo por 10 s. |
@@ -275,7 +276,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (352 golpes d
 | Rage | normal | Físico | 20 | 100% | 2 s | — | 1 | — | 1 | 100% | — | 10 | D | C | nível (24) |  |
 | Rock Smash | fighting | Físico | 20 | 100% | 2 s | — | 1 | — | 1 | 100% | — | 10 | D | C | HM | 50% de chance de baixar a DEFESA do alvo por 10 s. |
 | Thief | dark | Físico | 40 | 100% | 4 s | — | 1 | — | 1 | 100% | — | 10 | D | C | nível (4) |  |
-| DoubleSlap | normal | Físico | 15×3 | 85% | 4 s | — | 1 | — | 1 | 100% | — | 9,6 | D | C | nível (14) | Acerta de 2 a 5 vezes seguidas. |
+| DoubleSlap | normal | Físico | 15×3 | 85% | 4 s | — | 1 | — | 1 | 100% | — | 9,6 | D | D | nível (14) | Acerta de 2 a 5 vezes seguidas. |
 | Constrict | normal | Físico | 10 | 100% | 1,1 s | — | 1 | — | 1 | 100% | — | 8,3 | D | D | nível (11) | 10% de chance de baixar a VELOCIDADE do alvo por 10 s. |
 | Leech Life | bug | Físico | 20 | 100% | 2,7 s | — | 1 | — | 1 | 100% | — | 7,4 | D | D | nível (12) + TM | Recupera metade do dano que causar. |
 | Triple Kick | fighting | Físico | 10×3 | 90% | 4 s | — | 1 | — | 1 | 100% | — | 6,8 | D | D | nível (1) | Acerta 3 vezes seguidas. |

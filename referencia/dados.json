@@ -1,6 +1,6 @@
 {
  "source": "https://pokeafk.io/pokepedia/",
- "catalogSha256": "000f05f0ffe398caa00ef5198b1c36311a82b165d7ae6447a7e8ea710904cb07",
+ "catalogSha256": "e6b60824890266229f6ae57a16ba9d5fbbb2c4aa77860ff0079b2a252e48d59a",
  "model": {
   "GCD": {
    "base": 1.2,
@@ -1985,6 +1985,35 @@
    "pvpTier": "C"
   },
   {
+   "key": "DISCHARGE",
+   "name": "Discharge",
+   "type": "electric",
+   "category": "special",
+   "shape": "circle",
+   "power": 80,
+   "hits": 1,
+   "accuracy": 100,
+   "cooldown": 5,
+   "cast": 0.4,
+   "range": null,
+   "radius": 2,
+   "reach": 2,
+   "huntTargets": 2.83,
+   "huntDamage": 2.13,
+   "escapeTiles": 1,
+   "pvpDodge": 0,
+   "powerPerSecond": 16,
+   "hunt": 34,
+   "pvp": 16,
+   "kind": "damage",
+   "effect": "EFFECT_PARALYZE_HIT",
+   "levelUp": 20,
+   "machine": null,
+   "description": "30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha.",
+   "huntTier": "A",
+   "pvpTier": "C"
+  },
+  {
    "key": "DIVE",
    "name": "Dive",
    "type": "water",
@@ -2185,7 +2214,7 @@
    "machine": null,
    "description": "Acerta de 2 a 5 vezes seguidas.",
    "huntTier": "D",
-   "pvpTier": "C"
+   "pvpTier": "D"
   },
   {
    "key": "DRAGON_CLAW",
@@ -4040,7 +4069,7 @@
    "levelUp": 22,
    "machine": "TM",
    "description": "Depois de acertar, o seu Pokémon fica 1,5 s sem agir.",
-   "huntTier": "B",
+   "huntTier": "C",
    "pvpTier": "C"
   },
   {
@@ -4417,7 +4446,7 @@
    "levelUp": 5,
    "machine": "TM",
    "description": "Mais chance de acerto crítico.",
-   "huntTier": "A",
+   "huntTier": "B",
    "pvpTier": "A"
   },
   {
@@ -6215,7 +6244,7 @@
    "levelUp": 1,
    "machine": null,
    "description": "Mais chance de acerto crítico. 10% de chance de envenenar o alvo por 10 s: perde vida aos poucos.",
-   "huntTier": "A",
+   "huntTier": "B",
    "pvpTier": "A"
   },
   {
@@ -9360,24 +9389,24 @@
    "hits": 1,
    "accuracy": 70,
    "cooldown": 6,
-   "cast": 0.8,
+   "cast": 0.3,
    "range": 6,
    "radius": 1,
    "reach": 6,
    "huntTargets": 1.67,
    "huntDamage": 1.33,
    "escapeTiles": 1,
-   "pvpDodge": 0.56,
+   "pvpDodge": 0,
    "powerPerSecond": 14,
    "hunt": 18.666666666666664,
-   "pvp": 7.0840000000000005,
+   "pvp": 16.099999999999998,
    "kind": "damage",
    "effect": "EFFECT_THUNDER",
    "levelUp": 13,
    "machine": "TM",
    "description": "Na chuva, nunca erra e sai em 0,3 s. Acerta até quem está no meio de um salto. 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha.",
    "huntTier": "C",
-   "pvpTier": "D"
+   "pvpTier": "C"
   },
   {
    "key": "THUNDER_WAVE",

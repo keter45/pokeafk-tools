@@ -25,7 +25,6 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Egg Bomb | Área no ponto mirado | 100 | 0,8 s | — | 0,8 s | 1 | 56% | D | — |
 | Fissure | Feixe | — | 0,8 s | — | 0,8 s | 1 | 56% | — | — |
 | Night Shade | Projétil | — | 0,2 s | 0,6 s | 0,8 s | 1 | 56% | — | 2 |
-| Thunder | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 1 | 56% | D | 7 |
 | Explosion | Círculo em volta do usuário | 250 | 1 s | — | 1 s | 2 | 47% | — | — |
 | Selfdestruct | Círculo em volta do usuário | 200 | 1 s | — | 1 s | 2 | 47% | — | — |
 | Megahorn | Investida | 120 | 0,5 s | 0,19 s | 0,69 s | 1 | 40% | C | — |
@@ -60,7 +59,8 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | BubbleBeam | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 7 |
 | Comet Punch | Feixe | 18×3 | 0,4 s | — | 0,4 s | 1 | — | C | — |
 | Dark Pulse | Feixe | 80 | 0,4 s | — | 0,4 s | 1 | — | B | — |
-| Dazzling Gleam | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 3 |
+| Dazzling Gleam | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 2 |
+| Discharge | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 1 | — | C | 13 |
 | Dragon Rage | Feixe | — | 0,4 s | — | 0,4 s | 1 | — | — | 3 |
 | Ice Beam | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | B | 6 |
 | Magnitude | Círculo em volta do usuário | — | 0,4 s | — | 0,4 s | 2 | — | — | — |
@@ -70,9 +70,9 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Smog | Feixe | 20 | 0,4 s | — | 0,4 s | 1 | — | D | 3 |
 | Spark | Círculo em volta do usuário | 65 | 0,4 s | — | 0,4 s | 1 | — | B | — |
 | Stomp | Círculo em volta do usuário | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 3 |
-| Thunderbolt | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | A | 1 |
+| Thunderbolt | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | A | 2 |
 | Tri Attack | Feixe | 80 | 0,4 s | — | 0,4 s | 1 | — | C | 2 |
-| Water Gun | Feixe | 40 | 0,4 s | — | 0,4 s | 1 | — | B | 8 |
+| Water Gun | Feixe | 40 | 0,4 s | — | 0,4 s | 1 | — | B | 7 |
 | Acid | Cone | 40 | 0,3 s | — | 0,3 s | 1 | — | B | — |
 | Aerial Ace | Investida | 60 | 0,3 s | — | 0,3 s | 1 | — | A | — |
 | Air Cutter | Cone | 55 | 0,3 s | — | 0,3 s | 2 | — | B | — |
@@ -99,6 +99,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Snore | Cone | 40 | 0,3 s | — | 0,3 s | 1 | — | — | — |
 | Surf | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | B | 31 |
 | Take Down | Investida | 90 | 0,3 s | — | 0,3 s | 1 | — | S | 6 |
+| Thunder | Área no ponto mirado | 120 | 0,3 s | — | 0,3 s | 1 | — | C | 6 |
 | Twister | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | C | — |
 | Uproar | Cone | 50 | 0,3 s | — | 0,3 s | 2 | — | D | 2 |
 | ViceGrip | Cone | 55 | 0,3 s | — | 0,3 s | 1 | — | B | 2 |
@@ -124,10 +125,10 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | SonicBoom | Projétil | — | 0,2 s | — | 0,2 s | 1 | — | — | 2 |
 | Spike Cannon | Projétil | 20×3 | 0,2 s | — | 0,2 s | 1 | — | B | — |
 | Spit Up | Projétil | 100 | 0,2 s | — | 0,2 s | 1 | — | — | — |
-| ThunderShock | Projétil | 40 | 0,2 s | — | 0,2 s | 1 | — | A | 7 |
+| ThunderShock | Projétil | 40 | 0,2 s | — | 0,2 s | 1 | — | A | 5 |
 | Twineedle | Projétil | 25×2 | 0,2 s | — | 0,2 s | 1 | — | A | 2 |
 | Weather Ball | Projétil | 50 | 0,2 s | — | 0,2 s | 1 | — | C | 1 |
 | Zap Cannon | Projétil | 100 | 0,2 s | — | 0,2 s | 1 | — | D | 3 |
 | ExtremeSpeed | Investida | 80 | 0 s | — | 0 s | 1 | — | C | 2 |
 | Mach Punch | Investida | 40 | 0 s | — | 0 s | 1 | — | A | 1 |
-| Quick Attack | Investida | 40 | 0 s | — | 0 s | 1 | — | A | 11 |
+| Quick Attack | Investida | 40 | 0 s | — | 0 s | 1 | — | A | 10 |
