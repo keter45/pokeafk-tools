@@ -18,6 +18,7 @@ import { HUNT, huntLearnable, huntSpecies, type HuntSpecies } from './data';
 import { MOVESET_HELP } from './moveset';
 import { huntMon } from './results';
 import { HUNT_IVS, NATURE_NAMES, shareLink, type HuntForm } from './state';
+import { MoveText } from '@/components/move-text';
 
 const NATURE_STATS = ['atk', 'def', 'spe', 'spa', 'spd'];
 const natureLabel = (index: number) => {
@@ -144,7 +145,7 @@ export function FormPanel({ form, species, update, onRead, status, onFind, findi
           <input ref={file} type="file" accept="image/*" hidden onChange={event => { const picked = event.target.files?.[0]; if (picked) onRead(picked); event.target.value = ''; }} />
         </div>
         <p role="status" className={cn('text-xs', status ? 'rounded-md bg-muted/60 px-2 py-1.5' : 'text-muted-foreground')}>
-          {status || 'Print do cartão do PC ou da ficha: escolha o arquivo ou cole com Ctrl+V. A leitura é feita no navegador.'}
+          {status ? <MoveText text={status} strong="font-semibold" /> : 'Print do cartão do PC ou da ficha: escolha o arquivo ou cole com Ctrl+V. A leitura é feita no navegador.'}
         </p>
       </section>
 

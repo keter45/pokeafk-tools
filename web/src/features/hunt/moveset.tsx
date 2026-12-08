@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { integer } from '@/lib/format';
 import { shortNumber } from '@/lib/pokemon';
 import { HUNT, type HuntSpecies } from './data';
+import { MoveList } from '@/components/move-text';
 import { MAX_HITS, MOVESET_COST, huntMon, movesetPool, placeOf, type HuntRow } from './results';
 import type { HuntForm } from './state';
 import { REGIONS } from '../farms/data';
@@ -98,7 +99,7 @@ export function MovesetCard({ search, form, bestXp, onUse }: { search: Search; f
       </p>
       {(out.length > 0 || result.moves.length < 4) && (
         <p className="text-xs text-muted-foreground">
-          {out.length > 0 && <>Sai: {out.join(', ')}. </>}
+          {out.length > 0 && <>Sai: <MoveList names={out} />. </>}
           {result.moves.length < 4 && 'As vagas livres ficam para golpes de status: a simulação não conta, e outro golpe de dano não ajuda.'}
         </p>
       )}

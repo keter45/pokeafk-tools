@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search, X } from 'lucide-react';
-import { HelpBlock } from '@/components/help-block';
+import { HelpButton, PageTitle } from '@/components/help-block';
 import { MoveChip } from '@/components/move-chip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -116,8 +116,7 @@ export function MovesPage() {
 
   return (
     <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-5">
-      <h1 className="text-xl font-bold">Golpes</h1>
-      <HelpBlock help={LIST.help.moves} />
+      <PageTitle help={<HelpButton help={LIST.help.moves} />}>Golpes</PageTitle>
       <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2">
         <label className="relative w-full sm:w-auto sm:max-w-72 sm:min-w-56 sm:flex-1">
           <span className="sr-only">Buscar golpe ou efeito</span>

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState } from 'react';
 import { AlertTriangle, ExternalLink, Gauge } from 'lucide-react';
 import { MoveChip } from '@/components/move-chip';
+import { MoveText } from '@/components/move-text';
 import { Sprite } from '@/components/sprite';
 import { TierBadge } from '@/components/tier-badge';
 import { TypeBadge } from '@/components/type-badge';
@@ -110,13 +111,14 @@ function BuildDetail({ build, kind }: { build: Shown; kind: ListKey }) {
           <span className="text-sm font-normal text-muted-foreground">· {ROLES[build.role] ?? build.role}</span>
         </p>
         <ul className="grid gap-0.5 text-sm text-muted-foreground">
-          {noteLines(build.note).filter(Boolean).map(line => <li key={line}>{line}</li>)}
+          {/* The Hunt note is the same sentence for every Pokémon (what the list measures): it lives in the help. */}
+          {kind !== 'pve' && noteLines(build.note).filter(Boolean).map(line => <li key={line}><MoveText text={line} onOpen={openMove} /></li>)}
           {kind === 'pvp' && build.gen3 && <li>Gen 3: {build.gen3}{build.slots ? ` · ${build.covered}/${build.slots} golpes do set` : ''}</li>}
         </ul>
       </div>
       {build.warn?.length ? (
         <p className="flex gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />{build.warn.join(' ')}
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden /><span><MoveText text={build.warn.join(' ')} onOpen={openMove} /></span>
         </p>
       ) : null}
       <Section title="Moveset">
@@ -155,7 +157,9 @@ function BuildDetail({ build, kind }: { build: Shown; kind: ListKey }) {
       </div>
       {kind === 'pve' && build.why?.length ? (
         <Section title="Por que essa nota">
-          <ul className="grid list-disc gap-1 pl-4 text-sm">{build.why.map(line => <li key={line}>{line}</li>)}</ul>
+          <ul className="grid list-disc gap-1.5 pl-4 text-sm leading-6 text-muted-foreground marker:text-muted-foreground/60">
+            {build.why.map(line => <li key={line}><MoveText text={line} onOpen={openMove} /></li>)}
+          </ul>
         </Section>
       ) : null}
       {kind === 'pve' && build.strong?.length ? (

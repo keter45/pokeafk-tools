@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ChevronDown, Download, Plus, Settings2, Unlink } from 'lucide-react';
-import { HelpBlock } from '@/components/help-block';
+import { HelpButton, PageTitle } from '@/components/help-block';
+import { MoveList } from '@/components/move-text';
 import { TypeBadge } from '@/components/type-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -209,8 +210,8 @@ function NextStep({ profile, region, stages, sim, onStage }: { profile: Profile;
     if (previous?.hunt.id === leg.hunt.id) previous.to = leg.to;
     else steps.push({ ...leg });
   }
-  const hint = spot ? spot.name + ' · ' + (REGIONS[spot.region] ?? spot.region) + (result.legs?.[0]?.share ? ' · Exp. Share' : '')
-    : result.kind === 'moves' ? result.pokemon.moves.map(moveName).filter(Boolean).join(' · ') : '';
+  const hint: ReactNode = spot ? spot.name + ' · ' + (REGIONS[spot.region] ?? spot.region) + (result.legs?.[0]?.share ? ' · Exp. Share' : '')
+    : result.kind === 'moves' ? <MoveList names={result.pokemon.moves.map(moveName).filter(Boolean)} /> : '';
   const improves = result.result.chance !== plan.current?.chance;
   const progress = !improves && result.result.remaining < (plan.current?.remaining ?? 0);
   const winValue = improves ? pct(plan.current?.chance) + ' → ' + pct(result.result.chance)
@@ -291,7 +292,7 @@ function Detail({ profile, region, stages, stage, result, pending, detailRef }: 
         {region.id === 'kanto' && stage.kind === 'champion' && <Button size="sm" variant="outline" onClick={() => openDialog({ kind: 'progress' })}>Escolher time do Blue</Button>}
       </div>
       <Folder label="Golpes do adversário">
-        {squad.map((mon, index) => <Line key={index} title={monName(mon.dex) + ' · Nv. ' + mon.lv} sub={mon.moves.map(moveName).join(' · ')} />)}
+        {squad.map((mon, index) => <Line key={index} title={monName(mon.dex) + ' · Nv. ' + mon.lv} sub={<MoveList names={mon.moves.map(moveName).filter(Boolean)} className="mt-0.5" />} />)}
       </Folder>
     </section>
   );
@@ -622,10 +623,9 @@ export function LeaguePage({ query }: { query: string }) {
   return (
     <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-bold">Guia da Liga</h1>
+        <PageTitle help={<HelpButton help={LIST.help.league} />}>Guia da Liga</PageTitle>
         <Toolbar />
       </div>
-      <HelpBlock help={LIST.help.league} />
       <SyncBar profile={profile} />
       {fresh ? <><StartScreen /><LeagueDialogs dialog={ui.dialog} planned={null} /></> : <Main profile={profile} />}
     </div>

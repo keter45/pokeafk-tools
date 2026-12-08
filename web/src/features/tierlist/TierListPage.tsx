@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { HelpBlock } from '@/components/help-block';
-import { TierBadge } from '@/components/tier-badge';
+import { HelpButton, PageTitle } from '@/components/help-block';
+import { TIER_BG } from '@/components/tier-badge';
 import { Button } from '@/components/ui/button';
 import { decimal, integer, searchKey } from '@/lib/format';
 import type { ListMode } from '@/lib/router';
@@ -56,7 +56,8 @@ export function TierListPage({ mode }: { mode: ListMode }) {
   return (
     <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">Tier list</h1>
+        <PageTitle help={<HelpButton help={LIST.help[mode]} />}
+          extra={<span className="text-sm text-muted-foreground tabular-nums">{integer.format(list.length)} Pokémon</span>}>Tier list</PageTitle>
         <nav aria-label="Listas" className="flex max-w-full overflow-x-auto rounded-lg border bg-card p-1 [scrollbar-width:none]">
           {MODES.map(key => {
             const Icon = key === 'general' ? null : LIST_ICONS[key];
@@ -83,8 +84,6 @@ export function TierListPage({ mode }: { mode: ListMode }) {
           <b>Lista com TMs.</b> Os movesets também usam as TMs que cada espécie aprende (selo verde), que só saem ao acaso da TM Box. O selo “sem TMs” mostra a tier da lista original quando ela muda.
         </p>
       )}
-      <HelpBlock help={LIST.help[mode]} />
-      <p className="text-sm text-muted-foreground tabular-nums">{integer.format(list.length)} Pokémon</p>
       {list.length === 0 ? (
         <div className="grid justify-items-center gap-3 rounded-xl border border-dashed p-10 text-center">
           <p className="font-medium">Nenhum Pokémon com esses filtros.</p>
@@ -94,13 +93,17 @@ export function TierListPage({ mode }: { mode: ListMode }) {
         const members = list.filter(entry => score(entry).tier === tier);
         if (!members.length) return null;
         return (
-          <section key={tier} aria-labelledby={'tier-' + tier} className="grid gap-2">
-            <h2 id={'tier-' + tier} className="sticky top-0 z-10 -mx-4 flex items-center gap-2 bg-background/95 px-4 py-2 backdrop-blur md:top-[var(--head-h,0px)]">
-              <TierBadge tier={tier} className="h-7 px-2.5 text-base" />
-              <span className="text-sm text-muted-foreground tabular-nums">
-                {tier === 'D' ? 'abaixo de ' + decimal.format(thresholds.C) : 'nota ' + decimal.format(thresholds[tier]) + '+'} · {integer.format(members.length)} Pokémon
-              </span>
-            </h2>
+          <section key={tier} aria-labelledby={'tier-' + tier} className="grid gap-2 md:grid-cols-[76px_minmax(0,1fr)] md:gap-3">
+            {/* The tier bar (DESIGN.md "Letra da tier sempre visível"): a column on the tier color beside the cards, with
+                the letter held at the top while the row scrolls; on phones a colored band that sticks above them. */}
+            <div className={cn('max-md:contents md:rounded-xl', TIER_BG[tier])}>
+              <h2 id={'tier-' + tier} className={cn('sticky top-0 z-10 flex items-baseline gap-2 rounded-lg px-3 py-1.5 text-tier-ink shadow-sm',
+                'md:top-[calc(var(--head-h,0px)+0.5rem)] md:grid md:justify-items-center md:gap-0.5 md:bg-transparent md:px-1 md:py-3 md:text-center md:shadow-none', TIER_BG[tier])}>
+                <span className="text-2xl leading-none font-black md:text-4xl">{tier}</span>
+                <span className="text-xs font-semibold tabular-nums">{tier === 'D' ? 'abaixo de ' + decimal.format(thresholds.C) : 'nota ' + decimal.format(thresholds[tier]) + '+'}</span>
+                <span className="ml-auto text-xs tabular-nums opacity-75 md:ml-0">{integer.format(members.length)} Pokémon</span>
+              </h2>
+            </div>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-2">
               {members.map(entry => (
                 <EntryCard key={entry.id} entry={entry} mode={mode} moveSet={deferred.moveSet} bossId={bossId} vs={deferred.vs} onOpen={() => setOpen(entry)} />

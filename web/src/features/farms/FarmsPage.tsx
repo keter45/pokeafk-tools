@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Search, Sparkles, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { HelpButton, PageTitle } from '@/components/help-block';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -46,11 +46,8 @@ export function FarmsPage() {
 
   return (
     <div className="mx-auto grid max-w-[1400px] gap-4 px-4 py-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="grid gap-1">
-          <h1 className="flex items-center gap-2 text-xl font-bold"><Sparkles className="size-5 text-shiny" aria-hidden />Farms de shiny</h1>
-          <p className="text-muted-foreground">Onde capturar mais rápido um shiny que evolui para tier S ou A.</p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageTitle help={<Help />}><Sparkles className="size-5 text-shiny" aria-hidden />Farms de shiny</PageTitle>
         <dl className="flex gap-2">
           <Stat label="Linhas" value={integer.format(rows.length)} />
           <Stat label="Opções" value={integer.format(options)} />
@@ -60,7 +57,6 @@ export function FarmsPage() {
 
       <Toolbar filters={filters} set={set} />
       <Applied filters={filters} set={set} reset={() => setFilters({ ...DEFAULT_FILTERS })} />
-      <Help />
 
       {rows.length === 0 ? (
         <div className="grid justify-items-center gap-3 rounded-xl border border-dashed p-10 text-center">
@@ -169,12 +165,8 @@ function Applied({ filters, set, reset }: { filters: FarmFilters; set: <K extend
 
 function Help() {
   return (
-    <Collapsible className="-mt-1">
-      <CollapsibleTrigger className="group inline-flex items-center gap-1 text-sm font-medium text-primary">
-        <ChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden />
-        Como estimamos o tempo de captura
-      </CollapsibleTrigger>
-      <CollapsibleContent className="mt-2 grid gap-2 rounded-xl border bg-card p-4 text-sm md:grid-cols-3">
+    <HelpButton title="Como estimamos o tempo de captura" lead="Onde capturar mais rápido um shiny que evolui para tier S ou A.">
+      <div className="grid gap-2 text-sm md:grid-cols-3">
         <Formula label="Shinies da forma por hora" value={`${String(meta.shinyPerHour).replace('.', ',')} × fração dos encontros`} />
         <Formula label="AFK Balls em média" value="preço de captura ÷ (1 + margem VIP) ÷ valor da AFK Ball" />
         <Formula label="Horas por captura" value="AFK Balls em média ÷ shinies da forma por hora" />
@@ -182,8 +174,8 @@ function Help() {
           Cada AFK Ball soma {integer.format(meta.afkValue)} à Sorte acumulada do VIP. Quando várias formas valem na mesma hunt e método, os ritmos se somam.
           No empate, a forma menos evoluída vem primeiro. Outland fica de fora: lá os shinies não vêm da tabela da hunt.
         </p>
-      </CollapsibleContent>
-    </Collapsible>
+      </div>
+    </HelpButton>
   );
 }
 

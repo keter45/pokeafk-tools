@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { HelpBlock } from '@/components/help-block';
+import { HelpButton, PageTitle } from '@/components/help-block';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { integer } from '@/lib/format';
 import { REGIONS } from '../farms/data';
@@ -112,8 +112,7 @@ export function HuntPage({ query }: { query: string }) {
   const aboveSteps = [...new Set([0, 5, 8, 10, 15, 20, 30, 50, form.above])].sort((a, b) => a - b);
   return (
     <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-5">
-      <h1 className="text-xl font-bold">Sugestão de hunt</h1>
-      <HelpBlock help={LIST.help.hunt} />
+      <PageTitle help={<HelpButton help={LIST.help.hunt} />}>Sugestão de hunt</PageTitle>
       <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
         <FormPanel form={form} species={species} update={update} onRead={read} status={status} onFind={start} finding={!!search?.running} />
         <section id="hunt-results" aria-label="Hunts" className="grid min-w-0 scroll-mt-2 content-start gap-4">
