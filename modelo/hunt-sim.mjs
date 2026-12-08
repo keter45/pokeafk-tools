@@ -80,7 +80,7 @@ export function gcdMs(config, speed, level) {
   return Math.round(clamp(min, max, base * Math.sqrt((1.75 * level + 5) / Math.max(1, speed))));
 }
 
-function effectiveness(chart, type, defenders) {
+export function effectiveness(chart, type, defenders) {
   const row = chart[type];
   if (!row) return 1;
   let total = 1;

@@ -1,0 +1,197 @@
+import { AlertTriangle, ExternalLink, Gauge } from 'lucide-react';
+import { MoveChip } from '@/components/move-chip';
+import { Sprite } from '@/components/sprite';
+import { TierBadge } from '@/components/tier-badge';
+import { TypeBadge } from '@/components/type-badge';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { decimal, integer } from '@/lib/format';
+import { CATEGORIES, KINDS, ROLES, STATS, TYPE_NAMES, shortNumber, typeNames } from '@/lib/pokemon';
+import type { ListMode } from '@/lib/router';
+import { iconUrl } from '@/lib/sprites';
+import { LIST, MOVES, machineOf, noteLines, pickBuild, type Entry, type MoveSet, type Shown } from './data';
+import { LIST_ICONS } from './icons';
+import { huntMoveByName } from '../hunt/data';
+
+const LIST_NAMES = { pve: 'Hunt', boss: 'Boss', pvp: 'Competitivo' } as const;
+type ListKey = keyof typeof LIST_NAMES;
+
+/** Detail of one Pokémon: what the old tooltips held, on the screen, one list per tab. */
+export function DetailSheet({ entry, mode, moveSet, bossId, onClose }: {
+  entry: Entry | null; mode: ListMode; moveSet: MoveSet; bossId: string; onClose: () => void;
+}) {
+  return (
+    <Sheet open={!!entry} onOpenChange={open => { if (!open) onClose(); }}>
+      <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-lg">
+        {entry && <Detail entry={entry} mode={mode} moveSet={moveSet} bossId={bossId} />}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Detail({ entry, mode, moveSet, bossId }: { entry: Entry; mode: ListMode; moveSet: MoveSet; bossId: string }) {
+  const list = moveSet === 'tm' ? entry.tm : entry;
+  const first: ListKey = mode === 'general' ? 'pve' : mode;
+  const pve = pickBuild(entry, 'pve', moveSet, bossId);
+  const huntQuery = new URLSearchParams({ dex: String(entry.dex), lv: '100',
+    moves: pve.moves.filter(name => huntMoveByName.has(name)).map(name => name.toUpperCase()).join('|') });
+  return (
+    <>
+      <SheetHeader className="border-b pr-12">
+        <div className="flex items-center gap-3">
+          <Sprite src={entry.sprite} size={80} className="rounded-xl bg-muted/60" />
+          <div className="grid gap-1.5">
+            <SheetTitle className="text-xl">{entry.name} <span className="text-sm font-normal text-muted-foreground tabular-nums">#{String(entry.dex).padStart(3, '0')}</span></SheetTitle>
+            <div className="flex flex-wrap gap-1">{entry.types.map(type => <TypeBadge key={type} type={type} />)}</div>
+            <SheetDescription className="flex flex-wrap gap-x-3 gap-y-1">
+              <a href={entry.wiki} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                Poképédia <ExternalLink className="size-3" aria-hidden /></a>
+              <a href={'#hunt?' + huntQuery} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                <Gauge className="size-3.5" aria-hidden />Simular hunts</a>
+            </SheetDescription>
+          </div>
+        </div>
+        <div className="mt-2 grid grid-cols-4 gap-1.5 text-center">
+          <ScoreBox label="Geral" tier={list.general.tier} score={list.general.score} />
+          {(['pve', 'boss', 'pvp'] as const).map(key => <ScoreBox key={key} label={LIST_NAMES[key]} tier={list[key].tier} score={list[key].score} icon={key} />)}
+        </div>
+        {moveSet === 'tm' && <p className="text-xs text-muted-foreground">Lista com TMs: os movesets também usam as TMs que a espécie aprende.</p>}
+      </SheetHeader>
+      <Tabs defaultValue={first} className="gap-4 p-4">
+        <TabsList className="w-full">
+          {(['pve', 'boss', 'pvp'] as const).map(key => {
+            const Icon = LIST_ICONS[key];
+            return <TabsTrigger key={key} value={key} className="gap-1.5"><Icon className="size-3.5" aria-hidden />{LIST_NAMES[key]}</TabsTrigger>;
+          })}
+        </TabsList>
+        {(['pve', 'boss', 'pvp'] as const).map(key => (
+          <TabsContent key={key} value={key}><BuildDetail build={pickBuild(entry, key, moveSet, bossId)} kind={key} /></TabsContent>
+        ))}
+      </Tabs>
+    </>
+  );
+}
+
+function ScoreBox({ label, tier, score, icon }: { label: string; tier: Entry['pve']['tier']; score: number; icon?: ListKey }) {
+  const Icon = icon ? LIST_ICONS[icon] : null;
+  return (
+    <div className="grid justify-items-center gap-0.5 rounded-lg bg-muted/60 px-1 py-1.5">
+      <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">{Icon && <Icon className="size-3" aria-hidden />}{label}</span>
+      <span className="flex items-center gap-1"><TierBadge tier={tier} /><span className="text-sm font-bold tabular-nums">{decimal.format(score)}</span></span>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-2">
+      <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function BuildDetail({ build, kind }: { build: Shown; kind: ListKey }) {
+  return (
+    <div className="grid gap-5">
+      <div className="grid gap-1">
+        <p className="flex items-center gap-2 font-semibold">
+          <TierBadge tier={build.tier} className="h-6 px-2 text-sm" /> Nota {decimal.format(build.score)} de 100
+          <span className="text-sm font-normal text-muted-foreground">· {ROLES[build.role] ?? build.role}</span>
+        </p>
+        <ul className="grid gap-0.5 text-sm text-muted-foreground">
+          {noteLines(build.note).filter(Boolean).map(line => <li key={line}>{line}</li>)}
+          {kind === 'pvp' && build.gen3 && <li>Gen 3: {build.gen3}{build.slots ? ` · ${build.covered}/${build.slots} golpes do set` : ''}</li>}
+        </ul>
+      </div>
+      {build.warn?.length ? (
+        <p className="flex gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />{build.warn.join(' ')}
+        </p>
+      ) : null}
+      <Section title="Moveset">
+        <ul className="grid gap-2">
+          {build.moves.map(name => {
+            const move = MOVES.get(name);
+            return (
+              <li key={name} className="grid grid-cols-[9rem_1fr] items-start gap-3">
+                <MoveChip name={name} type={move?.type} machine={machineOf(build, name)} />
+                {move ? (
+                  <div className="grid gap-0.5 text-xs">
+                    <span className="font-medium">
+                      {TYPE_NAMES[move.type] ?? move.type} · {CATEGORIES[move.category] ?? move.category}
+                      {move.category === 'status' ? ' · ' + (KINDS[move.kind] ?? move.kind) : move.power ? ' · poder ' + move.power + (move.hits > 1 ? '×' + decimal.format(move.hits) : '') : ''}
+                    </span>
+                    {move.desc && <span className="text-muted-foreground">{move.desc}</span>}
+                  </div>
+                ) : <span />}
+              </li>
+            );
+          })}
+        </ul>
+      </Section>
+      <div className="grid grid-cols-2 gap-3">
+        <Section title="Natureza">
+          <p className="text-sm"><span className="font-semibold">{build.natures[0] ?? '—'}</span>
+            {build.natures.length > 1 && <span className="text-muted-foreground"> ou {build.natures.slice(1).join(', ')}</span>}</p>
+        </Section>
+        <Section title="IVs prioritários">
+          <ol className="flex flex-wrap gap-1 text-sm">
+            {build.priority.map((stat, index) => <li key={stat} className="rounded-md bg-muted px-1.5 py-0.5 font-semibold">{index + 1}. {STATS[stat] ?? stat}</li>)}
+          </ol>
+        </Section>
+      </div>
+      {kind === 'pve' && build.why?.length ? (
+        <Section title="Por que essa nota">
+          <ul className="grid list-disc gap-1 pl-4 text-sm">{build.why.map(line => <li key={line}>{line}</li>)}</ul>
+        </Section>
+      ) : null}
+      {kind === 'pve' && build.strong?.length ? (
+        <Section title="Forte contra (4×)">
+          <div className="flex flex-wrap gap-1.5">
+            {build.strong.map(types => (
+              <span key={types.join()} className="flex gap-0.5" title={typeNames(types)}>{types.map(type => <TypeBadge key={type} type={type} />)}</span>
+            ))}
+          </div>
+        </Section>
+      ) : null}
+      {kind === 'pve' && build.levels?.length ? <HuntBands levels={build.levels} /> : null}
+    </div>
+  );
+}
+
+/** "Caçar contra": up to three options per band of 25 levels, numbers on the screen (they were in tooltips). */
+function HuntBands({ levels }: { levels: NonNullable<Shown['levels']> }) {
+  return (
+    <Section title="Onde caçar, por faixa de nível">
+      <div className="overflow-hidden rounded-lg border">
+        {[...levels].reverse().map(band => (
+          <div key={band.lv} className="grid grid-cols-[3.5rem_1fr] gap-2 border-b px-3 py-2 last:border-b-0">
+            <span className="pt-1 text-xs font-semibold text-muted-foreground tabular-nums">Nv. {band.lv}</span>
+            {band.options.length ? (
+              <ul className="grid gap-1.5">
+                {band.options.map(option => {
+                  const [who, ...where] = option.hunt.split(' · ');
+                  return (
+                    <li key={option.hunt} className="flex items-center gap-2 text-sm">
+                      <img src={iconUrl(option.dex)} alt="" width={40} height={30} className="pixel shrink-0" loading="lazy" />
+                      <span className="grid min-w-0 flex-1">
+                        <span className="truncate font-medium">{where.length ? where.join(' · ') : option.hunt}</span>
+                        <span className="text-xs text-muted-foreground">{who} · {LIST.regions[option.region] ?? option.region} · Nv. rec. {option.recLv} · {integer.format(option.kph)} abates/h</span>
+                      </span>
+                      <span className="grid text-right text-xs tabular-nums">
+                        <b>{shortNumber(option.xph)} XP/h</b>
+                        <span className="text-muted-foreground">₽{shortNumber(option.gph)}/h</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <span className="pt-1 text-sm text-muted-foreground">Sem opção recomendada</span>}
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">XP/h sem bônus de XP; ₽/h com loot e lucro das capturas.</p>
+    </Section>
+  );
+}

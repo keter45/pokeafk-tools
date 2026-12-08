@@ -32,6 +32,8 @@
   --tier-s: #ff8a8a; --tier-a: #ffbf7f; --tier-b: #ffdf7f; --tier-c: #bfe8a0; --tier-d: #9fc6f5;
   --tier-ink: #1b1b1b;
   --shiny: #9a6b00;
+  /* Type fills (moves, type badges): the game's type color mixed with --deep, light ink (contrast ≥ 4.5). */
+  --deep: #1b2440; --fill: 50%; --fill-ink: #f4f6fa;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -59,6 +61,7 @@
     --tier-s: #e07070; --tier-a: #e09a5c; --tier-b: #d6b552; --tier-c: #7fb366; --tier-d: #6a96d1;
     --tier-ink: #15171c;
     --shiny: #f2c14e;
+    --deep: #1a1d23; --fill: 52%;
   }
 }
 
@@ -101,4 +104,18 @@
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground antialiased; font-size: 14px; line-height: 1.4; }
   img.pixel { image-rendering: pixelated; }
+}
+
+/* Help text from scripts/tierlist-help.mjs (plain HTML). */
+@layer components {
+  .help-body h2 { @apply mb-1.5 text-sm font-semibold; }
+  .help-body p { @apply mb-1.5 text-muted-foreground; }
+  .help-body ul { @apply mb-1.5 grid list-disc gap-1 pl-5 text-muted-foreground; }
+  .help-body strong { @apply font-semibold text-foreground; }
+  .help-body a { @apply font-medium text-primary underline-offset-4 hover:underline; }
+  .help-body .help-formulas { @apply mb-2 grid gap-1.5; }
+  .help-body .help-formulas div { @apply grid gap-0.5 rounded-lg bg-muted px-3 py-2; }
+  .help-body .help-formulas dt { @apply text-xs font-semibold text-muted-foreground; }
+  .help-body .help-formulas dd { @apply font-medium; }
+  .help-body .help-reference { @apply md:col-span-2; }
 }

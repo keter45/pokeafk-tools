@@ -4,7 +4,8 @@ const formulas = (...rows) => `<dl class="help-formulas">${rows.map(([label, exp
   <div><dt>${label}</dt><dd>= ${expression}</dd></div>`).join('')}
 </dl>`;
 
-export function tierlistHelp(repo, { shinyPerHour, outlandMult, afkValue }) {
+// The help of each tab ({lead, summary, body}): tierlist.html puts it in templates, the beta page (web/) reads it as data.
+export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
   const number = new Intl.NumberFormat('pt-BR');
   const reference = (file, label) => `<p class="help-reference"><a href="${repo}/blob/main/referencia/${file}">${label}</a></p>`;
   const rules = reference('regras.md', 'Regras da tier list e dos movesets');
@@ -117,7 +118,11 @@ export function tierlistHelp(repo, { shinyPerHour, outlandMult, afkValue }) {
           '<p>O guia compara lutar, treinar e preparar a equipe. Entre as ações que atingem a chance definida no seu perfil, prioriza as de menor tempo estimado e usa o custo como desempate.</p>'),
     },
   };
-  return Object.entries(pages).map(([mode, { lead, summary, body }]) => `<template data-help="${mode}">
+  return pages;
+}
+
+export function tierlistHelp(repo, options) {
+  return Object.entries(helpPages(repo, options)).map(([mode, { lead, summary, body }]) => `<template data-help="${mode}">
   <p class="help-lead">${lead}</p>
   <details id="help-more"><summary>${summary}</summary><div class="help-body">${body}</div></details>
 </template>`).join('\n');

@@ -1,0 +1,123 @@
+import { PACK, huntTable, makeMon as simMakeMon, rankHunts, viable } from '../../../../modelo/hunt-sim.mjs';
+import { decimal, integer } from '@/lib/format';
+import { FARMS, type FarmTarget, type Method } from '../farms/data';
+import { HUNT, huntLearnable, type HuntSpecies, type HuntSpot } from './data';
+import type { HuntForm } from './state';
+
+// The simulation's row for one hunt (estimateHunt in modelo/hunt-sim.mjs).
+export interface HuntRow {
+  hunt: HuntSpot & { goldPerKill?: number }; pack: number; perKill: number; killsHour: number; hurt: number; hurtMinute: number;
+  regenMinute: number; lossMinute: number; potionsHour: number; potionCostHour: number; dies: boolean; hits: number;
+  bySpecies: { dex: number; share: number; level: number; hits: number }[]; fewHits: boolean; xpHour: number; goldHour: number;
+  offense: number; move: string | null; gap: number; maxWild: number; gameWouldShow: boolean;
+}
+export interface ShinyFarm extends FarmTarget { on: Method; tier: 'S' | 'A' }
+export interface Ranked extends HuntRow { ok: boolean; shiny: { list: ShinyFarm[]; pace: number }; mixed: number }
+
+/** The Pokémon the simulation works with (makeMon in modelo/hunt-sim.mjs). */
+export interface Mon { dex: number; lv: number; trainerLevel: number; types: string[]; stats: Record<string, number>; moves: string[]; xpBonus: number }
+const makeMon = simMakeMon as unknown as (data: unknown, options: Record<string, unknown>) => Mon;
+
+export const MAX_HITS: number = PACK.maxHits;
+export const DEFAULT_LOSS: number = PACK.maxLoss;
+// "XP + shiny" (pedido do usuário, 2026-12-03): share of the best XP per hour + 40% × share of the best
+// pace of S/A shinies (S 1, A 0,6 per hour of catching), among the recommended hunts.
+const SHINY_TIER_WEIGHT = { S: 1, A: 0.6 } as const;
+const SHINY_WEIGHT = 0.4;
+// Moves the Pokémon does not know yet must pay for themselves in the moveset search: an HM or a rare TM 3%
+// more XP per hour (the tier list's rule for HMs), a Mini TM 1% (cheap, but random and used up).
+export const MOVESET_COST = { bought: 0.03, mini: 0.01 };
+
+const huntShinies = new Map<string, ShinyFarm[]>();
+for (const line of FARMS) {
+  for (const { hunt, on, targets } of line.hunts) {
+    if (!huntShinies.has(hunt)) huntShinies.set(hunt, []);
+    for (const target of targets) huntShinies.get(hunt)!.push({ ...target, on, tier: target.final.tier as 'S' | 'A' });
+  }
+}
+/** S/A shinies of the table the simulation hunts (land, surf or a rod), fastest to catch first. */
+export function shinyOf(hunt: HuntSpot) {
+  const table = huntTable(hunt);
+  const list = (huntShinies.get(hunt.id) ?? []).filter(farm => farm.on === table)
+    .sort((a, b) => (a.catchHours ?? Infinity) - (b.catchHours ?? Infinity) || a.stage - b.stage || 'SA'.indexOf(a.tier) - 'SA'.indexOf(b.tier));
+  const pace = list.reduce((sum, farm) => sum + (farm.catchHours ? SHINY_TIER_WEIGHT[farm.tier] / farm.catchHours : 0), 0);
+  return { list, pace };
+}
+
+/** The user's Pokémon as the form describes it, with these moves. */
+export function huntMon(species: HuntSpecies, form: HuntForm, moves = form.moves) {
+  const stats = form.stats ? { hp: form.stats[0], atk: form.stats[1], def: form.stats[2], spa: form.stats[3], spd: form.stats[4], spe: form.stats[5] } : null;
+  return makeMon(HUNT, { dex: species.id, level: form.level, nature: form.nature, ivs: form.ivs, shiny: form.shiny,
+    moves, trainerLevel: form.trainer, xpBonus: 1 + form.bonus / 100, stats });
+}
+
+export interface HuntResult {
+  rows: Ranked[]; recommended: number; best?: Ranked; mixed?: Ranked; safest?: Ranked; game?: Ranked; picked?: Ranked;
+}
+/** Every hunt for the Pokémon, the recommended ones first (by the chosen order), and the highlights. */
+export function huntResult(species: HuntSpecies, form: HuntForm): HuntResult {
+  const mon = huntMon(species, form);
+  let all = rankHunts(HUNT, mon, { maxAbove: form.above }) as HuntRow[];
+  if (form.region !== 'all') all = all.filter(row => row.hunt.region === form.region);
+  const rows: Ranked[] = all.map(row => ({ ...row, ok: viable(row, form.maxLoss), shiny: shinyOf(row.hunt), mixed: 0 }));
+  // Hunts that need more than 2 hits per knockout, or cost more HP than the user accepts or the potions
+  // heal, go last, apart, and are never highlighted (pedido do usuário, 2026-12-04 e 2026-12-06).
+  const few = rows.filter(row => row.ok);
+  const topXp = few[0]?.xpHour ?? 0;
+  const topPace = Math.max(0, ...few.map(row => row.shiny.pace));
+  for (const row of rows) row.mixed = (topXp > 0 ? row.xpHour / topXp : 0) + (topPace > 0 ? SHINY_WEIGHT * row.shiny.pace / topPace : 0);
+  const order = (list: Ranked[]) => {
+    if (form.sort === 'shiny') return [...list].sort((a, b) => b.mixed - a.mixed || b.xpHour - a.xpHour);
+    if (form.sort === 'safe') return [...list].sort((a, b) => a.lossMinute - b.lossMinute || b.xpHour - a.xpHour);
+    if (form.sort === 'fast') return [...list].sort((a, b) => a.perKill - b.perKill || b.xpHour - a.xpHour);
+    return list;
+  };
+  const best = few[0];
+  const mixed = [...few].sort((a, b) => b.mixed - a.mixed || b.xpHour - a.xpHour)[0];
+  return {
+    rows: [...order(few), ...order(rows.filter(row => !row.ok))],
+    recommended: few.length,
+    best,
+    mixed: mixed && mixed !== best && mixed.shiny.list.length ? mixed : undefined,
+    // The safest among those with at least half of the best XP.
+    safest: best ? few.filter(row => row.xpHour >= best.xpHour * 0.5).sort((a, b) => a.lossMinute - b.lossMinute || b.xpHour - a.xpHour)[0] : undefined,
+    game: rows.find(row => row.gameWouldShow),
+    picked: form.pickedHunt ? rows.find(row => row.hunt.id === form.pickedHunt) : undefined,
+  };
+}
+
+// ---------- Texts ----------
+const pct = (value: number) => integer.format(Math.round(value * 100)) + '%';
+/** Hits each wild one takes before falling, in the pack fight. */
+export const hitsText = (row: HuntRow) => (Number.isFinite(row.hits) ? decimal.format(Math.round(row.hits * 10) / 10) : '—');
+export const hitsLines = (row: HuntRow): [string, string][] => row.bySpecies.filter(one => one.share >= 0.05).map(one => [HUNT.species[one.dex].name + ' Nv. ' + one.level,
+  (Number.isFinite(one.hits) ? decimal.format(Math.round(one.hits * 10) / 10) : '—') + ' golpes · ' + Math.round(one.share * 100) + '% da hunt']);
+/** Share of the HP lost per minute with the pack hitting, minus what it regains waiting (net). */
+export const hurtText = (row: HuntRow) => (row.dies ? 'cai' : Number.isFinite(row.lossMinute) ? pct(row.lossMinute) : '—');
+export function hurtLines(row: HuntRow): ([string, string] | string)[] {
+  if (!Number.isFinite(row.hurtMinute)) return [];
+  const lines: ([string, string] | string)[] = [['Lutando', pct(row.hurtMinute) + ' da vida por minuto'], ['Recupera esperando', pct(row.regenMinute) + ' por minuto'],
+    ['Por abate', decimal.format(Math.round(row.hurt * 1000) / 10) + '% da vida']];
+  if (row.dies) lines.push('Perde mais do que as poções curam (uma a cada 7 s): o Pokémon cai.');
+  else if (row.potionsHour >= 0.5) lines.push(['Hiperpoções', '≈ ' + integer.format(Math.round(row.potionsHour)) + ' por hora']);
+  return lines;
+}
+/** Why a hunt is not recommended (it may be both). */
+export function riskWhy(row: HuntRow, maxLoss: number) {
+  const why = [];
+  if (!row.fewHits) why.push('pede mais de ' + MAX_HITS + ' golpes por abate');
+  if (row.dies) why.push('perde mais vida do que as poções curam');
+  else if (!(row.lossMinute <= maxLoss + 1e-9)) why.push('perde ' + hurtText(row) + ' da vida por minuto');
+  return why.join(' e ');
+}
+/** "Rota 24" and "Abra · Kanto" from "Abra · Rota 24". */
+export function placeOf(hunt: HuntSpot, regions: Record<string, string>) {
+  const [who, ...where] = hunt.name.split(' · ');
+  return { title: where.length ? where.join(' · ') : hunt.name, sub: (where.length ? who + ' · ' : '') + (regions[hunt.region] ?? hunt.region) };
+}
+
+/** Moves for the moveset search: level-up moves always, HMs and TMs as the user picks. */
+export function movesetPool(species: HuntSpecies, form: HuntForm) {
+  return huntLearnable(species.id, form.level)
+    .filter(([, origin]) => origin.startsWith('Nv.') || (origin === 'HM' ? form.pool.hm : origin === 'Mini TM' ? form.pool.mini : form.pool.tm));
+}

@@ -1,0 +1,115 @@
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { HelpBlock } from '@/components/help-block';
+import { TierBadge } from '@/components/tier-badge';
+import { Button } from '@/components/ui/button';
+import { decimal, integer, searchKey } from '@/lib/format';
+import type { ListMode } from '@/lib/router';
+import { cn } from '@/lib/utils';
+import { BossPicker } from './BossPicker';
+import { DetailSheet } from './DetailSheet';
+import { EntryCard } from './EntryCard';
+import { AppliedFilters, DEFAULT_LIST_FILTERS, ListToolbar, type ListFilters } from './Toolbar';
+import { LIST, MODE_NAMES, TIERS, bestAgainst, pickBuild, type Entry } from './data';
+import { LIST_ICONS } from './icons';
+
+const STORE = 'pafk-beta-tier';
+const MODES: ListMode[] = ['general', 'pve', 'boss', 'pvp'];
+
+function loadFilters(): ListFilters {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+    return { ...DEFAULT_LIST_FILTERS, ...saved, query: '', types: [], vs: [] };
+  } catch { return DEFAULT_LIST_FILTERS; }
+}
+
+export function TierListPage({ mode }: { mode: ListMode }) {
+  const [filters, setFilters] = useState(loadFilters);
+  const [open, setOpen] = useState<Entry | null>(null);
+  useEffect(() => {
+    const { query: _q, types: _t, vs: _v, ...kept } = filters;
+    try { localStorage.setItem(STORE, JSON.stringify(kept)); } catch { /* private mode */ }
+  }, [filters]);
+  const set = <K extends keyof ListFilters>(key: K, value: ListFilters[K]) => setFilters(current => ({ ...current, [key]: value }));
+  const deferred = useDeferredValue(filters);
+  const bossId = mode === 'boss' && LIST.bossGroups.find(group => group.key === deferred.bossGroup)?.items.some(item => item.id === deferred.boss) ? deferred.boss : '';
+
+  const score = (entry: Entry) => (mode === 'general' ? (deferred.moveSet === 'tm' ? entry.tm : entry).general : pickBuild(entry, mode, deferred.moveSet, bossId));
+  const list = useMemo(() => {
+    const query = searchKey(deferred.query.trim());
+    const clanTypes = deferred.clan !== 'all' ? LIST.clans[deferred.clan]?.types : undefined;
+    return LIST.entries.filter(entry => {
+      const special = entry.mega || entry.legendary;
+      if (deferred.category === 'normal' && special) return false;
+      if (deferred.category === 'special' && !special) return false;
+      if (deferred.role !== 'all' && score(entry).role !== deferred.role) return false;
+      if (deferred.types.length && !entry.types.some(type => deferred.types.includes(type))) return false;
+      if (clanTypes && !entry.types.some(type => clanTypes.includes(type))) return false;
+      if (deferred.region !== 'all' && !entry.regions.includes(deferred.region)) return false;
+      if (deferred.vs.length && bestAgainst(entry, deferred.vs, mode, deferred.moveSet, bossId) < 2) return false;
+      return !query || searchKey(entry.name).includes(query);
+    }).sort((a, b) => score(b).score - score(a).score || a.name.localeCompare(b.name, 'pt-BR'));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deferred, mode, bossId]);
+  const all = deferred.moveSet === 'tm' ? LIST.tmThresholds : LIST.thresholds;
+  const thresholds = mode === 'boss' && bossId ? all.bossVs[bossId] : all[mode];
+
+  return (
+    <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold">Tier list</h1>
+        <nav aria-label="Listas" className="flex max-w-full overflow-x-auto rounded-lg border bg-card p-1 [scrollbar-width:none]">
+          {MODES.map(key => {
+            const Icon = key === 'general' ? null : LIST_ICONS[key];
+            return (
+              <a key={key} href={'#tier/' + key} aria-current={key === mode ? 'page' : undefined}
+                className={cn('inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-semibold whitespace-nowrap',
+                  key === mode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}>
+                {Icon && <Icon className="size-4" aria-hidden />}{MODE_NAMES[key]}
+              </a>
+            );
+          })}
+        </nav>
+      </div>
+      <ListToolbar filters={filters} set={set} />
+      <AppliedFilters filters={filters} set={set} reset={() => setFilters(current => ({ ...DEFAULT_LIST_FILTERS, moveSet: current.moveSet, bossGroup: current.bossGroup, boss: current.boss }))} />
+      {mode === 'boss' && (
+        <BossPicker group={filters.bossGroup} boss={filters.boss}
+          onGroup={group => setFilters(current => ({ ...current, bossGroup: group,
+            boss: LIST.bossGroups.find(item => item.key === group)?.items.some(item => item.id === current.boss) ? current.boss : '' }))}
+          onBoss={boss => set('boss', boss)} />
+      )}
+      {filters.moveSet === 'tm' && (
+        <p className="rounded-lg border border-emerald-600/30 bg-emerald-600/10 px-3 py-2 text-sm">
+          <b>Lista com TMs.</b> Os movesets também usam as TMs que cada espécie aprende (selo verde), que só saem ao acaso da TM Box. O selo “sem TMs” mostra a tier da lista original quando ela muda.
+        </p>
+      )}
+      <HelpBlock help={LIST.help[mode]} />
+      <p className="text-sm text-muted-foreground tabular-nums">{integer.format(list.length)} Pokémon</p>
+      {list.length === 0 ? (
+        <div className="grid justify-items-center gap-3 rounded-xl border border-dashed p-10 text-center">
+          <p className="font-medium">Nenhum Pokémon com esses filtros.</p>
+          <Button variant="outline" onClick={() => setFilters(current => ({ ...DEFAULT_LIST_FILTERS, moveSet: current.moveSet }))}>Limpar filtros</Button>
+        </div>
+      ) : TIERS.map(tier => {
+        const members = list.filter(entry => score(entry).tier === tier);
+        if (!members.length) return null;
+        return (
+          <section key={tier} aria-labelledby={'tier-' + tier} className="grid gap-2">
+            <h2 id={'tier-' + tier} className="sticky top-0 z-10 -mx-4 flex items-center gap-2 bg-background/95 px-4 py-2 backdrop-blur md:top-[var(--head-h,0px)]">
+              <TierBadge tier={tier} className="h-7 px-2.5 text-base" />
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {tier === 'D' ? 'abaixo de ' + decimal.format(thresholds.C) : 'nota ' + decimal.format(thresholds[tier]) + '+'} · {integer.format(members.length)} Pokémon
+              </span>
+            </h2>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-2">
+              {members.map(entry => (
+                <EntryCard key={entry.id} entry={entry} mode={mode} moveSet={deferred.moveSet} bossId={bossId} vs={deferred.vs} onOpen={() => setOpen(entry)} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      <DetailSheet entry={open} mode={mode} moveSet={deferred.moveSet} bossId={bossId} onClose={() => setOpen(null)} />
+    </div>
+  );
+}

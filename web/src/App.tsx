@@ -1,44 +1,63 @@
+import { useEffect, useRef } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { FarmsPage } from '@/features/farms/FarmsPage';
+import { HuntPage } from '@/features/hunt/HuntPage';
+import { TierListPage } from '@/features/tierlist/TierListPage';
+import { useRoute, type Route } from '@/lib/router';
 import { cn } from '@/lib/utils';
 
-// Beta page (React + shadcn/ui; pedido do usuário, 2026-12-08). Only the tabs already ported live here;
-// the others open the current page (tierlist.html) until they move over.
-const NAV = [
-  { label: 'Tier list', href: 'tierlist.html' },
-  { label: 'Farms de shiny', current: true },
-  { label: 'Sugestão de hunt', href: 'tierlist.html#hunt' },
+// Beta page (React + shadcn/ui; pedido do usuário, 2026-12-08). The tabs already ported live here (hash
+// routes); the others open the current page (tierlist.html) until they move over.
+const NAV: { label: string; href: string; page?: Route['page'] }[] = [
+  { label: 'Tier list', href: '#tier/general', page: 'tier' },
+  { label: 'Farms de shiny', href: '#farms', page: 'farms' },
+  { label: 'Sugestão de hunt', href: '#hunt', page: 'hunt' },
   { label: 'Guia da Liga', href: 'tierlist.html#liga' },
   { label: 'Golpes', href: 'tierlist.html' },
 ];
 
 export function App() {
+  const route = useRoute();
+  const header = useRef<HTMLElement>(null);
+  // Height of the sticky header, so the tier headings stick just below it.
+  useEffect(() => {
+    const element = header.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => document.documentElement.style.setProperty('--head-h', element.offsetHeight + 'px'));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   return (
     <>
-      <header className="z-30 border-b bg-card/95 backdrop-blur md:sticky md:top-0">
+      <header ref={header} className="z-30 border-b bg-card/95 backdrop-blur md:sticky md:top-0">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
-          <a href="tierlist.html" className="mr-auto flex items-center gap-2 text-lg font-extrabold">
+          <a href="#tier/general" className="mr-auto flex items-center gap-2 text-lg font-extrabold">
             pokeAFK Tools <Badge variant="outline" className="text-[10px] uppercase">beta</Badge>
           </a>
           <nav aria-label="Seções" className="-mx-1 flex max-w-full overflow-x-auto [scrollbar-width:none]">
             <ul className="flex gap-1 px-1">
-              {NAV.map(item => (
-                <li key={item.label}>
-                  <a
-                    href={item.href} aria-current={item.current ? 'page' : undefined}
-                    className={cn('inline-flex h-9 items-center rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-colors',
-                      item.current ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}
-                  >{item.label}</a>
-                </li>
-              ))}
+              {NAV.map(item => {
+                const current = item.page === route.page;
+                return (
+                  <li key={item.label}>
+                    <a href={item.href} aria-current={current ? 'page' : undefined}
+                      className={cn('inline-flex h-9 items-center rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-colors',
+                        current ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}>{item.label}</a>
+                  </li>
+                );
+              })}
             </ul>
           </nav>
         </div>
-        <p className="border-t bg-muted/40 px-4 py-1.5 text-center text-xs text-muted-foreground">
-          Visual novo em teste: só as Farms de shiny estão aqui. As outras seções abrem a página atual.
-        </p>
       </header>
-      <main><FarmsPage /></main>
+      <p className="border-b bg-muted/40 px-4 py-1.5 text-center text-xs text-muted-foreground">
+        Visual novo em teste. Guia da Liga e Golpes ainda abrem a <a href="tierlist.html" className="font-medium text-primary hover:underline">página atual</a>.
+      </p>
+      <main>
+        {route.page === 'tier' && <TierListPage mode={route.mode} />}
+        {route.page === 'farms' && <FarmsPage />}
+        {route.page === 'hunt' && <HuntPage query={route.query} />}
+      </main>
     </>
   );
 }

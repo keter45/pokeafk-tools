@@ -10,7 +10,7 @@ import { buildFarms, captureMargin, REGION_NAMES, SHINY_PER_HOUR } from '../mode
 import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
 import { captureRules } from '../modelo/capture.mjs';
-import { tierlistHelp } from './tierlist-help.mjs';
+import { helpPages, tierlistHelp } from './tierlist-help.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
 
@@ -30,9 +30,10 @@ const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data
 const lastUpdate = await readFile(new URL('../referencia/patches/ultima.json', import.meta.url), 'utf8')
   .then(JSON.parse).catch(() => null);
 const REPO = 'https://github.com/keter45/pokeafk-tools';
-const helpTemplates = tierlistHelp(REPO, {
+const helpOptions = {
   shinyPerHour: SHINY_PER_HOUR, outlandMult: snapshot.shiny?.outlandMult ?? 2, afkValue: snapshot.capture?.balls?.afk ?? 260,
-});
+};
+const helpTemplates = tierlistHelp(REPO, helpOptions);
 // Hunt suggestion tab: the game's hunt estimate (hunt-sim.mjs) runs in the page, on the user's Pokémon.
 const huntData = buildHuntData(snapshot, INTERNALS.CHART);
 const huntSim = (await readFile(new URL('../modelo/hunt-sim.mjs', import.meta.url), 'utf8')).replace(/^export /gm, '');
@@ -3058,4 +3059,7 @@ const pageMeta = { generated: data.generated, sprites: SPRITES, pokeapiMega: POK
   shinyPerHour: SHINY_PER_HOUR, afkValue: snapshot.capture?.balls?.afk ?? 260,
   margin: captureMargin(snapshot.capture?.profitSchedule), lastUpdate };
 await writeFile(new URL('../web/src/data/farms.json', import.meta.url), JSON.stringify({ meta: pageMeta, farms }), 'utf8');
+const { farms: _farms, ...listData } = data;
+await writeFile(new URL('../web/src/data/tierlist.json', import.meta.url), JSON.stringify({ ...listData, clans, help: helpPages(REPO, helpOptions), regions: REGION_NAMES, lastUpdate, repo: REPO, assets: snapshot.assets?.[0]?.split('/').pop() ?? '?' }), 'utf8');
+await writeFile(new URL('../web/src/data/hunt.json', import.meta.url), JSON.stringify(huntData), 'utf8');
 console.log(`tierlist.html gerado com ${entries.length} Pokémon (sem TMs e com TMs) e ${farms.length} linhas para shiny (${farms.reduce((sum, line) => sum + line.hunts.length, 0)} hunts).`);
