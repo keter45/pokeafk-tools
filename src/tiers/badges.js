@@ -1,7 +1,7 @@
 // Selos de tier e de captura no MAPA, selo na ficha do Pokémon e a seção "Moveset recomendado" da ficha.
 
-// With VIP, the "Captura" guide estimates the spend from zero accumulated luck as
-// price / (1 + margin). Divide by the Ultra Ball's value in the game's capture table.
+// CAPTURE.hunts carries the exact VIP average Ultra Balls from the game's capture calculator
+// (meanCaptureBalls in modelo/capture.mjs); the margin formula remains as fallback.
 const captureCount = new Intl.NumberFormat('pt-BR');
 
 function captureMargin(now = Date.now()) {
@@ -12,9 +12,9 @@ function captureMargin(now = Date.now()) {
   return Math.min(Math.max(schedule.from, schedule.to), Math.max(Math.min(schedule.from, schedule.to), value));
 }
 
-function createCaptureSegment(huntId, level, price, name) {
+function createCaptureSegment(huntId, level, price, name, precomputedAverage) {
   const ultra = CAPTURE.ultraBallValue;
-  const average = Math.max(1, Math.round(price / (1 + captureMargin()) / ultra));
+  const average = precomputedAverage ?? Math.max(1, Math.round(price / (1 + captureMargin()) / ultra));
   const guaranteed = Math.ceil(CAPTURE.certainAt * price / ultra);
   const averageLabel = `${captureCount.format(average)} Ultra Ball${average === 1 ? '' : 's'}`;
 
@@ -53,8 +53,8 @@ function placeMapBadges(host, dex, huntId) {
   current?.remove();
   // The name is the first text of the row or card ("Fearow", or "Fearow · Rota 17").
   const name = host.querySelector('strong')?.firstChild?.textContent.trim() ?? '';
-  const [, level, price] = entry;
-  line.append(createCaptureSegment(huntId, level, price, name));
+  const [, level, price, average] = entry;
+  line.append(createCaptureSegment(huntId, level, price, name, average));
 }
 
 function decorateMap() {

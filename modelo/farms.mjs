@@ -10,20 +10,16 @@
 // selvagem aparece shiny, mas é um Pokémon comum… a captura dá um Pokémon que não é shiny".
 //
 // Capture (guide "Captura", pedido do usuário: AFK Ball as the base): each defeated wild one takes ONE
-// ball; with VIP the misses add up ("Sorte acumulada", the shiny has its own) and a capture costs on
-// average price ÷ (1 + margin) in ball value. The AFK Ball adds 2 Ultra Balls (capture.balls.afk, 260),
-// so a shiny of price P needs about P ÷ (1 + margin) ÷ 260 AFK Balls, one per shiny met.
-// The shiny capture price comes from the game's shinyCatch table (selectStyle: j1 = pe(dex,
-// shinyCatch)), the species' own capture tier, and does not depend on the hunt.
+// ball; with VIP the misses add up ("Sorte acumulada", the shiny has its own). In the game's capture
+// calculator (selectStyle: Dx / main: LC), shinies use profitSchedule.from (Gs(0) = 10%) and discrete
+// ball-by-ball stepping (rule 2), computed by meanCaptureBalls in capture.mjs.
+// The shiny capture price comes from the game's shinyCatch table (selectStyle: mE), the species' own
+// capture tier, and does not depend on the hunt.
+import { captureMargin, meanCaptureBalls, shinyCaptureMargin } from './capture.mjs';
+export { captureMargin, shinyCaptureMargin };
+
 const TIER_RANK = { S: 0, A: 1, B: 2, C: 3, D: 4 };
 export const SHINY_PER_HOUR = 1.4;
-// Capture margin on a date (capture.profitSchedule: from, stepPerDay since start, never past to).
-export function captureMargin(schedule, date = new Date()) {
-  if (!schedule) return 0;
-  const days = Math.max(0, Math.floor((date - new Date(schedule.start + 'T00:00:00-03:00')) / 86400000));
-  const value = schedule.from + schedule.stepPerDay * days;
-  return schedule.stepPerDay < 0 ? Math.max(schedule.to, value) : Math.min(schedule.to, value);
-}
 const GOOD = new Set(['S', 'A']);
 const LEGENDARY = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386]);
 const faster = (a, b) => (a.catchHours ?? Infinity) - (b.catchHours ?? Infinity);
@@ -45,9 +41,9 @@ export function buildFarms(snapshot, guide) {
     }
     return { root: dex, path };
   };
-  const margin = captureMargin(capture.profitSchedule);
+  const margin = shinyCaptureMargin(capture.profitSchedule);
   const afkValue = capture.balls?.afk ?? 260;
-  const afkPerShiny = price => (price ? Math.max(1, price / (1 + margin) / afkValue) : null);
+  const afkPerShiny = price => (price ? Math.max(1, meanCaptureBalls(price, afkValue, margin, capture)) : null);
   const shinyPrice = dex => {
     const tier = capture.first.includes(dex) ? 'first' : byId.get(dex)?.catchTier;
     return tier === undefined ? null : capture.shinyCatch[tier] ?? null;

@@ -75,7 +75,7 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
       summary: 'Como estimamos o tempo de captura',
       body: topic('O tempo depende dos encontros e das bolas',
         formulas(['Shinies da forma por hora', `${number.format(shinyPerHour)} × fração dos encontros × bônus da região`],
-          ['AFK Balls em média', 'preço de captura da forma ÷ (1 + margem VIP) ÷ valor da AFK Ball'],
+          ['AFK Balls em média', 'média da calculadora do jogo com VIP (margem de 10% nos shinies, partindo de zero)'],
           ['Horas por captura', 'AFK Balls em média ÷ shinies da forma por hora']),
         `<p>O preço vem da própria forma selvagem. ${outlandMult === 0
           ? 'Em Outland, os shinies são de encontros aleatórios ou do Totem das Almas. Essas caças ficam fora da estimativa por espécie.'

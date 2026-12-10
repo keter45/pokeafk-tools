@@ -1,6 +1,6 @@
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { buildGuide } from '../modelo/rank-pokemon.mjs';
-import { captureRules } from '../modelo/capture.mjs';
+import { captureMargin, captureRules, meanCaptureBalls } from '../modelo/capture.mjs';
 
 const dataFile = new URL('../dados/pokepedia-data.json', import.meta.url);
 const guideFile = new URL('../src/data/guide.js', import.meta.url);
@@ -67,19 +67,23 @@ const dex = [''];
 for (const row of rows) dex[row.id] = `${row.name}:${row.types[0]}`;
 const dexPayload = JSON.stringify([...dex].map(entry => entry ?? ''));
 
-// Capture price of each hunt's main Pokémon, for the badge next to its name in the MAPA:
-// {huntId: [dex, level on capture, price]}, plus what the userscript needs to turn the price into
-// the average and guaranteed Ultra Ball counts (see capture.mjs and the game's "Captura" guide).
+// Capture price and exact VIP average Ultra Balls of each hunt's main Pokémon, for the badge next
+// to its name in the MAPA: {huntId: [dex, level on capture, price, averageUltraBalls]}, plus what
+// the userscript needs for the guaranteed count (see capture.mjs and the game's "Captura" guide).
 const rules = captureRules(snapshot);
+const commonMargin = captureMargin(snapshot.capture?.profitSchedule);
+const ultraBallValue = snapshot.capture?.balls?.ultra ?? 130;
 const captureHunts = {};
 for (const hunt of snapshot.hunts ?? []) {
   const entry = rules?.inHunt(hunt, hunt.main);
-  if (entry) captureHunts[hunt.id] = [entry.dex, entry.level, entry.price];
+  if (!entry) continue;
+  const mean = meanCaptureBalls(entry.price, ultraBallValue, commonMargin, snapshot.capture);
+  captureHunts[hunt.id] = [entry.dex, entry.level, entry.price, Math.max(1, Math.round(mean))];
 }
 const capturePayload = JSON.stringify({
   certainAt: snapshot.capture?.certainAt ?? 3,
   profitSchedule: snapshot.capture?.profitSchedule ?? null,
-  ultraBallValue: snapshot.capture?.balls?.ultra ?? 130,
+  ultraBallValue,
   hunts: captureHunts,
 });
 
