@@ -8,6 +8,36 @@ const selfConfusion = move => {
   return effect ? (effect.ms ?? 4000) / 1000 : 0;
 };
 
+// Kanto and Johto per-hunt overrides from shared/huntCombatRules.ts (not published in Poképédia).
+// Hoenn, Frontier and Outland overrides are collected dynamically into snapshot.huntOverrides.
+const STATIC_HUNT_OVERRIDES = {
+  'kanto-gengar': { xp: { 94: 0.85 }, moves: { 94: ['HYPNOSIS', 'SHADOW_PUNCH', 'CONFUSE_RAY', 'DREAM_EATER'] } },
+  'johto-delibird': { xp: { 225: 0.85 } },
+  'kanto-kingler': { xp: { 99: 0.8 } },
+  'kanto-tangela': { xp: { 114: 0.8 } },
+  'kanto-weepinbell': { xp: { 70: 0.8 } },
+  'kanto-graveler': { xp: { 75: 0.8 } },
+  'kanto-pinsir': { xp: { 127: 0.8 } },
+  'kanto-beedrill': { xp: { 15: 0.8 } },
+  'johto-heracross': { xp: { 214: 0.85 } },
+  'kanto-kadabra': { xp: { 64: 0.9 } },
+  'kanto-magneton': { xp: { 82: 0.9 } },
+  'kanto-rhydon': { xp: { 112: 0.9 } },
+  'kanto-primeape': { xp: { 57: 0.9 } },
+  'kanto-krabby': { xp: { 98: 0.9 } },
+  'kanto-pikachu': { xp: { 25: 0.9 } },
+  'kanto-haunter': { xp: { 93: 0.9 } },
+  'kanto-dugtrio': { xp: { 51: 0.9 } },
+  'johto-typhlosion': { bulk: 0.63 },
+  'johto-politoed': { bulk: 0.51 },
+  'johto-blissey': { bulk: 0.53 },
+  'johto-magcargo': { bulk: 0.72, xp: { 219: 1.49 } },
+  'johto-kingdra': { bulk: 0.58 },
+  'johto-tyranitar': { bulk: 0.68 },
+  'johto-scizor': { bulk: 0.9 },
+  'johto-qwilfish': { xp: { 211: 1.8 } },
+};
+
 export function buildHuntData(snapshot, chart) {
   const moves = {};
   const addMove = move => {
@@ -68,6 +98,6 @@ export function buildHuntData(snapshot, chart) {
       // potions and berries share a wait of healCooldownMs; Hiperpoção heals 200 HP for ₽1.200.
       heal: hunting.heal ?? { regenPerSec: 0.01, cooldownMs: 7000, potionHp: 200, potionPrice: 1200 },
     },
-    overrides: {},
+    overrides: { ...STATIC_HUNT_OVERRIDES, ...(snapshot.huntOverrides ?? {}) },
   };
 }

@@ -187,6 +187,13 @@ export function diffCatalog(before, after) {
       .filter(field => !same(before[key]?.[field], after[key]?.[field]));
     if (fields.length) huntRows.push(`- regras de ${key === 'capture' ? 'captura' : 'shiny'} mudaram: ${fields.map(field => '`' + field + '`').join(', ')}`);
   }
+  const oldOverrides = before.huntOverrides ?? {};
+  const newOverrides = after.huntOverrides ?? {};
+  const overrideIds = new Set([...Object.keys(oldOverrides), ...Object.keys(newOverrides)]);
+  const changedOverrides = [...overrideIds].filter(id => !same(oldOverrides[id], newOverrides[id]));
+  if (changedOverrides.length) {
+    huntRows.push(`- ${changedOverrides.length} ajustes de XP/bulk por hunt (Hoenn, Frontier, Outland)${Object.keys(oldOverrides).length ? ' alterados' : ' coletados'}`);
+  }
   section('Hunts e captura', huntRows);
 
   const lootRows = [];

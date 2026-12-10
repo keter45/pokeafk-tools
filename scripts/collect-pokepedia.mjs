@@ -242,6 +242,7 @@ function collectConfig(config) {
   const [poke, great, net, ultra] = ballTable.slice(1).map(Number);
   const balls = { poke, great, net, ultra, afk: 2 * ultra };
   return {
+    outland,
     shiny: { odds: shinyOdds, outlandMult, killsPerHour,
       ...(randomOutland ? { outlandAnyOdds: outland.anyShiny, outlandSoulOdds: outland.soulShiny } : {}) },
     hunting: { shinyStats, koExpMult, koExpCut, koExpFloor, veteran, spawn },
@@ -256,6 +257,123 @@ function collectConfig(config) {
     },
     hunts,
   };
+}
+
+function readTrainerXp(config) {
+  const binding = config.match(/\b([\w$]+) as T(?=[,}])/)?.[1]?.replaceAll('$', '\\$');
+  const trainerXp = Number(config.match(new RegExp('(?:^|[,; ])' + binding + '=(\\d+(?:\\.\\d+)?)(?=[,;])'))?.[1]);
+  if (!(trainerXp > 0)) throw new Error('Multiplicador de XP do treinador não encontrado.');
+  return trainerXp;
+}
+
+// Per-hunt XP and bulk overrides (shared/huntCombatRules.ts): Hoenn (g/f in socialLinks),
+// Frontier (Go/ev in selectStyle) and Outland (eo + outland.xpRate/xpLadder/bulk/tune).
+function collectHuntOverrides(catalog, config, hunts, species, hunting, outland) {
+  const trainerXp = readTrainerXp(config);
+  const speciesById = new Map(species.map(sp => [sp.id, sp]));
+  const speciesByKey = new Map(species.map(sp => [sp.key.toLowerCase(), sp]));
+  const huntById = new Map(hunts.map(hunt => [hunt.id, hunt]));
+  const wildXp = (dex, lv, region) => {
+    const sp = speciesById.get(dex);
+    const cut = hunting.koExpCut?.[dex] ?? 1;
+    const raw = Math.floor((sp?.expYield ?? 0) * cut * lv / 7);
+    return Math.max(1, Math.round(raw * hunting.koExpMult), hunting.koExpFloor?.[region] ?? 0);
+  };
+  const trainerFromWild = xp => (xp > 0 ? Math.max(xp + 1, Math.round(xp * trainerXp)) : 0);
+  const overrides = {};
+
+  // Hoenn: target trainer XP per KO (ko) and bulk, solving for the main species' XP multiplier.
+  const { root: hoennTable } = readTable(config, /=\s*(?=\{\s*"hoenn-[a-z0-9-]+"\s*:\s*\{\s*dex\s*:)/, 'regras de XP e bulk de Hoenn');
+  for (const [id, entry] of Object.entries(hoennTable)) {
+    const hunt = huntById.get(id);
+    if (!hunt || !(entry.ko > 0)) continue;
+    const avg = mult => {
+      let sum = 0, weight = 0;
+      for (const slot of hunt.slots) {
+        let lvSum = 0;
+        for (let lv = slot.lv[0]; lv <= slot.lv[1]; lv++) {
+          const base = wildXp(slot.dex, lv, hunt.region);
+          lvSum += trainerFromWild(slot.dex === entry.dex && base > 0 ? Math.max(1, Math.round(base * mult)) : base);
+        }
+        sum += slot.w * lvSum / (slot.lv[1] - slot.lv[0] + 1);
+        weight += slot.w;
+      }
+      return weight ? sum / weight : 0;
+    };
+    const base = avg(1);
+    let mult = base > 0 ? Math.floor(entry.ko / base * 1000) / 1000 : 1;
+    while (mult > 0.001 && avg(mult) > entry.ko) mult = Math.round((mult - 0.001) * 1000) / 1000;
+    const rule = {
+      ...(entry.bulk !== undefined && entry.bulk !== 1 ? { bulk: entry.bulk } : {}),
+      ...(mult !== 1 ? { xp: { [entry.dex]: mult } } : {}),
+    };
+    if (Object.keys(rule).length) overrides[id] = rule;
+  }
+
+  // Frontier: target XP/h ÷ target kills/h per level band, plus per-hunt bulk.
+  const goMatch = catalog.match(/Object\.fromEntries\([\w$]+\.map\(\w+=>\{const\s+(\w+)=\w+\.bandStart,\[(\w+),(\w+)\]=([\w$]+)\[\w+\.id\],(\w+)=([\w$]+)\[\1\];return\[\w+\.id,\{dex:\w+\.dex,levels:\w+\.levels,bulk:\2,ko:Math\.round\(\5\/([\w$]+)\[\1\]\),gold:\3,xpPerHour:\5\}\]\}\)\)/);
+  if (goMatch) {
+    const readByName = (binding, label) => readTable(catalog,
+      new RegExp('(?:^|[,; ])' + binding.replaceAll('$', '\\$') + '\\s*=\\s*(?=\\{)'), label).root;
+    const pairs = readByName(goMatch[4], 'bulk e ouro de Frontier');
+    const xpTargets = readByName(goMatch[6], 'XP/h de Frontier');
+    const koTargets = readByName(goMatch[7], 'abates/h de Frontier');
+    for (const hunt of hunts) {
+      if (hunt.region !== 'frontier') continue;
+      const pair = pairs[hunt.id];
+      const bandStart = Number(hunt.id.split('-')[1]);
+      if (!pair || !xpTargets[bandStart] || !koTargets[bandStart]) continue;
+      const ko = Math.round(xpTargets[bandStart] / koTargets[bandStart]);
+      const [low, high] = hunt.levels;
+      const avg = mult => {
+        let sum = 0;
+        for (let lv = low; lv <= high; lv++) sum += trainerFromWild(Math.max(1, Math.round(wildXp(hunt.main, lv, 'frontier') * mult)));
+        return sum / (high - low + 1);
+      };
+      const base = avg(1);
+      let steps = base > 0 ? Math.floor(ko / base * 1e5) : 1e5;
+      while (steps > 1 && avg(steps / 1e5) > ko) steps--;
+      const mult = steps / 1e5;
+      overrides[hunt.id] = {
+        ...(pair[0] !== 1 ? { bulk: pair[0] } : {}),
+        ...(mult !== 1 ? { xp: { [hunt.main]: mult } } : {}),
+      };
+    }
+  }
+
+  // Outland: normalized XP by tier + level ladder, and bulk = tier bulk × per-hunt tune.
+  const outlandListMatch = catalog.match(/=\s*(?=\[\s*\{\s*id\s*:\s*"outland-)/);
+  if (outlandListMatch && outland?.xpLadder && outland?.xpRate) {
+    const spread = /,\s*\.\.\.([\w$]+)\.flatMap\(\(\[\w+,\w+,\w+,\w+\]\)=>\w+\.map\(\w+=>\(\{id:"outland-"\+\w+,map:\w+,tier:\w+,on:\w+,main:\w+,species:\[\w+\]\}\)\)\)(?=\])/;
+    const expanded = catalog.replace(spread, (_, binding) => {
+      const { root: groups } = readTable(catalog,
+        new RegExp('(?:^|[,; ])' + binding.replaceAll('$', '\\$') + '\\s*=\\s*(?=\\[)'), 'grupos de Outland');
+      const items = groups.flatMap(([map, tier, on, list]) =>
+        list.map(sp => ({ id: 'outland-' + sp, map, tier, on, main: sp, species: [sp] })));
+      return ',' + items.map(item => JSON.stringify(item)).join(',');
+    });
+    const { root: outlandList } = readTable(expanded, /=\s*(?=\[\s*\{\s*id\s*:\s*"outland-)/, 'hunts de Outland');
+    for (const entry of outlandList) {
+      const hunt = huntById.get(entry.id);
+      const levels = hunt?.levels ?? outland.levels?.[entry.tier];
+      if (!levels) continue;
+      const tierBulk = typeof outland.bulk === 'number' ? outland.bulk : (outland.bulk?.[entry.tier] ?? 1);
+      const bulk = Number((tierBulk * (outland.tune?.[entry.id]?.bulk ?? 1)).toFixed(6));
+      let ladder = 1;
+      for (const [lv, mult] of outland.xpLadder.steps ?? []) if (levels[0] >= lv) ladder = mult;
+      const rate = (outland.xpRate[entry.tier] ?? 1) * ladder * outland.xpLadder.ref / ((levels[0] + levels[1]) / 2);
+      const xp = {};
+      for (const key of entry.species ?? []) {
+        const sp = speciesByKey.get(key.toLowerCase());
+        if (!sp) continue;
+        const yieldVal = sp.expYield * (hunting.koExpCut?.[sp.id] ?? 1);
+        xp[sp.id] = Number((rate * 100 / Math.max(1, yieldVal)).toFixed(6));
+      }
+      overrides[entry.id] = { ...(bulk !== 1 ? { bulk } : {}), xp };
+    }
+  }
+
+  return overrides;
 }
 
 // The legendary bosses of BOSSES → BOSS (guia "Arena, duelos e chefes", pedido do usuário, 2026-12-05):
@@ -374,9 +492,7 @@ function collectLeague(catalog, config, trainers, species, moves, runtime, power
   const { root: starters } = readTable(config, /=\s*(?=\[\s*1\s*,\s*4\s*,\s*7\s*\])/, 'iniciais de Kanto');
   const pokemon = Object.fromEntries(Object.values(species)
     .map(mon => [mon.id, { growthRate: mon.growthRate, evolutions: mon.evolutions }]));
-  const trainerXpBinding = config.match(/\b([\w$]+) as T(?=[,}])/)?.[1]?.replaceAll('$', '\\$');
-  const trainerXp = Number(config.match(new RegExp('(?:^|[,; ])' + trainerXpBinding + '=(\\d+(?:\\.\\d+)?)(?=[,;])'))?.[1]);
-  if (!(trainerXp > 0)) throw new Error('Multiplicador de XP do treinador não encontrado.');
+  const trainerXp = readTrainerXp(config);
   return { regions: leagueRegions, teams, blue, moves: combatMoves, pokemon, huntAccess,
     xp: { curves, anchors: xpAnchors, bonus: xpBonus, trainerSlowdown, trainerXp }, arena, passes, prizes, gates, candy, starters, startingBag,
     starterLevel: Number(config.match(/\bstarterLevel:(\d+)/)?.[1] ?? 5),
@@ -648,8 +764,9 @@ export function collectCatalog(catalog, assetUrl, config, trainers) {
     moveEffects: sorted(Object.values(moves).map(move => move.effect)),
   };
 
-  const { capture, hunts, shiny, hunting } = collectConfig(config);
+  const { capture, hunts, shiny, hunting, outland } = collectConfig(config);
   const loot = config ? collectLoot(catalog, config) : {};
+  const huntOverrides = config && hunts ? collectHuntOverrides(catalog, config, hunts, species, hunting, outland) : null;
   for (const key of ['huntLoot', 'huntEconomy']) if (loot[key]) schema[key + 'Fields'] = Object.keys(loot[key]).sort();
   const bosses = collectBosses(catalog, ids);
   const invasion = collectInvasion(catalog, ids);
@@ -664,6 +781,7 @@ export function collectCatalog(catalog, assetUrl, config, trainers) {
     ...(capture ? { capture } : {}),
     ...(shiny ? { shiny } : {}),
     ...(hunting ? { hunting } : {}),
+    ...(huntOverrides ? { huntOverrides } : {}),
     ...(bosses ? { bosses } : {}),
     ...(invasion ? { invasion } : {}),
     ...(gigantamax ? { gigantamax } : {}),
@@ -730,7 +848,7 @@ async function collectFromGameCopy(mode) {
   return { ...snapshot, ...loot, schema, hunts: snapshot.hunts.map(hunt => ({ ...hunt, ...flags.get(hunt.id) })) };
 }
 
-function serializeDataset({ species, megaForms, hms, tms, hunts, league, drops, itemSales, ...metadata }) {
+function serializeDataset({ species, megaForms, hms, tms, hunts, league, drops, itemSales, huntOverrides, ...metadata }) {
   const rows = entries => entries.map(entry => '    ' + JSON.stringify(entry)).join(',\n');
   const compactTable = (name, table) => table ? ',\n  "' + name + '": {\n'
     + Object.entries(table).map(([key, entry]) => '    ' + JSON.stringify(key) + ': ' + JSON.stringify(entry)).join(',\n')
@@ -743,7 +861,7 @@ function serializeDataset({ species, megaForms, hms, tms, hunts, league, drops, 
     return '    ' + JSON.stringify(key) + ': ' + JSON.stringify(value);
   });
   return JSON.stringify(metadata, null, 2).slice(0, -2)
-    + compactTable('drops', drops) + compactTable('itemSales', itemSales)
+    + compactTable('drops', drops) + compactTable('itemSales', itemSales) + compactTable('huntOverrides', huntOverrides)
     + (leagueRows ? ',\n  "league": {\n' + leagueRows.join(',\n') + '\n  }' : '')
     + ',\n  "species": [\n' + rows(species)
     + '\n  ],\n  "megaForms": [\n' + rows(megaForms)

@@ -122,6 +122,6 @@ A coluna ₽/h multiplica os abates estimados por hora pela soma do loot médio 
 ## Ainda falta (próximas fases)
 
 - **Custo das poções no saldo de ₽/h**. O cliente estima custo com base nas poções liberadas pelo nível do treinador (`EMe`: preço ÷ PS curado, × 1,3).
-- **Ajustes por hunt** (`n9`/`SM` em `main-*.js`): `bulk` de vida e defesas (Typhlosion 0,63, Politoed 0,51, Blissey 0,53, Magcargo 0,72, Kingdra 0,58, Tyranitar 0,62, Scizor 0,9), multiplicadores de XP (Kingler, Tangela, Weepinbell, Graveler, Pinsir, Beedrill 0,8; Heracross, Delibird 0,85; Kadabra, Magneton, Rhydon, Primeape, Krabby, Pikachu, Haunter, Dugtrio 0,9; Magcargo 1,49; Qwilfish 1,8; Gengar 0,85 com golpes próprios) e mais uma tabela calculada (`zQ`/`VQ`, de outro módulo). Hoje `overrides` fica vazio.
+- **Ajustes por hunt** (implementados em 2026-12-10): `collect-pokepedia.mjs` coleta `huntOverrides` (`bulk` e multiplicadores de XP) para Hoenn (`g`/`f` em `socialLinks-*.js`), Frontier (`Go`/`ev` em `selectStyle-*.js`) e Outland (`eo` + `outland.xpRate`/`xpLadder`/`bulk`/`tune`), e `hunt-data.mjs` soma os ajustes fixos de Kanto e Johto (`shared/huntCombatRules.ts`).
 - **Golpes especiais** no dano (Return, Low Kick, Hidden Power, Weather Ball…) usam só o poder base.
 - **Automatizar**: ler o Pokémon direto da ficha do jogo no userscript (só leitura) e mostrar a sugestão ali.

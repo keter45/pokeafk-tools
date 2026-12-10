@@ -56,7 +56,7 @@ const versionBefore = versionOf(atHead('src/meta.js'));
 
 if (collect) run('scripts/collect-pokepedia.mjs');
 const after = await readJson('dados/pokepedia-data.json');
-const catalogChanged = before.sha256 !== after.sha256 || ['league', 'huntLoot', 'huntEconomy', 'drops', 'itemSales', 'hunts', 'shiny']
+const catalogChanged = before.sha256 !== after.sha256 || ['league', 'huntLoot', 'huntEconomy', 'huntOverrides', 'drops', 'itemSales', 'hunts', 'shiny']
   .some(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
 
 async function output(values) {
