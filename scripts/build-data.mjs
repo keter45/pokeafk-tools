@@ -17,8 +17,9 @@ if (!Array.isArray(rows) || rows.length === 0) {
 
 // competitive-data.json comes from collect-competitive.mjs (Smogon/Showdown Gen 3 references).
 const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
-// HMs are sold at the Celadon Store, so they count; TMs only come from the random TM Box and do not.
-const guide = buildGuide(rows, { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [], snapshot });
+// HMs (Celadon Store) and cheap Mini TMs (Mini TM Box) count in the base list; rare TM Box TMs stay in the TM list.
+const cheapMachines = [...(snapshot.hms ?? []), ...(snapshot.tms ?? []).filter(tm => tm.mini)];
+const guide = buildGuide(rows, { megaForms: snapshot.megaForms ?? [], competitive, machines: cheapMachines, snapshot });
 const profiles = Object.values(guide.profiles);
 if (profiles.length === 0
   || Object.values(guide.species).some(species => species.finals.some(id => !guide.profiles[id]))) {
@@ -33,13 +34,13 @@ function formatTable(table) {
 }
 
 // Keep only what the userscript reads; the notes already carry the knockouts, DPS, duel and Smogon details.
-const EMBEDDED = ['tier', 'score', 'role', 'priority', 'natures', 'moves', 'note', 'warn'];
+const EMBEDDED = ['tier', 'score', 'role', 'priority', 'natures', 'moves', 'fillers', 'alts', 'note', 'warn'];
 for (const profile of Object.values(guide.profiles)) {
   delete profile.unmeasured;
   for (const mode of ['pve', 'pvp', 'boss']) {
     const build = profile[mode];
     const smogon = build.smogon;
-    profile[mode] = Object.fromEntries(EMBEDDED.map(field => [field, build[field]]));
+    profile[mode] = Object.fromEntries(EMBEDDED.filter(field => build[field] !== undefined).map(field => [field, build[field]]));
     // The userscript shows only the target types (huntTargetsText).
     if (build.levels) {
       const options = [...build.levels].reverse().flatMap(band => band.options);

@@ -163,7 +163,7 @@ function normalizeMove(move, runtime, powerRule) {
     ...(runtime?.span && hits ? { hitSpan: runtime.span } : {}),
     // A Poképédia documenta 2 a 5, e a própria estimativa do jogo usa 3.
     ...(move.effect === 'EFFECT_MULTI_HIT' ? { minHits: 2, maxHits: 5, estimatedHits: 3 } : {}),
-    ...(move.key === 'DESTINY_BOND' ? { manualOnly: true } : {}),
+    ...(move.key === 'DESTINY_BOND' || move.key === 'PERISH_SONG' ? { manualOnly: true } : {}),
     effect: move.effect ?? null,
     ...(move.effectChance ? { effectChance: move.effectChance } : {}),
     ...(effects.length ? { effects } : {}),

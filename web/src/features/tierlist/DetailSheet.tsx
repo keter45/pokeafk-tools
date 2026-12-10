@@ -65,7 +65,7 @@ function Detail({ entry, mode, moveSet, bossId }: { entry: Entry; mode: ListMode
           <ScoreBox label="Geral" tier={list.general.tier} score={list.general.score} />
           {(['pve', 'boss', 'pvp'] as const).map(key => <ScoreBox key={key} label={LIST_NAMES[key]} tier={list[key].tier} score={list[key].score} icon={key} />)}
         </div>
-        {moveSet === 'tm' && <p className="text-xs text-muted-foreground">Lista com TMs: os movesets também usam as TMs que a espécie aprende.</p>}
+        {moveSet === 'tm' && <p className="text-xs text-muted-foreground">Lista com TMs: inclui também as TMs raras da TM Box (HMs e Mini TMs já entram na lista sem TMs).</p>}
       </SheetHeader>
       <Tabs defaultValue={first} className="gap-4 p-4">
         <TabsList className="w-full">
@@ -125,16 +125,20 @@ function BuildDetail({ build, kind }: { build: Shown; kind: ListKey }) {
         <ul className="grid gap-2">
           {build.moves.map(name => {
             const move = MOVES.get(name);
+            const isFiller = build.fillers?.includes(name);
             return (
               <li key={name} className="grid grid-cols-[9rem_1fr] items-start gap-3">
-                <button type="button" onClick={() => openMove(name)} aria-label={'Detalhes de ' + name} className="rounded-md outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring">
-                  <MoveChip name={name} type={move?.type} machine={machineOf(build, name)} />
+                <button type="button" onClick={() => openMove(name)} aria-label={'Detalhes de ' + name} className="rounded-md outline-none transition-transform hover:brightness-110 active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-ring">
+                  <MoveChip name={name} type={move?.type} machine={machineOf(build, name)} filler={isFiller} />
                 </button>
                 {move ? (
                   <div className="grid gap-0.5 text-xs">
-                    <span className="font-medium">
-                      {TYPE_NAMES[move.type] ?? move.type} · {CATEGORIES[move.category] ?? move.category}
-                      {move.category === 'status' ? ' · ' + (KINDS[move.kind] ?? move.kind) : move.power ? ' · poder ' + move.power + (move.hits > 1 ? '×' + decimal.format(move.hits) : '') : ''}
+                    <span className="flex flex-wrap items-center gap-1.5 font-medium">
+                      <span>
+                        {TYPE_NAMES[move.type] ?? move.type} · {CATEGORIES[move.category] ?? move.category}
+                        {move.category === 'status' ? ' · ' + (KINDS[move.kind] ?? move.kind) : move.power ? ' · poder ' + move.power + (move.hits > 1 ? '×' + decimal.format(move.hits) : '') : ''}
+                      </span>
+                      {isFiller && <span className="rounded border border-dashed border-muted-foreground/50 px-1.5 py-0 text-[10px] font-semibold text-muted-foreground">Opcional</span>}
                     </span>
                     {move.desc && <span className="text-muted-foreground">{move.desc}</span>}
                   </div>
@@ -143,6 +147,30 @@ function BuildDetail({ build, kind }: { build: Shown; kind: ListKey }) {
             );
           })}
         </ul>
+        {build.fillers?.length && build.alts?.length ? (
+          <div className="mt-1 grid gap-2 rounded-lg border border-dashed bg-muted/35 p-3">
+            <div className="grid gap-0.5">
+              <span className="text-xs font-semibold text-foreground">
+                {build.fillers.length === 1 ? 'Outras opções para o slot opcional' : 'Outras opções para os slots opcionais'}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {build.fillers.length === 1 ? 'O golpe marcado como opcional quase não muda a nota — você pode trocá-lo por:' : 'Os golpes marcados como opcionais quase não mudam a nota — você pode trocá-los por:'}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {build.alts.map(alt => {
+                const move = MOVES.get(alt.name);
+                return (
+                  <button key={alt.name} type="button" onClick={() => openMove(alt.name)}
+                    className="inline-flex items-center gap-1.5 rounded-md border bg-card pr-2 transition-transform hover:border-primary/50 active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-ring">
+                    <MoveChip name={alt.name} type={move?.type} machine={alt.machine} className="h-6 rounded-r-none px-2 text-[11px]" />
+                    <span className="text-[11px] font-medium text-muted-foreground">{alt.reason}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
       </Section>
       <div className="grid grid-cols-2 gap-3">
         <Section title="Natureza">

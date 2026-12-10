@@ -81,7 +81,7 @@ export function TierListPage({ mode }: { mode: ListMode }) {
       )}
       {filters.moveSet === 'tm' && (
         <p className="rounded-lg border border-emerald-600/30 bg-emerald-600/10 px-3 py-2 text-sm">
-          <b>Lista com TMs.</b> Os movesets também usam as TMs que cada espécie aprende (selo verde), que só saem ao acaso da TM Box. O selo “sem TMs” mostra a tier da lista original quando ela muda.
+          <b>Lista com TMs.</b> Inclui também as TMs raras da TM Box (selo verde). HMs (azul) e Mini TMs da Mini TM Box (verde-azulado) já entram na lista “Sem TMs”. O selo “sem TMs” mostra a tier original quando ela muda.
         </p>
       )}
       {list.length === 0 ? (

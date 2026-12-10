@@ -6,8 +6,10 @@ import { HUNT } from '../hunt/data';
 
 // Tier lists (rank-pokemon.mjs via build-tierlist-page.mjs → web/src/data/tierlist.json).
 export interface HuntOption { hunt: string; region: string; recLv: number; dex: number; types: string[]; kph: number; xph: number; gph: number; hits: number; viable: boolean }
+export interface MoveAlt { name: string; reason: string; machine?: string }
 export interface Build {
-  tier: Tier; score: number; role: string; moves: string[]; machine: string[]; natures: string[]; priority: string[]; note: string;
+  tier: Tier; score: number; role: string; moves: string[]; machine: string[]; fillers?: string[]; alts?: MoveAlt[];
+  natures: string[]; priority: string[]; note: string;
   warn?: string[]; levels?: { lv: number; options: HuntOption[] }[]; why?: string[]; strong?: string[][];
   gen3?: string; covered?: number; slots?: number;
   /** Against each boss, packed: [score, tier, move indexes in moves, HM/TM mask, damage per second]. */
@@ -29,7 +31,7 @@ export interface Boss { id: string; dex: number; name: string; types: string[]; 
 export interface BossGroup { key: string; name: string; lead: string; items: { id: string; level?: number | null; hp?: number | null }[] }
 type Thresholds = Record<'pve' | 'pvp' | 'boss' | 'general', Record<Tier, number>> & { bossVs: Record<string, Record<Tier, number>> };
 interface ListData {
-  generated: string; thresholds: Thresholds; tmThresholds: Thresholds; hms: string[]; tms: string[]; entries: Entry[];
+  generated: string; thresholds: Thresholds; tmThresholds: Thresholds; hms: string[]; miniTms?: string[]; tms: string[]; entries: Entry[];
   moves: MoveRow[]; bosses: Boss[]; bossGroups: BossGroup[]; clans: Record<string, { name: string; types: string[] }>;
   help: Record<string, { lead: string; summary: string; body: string }>; regions: Record<string, string>;
   lastUpdate: { date: string; report: string; tierChanges: number } | null; repo: string; assets: string;
@@ -39,6 +41,7 @@ export const LIST = listData as unknown as ListData;
 export const MOVES = new Map(LIST.moves.map(move => [move.name, move]));
 export const BOSSES = new Map(LIST.bosses.map(boss => [boss.id, boss]));
 export const HM = new Set(LIST.hms);
+export const MINI_TM = new Set(LIST.miniTms ?? []);
 export const TM = new Set(LIST.tms);
 export const TIERS: Tier[] = ['S', 'A', 'B', 'C', 'D'];
 export const MODE_NAMES: Record<ListMode, string> = { general: 'Geral', pve: 'Hunt (XP e ₽)', boss: 'Boss', pvp: 'Competitivo' };
@@ -61,8 +64,8 @@ export function pickBuild(entry: Entry, mode: Exclude<ListMode, 'general'>, move
   };
 }
 
-/** "HM", "TM" or nothing: only moves this species gets from a machine (Victreebel learns Razor Leaf by level). */
-export const machineOf = (build: Build, name: string) => (!build.machine?.includes(name) ? '' : HM.has(name) ? 'HM' : TM.has(name) ? 'TM' : '');
+/** "HM", "Mini" (Mini TM Box), "TM" (rare TM Box) or nothing: only moves this species gets from a machine. */
+export const machineOf = (build: Build, name: string) => (!build.machine?.includes(name) ? '' : HM.has(name) ? 'HM' : MINI_TM.has(name) ? 'Mini' : TM.has(name) ? 'TM' : '');
 
 /** "Forte contra": the best multiplier of the shown moveset's damage moves (in Geral, of the three lists). */
 export function bestAgainst(entry: Entry, types: string[], mode: ListMode, moveSet: MoveSet, bossId: string) {

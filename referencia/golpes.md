@@ -71,13 +71,13 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (353 golpes d
 | Psychic | psychic | Especial | 90 | 100% | 6 s | 0,6 s | — | 3 | 3 | 225% | — | 15 | A | C | nível (32) + TM | 10% de chance de baixar a DEF. ESP. do alvo por 10 s. |
 | Dazzling Gleam | fairy | Especial | 80 | 100% | 6 s | 0,4 s | — | 3 | 3 | 225% | — | 13,3 | B | C | nível (5) |  |
 | Rapid Spin | normal | Físico | 20 | 100% | 1,5 s | 0,4 s | — | 1 | 1,5 | 125% | — | 13,3 | C | C | nível (11) |  |
-| Perish Song | normal | Especial | 120 | 100% | 30 s | 1,5 s | — | 4 | 3 | 225% | 70% | 4 | D | D | nível (9) | Demora 1,5 s para sair. |
 | Bide | normal | Físico | 60 | 100% | 15 s | 0,4 s | — | 1 | 1,5 | 125% | — | — | — | — | nível (10) |  |
 | Eruption | fire | Especial | — | 100% | 12 s | 0,6 s | — | 4 | — | — | — | — | — | — | nível (2) | Mais forte com a vida cheia: 150 com a vida toda, menos conforme ela cai. |
 | Explosion | normal | Físico | 250 | 100% | 30 s | 1 s | — | 4 | 3 | 225% | 47% | — | — | — | nível (17) | O seu Pokémon desmaia ao usar; a DEFESA do alvo conta pela metade. Demora 1 s para sair. |
 | Follow Me | normal | Status | — | 100% | 12 s | — | — | 4 | — | — | — | — | — | — | nível (5) | Ainda não faz nada neste jogo: usá-lo só gasta a recarga. |
 | Haze | ice | Status | — | 100% | 12 s | 0,4 s | — | 4 | — | — | — | — | — | — | nível (13) | Ainda não faz nada neste jogo: usá-lo só gasta a recarga. |
 | Magnitude | ground | Físico | — | 100% | 2,7 s | 0,4 s | — | 3 | — | — | — | — | — | — | nível (9) | Poder ao acaso, de 10 a 150. |
+| Perish Song | normal | Especial | 120 | 100% | 30 s | 1,5 s | — | 4 | 3 | 225% | 70% | — | — | — | nível (9) | Demora 1,5 s para sair. |
 | Selfdestruct | normal | Físico | 200 | 100% | 30 s | 1 s | — | 3 | 3 | 225% | 47% | — | — | — | nível (11) | O seu Pokémon desmaia ao usar; a DEFESA do alvo conta pela metade. Demora 1 s para sair. |
 | Sweet Scent | normal | Status | — | 100% | 6 s | 0,4 s | — | 3 | — | — | — | — | — | — | nível (15) | Baixa a EVASÃO do alvo por 10 s. |
 | Teeter Dance | normal | Status | — | 100% | 6 s | 0,4 s | — | 3 | — | — | — | — | — | — | nível (1) | Confunde o alvo por 4 s: às vezes ele bate em si mesmo. |
@@ -108,7 +108,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (353 golpes d
 | Sludge | poison | Especial | 65 | 100% | 3 s | 0,6 s | 6 | 1 | 1,67 | 133% | 70% | 21,7 | B | D | nível (6) | Lança uma bola de lodo até 6 passos, que explode a 1 passo ao redor do impacto; paredes bloqueiam a bola e a explosão. 30% de chance de envenenar o alvo por 10 s: perde vida aos poucos. |
 | Seed Bomb | grass | Físico | 80 | 100% | 4 s | 0,6 s | 6 | 1 | 1,67 | 133% | 28% | 20 | B | C | nível (7) |  |
 | Water Pulse | water | Especial | 60 | 100% | 3 s | 0,6 s | 6 | 1 | 1,67 | 133% | 28% | 20 | B | C | nível (7) + TM | 20% de chance de confundir o alvo por 4 s: às vezes ele bate em si mesmo. |
-| Psycho Boost | psychic | Especial | 140 | 90% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 19% | 10,5 | B | C | nível (1) | Baixa muito o AT. ESP. do seu Pokémon por 10 s. |
+| Psycho Boost | psychic | Especial | 140 | 90% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 19% | 10,5 | B | D | nível (1) | Baixa muito o AT. ESP. do seu Pokémon por 10 s. |
 | Sludge Bomb | poison | Especial | 90 | 100% | 6 s | 0,6 s | 6 | 1 | 1,67 | 133% | 28% | 15 | C | C | nível (8) + TM | 30% de chance de envenenar o alvo por 10 s: perde vida aos poucos. |
 | Fire Blast | fire | Especial | 120 | 85% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 70% | 8,5 | C | D | nível (7) + TM | 10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
 | Thunder | electric | Especial | 120 | 70% | 6 s | 0,3 s | 6 | 1 | 1,67 | 133% | — | 14 | C | C | nível (13) + TM | Na chuva, nunca erra e sai em 0,3 s. Acerta até quem está no meio de um salto. 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |

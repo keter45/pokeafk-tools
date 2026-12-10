@@ -40,13 +40,15 @@ const leagueData = buildLeagueData(snapshot);
 const bossTargetDex = [...new Set([...(snapshot.bosses ?? []).map(boss => boss.dex), ...(snapshot.invasion?.dex ?? []),
   ...(snapshot.gigantamax ?? []).map(entry => entry.dex)])];
 const bosses = bossTargetDex.length ? bossTargetDex.map(dex => ({ id: String(dex), dex })) : null;
-const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: snapshot.hms ?? [], snapshot, huntData, bosses });
+const cheapMachines = [...(snapshot.hms ?? []), ...(snapshot.tms ?? []).filter(tm => tm.mini)];
+const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: cheapMachines, snapshot, huntData, bosses });
 const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, snapshot, huntData, bosses,
   machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true });
 
 const LEGENDARY = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386]);
 const byId = new Map(snapshot.species.map(species => [species.id, species]));
 const hmNames = new Set((snapshot.hms ?? []).map(hm => hm.move.name));
+const miniTmNames = new Set((snapshot.tms ?? []).filter(tm => tm.mini).map(tm => tm.move.name));
 const tmNames = new Set((snapshot.tms ?? []).map(tm => tm.move.name));
 
 // General list (pedido do usuário, 2026-12-03): the average of the three scores; the card shows each tier.
@@ -69,6 +71,8 @@ const entries = Object.values(guide.profiles).map(profile => {
   const key = byId.get(dex)?.key ?? String(dex);
   const mode = build => ({
     tier: build.tier, score: build.score, role: build.role, moves: build.moves, machine: build.machine ?? [],
+    ...(build.fillers?.length ? { fillers: build.fillers } : {}),
+    ...(build.alts?.length ? { alts: build.alts } : {}),
     natures: build.natures, priority: build.priority, note: build.note, ...(build.warn ? { warn: build.warn } : {}), ...(build.levels ? { levels: build.levels } : {}), ...(build.why ? { why: build.why } : {}), ...(build.strong?.length ? { strong: build.strong } : {}),
     ...(build.smogon ? { gen3: build.smogon.tier, covered: build.smogon.covered, slots: build.smogon.slots } : {}),
     ...(build.vs ? { vs: build.vs } : {}),
@@ -173,7 +177,7 @@ const clans = {
 
 const data = {
   generated: new Date().toISOString().slice(0, 10), thresholds: guide.tierThresholds, tmThresholds: tmGuide.tierThresholds,
-  hms: [...hmNames], tms: [...tmNames], entries, farms, moves: moveRows, bosses: bossRows, bossGroups,
+  hms: [...hmNames], miniTms: [...miniTmNames], tms: [...tmNames], entries, farms, moves: moveRows, bosses: bossRows, bossGroups,
 };
 
 // Data of the page (web/, React + shadcn/ui; pedido do usuário, 2026-12-08): one JSON per section, imported by the app.

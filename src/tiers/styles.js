@@ -469,6 +469,7 @@ function installStyles() {
     .pafk-sheet .pafk-sheet-title > span:not(.${TIER_BADGE}) { color: #465982; font-variant-numeric: tabular-nums; }
     .pafk-sheet .pafk-sheet-moves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
     .pafk-sheet .pafk-sheet-moves li { padding: 6px 8px; border: 1px solid #c9d8ef; border-radius: 6px; background: #fff; font-weight: 700; overflow-wrap: anywhere; }
+    .pafk-sheet .pafk-sheet-moves li.is-filler { border-style: dashed; opacity: 0.85; }
     .pafk-sheet .pafk-sheet-moves li.is-known { border-color: #8fcf9f; background: #ecf9ef; color: #1d6b34; }
     .pafk-sheet .pafk-sheet-moves li.is-known::before { content: '✓ '; }
     .pafk-sheet .pafk-sheet-col p { margin: 0 0 4px; text-wrap: pretty; }

@@ -147,7 +147,8 @@ const constantes = [
 // Tiers and movesets of the original list (the one the userscript uses), so a patch or a model change
 // shows up as a diff of referencia/tiers.json (atualizar-tierlist.mjs compares before and after).
 const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
-const guideOptions = { megaForms: snapshot.megaForms ?? [], competitive, machines: snapshot.hms ?? [], snapshot };
+const cheapMachines = [...(snapshot.hms ?? []), ...(snapshot.tms ?? []).filter(tm => tm.mini)];
+const guideOptions = { megaForms: snapshot.megaForms ?? [], competitive, machines: cheapMachines, snapshot };
 const guide = buildGuide(snapshot.species, { ...guideOptions, keepPools: true });
 const pickBuild = build => ({ tier: build.tier, score: build.score, moves: build.moves, natures: build.natures, priority: build.priority });
 const tierTable = profiles => Object.fromEntries(Object.values(profiles).map(profile => [profile.id, {

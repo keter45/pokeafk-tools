@@ -6033,16 +6033,16 @@
    "huntDamage": 2.25,
    "escapeTiles": 2,
    "pvpDodge": 0.7,
-   "powerPerSecond": 4,
-   "hunt": 9,
-   "pvp": 1.3200000000000003,
+   "powerPerSecond": null,
+   "hunt": null,
+   "pvp": null,
    "kind": "damage",
    "effect": "EFFECT_PERISH_SONG",
    "levelUp": 9,
    "machine": null,
    "description": "Demora 1,5 s para sair.",
-   "huntTier": "D",
-   "pvpTier": "D"
+   "huntTier": null,
+   "pvpTier": null
   },
   {
    "key": "PETAL_DANCE",
@@ -6535,7 +6535,7 @@
    "machine": null,
    "description": "Baixa muito o AT. ESP. do seu Pokémon por 10 s.",
    "huntTier": "B",
-   "pvpTier": "C"
+   "pvpTier": "D"
   },
   {
    "key": "PSYWAVE",

@@ -57,7 +57,13 @@ export function EntryCard({ entry, mode, moveSet, bossId, vs, onOpen }: {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-1">
-            {build!.moves.map(name => <MoveChip key={name} name={name} type={MOVES.get(name)?.type} machine={machineOf(build!, name)} />)}
+            {build!.moves.map(name => {
+              const isFiller = build!.fillers?.includes(name);
+              return (
+                <MoveChip key={name} name={name} type={MOVES.get(name)?.type} machine={machineOf(build!, name)}
+                  filler={isFiller} title={isFiller ? 'Golpe opcional (filler) — abra o cartão para ver alternativas' : undefined} />
+              );
+            })}
           </div>
           <p className="text-xs text-muted-foreground">
             <span className={cn('font-semibold text-foreground')}>{build!.natures[0] ?? '—'}</span>

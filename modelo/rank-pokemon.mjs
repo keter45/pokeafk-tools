@@ -189,7 +189,7 @@ export const EXCLUDED_EFFECTS = new Set([
   'EFFECT_EXPLOSION', 'EFFECT_OHKO', 'EFFECT_COUNTER', 'EFFECT_MIRROR_COAT', 'EFFECT_BIDE', 'EFFECT_ENDEAVOR',
   'EFFECT_FLAIL', 'EFFECT_SPIT_UP', 'EFFECT_PSYWAVE', 'EFFECT_PRESENT', 'EFFECT_BEAT_UP', 'EFFECT_FUTURE_SIGHT',
   'EFFECT_SNORE', 'EFFECT_HIDDEN_POWER', 'EFFECT_FAKE_OUT', 'EFFECT_REVENGE', 'EFFECT_SMELLINGSALT',
-  'EFFECT_MEMENTO', // The user faints.
+  'EFFECT_MEMENTO', 'EFFECT_PERISH_SONG', // Memento faints the user; Perish Song is manual-only in pokeAFK.
 ]);
 // Status effects the simulators understand. Moves whose effects are all outside this list
 // (Hail, Sandstorm, Safeguard, Taunt, Encore, Ingrain…) cannot earn a slot.
@@ -341,7 +341,9 @@ function classify(move, types, rules = {}) {
   const base = {
     key, name: move.name, type: typeKey(move.type), category: move.category, accuracy,
     cooldown: Math.max(0.1, move.cooldown ?? 0), battleCooldown: BATTLE_COOLDOWN[key] ?? Math.max(0.1, move.cooldown ?? 0),
-    offGcd: Boolean(move.offGcd), machine: Boolean(move.machine), cast: (move.cast ?? 0) + (move.hitSpan ?? 0),
+    offGcd: Boolean(move.offGcd), machine: move.machine || false,
+    machineCost: move.machineCost ?? (move.machine ? HM_MIN_GAIN : 0),
+    cast: (move.cast ?? 0) + (move.hitSpan ?? 0),
     effects: effects.filter(effect => effect !== selfConfusion),
     dodge: dodgeChance(move), reach: moveReach(move),
     ...(selfConfusion ? { selfConfusion: (selfConfusion.ms ?? 4000) / 1000 } : {}),
@@ -662,7 +664,8 @@ function huntRun(stats, moves, types, random, target = [], {
 }
 
 function coverageFactor(moves) {
-  const damaging = moves.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang);
+  const damaging = moves.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang
+    && (!move.needsSleep || hasSleepIn(moves)));
   if (!damaging.length) return 1;
   const strongest = Math.max(...damaging.map(move => move.power * move.stab));
   const average = TYPES.reduce((sum, defender) => sum + Math.max(...damaging.map(move =>
@@ -939,11 +942,19 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
   const byPower = [...damage].sort((a, b) => b.power * b.stab * versus(b) - a.power * a.stab * versus(a));
   const typeBest = new Map();
   for (const move of ranked) if (!typeBest.has(move.type)) typeBest.set(move.type, move);
-  const damageCandidates = [...new Set([...ranked.slice(0, 6), ...byPower.slice(0, 2),
-    ...(mode === 'pvp' ? [...typeBest.values()].slice(0, 3) : [])])];
+  const airborne = damage.filter(move => move.airborne);
+  const debuffHits = mode === 'pvp'
+    ? damage.filter(move => move.effects?.some(effect => effect.on === 'foe'
+      && (['slp', 'par', 'brn', 'flinch'].includes(effect.kind) || (effect.kind === 'stage' && (effect.stages?.acc ?? 0) < 0))))
+    : [];
+  const damageCandidates = [...new Set([
+    ...ranked.slice(0, 8), ...byPower.slice(0, 3), ...airborne.slice(0, 2), ...debuffHits.slice(0, 2),
+    ...(mode === 'pvp' ? [...typeBest.values()].slice(0, 3) : []),
+  ])];
 
   const others = pool.filter(move => move.kind !== 'damage');
   const groups = new Map();
+  const accurateGroups = new Map();
   for (const move of others) {
     const keys = move.kind === 'heal' ? ['heal'] : statusGroup(move);
     for (const key of keys) {
@@ -952,9 +963,16 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
       const current = groups.get(key);
       const strength = move.kind === 'heal' ? move.heal : statusStrength(move);
       if (!current || strength > current.strength) groups.set(key, { move, strength });
+      if (mode === 'pvp' && move.accuracy >= 0.99) {
+        const acc = accurateGroups.get(key);
+        if (!acc || strength > acc.strength) accurateGroups.set(key, { move, strength });
+      }
     }
   }
-  const statusCandidates = [...new Set([...groups.values()].map(entry => entry.move))];
+  const statusCandidates = [...new Set([
+    ...[...groups.values()].map(entry => entry.move),
+    ...[...accurateGroups.values()].map(entry => entry.move),
+  ])];
 
   const cache = new Map();
   const evaluate = moves => {
@@ -1008,19 +1026,22 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
     if (current.value > best.value) best = current;
   }
 
-  // HMs cost ₽250k–2.5M each and are single use: keep one only when a free (level-up) move in its
-  // slot, or an empty slot, would lose more than HM_MIN_GAIN of the result.
+  // HMs and rare TMs cost HM_MIN_GAIN (3%); cheap Mini TMs (Mini TM Box) cost MINI_TM_MIN_GAIN (1%).
+  // Keep a machine only when a cheaper or free move in its slot, or an empty slot, would lose more than its cost.
   for (let index = 0; index < best.moves.length; index++) {
-    if (!best.moves[index].machine) continue;
-    const options = [null, ...pool.filter(move => !move.machine && !best.moves.includes(move)
+    const currentMove = best.moves[index];
+    if (!currentMove.machine) continue;
+    const cost = currentMove.machineCost ?? HM_MIN_GAIN;
+    const options = [null, ...pool.filter(move => (move.machineCost ?? 0) < cost && !best.moves.includes(move)
       && (mode === 'pvp' || (!move.fixed && !move.superFang && !move.needsSleep)))];
     let replacement = null;
     for (const option of options) {
       const moves = option ? best.moves.map((move, at) => (at === index ? option : move))
         : best.moves.filter((_, at) => at !== index);
       if (!moves.some(move => move.kind === 'damage')) continue;
+      const extraCost = option ? (option.machineCost ?? 0) : 0;
       const result = evaluate(moves);
-      if (result.value >= best.value * (1 - HM_MIN_GAIN) && (!replacement || result.value > replacement.value)) replacement = result;
+      if (result.value >= best.value * (1 - (cost - extraCost)) && (!replacement || result.value > replacement.value)) replacement = result;
     }
     if (replacement) {
       best = replacement;
@@ -1040,31 +1061,51 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
   return { best, alternatives };
 }
 const HM_MIN_GAIN = 0.03;
+const MINI_TM_MIN_GAIN = 0.01;
+
+// Utility ranking for non-damage spare/filler moves so we prefer heals, buffs and real utility over Leer/Growl.
+function utilityRank(move, coreMoves) {
+  if (move.kind === 'heal') return 100;
+  if (move.kind !== 'status') return 0;
+  let best = 10;
+  for (const effect of move.effects ?? []) {
+    if (effect.kind === 'stage' && effect.on === 'self' && Object.values(effect.stages ?? {}).some(v => v > 0)) {
+      best = Math.max(best, 85);
+    } else if (effect.kind === 'weather' && helpsInWeather(coreMoves, effect.variant)) {
+      best = Math.max(best, 80);
+    } else if (effect.kind === 'shield' || effect.kind === 'aura') {
+      best = Math.max(best, 75);
+    } else if (['slp', 'par', 'brn', 'tox', 'seed', 'conf'].includes(effect.kind)) {
+      best = Math.max(best, 70);
+    } else if (effect.kind === 'stage' && effect.on === 'foe' && (effect.stages?.acc ?? 0) < 0) {
+      best = Math.max(best, 55);
+    } else if (effect.kind === 'stage' && effect.on === 'foe') {
+      best = Math.max(best, 30);
+    }
+  }
+  return best;
+}
+
+const hasSleepIn = list => list.some(move => move.effects?.some(effect => effect.kind === 'slp' && effect.on === 'foe'));
+const machineLabel = move => (move.machine === 'hm' ? 'HM' : move.machine === 'mini' ? 'Mini' : move.machine === 'tm' ? 'TM' : null);
 
 // Moves the fight never used (AUTO keeps picking Thrash or Outrage, for example) give way to backups:
-// first attacks of a type not covered yet, then the strongest remaining ones.
-// Backups are ranked by the damage they would deal with this Pokémon's own attack stat (a physical
-// move on a special attacker ranks low), and a type not covered yet only earns a 25% bonus.
+// first free damage attacks of a type not covered yet, then cheap Mini TMs, then useful utility/status
+// moves that do not hurt the rotation. Never forces a move that drops the score when a harmless option exists.
 const NEW_TYPE_BONUS = 1.25;
-function fillSlots(mode, best, pool, stats, types, target = []) {
-  const simulate = SIMULATORS[mode];
+function fillSlots(mode, best, pool, stats, types, target = [], customEval = null) {
+  const evalFn = customEval ?? (trial => SIMULATORS[mode](stats, trial, types, target).value);
   const worth = move => (move.fixed
     ? move.fixed * move.hits * 0.6 * 100 / LEVEL
     : move.power * move.stab * move.hits * stats[move.category === 'physical' ? 'atk' : 'spa'] / 100) * move.accuracy
     * ((mode === 'pve' || mode === 'boss') && !move.fixed ? targetMult(target, move.type) : 1)
     / (move.fixed ? 1 : ((move.category === 'physical' ? target.def : target.spd) ?? 100) / 100);
-  // HMs cost money and are single use, so a backup slot never suggests one; an HM only shows up
-  // when the simulation actually used it.
-  const backups = pool.filter(move => move.kind === 'damage' && !best.moves.includes(move) && !move.machine
-    && (mode === 'pvp' || (!move.fixed && !move.superFang && !move.needsSleep)));
-  // A backup is not harmless: the AUTO uses any ready move that hits harder, so a fourth move can take
-  // over the rotation (Superpower lowering Regirock's Attack), and in the duel an unused move still adds
-  // type coverage. Each swap or extra move is simulated and kept only when the result does not drop
-  // (auditoria de 2026-12-02: the shown moveset must earn the score). A used slot stays as it was; an empty
-  // slot is always filled (decisão do usuário, 2026-12-02: "pokémons devem ter 4 golpes"), with the backup
-  // that costs the least, and the score is that of the full moveset. Without a damage backup, any other
-  // free move (status, heal, fixed damage) fills it.
-  const spare = pool.filter(move => !move.machine && !best.moves.includes(move) && !backups.includes(move));
+  const validBackupDamage = (move, list) => move.kind === 'damage' && !move.fixed && !move.superFang
+    && (!move.needsSleep || hasSleepIn(list));
+  // Expensive HMs/rare TMs are never used purely as filler; cheap Mini TMs may fill when free damage runs out.
+  const freeDamage = pool.filter(move => !move.machine && move.kind === 'damage' && !move.fixed && !move.superFang);
+  const miniDamage = pool.filter(move => move.machine === 'mini' && move.kind === 'damage' && !move.fixed && !move.superFang);
+  const freeUtility = pool.filter(move => !move.machine && move.kind !== 'damage');
   let current = [...best.moves];
   let value = best.value;
   const slots = [
@@ -1072,16 +1113,25 @@ function fillSlots(mode, best, pool, stats, types, target = []) {
     ...Array.from({ length: Math.max(0, 4 - best.moves.length) }, () => null),
   ];
   for (const slot of slots) {
-    const covered = new Set(current.filter((move, index) => index !== slot && move.kind === 'damage').map(move => move.type));
+    const others = current.filter((_, index) => index !== slot);
+    const covered = new Set(others.filter(move => move.kind === 'damage').map(move => move.type));
     const score = move => worth(move) * (covered.has(move.type) ? 1 : NEW_TYPE_BONUS);
-    let ranked = backups.filter(move => !current.includes(move)).sort((a, b) => score(b) - score(a)).slice(0, 5);
-    if (!ranked.length && slot === null) ranked = spare.filter(move => !current.includes(move)).slice(0, 8);
+    const rankedFree = freeDamage.filter(move => !current.includes(move) && validBackupDamage(move, others))
+      .sort((a, b) => score(b) - score(a)).slice(0, 6);
+    const rankedMini = miniDamage.filter(move => !current.includes(move) && validBackupDamage(move, others))
+      .sort((a, b) => score(b) - score(a)).slice(0, 4);
+    const rankedUtility = freeUtility.filter(move => !current.includes(move))
+      .sort((a, b) => utilityRank(b, others) - utilityRank(a, others)).slice(0, 6);
+    const goodUtility = rankedUtility.filter(move => utilityRank(move, others) >= 55);
+    const weakUtility = rankedUtility.filter(move => utilityRank(move, others) < 55);
+    const candidates = [...rankedFree, ...rankedMini, ...goodUtility, ...weakUtility];
     let fallback = null;
     let accepted = false;
-    for (const move of ranked) {
+    const minShare = mode === 'pve' ? 0.99 : 0.995;
+    for (const move of candidates) {
       const trial = slot === null ? [...current, move] : current.map((other, index) => (index === slot ? move : other));
-      const result = simulate(stats, trial, types, target).value;
-      if (result >= value * 0.995) {
+      const result = evalFn(trial);
+      if (result >= value * minShare) {
         current = trial;
         value = Math.max(value, result);
         accepted = true;
@@ -1094,7 +1144,168 @@ function fillSlots(mode, best, pool, stats, types, target = []) {
       value = fallback.result;
     }
   }
-  return { moves: current.map(move => move.name), value };
+  return { moves: current.map(move => move.name), moveObjs: current, value };
+}
+
+// Greedily identifies filler (optional) slots: moves whose removal (starting from 0-use or lowest-impact)
+// keeps >= 99% of the full moveset's score. Also picks up to 4 safe, diverse alternatives for those slots.
+function analyzeFillers(mode, shownMoves, pool, rawEval, usesByName = null) {
+  if (shownMoves.length <= 1) return { fillers: [], alts: [] };
+  const cache = new Map();
+  const evalFn = list => {
+    // In Hunt (groupFight), non-damaging moves do not run, so key only by damaging moves.
+    const relevant = mode === 'pve' ? list.filter(move => move.kind === 'damage') : list;
+    const id = relevant.map(move => move.key).sort().join('|');
+    if (!cache.has(id)) cache.set(id, rawEval(list));
+    return cache.get(id);
+  };
+  const full = evalFn(shownMoves);
+  if (!(full > 0)) return { fillers: [], alts: [] };
+  let core = [...shownMoves];
+  // First strip moves with 0 uses if removing them keeps >= 99% of the score.
+  if (usesByName) {
+    for (const move of shownMoves) {
+      if ((usesByName.get(move.name) ?? 0) > 0) continue;
+      const without = core.filter(item => item !== move);
+      if (!without.some(item => item.kind === 'damage')) continue;
+      if (evalFn(without) >= full * 0.99) core = without;
+    }
+  }
+  // Then greedily drop any remaining lowest-impact move while core keeps >= 99% of full score.
+  while (core.length > 1) {
+    let bestDrop = null;
+    for (const move of core) {
+      const without = core.filter(item => item !== move);
+      if (!without.some(item => item.kind === 'damage')) continue;
+      const score = evalFn(without);
+      if (score >= full * 0.99 && (!bestDrop || score > bestDrop.score)) bestDrop = { without, score };
+    }
+    if (!bestDrop) break;
+    core = bestDrop.without;
+  }
+  const coreSet = new Set(core);
+  const fillers = shownMoves.filter(move => !coreSet.has(move)).map(move => move.name);
+  if (!fillers.length) return { fillers: [], alts: [] };
+
+  const shownSet = new Set(shownMoves);
+  const coreTypes = new Set(core.filter(move => move.kind === 'damage').map(move => move.type));
+  const coreHasSleep = hasSleepIn(core);
+  const reasonOf = move => {
+    if (move.kind === 'heal') return 'cura';
+    if (move.kind === 'status') {
+      const rank = utilityRank(move, core);
+      if (rank >= 80) return 'reforço';
+      if (rank >= 55) return 'utilidade';
+      return null;
+    }
+    if (move.fixed || move.superFang || (move.needsSleep && !coreHasSleep)) return null;
+    if (mode === 'pve' && move.targets >= 1.5) return 'área';
+    if (!coreTypes.has(move.type)) return 'cobertura';
+    return 'dano';
+  };
+  const priorityOf = (move, reason) => {
+    const base = { área: 500, cobertura: 420, cura: 380, reforço: 350, utilidade: 300, dano: 200 }[reason] ?? 0;
+    const power = move.kind === 'damage' ? (move.power * move.stab * move.hits * move.accuracy) : utilityRank(move, core) * 1.5;
+    const costPenalty = move.machine === 'hm' || move.machine === 'tm' ? 60 : move.machine === 'mini' ? 15 : 0;
+    return base + power - costPenalty;
+  };
+  const candidates = pool
+    .filter(move => !shownSet.has(move))
+    .map(move => ({ move, reason: reasonOf(move) }))
+    .filter(item => item.reason)
+    .sort((a, b) => priorityOf(b.move, b.reason) - priorityOf(a.move, a.reason));
+
+  const alts = [];
+  const reasonCounts = new Map();
+  for (const { move, reason } of candidates) {
+    if (alts.length >= 4) break;
+    if ((reasonCounts.get(reason) ?? 0) >= 2) continue;
+    // Check that putting this alternative into a filler slot does not hurt the core score.
+    if (evalFn([...core, move]) < full * 0.985) continue;
+    const tag = machineLabel(move);
+    alts.push({ name: move.name, reason, ...(tag ? { machine: tag } : {}) });
+    reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1);
+  }
+  return { fillers, alts };
+}
+
+// Refines a Hunt moveset directly against the real scoreHunt simulation (groupFight), using a fast
+// representative subset of bands during the hill climb and caching every evaluated move set.
+function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats, types) {
+  const fastPlan = {
+    bands: plan.bands.filter(band => [75, 150, 225, 275, 300].includes(band.level))
+      .map(band => ({ ...band, hunts: band.hunts.slice(0, 2) })),
+  };
+  const searchPlan = fastPlan.bands.length ? fastPlan : plan;
+  const cache = new Map();
+  const evalFast = list => {
+    const damage = list.filter(move => move.kind === 'damage');
+    const id = damage.map(move => move.key).sort().join('|');
+    if (!cache.has(id)) cache.set(id, scoreHunt(data, species, damage.map(move => move.key), searchPlan).score);
+    return cache.get(id);
+  };
+  const costOf = list => list.reduce((sum, move) => sum + (move.machineCost ?? 0), 0);
+  const gcd = gcdFor(neutralStats.spe);
+  const allDamage = pool.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang && !move.needsSleep);
+  const rankScore = move => move.power * move.stab * move.hits * move.accuracy * move.pveMult
+    * neutralStats[move.category === 'physical' ? 'atk' : 'spa'] / Math.max(gcd, move.cast, move.cooldown);
+  const sorted = [...allDamage].sort((a, b) => rankScore(b) - rankScore(a));
+  const areaBest = allDamage.filter(move => move.targets >= 1.5).sort((a, b) => rankScore(b) - rankScore(a));
+  const damagePool = [...new Set([...sorted.slice(0, 7), ...areaBest.slice(0, 3), ...allDamage.filter(move => move.airborne)])];
+
+  let current = initialMoves.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang && !move.needsSleep);
+  if (!current.length) current = damagePool.slice(0, 1);
+  let bestScore = evalFast(current);
+
+  for (let round = 0; round < 3; round++) {
+    let improved = null;
+    if (current.length > 1) {
+      for (let i = 0; i < current.length; i++) {
+        const trial = current.filter((_, idx) => idx !== i);
+        const score = evalFast(trial);
+        const savedCost = current[i].machineCost ?? 0;
+        const needed = bestScore * (1 - savedCost + 0.002);
+        if (score >= needed && (!improved || score > improved.score)) {
+          improved = { list: trial, score };
+        }
+      }
+    }
+    const slots = current.length < 4 ? [current.length, ...current.map((_, i) => i)] : current.map((_, i) => i);
+    for (const cand of damagePool) {
+      if (current.includes(cand)) continue;
+      for (const slot of slots) {
+        const trial = slot === current.length ? [...current, cand] : current.map((m, i) => (i === slot ? cand : m));
+        const extraCost = Math.max(0, costOf(trial) - costOf(current));
+        const score = evalFast(trial);
+        if (score > bestScore * (1 + extraCost + 0.005) && (!improved || score > improved.score)) {
+          improved = { list: trial, score };
+        }
+      }
+    }
+    if (!improved) break;
+    current = improved.list;
+    bestScore = improved.score;
+  }
+
+  // Verify every machine move against the full plan so no HM/TM is kept when it acts as a filler.
+  const fullEval = list => scoreHunt(data, species, list.filter(move => move.kind === 'damage').map(move => move.key), plan).score;
+  let fullScore = current.some(move => move.machine) ? fullEval(current) : null;
+  for (let i = 0; i < current.length; i++) {
+    if (!current[i].machine || current.length <= 1) continue;
+    const trial = current.filter((_, idx) => idx !== i);
+    const score = fullEval(trial);
+    if (score >= fullScore * (1 - (current[i].machineCost ?? HM_MIN_GAIN))) {
+      current = trial;
+      fullScore = score;
+      bestScore = evalFast(current);
+      i = -1;
+    }
+  }
+
+  // Pad to 4 moves without dropping the refined scoreHunt result.
+  const filled = fillSlots('pve', { moves: current, value: bestScore, uses: current.map(() => 1) },
+    pool, neutralStats, types, searchPlan, evalFast);
+  return { moves: filled.moves, moveObjs: filled.moveObjs, score: filled.value };
 }
 
 // All eligible hunts define each ideal. The quick search models the principal wild Pokémon.
@@ -1277,6 +1488,10 @@ function recommend(mode, base, pool, types, target = []) {
   const natures = natureScores.slice(0, 3).map(nature => nature.name);
   // The shown moveset (backups included) and its own result: the score must match what is shown.
   const filled = fillSlots(mode, best, pool, neutral, types, target);
+  const usesMap = new Map(best.moves.map((move, index) => [move.name, best.uses?.[index] ?? 0]));
+  const fillerInfo = mode === 'pve' && !Array.isArray(target)
+    ? { fillers: [], alts: [] }
+    : analyzeFillers(mode, filled.moveObjs, pool, trial => simulate(neutral, trial, types, target).value, usesMap);
 
   const share = physical + special > 0 ? Math.max(physical, special) / (physical + special) : 0;
   const hasStatus = best.moves.some(move => move.kind !== 'damage');
@@ -1284,6 +1499,8 @@ function recommend(mode, base, pool, types, target = []) {
     : share >= 0.77 ? (physical >= special ? 'physical' : 'special') : 'mixed';
   return {
     value: filled.value, role, priority, natures, moves: filled.moves,
+    ...(fillerInfo.fillers.length ? { fillers: fillerInfo.fillers } : {}),
+    ...(fillerInfo.alts.length ? { alts: fillerInfo.alts } : {}),
     status: hasStatus, share, physicalShare: physical / Math.max(1, physical + special),
   };
 }
@@ -1371,11 +1588,22 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
   let plan = null;
   let huntResult = null;
   if (searchPlan) {
-    const shown = pve.moves.map(name => moves.find(move => move.name === name));
+    const initial = pve.moves.map(name => moves.find(move => move.name === name)).filter(Boolean);
+    const refined = refineHuntMoveset(rules.huntData, species, initial, moves, searchPlan, huntStats, types);
+    pve.moves = refined.moves;
+    const shown = refined.moveObjs;
     plan = pickHunts(shown, types, huntStats, rules.huntBands);
     huntResult = scoreHunt(rules.huntData, species, shown.map(move => move.key), plan, true);
     pve.score = huntResult.score;
     pve.levels = huntOptions(huntResult.bands);
+    const usesByName = new Map();
+    for (const band of huntResult.bands) {
+      for (const [name, use] of band.balanced?.moveUses ?? []) usesByName.set(name, (usesByName.get(name) ?? 0) + use.uses);
+    }
+    const fillerInfo = analyzeFillers('pve', shown, moves,
+      trial => scoreHunt(rules.huntData, species, trial.map(move => move.key), plan).score, usesByName);
+    if (fillerInfo.fillers.length) pve.fillers = fillerInfo.fillers;
+    if (fillerInfo.alts.length) pve.alts = fillerInfo.alts;
   }
   // "Forte contra" (pedido do usuário, 2026-12-03): the type pairs of real hunt wild ones that the shown
   // hunt moveset hits 4×, the most common in the hunts first.
@@ -1565,7 +1793,11 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
     bosses: bosses ? bosses.map(boss => ({ id: boss.id, target: bossTarget(rows.find(row => row.id === boss.dex)) })) : null };
   huntWild = hunts ? typicalWild(rows, hunts) : DEFAULT_WILD;
   const machineMoves = dex => machines.filter(entry => entry.dex.includes(Number(dex)))
-    .map(entry => ({ ...entry.move, level: 0, machine: true }));
+    .map(entry => ({
+      ...entry.move, level: 0,
+      machine: entry.mini ? 'mini' : (entry.item?.startsWith('hm-') ? 'hm' : 'tm'),
+      machineCost: entry.mini ? MINI_TM_MIN_GAIN : HM_MIN_GAIN,
+    }));
   const poolFor = (dex, byIdMap, predecessorMap) => {
     const pool = lineageMoves(dex, byIdMap, predecessorMap);
     const known = new Set(pool.map(move => move.key));

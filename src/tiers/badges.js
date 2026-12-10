@@ -142,13 +142,19 @@ function sheetColumn(profile, mode, known) {
   const list = document.createElement('ul');
   list.className = 'pafk-sheet-moves';
   let learned = 0;
+  const fillers = new Set(build.fillers ?? []);
+  const altText = build.alts?.length ? ' Outras opções: ' + build.alts.map(alt => `${alt.name} (${alt.reason})`).join(', ') + '.' : '';
   for (const name of build.moves) {
     const item = document.createElement('li');
     const has = known.has(moveKey(name));
+    const isFiller = fillers.has(name);
     if (has) learned++;
-    item.className = has ? 'is-known' : '';
+    item.className = [has ? 'is-known' : '', isFiller ? 'is-filler' : ''].filter(Boolean).join(' ');
     item.textContent = name;
-    if (has) item.title = 'Este Pokémon já conhece';
+    item.title = [
+      has ? 'Este Pokémon já conhece.' : '',
+      isFiller ? 'Opcional (filler): quase não muda a nota.' + altText : '',
+    ].filter(Boolean).join(' ');
     list.append(item);
   }
   learnedCount.textContent = `✓ ${learned}/${build.moves.length}`;
@@ -185,7 +191,7 @@ function createSheetPanel(dex, known) {
   section.dataset.pafkSheet = '';
   section.innerHTML = `
     <header class="lab-head pafk-sheet-head">
-      <h3 title="Golpes por nível da linha evolutiva e HMs da Loja de Celadon (Cut, Rock Smash, Strength, Surf, Waterfall, Fly e Dive). TMs ficam de fora porque só saem da TM Box. ✓ marca os que este Pokémon já conhece.">Moveset recomendado</h3>
+      <h3 title="Golpes por nível da linha evolutiva, HMs da Loja de Celadon e Mini TMs da Mini TM Box. TMs raras da TM Box ficam de fora. ✓ marca os que este Pokémon já conhece; borda tracejada indica slot opcional (filler).">Moveset recomendado</h3>
       <label class="pafk-sheet-ref" hidden>Forma de referência <select></select></label>
       <a class="pafk-hunt-link" data-pafk-hunt target="_blank" rel="noopener" title="Abre a Sugestão de hunt da tier list com os atributos, o nível e os golpes deste Pokémon">Simular hunts deste Pokémon ↗</a>
     </header>
