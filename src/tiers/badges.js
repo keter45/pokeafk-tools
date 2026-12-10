@@ -3,6 +3,13 @@
 // CAPTURE.hunts carries the exact VIP average Ultra Balls from the game's capture calculator
 // (meanCaptureBalls in modelo/capture.mjs); the margin formula remains as fallback.
 const captureCount = new Intl.NumberFormat('pt-BR');
+const captureCompactDecimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+
+function compactBallCount(value, threshold = 10000) {
+  if (value >= 1e6) return `${captureCompactDecimal.format(value / 1e6)}M`;
+  if (value >= threshold) return `${Math.round(value / 1000)}k`;
+  return captureCount.format(value);
+}
 
 function captureMargin(now = Date.now()) {
   const schedule = CAPTURE.profitSchedule;
@@ -12,7 +19,7 @@ function captureMargin(now = Date.now()) {
   return Math.min(Math.max(schedule.from, schedule.to), Math.max(Math.min(schedule.from, schedule.to), value));
 }
 
-function createCaptureSegment(huntId, level, price, name, precomputedAverage) {
+function createCaptureSegment(huntId, level, price, name, precomputedAverage, variant = 'row') {
   const ultra = CAPTURE.ultraBallValue;
   const average = precomputedAverage ?? Math.max(1, Math.round(price / (1 + captureMargin()) / ultra));
   const guaranteed = Math.ceil(CAPTURE.certainAt * price / ultra);
@@ -20,9 +27,11 @@ function createCaptureSegment(huntId, level, price, name, precomputedAverage) {
 
   const segment = document.createElement('span');
   segment.className = 'pafk-tier-seg pafk-catch-seg';
-  segment.dataset.hunt = huntId;
+  segment.dataset.hunt = `${huntId}:${variant}`;
   segment.innerHTML = '<img src="/assets/ui/hud-icons/26-ultra-ball.png" alt=""><b></b>';
-  segment.querySelector('b').textContent = `≈ ${averageLabel}`;
+  segment.querySelector('b').textContent = variant === 'card'
+    ? `~${compactBallCount(average, 100000)} Ultra`
+    : `~${compactBallCount(average)}`;
   segment.title = `Em média, ${averageLabel} para capturar ${name || 'o Pokémon principal'} comum (Nv. ${level} ao capturar). `
     + 'Estimativa com VIP, começando com Sorte acumulada zero e sem bônus. '
     + `Captura garantida com até ${captureCount.format(guaranteed)} Ultra Ball${guaranteed === 1 ? '' : 's'} com VIP. `
@@ -31,40 +40,71 @@ function createCaptureSegment(huntId, level, price, name, precomputedAverage) {
   return segment;
 }
 
-// Names are single lines with an ellipsis, so the badges get a line of their own below the place:
-// the tiers of the main Pokémon and how many Ultra Balls it takes to catch it in this hunt.
-function placeMapBadges(host, dex, huntId) {
-  if (!host || !dex) return;
-  let line = host.querySelector(':scope > .pafk-map-line');
-  if (!line) {
-    line = document.createElement('span');
-    line.className = 'pafk-map-line';
-    line.dataset.pafk = '';
-    host.append(line);
-  }
-  placeTierBadge(line, dex, TIER_MODES);
+// Compact single-line badges in the MAPA: in list rows (.mx-row-main) with 1-letter tier labels and
+// icon-only ball count so every row stays slim; in the selected card (.mx-card) as a full-width bar
+// right below .mx-card-in so .mx-card-txt stays aligned with the sprite and saves vertical space.
+function populateMapLine(line, dex, huntId, name, variant) {
+  placeTierBadge(line, dex, TIER_MODES, variant === 'row');
   const entry = CAPTURE.hunts[huntId];
   const current = line.querySelector(':scope > .pafk-catch-seg');
   if (!entry || String(entry[0]) !== String(dex)) {
     current?.remove();
     return;
   }
-  if (current?.dataset.hunt === huntId) return;
+  const key = `${huntId}:${variant}`;
+  if (current?.dataset.hunt === key) return;
   current?.remove();
-  // The name is the first text of the row or card ("Fearow", or "Fearow · Rota 17").
-  const name = host.querySelector('strong')?.firstChild?.textContent.trim() ?? '';
   const [, level, price, average] = entry;
-  line.append(createCaptureSegment(huntId, level, price, name, average));
+  line.append(createCaptureSegment(huntId, level, price, name, average, variant));
+}
+
+function placeMapRowBadges(host, dex, huntId) {
+  if (!host || !dex) return;
+  let line = host.querySelector(':scope > .pafk-map-line');
+  if (!line) {
+    line = document.createElement('span');
+    line.className = 'pafk-map-line is-row';
+    line.dataset.pafk = '';
+    host.append(line);
+  } else {
+    line.classList.add('is-row');
+  }
+  const name = host.querySelector('strong')?.firstChild?.textContent.trim() ?? '';
+  populateMapLine(line, dex, huntId, name, 'row');
+}
+
+function placeMapCardBadges(card, dex, huntId) {
+  if (!card) return;
+  // Clean up any legacy placement inside .mx-card-txt.
+  card.querySelector('.mx-card-txt > .pafk-map-line')?.remove();
+  const cardIn = card.querySelector(':scope > .mx-card-in');
+  const existing = card.querySelector(':scope > .pafk-map-line');
+  if (!cardIn || !dex) {
+    existing?.remove();
+    return;
+  }
+  let line = existing;
+  if (!line) {
+    line = document.createElement('div');
+    line.className = 'pafk-map-line is-card';
+    line.dataset.pafk = '';
+    cardIn.after(line);
+  } else {
+    line.classList.add('is-card');
+    if (cardIn.nextElementSibling !== line) cardIn.after(line);
+  }
+  const name = cardIn.querySelector('.mx-card-txt strong')?.firstChild?.textContent.trim() ?? '';
+  populateMapLine(line, dex, huntId, name, 'card');
 }
 
 function decorateMap() {
   for (const row of document.querySelectorAll('.modal .mx-row[data-hunt]')) {
-    placeMapBadges(row.querySelector('.mx-row-main'), dexFromAsset(row.querySelector('.icon')?.style.backgroundImage), row.dataset.hunt);
+    placeMapRowBadges(row.querySelector('.mx-row-main'), dexFromAsset(row.querySelector('.icon')?.style.backgroundImage), row.dataset.hunt);
   }
   // The card has no hunt id; it shows the hunt selected in the list.
   const selected = document.querySelector('.modal .mx-row.sel[data-hunt]')?.dataset.hunt;
   for (const card of document.querySelectorAll('.modal .mx-card')) {
-    placeMapBadges(card.querySelector('.mx-card-txt'), dexFromAsset(card.querySelector('.mx-card-art img')?.getAttribute('src')), selected);
+    placeMapCardBadges(card, dexFromAsset(card.querySelector('.mx-card-art img')?.getAttribute('src')), selected);
   }
 }
 

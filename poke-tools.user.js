@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.11.3
+// @version      2.11.4
 // @description  Ferramentas para o pokeAFK só de leitura: filtros no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -787,9 +787,9 @@
     // Three tier lists (pedido do usuário, 2026-12-02): the hunt (XP per hour, several wild ones at once),
     // a single-target boss (damage per second) and a competitive duel.
     const MODES = {
-      pve: { label: 'Hunt (XP e ₽/h)', short: 'Hunt', title: 'Hunt' },
-      boss: { label: 'Boss (dano)', short: 'Boss', title: 'Boss' },
-      pvp: { label: 'Competitivo', short: 'Comp', title: 'Competitivo' },
+      pve: { label: 'Hunt (XP e ₽/h)', short: 'Hunt', tiny: 'H', title: 'Hunt' },
+      boss: { label: 'Boss (dano)', short: 'Boss', tiny: 'B', title: 'Boss' },
+      pvp: { label: 'Competitivo', short: 'Comp', tiny: 'C', title: 'Competitivo' },
     };
     const MODE_KEY = 'pokeafk-market-filtros:mode';
     function readMode() {
@@ -825,37 +825,39 @@
     }
 
     // General list (pedido do usuário, 2026-12-03): the average of the three scores, shown first in the badge.
-    const GENERAL = { short: 'Geral', title: 'Geral (média das três)' };
+    const GENERAL = { short: 'Geral', tiny: 'G', title: 'Geral (média das três)' };
     const TIER_MODES = Object.keys(MODES);
-    function tierSegment(mode, tier, showMode = true) {
+    function tierSegment(mode, tier, showMode = true, compact = false) {
       const segment = document.createElement('span');
       segment.className = 'pafk-tier-seg';
       segment.dataset.tier = tier;
-      segment.innerHTML = `${showMode ? `<small>${(MODES[mode] ?? GENERAL).short}</small>` : ''}<b>${tier}</b>`;
+      const info = MODES[mode] ?? GENERAL;
+      segment.innerHTML = `${showMode ? `<small>${compact ? info.tiny : info.short}</small>` : ''}<b>${tier}</b>`;
       return segment;
     }
 
-    function createTierBadge(dex, modes = ['general', ...TIER_MODES]) {
+    function createTierBadge(dex, modes = ['general', ...TIER_MODES], compact = false) {
       const ratings = modes.map(mode => [mode, speciesRating(dex, mode)]).filter(([, profile]) => profile);
       if (!ratings.length) return null;
       const badge = document.createElement('span');
       badge.className = TIER_BADGE;
       badge.dataset.dex = String(dex);
+      if (compact) badge.dataset.compact = '1';
       badge.title = ratings.map(([mode, profile]) => {
         const reference = String(profile.id) === String(dex) ? '' : ` (${profile.name})`;
         return `${(MODES[mode] ?? GENERAL).title}: tier ${profile[mode].tier}, nota ${scoreFormat.format(profile[mode].score)}${reference}`;
       }).join(' · ');
       badge.setAttribute('aria-label', badge.title);
-      badge.append(...ratings.map(([mode, profile]) => tierSegment(mode, profile[mode].tier)));
+      badge.append(...ratings.map(([mode, profile]) => tierSegment(mode, profile[mode].tier, true, compact)));
       return badge;
     }
 
-    function placeTierBadge(host, dex, modes) {
+    function placeTierBadge(host, dex, modes, compact = false) {
       if (!host || !dex) return;
       const current = host.querySelector(`:scope > .${TIER_BADGE}`);
-      if (current?.dataset.dex === String(dex)) return;
+      if (current?.dataset.dex === String(dex) && Boolean(current.dataset.compact) === Boolean(compact)) return;
       current?.remove();
-      const badge = createTierBadge(dex, modes);
+      const badge = createTierBadge(dex, modes, compact);
       if (!badge) return;
       badge.dataset.pafk = '';
       host.append(badge);
@@ -880,6 +882,13 @@
     // CAPTURE.hunts carries the exact VIP average Ultra Balls from the game's capture calculator
     // (meanCaptureBalls in modelo/capture.mjs); the margin formula remains as fallback.
     const captureCount = new Intl.NumberFormat('pt-BR');
+    const captureCompactDecimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+
+    function compactBallCount(value, threshold = 10000) {
+      if (value >= 1e6) return `${captureCompactDecimal.format(value / 1e6)}M`;
+      if (value >= threshold) return `${Math.round(value / 1000)}k`;
+      return captureCount.format(value);
+    }
 
     function captureMargin(now = Date.now()) {
       const schedule = CAPTURE.profitSchedule;
@@ -889,7 +898,7 @@
       return Math.min(Math.max(schedule.from, schedule.to), Math.max(Math.min(schedule.from, schedule.to), value));
     }
 
-    function createCaptureSegment(huntId, level, price, name, precomputedAverage) {
+    function createCaptureSegment(huntId, level, price, name, precomputedAverage, variant = 'row') {
       const ultra = CAPTURE.ultraBallValue;
       const average = precomputedAverage ?? Math.max(1, Math.round(price / (1 + captureMargin()) / ultra));
       const guaranteed = Math.ceil(CAPTURE.certainAt * price / ultra);
@@ -897,9 +906,11 @@
 
       const segment = document.createElement('span');
       segment.className = 'pafk-tier-seg pafk-catch-seg';
-      segment.dataset.hunt = huntId;
+      segment.dataset.hunt = `${huntId}:${variant}`;
       segment.innerHTML = '<img src="/assets/ui/hud-icons/26-ultra-ball.png" alt=""><b></b>';
-      segment.querySelector('b').textContent = `≈ ${averageLabel}`;
+      segment.querySelector('b').textContent = variant === 'card'
+        ? `~${compactBallCount(average, 100000)} Ultra`
+        : `~${compactBallCount(average)}`;
       segment.title = `Em média, ${averageLabel} para capturar ${name || 'o Pokémon principal'} comum (Nv. ${level} ao capturar). `
         + 'Estimativa com VIP, começando com Sorte acumulada zero e sem bônus. '
         + `Captura garantida com até ${captureCount.format(guaranteed)} Ultra Ball${guaranteed === 1 ? '' : 's'} com VIP. `
@@ -908,40 +919,71 @@
       return segment;
     }
 
-    // Names are single lines with an ellipsis, so the badges get a line of their own below the place:
-    // the tiers of the main Pokémon and how many Ultra Balls it takes to catch it in this hunt.
-    function placeMapBadges(host, dex, huntId) {
-      if (!host || !dex) return;
-      let line = host.querySelector(':scope > .pafk-map-line');
-      if (!line) {
-        line = document.createElement('span');
-        line.className = 'pafk-map-line';
-        line.dataset.pafk = '';
-        host.append(line);
-      }
-      placeTierBadge(line, dex, TIER_MODES);
+    // Compact single-line badges in the MAPA: in list rows (.mx-row-main) with 1-letter tier labels and
+    // icon-only ball count so every row stays slim; in the selected card (.mx-card) as a full-width bar
+    // right below .mx-card-in so .mx-card-txt stays aligned with the sprite and saves vertical space.
+    function populateMapLine(line, dex, huntId, name, variant) {
+      placeTierBadge(line, dex, TIER_MODES, variant === 'row');
       const entry = CAPTURE.hunts[huntId];
       const current = line.querySelector(':scope > .pafk-catch-seg');
       if (!entry || String(entry[0]) !== String(dex)) {
         current?.remove();
         return;
       }
-      if (current?.dataset.hunt === huntId) return;
+      const key = `${huntId}:${variant}`;
+      if (current?.dataset.hunt === key) return;
       current?.remove();
-      // The name is the first text of the row or card ("Fearow", or "Fearow · Rota 17").
-      const name = host.querySelector('strong')?.firstChild?.textContent.trim() ?? '';
       const [, level, price, average] = entry;
-      line.append(createCaptureSegment(huntId, level, price, name, average));
+      line.append(createCaptureSegment(huntId, level, price, name, average, variant));
+    }
+
+    function placeMapRowBadges(host, dex, huntId) {
+      if (!host || !dex) return;
+      let line = host.querySelector(':scope > .pafk-map-line');
+      if (!line) {
+        line = document.createElement('span');
+        line.className = 'pafk-map-line is-row';
+        line.dataset.pafk = '';
+        host.append(line);
+      } else {
+        line.classList.add('is-row');
+      }
+      const name = host.querySelector('strong')?.firstChild?.textContent.trim() ?? '';
+      populateMapLine(line, dex, huntId, name, 'row');
+    }
+
+    function placeMapCardBadges(card, dex, huntId) {
+      if (!card) return;
+      // Clean up any legacy placement inside .mx-card-txt.
+      card.querySelector('.mx-card-txt > .pafk-map-line')?.remove();
+      const cardIn = card.querySelector(':scope > .mx-card-in');
+      const existing = card.querySelector(':scope > .pafk-map-line');
+      if (!cardIn || !dex) {
+        existing?.remove();
+        return;
+      }
+      let line = existing;
+      if (!line) {
+        line = document.createElement('div');
+        line.className = 'pafk-map-line is-card';
+        line.dataset.pafk = '';
+        cardIn.after(line);
+      } else {
+        line.classList.add('is-card');
+        if (cardIn.nextElementSibling !== line) cardIn.after(line);
+      }
+      const name = cardIn.querySelector('.mx-card-txt strong')?.firstChild?.textContent.trim() ?? '';
+      populateMapLine(line, dex, huntId, name, 'card');
     }
 
     function decorateMap() {
       for (const row of document.querySelectorAll('.modal .mx-row[data-hunt]')) {
-        placeMapBadges(row.querySelector('.mx-row-main'), dexFromAsset(row.querySelector('.icon')?.style.backgroundImage), row.dataset.hunt);
+        placeMapRowBadges(row.querySelector('.mx-row-main'), dexFromAsset(row.querySelector('.icon')?.style.backgroundImage), row.dataset.hunt);
       }
       // The card has no hunt id; it shows the hunt selected in the list.
       const selected = document.querySelector('.modal .mx-row.sel[data-hunt]')?.dataset.hunt;
       for (const card of document.querySelectorAll('.modal .mx-card')) {
-        placeMapBadges(card.querySelector('.mx-card-txt'), dexFromAsset(card.querySelector('.mx-card-art img')?.getAttribute('src')), selected);
+        placeMapCardBadges(card, dexFromAsset(card.querySelector('.mx-card-art img')?.getAttribute('src')), selected);
       }
     }
 
@@ -2163,13 +2205,27 @@
         #pafk-tier-sorted .pafk-sort-group[hidden] { display: none; }
         #pafk-tier-sorted .pafk-sort-group .${TIER_BADGE} { margin: 0; font-size: 14px; }
         #pafk-tier-sorted .pafk-sort-group small { margin-inline-start: auto; color: #465982; font-weight: 600; }
-        .pafk-map-line { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-self: flex-start; align-items: stretch; gap: 3px; margin: 2px 0 0; font-size: 10px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
-        .pafk-map-line > .${TIER_BADGE} { flex-wrap: wrap; margin: 0; font-size: inherit; line-height: inherit; }
-        .pafk-map-line .pafk-tier-seg { padding: 0 4px; }
-        .pafk-map-line .pafk-tier-seg small { font-size: 9px; }
+        .pafk-map-line { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-self: flex-start; align-items: center; gap: 2px 3px; margin: 2px 0 0; font-size: 9.5px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+        .pafk-map-line > .${TIER_BADGE} { flex-wrap: nowrap; gap: 2px; margin: 0; font-size: inherit; line-height: inherit; }
+        .pafk-map-line .pafk-tier-seg { gap: 2px; padding: 0 3.5px; border-radius: 4px; }
+        .pafk-map-line .pafk-tier-seg small { font-size: 8.5px; opacity: .78; }
+        .pafk-map-line .pafk-tier-seg b { font-weight: 800; }
+        /* Full-width compact bar inside .mx-card, between .mx-card-in and .mx-acts. */
+        .pafk-map-line.is-card {
+          display: flex; flex-wrap: wrap; width: 100%; box-sizing: border-box; justify-content: space-between; align-items: center;
+          gap: 4px 6px; margin: 6px 0 0; padding: 3px 6px; border-radius: 7px;
+          border: 1px solid rgba(25, 88, 184, .14); background: rgba(25, 88, 184, .045);
+          font-size: 10px;
+        }
+        .pafk-map-line.is-card > .${TIER_BADGE} { gap: 3px; }
+        .pafk-map-line.is-card .pafk-tier-seg { padding: 1px 4.5px; border-radius: 4px; }
+        .pafk-map-line.is-card .pafk-tier-seg small { font-size: 9px; }
+        .pafk-map-line.is-card > .pafk-catch-seg { margin-inline-start: auto; padding: 1px 5px; }
         /* Neutral label for the number of Ultra Balls. */
-        .pafk-catch-seg { align-items: center; --pafk-tier-bg: #f2f5fa; --pafk-tier-fg: #22324f; --pafk-tier-edge: #c9d3e2; font-variant-numeric: tabular-nums; white-space: normal; }
-        .pafk-catch-seg img { flex: none; width: 11px; height: 11px; image-rendering: pixelated; }
+        .pafk-catch-seg { align-items: center; gap: 2px; --pafk-tier-bg: #f2f5fa; --pafk-tier-fg: #22324f; --pafk-tier-edge: #c9d3e2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .pafk-catch-seg b { font-weight: 700; }
+        .pafk-catch-seg img { flex: none; width: 10px; height: 10px; image-rendering: pixelated; }
+        .pafk-map-line.is-card .pafk-catch-seg img { width: 11px; height: 11px; }
         .lab-tags .${TIER_BADGE} { margin-inline-start: 2px; align-self: center; }
         .lab-panel.pafk-sheet { grid-column: 1 / -1; --section-color: #1958b8; --section-bg: #eef4ff; }
         .pafk-sheet .pafk-sheet-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }

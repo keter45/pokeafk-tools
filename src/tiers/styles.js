@@ -431,13 +431,27 @@ function installStyles() {
     #pafk-tier-sorted .pafk-sort-group[hidden] { display: none; }
     #pafk-tier-sorted .pafk-sort-group .${TIER_BADGE} { margin: 0; font-size: 14px; }
     #pafk-tier-sorted .pafk-sort-group small { margin-inline-start: auto; color: #465982; font-weight: 600; }
-    .pafk-map-line { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-self: flex-start; align-items: stretch; gap: 3px; margin: 2px 0 0; font-size: 10px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
-    .pafk-map-line > .${TIER_BADGE} { flex-wrap: wrap; margin: 0; font-size: inherit; line-height: inherit; }
-    .pafk-map-line .pafk-tier-seg { padding: 0 4px; }
-    .pafk-map-line .pafk-tier-seg small { font-size: 9px; }
+    .pafk-map-line { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-self: flex-start; align-items: center; gap: 2px 3px; margin: 2px 0 0; font-size: 9.5px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+    .pafk-map-line > .${TIER_BADGE} { flex-wrap: nowrap; gap: 2px; margin: 0; font-size: inherit; line-height: inherit; }
+    .pafk-map-line .pafk-tier-seg { gap: 2px; padding: 0 3.5px; border-radius: 4px; }
+    .pafk-map-line .pafk-tier-seg small { font-size: 8.5px; opacity: .78; }
+    .pafk-map-line .pafk-tier-seg b { font-weight: 800; }
+    /* Full-width compact bar inside .mx-card, between .mx-card-in and .mx-acts. */
+    .pafk-map-line.is-card {
+      display: flex; flex-wrap: wrap; width: 100%; box-sizing: border-box; justify-content: space-between; align-items: center;
+      gap: 4px 6px; margin: 6px 0 0; padding: 3px 6px; border-radius: 7px;
+      border: 1px solid rgba(25, 88, 184, .14); background: rgba(25, 88, 184, .045);
+      font-size: 10px;
+    }
+    .pafk-map-line.is-card > .${TIER_BADGE} { gap: 3px; }
+    .pafk-map-line.is-card .pafk-tier-seg { padding: 1px 4.5px; border-radius: 4px; }
+    .pafk-map-line.is-card .pafk-tier-seg small { font-size: 9px; }
+    .pafk-map-line.is-card > .pafk-catch-seg { margin-inline-start: auto; padding: 1px 5px; }
     /* Neutral label for the number of Ultra Balls. */
-    .pafk-catch-seg { align-items: center; --pafk-tier-bg: #f2f5fa; --pafk-tier-fg: #22324f; --pafk-tier-edge: #c9d3e2; font-variant-numeric: tabular-nums; white-space: normal; }
-    .pafk-catch-seg img { flex: none; width: 11px; height: 11px; image-rendering: pixelated; }
+    .pafk-catch-seg { align-items: center; gap: 2px; --pafk-tier-bg: #f2f5fa; --pafk-tier-fg: #22324f; --pafk-tier-edge: #c9d3e2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .pafk-catch-seg b { font-weight: 700; }
+    .pafk-catch-seg img { flex: none; width: 10px; height: 10px; image-rendering: pixelated; }
+    .pafk-map-line.is-card .pafk-catch-seg img { width: 11px; height: 11px; }
     .lab-tags .${TIER_BADGE} { margin-inline-start: 2px; align-self: center; }
     .lab-panel.pafk-sheet { grid-column: 1 / -1; --section-color: #1958b8; --section-bg: #eef4ff; }
     .pafk-sheet .pafk-sheet-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }

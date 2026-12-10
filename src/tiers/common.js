@@ -51,9 +51,9 @@ function profileCategory(profile) {
 // Three tier lists (pedido do usuário, 2026-12-02): the hunt (XP per hour, several wild ones at once),
 // a single-target boss (damage per second) and a competitive duel.
 const MODES = {
-  pve: { label: 'Hunt (XP e ₽/h)', short: 'Hunt', title: 'Hunt' },
-  boss: { label: 'Boss (dano)', short: 'Boss', title: 'Boss' },
-  pvp: { label: 'Competitivo', short: 'Comp', title: 'Competitivo' },
+  pve: { label: 'Hunt (XP e ₽/h)', short: 'Hunt', tiny: 'H', title: 'Hunt' },
+  boss: { label: 'Boss (dano)', short: 'Boss', tiny: 'B', title: 'Boss' },
+  pvp: { label: 'Competitivo', short: 'Comp', tiny: 'C', title: 'Competitivo' },
 };
 const MODE_KEY = 'pokeafk-market-filtros:mode';
 function readMode() {
@@ -89,37 +89,39 @@ function speciesRating(dex, mode) {
 }
 
 // General list (pedido do usuário, 2026-12-03): the average of the three scores, shown first in the badge.
-const GENERAL = { short: 'Geral', title: 'Geral (média das três)' };
+const GENERAL = { short: 'Geral', tiny: 'G', title: 'Geral (média das três)' };
 const TIER_MODES = Object.keys(MODES);
-function tierSegment(mode, tier, showMode = true) {
+function tierSegment(mode, tier, showMode = true, compact = false) {
   const segment = document.createElement('span');
   segment.className = 'pafk-tier-seg';
   segment.dataset.tier = tier;
-  segment.innerHTML = `${showMode ? `<small>${(MODES[mode] ?? GENERAL).short}</small>` : ''}<b>${tier}</b>`;
+  const info = MODES[mode] ?? GENERAL;
+  segment.innerHTML = `${showMode ? `<small>${compact ? info.tiny : info.short}</small>` : ''}<b>${tier}</b>`;
   return segment;
 }
 
-function createTierBadge(dex, modes = ['general', ...TIER_MODES]) {
+function createTierBadge(dex, modes = ['general', ...TIER_MODES], compact = false) {
   const ratings = modes.map(mode => [mode, speciesRating(dex, mode)]).filter(([, profile]) => profile);
   if (!ratings.length) return null;
   const badge = document.createElement('span');
   badge.className = TIER_BADGE;
   badge.dataset.dex = String(dex);
+  if (compact) badge.dataset.compact = '1';
   badge.title = ratings.map(([mode, profile]) => {
     const reference = String(profile.id) === String(dex) ? '' : ` (${profile.name})`;
     return `${(MODES[mode] ?? GENERAL).title}: tier ${profile[mode].tier}, nota ${scoreFormat.format(profile[mode].score)}${reference}`;
   }).join(' · ');
   badge.setAttribute('aria-label', badge.title);
-  badge.append(...ratings.map(([mode, profile]) => tierSegment(mode, profile[mode].tier)));
+  badge.append(...ratings.map(([mode, profile]) => tierSegment(mode, profile[mode].tier, true, compact)));
   return badge;
 }
 
-function placeTierBadge(host, dex, modes) {
+function placeTierBadge(host, dex, modes, compact = false) {
   if (!host || !dex) return;
   const current = host.querySelector(`:scope > .${TIER_BADGE}`);
-  if (current?.dataset.dex === String(dex)) return;
+  if (current?.dataset.dex === String(dex) && Boolean(current.dataset.compact) === Boolean(compact)) return;
   current?.remove();
-  const badge = createTierBadge(dex, modes);
+  const badge = createTierBadge(dex, modes, compact);
   if (!badge) return;
   badge.dataset.pafk = '';
   host.append(badge);
