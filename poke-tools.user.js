@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.11.4
+// @version      2.11.5
 // @description  Ferramentas para o pokeAFK só de leitura: filtros no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -1128,16 +1128,45 @@
       if (link.href !== href) link.href = href;
     }
 
+    function readSheetStats(lab) {
+      const stats = [...lab.querySelectorAll('.lab-stats .lab-stat .lab-stat-n strong')]
+        .map(element => Number(element.textContent.replace(/\D+/g, '')));
+      return stats.length === 6 && stats.every(value => value > 0) ? stats : null;
+    }
+
+    function readSheetIvs(lab) {
+      const ivs = [...lab.querySelectorAll('.lab-stats .lab-stat .lab-stat-n')].map(cell => {
+        const title = cell.querySelector(':scope > span')?.getAttribute('title') ?? '';
+        const original = title.match(/IV original:\s*(\d+)/i)?.[1];
+        const shown = cell.querySelector('.lab-ivq')?.textContent.match(/\d+/)?.[0];
+        const raw = original ?? shown;
+        return raw === undefined ? NaN : Number(raw);
+      });
+      return ivs.length === 6 && ivs.every(value => Number.isInteger(value) && value >= 0 && value <= 31) ? ivs : null;
+    }
+
+    function readSheetNature(lab) {
+      const text = lab.querySelector('.lab-nature b')?.textContent.trim();
+      return text && NATURES.includes(text) ? text : null;
+    }
+
     function updateHuntLink(lab, dex, movesPanel) {
       const link = lab.querySelector('[data-pafk-hunt]');
       if (!link) return;
-      const params = new URLSearchParams({ dex: String(dex), src: 'ficha' });
+      const shiny = lab.classList.contains('lab-shiny') || Boolean(lab.querySelector('.lab-hero.is-shiny'));
+      const params = new URLSearchParams({ dex: String(dex), shiny: shiny ? '1' : '0', src: 'ficha' });
       const level = lab.querySelector('.lab-level')?.textContent.match(/\d+/)?.[0];
       if (level) params.set('lv', level);
-      if (lab.classList.contains('lab-shiny') || lab.querySelector('.lab-hero.is-shiny')) params.set('shiny', '1');
-      const stats = [...lab.querySelectorAll('.lab-stats .lab-stat .lab-stat-n strong')]
-        .map(element => Number(element.textContent.replace(/\D+/g, '')));
-      if (stats.length === 6 && stats.every(value => value > 0)) params.set('stats', stats.join(','));
+      const hud = document.querySelector('.hud.world-hud');
+      const trainerNode = hud?.querySelector('.hud-trainer-level');
+      const trainer = (trainerNode?.getAttribute('aria-label') ?? trainerNode?.textContent)?.match(/\d+/)?.[0];
+      if (trainer) params.set('trainer', trainer);
+      const ivs = readSheetIvs(lab);
+      if (ivs) params.set('ivs', ivs.join(','));
+      const nature = readSheetNature(lab);
+      if (nature) params.set('nat', nature);
+      const stats = readSheetStats(lab);
+      if (stats) params.set('stats', stats.join(','));
       const moves = [...movesPanel.querySelectorAll('.mv-name')].map(element => element.textContent.trim().toUpperCase()).filter(Boolean);
       if (moves.length) params.set('moves', moves.slice(0, 4).join('|'));
       setHuntLink(link, params);
@@ -1160,7 +1189,8 @@
 
       const shiny = sprite[2] === 's';
       const hud = document.querySelector('.hud.world-hud');
-      const trainer = hud?.querySelector('.hud-trainer-level')?.textContent.match(/\d+/)?.[0];
+      const trainerNode = hud?.querySelector('.hud-trainer-level');
+      const trainer = (trainerNode?.getAttribute('aria-label') ?? trainerNode?.textContent)?.match(/\d+/)?.[0];
       const { ivs, nature, stats, moves } = leagueObservedPokemon(hud, mon.dataset.mcMon, { dex, level, shiny });
       const params = new URLSearchParams({ dex, lv: level, shiny: shiny ? '1' : '0', src: 'cacas' });
       if (trainer) params.set('trainer', trainer);
@@ -1181,8 +1211,9 @@
       }
       const name = target.querySelector('h3')?.textContent.trim();
       link.setAttribute('aria-label', name ? `Simular hunts de ${name} (abre em outra aba)` : 'Simular hunts (abre em outra aba)');
-      link.title = stats && moves ? 'Abre a Sugestão de hunt com os dados da ficha lida nesta sessão'
-        : 'Abre a Sugestão de hunt. Você pode ajustar os atributos e golpes no simulador.';
+      link.title = stats && moves ? 'Abre a Sugestão de hunt com os atributos exatos, IVs, natureza e golpes da ficha.'
+        : ivs || nature ? 'Abre a Sugestão de hunt com os IVs e a natureza lidos do PC/ficha. Abra a ficha do Pokémon para enviar também os atributos com Boost.'
+        : 'Abre a Sugestão de hunt. Abra o PC ou a ficha do Pokémon antes para preencher IVs, natureza e atributos automaticamente.';
       setHuntLink(link, params);
     }
 
@@ -3014,14 +3045,17 @@
       const dex = Number(sheet.dataset.labDex);
       const level = leagueExportInt(leagueExportText(sheet, '.lab-level'));
       if (!dex || !level) return null;
-      const stats = [...sheet.querySelectorAll('.lab-stats .lab-stat .lab-stat-n strong')]
-        .map(node => leagueExportInt(node.textContent));
+      const stats = readSheetStats(sheet);
+      const ivs = readSheetIvs(sheet);
+      const nature = readSheetNature(sheet);
       const names = [...sheet.querySelectorAll('section[data-lab-section="golpes"] .mv-name')].map(node => node.textContent.trim());
       const action = sheet.querySelector('.lab-foot-btns :is([data-tobox], [data-lead])');
       return {
         id: action?.dataset.tobox ?? action?.dataset.lead,
         dex, level, shiny: sheet.classList.contains('lab-shiny'), xp: leagueExportInt(leagueExportText(sheet, '.lab-xp strong')),
-        ...(stats.length === 6 && stats.every(value => value > 0) ? { stats } : {}),
+        ...(stats ? { stats } : {}),
+        ...(ivs ? { ivs } : {}),
+        ...(nature ? { nature } : {}),
         ...(names.length ? { moves: names.slice(0, 4) } : {}),
         ...(level > 100 ? { candy: true } : {}),
       };
@@ -3131,12 +3165,28 @@
     }
     
     function leagueObservedPokemon(hud, id, current) {
-      const cache = leagueExportCache.get(leagueExportAccount(hud));
-      const card = cache?.party?.find(mon => mon.id === id) ?? cache?.box.get(id);
-      const sheet = cache?.sheets.get(id);
+      const account = leagueExportAccount(hud);
+      if (!account) return {};
+      let cache = leagueExportCache.get(account);
+      if (!cache) {
+        cache = leagueLoadStored(account);
+        leagueExportCache.set(account, cache);
+      }
+      const card = cache.party?.find(mon => mon.id === id) ?? cache.box.get(id);
+      const sheet = cache.sheets.get(id) ?? cache.sheets.get([current.dex, current.level, current.shiny].join(':'));
+      const sameIdentity = mon => mon && mon.dex === current.dex && mon.shiny === current.shiny;
+      const sameLevel = mon => sameIdentity(mon) && mon.level === current.level;
+      // IVs, nature and moves stay valid even if the Pokémon leveled up since the PC/sheet was last opened;
+      // exact stats require the exact same level.
+      const ivs = (sameIdentity(sheet) ? sheet.ivs : undefined) ?? (sameIdentity(card) ? card.ivs : undefined);
+      const nature = (sameIdentity(sheet) ? sheet.nature : undefined) ?? (sameIdentity(card) ? card.nature : undefined);
+      const stats = sameLevel(sheet) ? sheet.stats : undefined;
+      const moves = (sameIdentity(sheet) ? sheet.moves : undefined) ?? (sameIdentity(card) ? card.moves : undefined);
       return {
-        ...(card && leagueSameObservedMon(card, current) ? { ivs: card.ivs, nature: card.nature } : {}),
-        ...(sheet && leagueSameObservedMon(sheet, current) ? { stats: sheet.stats, moves: sheet.moves } : {}),
+        ...(ivs ? { ivs } : {}),
+        ...(nature ? { nature } : {}),
+        ...(stats ? { stats } : {}),
+        ...(moves ? { moves } : {}),
       };
     }
     

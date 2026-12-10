@@ -109,7 +109,7 @@ export function HuntPage({ query }: { query: string }) {
     return () => document.removeEventListener('paste', paste);
   }, [read]);
 
-  const aboveSteps = [...new Set([0, 5, 8, 10, 15, 20, 30, 50, form.above])].sort((a, b) => a - b);
+  const aboveSteps = [...new Set([0, 10, 20, 50, 100, ...(Number.isFinite(form.above) ? [form.above] : [])])].sort((a, b) => a - b);
   return (
     <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-5">
       <PageTitle help={<HelpButton help={LIST.help.hunt} />}>Sugestão de hunt</PageTitle>
@@ -119,8 +119,9 @@ export function HuntPage({ query }: { query: string }) {
           <div className="flex flex-wrap gap-2 rounded-xl border bg-muted/40 p-3">
             <ToolbarSelect label="Região" value={form.region} onChange={region => update({ region })}
               items={[['all', 'Todas as regiões'], ...HUNT_REGIONS.map(region => [region, REGIONS[region]] as [string, string])]} />
-            <ToolbarSelect label="Nível das hunts" value={String(form.above)} onChange={value => update({ above: Number(value) })}
-              items={aboveSteps.map(step => [String(step), step ? 'Até ' + step + ' níveis acima' : 'Até o nível dele'])} />
+            <ToolbarSelect label="Nível das hunts" value={Number.isFinite(form.above) ? String(form.above) : 'all'}
+              onChange={value => update({ above: value === 'all' ? Infinity : Number(value) })}
+              items={[['all', 'Sem limite'], ...aboveSteps.map(step => [String(step), step ? 'Até ' + step + ' níveis acima' : 'Até o nível dele'] as [string, string])]} />
             <ToolbarSelect label="Vida perdida aceita" value={Number.isFinite(form.maxLoss) ? String(form.maxLoss) : 'max'}
               onChange={value => update({ maxLoss: value === 'max' ? Infinity : Number(value) || DEFAULT_LOSS })}
               items={[...LOSSES.map(step => [String(step), 'Até ' + integer.format(step * 100) + '% por minuto'] as [string, string]), ['max', 'Até as poções darem conta']]} />

@@ -17,7 +17,7 @@ import { REGIONS } from '../farms/data';
 interface Search { key: string; running: boolean; scored: number; origins: Map<string, string>; result: { moves: string[]; value: number; row: HuntRow | null } | null }
 
 const searchKeyOf = (form: HuntForm) => JSON.stringify([form.species, form.level, form.nature, form.ivs, form.shiny, form.stats,
-  form.trainer, form.bonus, form.above, String(form.maxLoss), form.region, form.pool]);
+  form.trainer, form.bonus, String(form.above), String(form.maxLoss), form.region, form.pool]);
 
 export function useMovesetSearch(species: HuntSpecies | undefined, form: HuntForm) {
   const [search, setSearch] = useState<Search | null>(null);
@@ -74,7 +74,7 @@ export function MovesetCard({ search, form, bestXp, onUse }: { search: Search; f
   );
   if (search.running) return box(<p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden />Testando os {search.origins.size} golpes que ele pode usar · {integer.format(search.scored)} movesets</p>);
   const result = search.result;
-  if (!result?.row) return box(<p className="text-sm">Nenhum moveset leva a uma hunt recomendada com esses filtros. Suba de nível, mostre hunts mais acima ou aceite mais vida perdida.</p>);
+  if (!result?.row) return box(<p className="text-sm">Nenhum moveset leva a uma hunt recomendada com esses filtros. Suba de nível{Number.isFinite(form.above) ? ', mostre hunts mais acima' : ''} ou aceite mais vida perdida.</p>);
   if (bestXp >= result.value * 0.995) return box(<p className="text-sm">Os golpes atuais já dão a melhor hunt entre os {search.origins.size} golpes que ele pode usar.</p>);
   const place = placeOf(result.row.hunt, REGIONS);
   const out = form.moves.filter(moveKey => !result.moves.includes(moveKey)).map(moveKey => HUNT.moves[moveKey].name);

@@ -9,17 +9,18 @@ import { HUNT, huntByName, huntLearnable, huntMoveByName, huntMoveByUpper, type 
 export type HuntSort = 'xp' | 'shiny' | 'safe' | 'fast';
 export interface HuntForm {
   species: string; level: number; nature: number; ivs: number[]; shiny: boolean; moves: string[]; movesFor: number | null;
-  trainer: number; bonus: number; above: number; maxLoss: number; sort: HuntSort; shown: number;
+  trainer: number; bonus: number; above: number; aboveV?: number; maxLoss: number; sort: HuntSort; shown: number;
   stats: number[] | null; statsFrom: '' | 'manual' | 'print' | 'ficha'; source: string;
   pool: { hm: boolean; mini: boolean; tm: boolean }; sections: Record<string, boolean>; pickedHunt: string; region: string;
 }
 export const HUNT_IVS: [string, string][] = [['hp', 'HP'], ['atk', 'Atq'], ['def', 'Def'], ['spa', 'At. E'], ['spd', 'Df. E'], ['spe', 'Vel']];
 export const NATURE_NAMES = NATURES as string[];
 const STORE = 'pafk-hunt';
+const ABOVE_VERSION = 2;
 
 const DEFAULT: HuntForm = {
   species: 'Tyranitar', level: 100, nature: 3, ivs: [31, 31, 31, 31, 31, 31], shiny: false, moves: [], movesFor: null, trainer: 100, bonus: 0,
-  above: 8, maxLoss: 1, sort: 'xp', shown: 30, stats: null, statsFrom: '', source: '', pool: { hm: true, mini: true, tm: false },
+  above: Infinity, aboveV: ABOVE_VERSION, maxLoss: 1, sort: 'xp', shown: 30, stats: null, statsFrom: '', source: '', pool: { hm: true, mini: true, tm: false },
   sections: {}, pickedHunt: '', region: 'all',
 };
 
@@ -44,15 +45,28 @@ export function withMoves(form: HuntForm, reset = false): HuntForm {
 }
 
 export function loadForm(): HuntForm {
-  let form = DEFAULT;
-  try { form = { ...DEFAULT, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch { /* keep the default */ }
+  let saved: Partial<HuntForm> = {};
+  try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch { /* keep the default */ }
+  const form: HuntForm = { ...DEFAULT, ...saved };
   if (form.maxLoss === null) form.maxLoss = Infinity; // saved as null: "até as poções darem conta"
+  if (form.above === null || form.above === undefined || (saved.aboveV ?? 0) < ABOVE_VERSION) {
+    form.above = Infinity;
+  }
+  form.aboveV = ABOVE_VERSION;
   form.species = huntByName.get(searchKey(String(form.species ?? '')))?.name ?? '';
   return withMoves({ ...form, shown: 30 });
 }
 
 export function saveForm(form: HuntForm) {
-  try { localStorage.setItem(STORE, JSON.stringify(form)); } catch { /* private mode */ }
+  try { localStorage.setItem(STORE, JSON.stringify({ ...form, aboveV: ABOVE_VERSION })); } catch { /* private mode */ }
+}
+
+function parseIntList(raw: string | null, min: number, max: number): number[] | null {
+  if (!raw) return null;
+  const parts = raw.split(',').map(part => part.trim());
+  if (parts.length !== 6 || parts.some(part => !/^\d+$/.test(part))) return null;
+  const values = parts.map(Number);
+  return values.every(value => value >= min && value <= max) ? values : null;
 }
 
 /**
@@ -64,21 +78,24 @@ export function fromQuery(form: HuntForm, query: string): HuntForm {
   const params = new URLSearchParams(query);
   const next: HuntForm = { ...form };
   const species = HUNT.species[Number(params.get('dex'))];
+  const speciesChanged = Boolean(species && species.name !== form.species);
   if (species) { next.species = species.name; next.moves = []; next.movesFor = null; }
   const level = Number(params.get('lv'));
-  if (level >= 1) next.level = Math.min(300, level);
+  if (level >= 1) next.level = Math.min(1000, Math.round(level));
   const trainer = Number(params.get('trainer'));
-  next.trainer = trainer >= 1 ? trainer : Math.max(next.trainer, next.level);
+  next.trainer = trainer >= 1 ? Math.min(99999, Math.round(trainer)) : Math.max(next.trainer, next.level);
   if (params.has('bonus')) next.bonus = Math.max(0, Number(params.get('bonus')) || 0);
   if (params.has('region') && Object.hasOwn(REGIONS, params.get('region')!)) next.region = params.get('region')!;
   next.pickedHunt = params.get('local') ?? '';
-  if (params.has('shiny')) next.shiny = params.get('shiny') === '1';
-  const ivs = (params.get('ivs') || '').split(',').map(Number);
-  if (ivs.length === 6 && ivs.every(value => value >= 0 && value <= 31)) next.ivs = ivs;
+  if (params.has('shiny') || species) next.shiny = params.get('shiny') === '1';
+  const ivs = parseIntList(params.get('ivs'), 0, 31);
+  if (ivs) next.ivs = ivs;
+  else if (speciesChanged) next.ivs = [...DEFAULT.ivs];
   const nature = NATURE_NAMES.findIndex(name => name.toLowerCase() === String(params.get('nat') || '').toLowerCase());
   if (nature >= 0) next.nature = nature;
-  const stats = (params.get('stats') || '').split(',').map(Number);
-  next.stats = stats.length === 6 && stats.every(value => value > 0) ? stats : null;
+  else if (speciesChanged) next.nature = 0;
+  const stats = parseIntList(params.get('stats'), 1, 99999);
+  next.stats = stats;
   next.statsFrom = next.stats ? 'ficha' : '';
   const moves = (params.get('moves') || '').split('|').map(name => huntMoveByUpper.get(name.trim().toUpperCase())).filter((key): key is string => !!key);
   if (moves.length && species) { next.moves = moves.slice(0, 4); next.movesFor = species.id; }
@@ -93,8 +110,10 @@ export function shareLink(form: HuntForm) {
   if (!species) return base + '#hunt';
   const params = new URLSearchParams({ dex: String(species.id), lv: String(form.level), trainer: String(form.trainer) });
   if (form.shiny) params.set('shiny', '1');
+  else params.set('shiny', '0');
+  params.set('ivs', form.ivs.join(','));
+  params.set('nat', NATURE_NAMES[form.nature]);
   if (form.stats) params.set('stats', form.stats.join(','));
-  else { params.set('ivs', form.ivs.join(',')); params.set('nat', NATURE_NAMES[form.nature]); }
   params.set('moves', form.moves.map(moveKey => HUNT.moves[moveKey].name.toUpperCase()).join('|'));
   return base + '#hunt?' + params.toString();
 }

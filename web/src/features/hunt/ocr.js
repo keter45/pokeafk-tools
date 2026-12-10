@@ -108,11 +108,11 @@ function parseHuntText(texts) {
   }
   // "Nv. 134" is often read as "He. 134": any one or two letters with a dot before a 1–3 digit number.
   // "Nv" needs its dot: on the sheet "IV 28" is read as "NV 28".
-  const named = upper.match(/(?:N[VY]\s*\.|N[IÍ]VEL|LV)\s*(\d{1,3})/);
+  const named = upper.match(/(?:N[VY]\s*\.|N[IÍ]VEL|LV)\s*(\d{1,4})/);
   const level = named || upper.match(/\b[A-Z]{1,2}[.,:]\s*(\d{1,3})\b(?!\s*%)/);
-  if (level && Number(level[1]) >= 1 && Number(level[1]) <= 300) { found.level = Number(level[1]); found.levelLoose = !named; }
+  if (level && Number(level[1]) >= 1 && Number(level[1]) <= 1000) { found.level = Number(level[1]); found.levelLoose = !named; }
   // "Poder 2.953" on the PC card is the sum of the six stats.
-  const power = upper.match(/P[OA]D[EA]R\s*(\d[.,]?\d{3})\b/);
+  const power = upper.match(/P[OA]D[EA]R\s*(\d{1,2}[.,]?\d{3})\b/);
   if (power) found.power = Number(power[1].replace(/[.,]/g, ''));
   // "76%": share of the IV potential (sum of the six IVs ÷ 186).
   const percent = upper.match(/\b(\d{1,3})\s*%/);
@@ -134,9 +134,9 @@ function parseHuntText(texts) {
     if (nature >= 0) found.natureGuess = true;
   }
   if (nature >= 0) found.nature = nature;
-  // Sheet: "IV 29/31" six times; PC card: a line with the six IV numbers (in any of the readings).
-  const sheetIvs = [...upper.matchAll(/IV\s*(\d{1,2})\s*\/\s*31/g)].map(match => Number(match[1]));
-  if (sheetIvs.length === 6) found.ivs = sheetIvs;
+  // Sheet: "IV 29/31" six times (boosted Pokémon can show up to 46/31); PC card: a line with six IV numbers.
+  const sheetIvs = [...upper.matchAll(/IV\s*(\d{1,2})\s*\/\s*31/g)].map(match => Math.min(31, Number(match[1])));
+  if (sheetIvs.length === 6 && sheetIvs.every(value => value >= 0 && value <= 31)) found.ivs = sheetIvs;
   else {
     let bestLine = [];
     for (const text of texts) {
@@ -189,7 +189,8 @@ function sheetStats(pages) {
   const numbers = [];
   for (const page of pages) for (const word of page.words) {
     const text = word.text.replace(/[.,:;]+$/, '');
-    if (/^\d{2,4}$/.test(text)) numbers.push(boxOf(word, Number(text)));
+    // Sheet stats use pt-BR thousands dots ("1.024") from 1000 up.
+    if (/^(?:\d{2,4}|\d{1,2}[.,]\d{3})$/.test(text)) numbers.push(boxOf(word, Number(text.replace(/[.,]/g, ''))));
   }
   const heights = numbers.filter(box => box.value >= 100).map(box => box.h).sort((a, b) => a - b);
   if (heights.length < 6) return null;
@@ -211,7 +212,7 @@ function sheetStats(pages) {
   const small = [];
   for (const page of pages) for (const word of page.words) {
     const text = word.text.replace(/[^0-9]/g, '');
-    if (/^\d{1,2}$/.test(text) && Number(text) <= 31 && word.y1 - word.y0 < tall * 0.8) small.push({ ...boxOf(word, Number(text)), page });
+    if (/^\d{1,2}$/.test(text) && Number(text) <= 46 && word.y1 - word.y0 < tall * 0.8) small.push({ ...boxOf(word, Math.min(31, Number(text))), page });
   }
   const ivs = cells.map(cell => {
     const votes = [];

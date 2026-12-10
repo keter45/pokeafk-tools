@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { decimal } from '@/lib/format';
+import { decimal, integer } from '@/lib/format';
 import { STATS, TYPE_NAMES } from '@/lib/pokemon';
 import { artUrl, iconUrl } from '@/lib/sprites';
 import { cn } from '@/lib/utils';
@@ -80,14 +80,14 @@ function StatsFields({ form, stats, update }: { form: HuntForm; stats: Record<st
         {HUNT_IVS.map(([stat, label], index) => (
           <div key={stat} className="grid gap-1">
             <Label htmlFor={'hunt-st' + index} className="text-xs text-muted-foreground">{label}</Label>
-            <Input id={'hunt-st' + index} type="number" inputMode="numeric" min={1} max={9999}
+            <Input id={'hunt-st' + index} type="number" inputMode="numeric" min={1} max={99999}
               className={cn('h-9 tabular-nums', form.stats && 'border-primary/60 font-semibold')}
               value={draft[index] ?? String(stats[stat])}
               onChange={event => {
                 const next = draft.map((value, at) => (at === index ? event.target.value : value ?? String(stats[HUNT_IVS[at][0]])));
                 setDraft(next);
                 const typed = next.map(value => Math.round(Number(value)));
-                if (typed.every(number => number >= 1 && number <= 9999)) update({ stats: typed, statsFrom: 'manual' });
+                if (typed.every(number => number >= 1 && number <= 99999)) update({ stats: typed, statsFrom: 'manual' });
               }} />
           </div>
         ))}
@@ -121,7 +121,9 @@ export function FormPanel({ form, species, update, onRead, status, onFind, findi
     try { await navigator.clipboard.writeText(shareLink(form)); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     catch { prompt('Copie o link:', shareLink(form)); }
   };
-  const statSummary = form.stats ? ({ manual: 'Digitados', print: 'Do print', ficha: 'Da ficha' } as Record<string, string>)[form.statsFrom] ?? 'Exatos' : 'Calculados';
+  const power = mon ? Object.values(mon.stats).reduce((sum, value) => sum + value, 0) : 0;
+  const statOrigin = form.stats ? ({ manual: 'Digitados', print: 'Do print', ficha: 'Da ficha' } as Record<string, string>)[form.statsFrom] ?? 'Exatos' : 'Calculados';
+  const statSummary = power ? `${statOrigin} · Poder ${integer.format(power)}` : statOrigin;
 
   return (
     <aside aria-label="Seu Pokémon" className="grid content-start gap-3">
@@ -158,7 +160,7 @@ export function FormPanel({ form, species, update, onRead, status, onFind, findi
                 searchPlaceholder="Nome ou nº da Pokédex" empty="Nenhum Pokémon encontrado."
                 onChange={name => statChange({ species: name }, { resetMoves: true })} />
             </div>
-            <NumberField id="hunt-level" label="Nível" value={form.level} min={1} max={300} onChange={level => statChange({ level })} />
+            <NumberField id="hunt-level" label="Nível" value={form.level} min={1} max={1000} onChange={level => statChange({ level })} />
             <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium">
               <Checkbox checked={form.shiny} onCheckedChange={checked => statChange({ shiny: checked === true })} />
               Shiny <span className="text-xs font-normal text-muted-foreground">×{String(HUNT.config.shinyStats).replace('.', ',')}</span>
@@ -202,17 +204,18 @@ export function FormPanel({ form, species, update, onRead, status, onFind, findi
         <Section value="stats" title="Atributos" meta={statSummary}>
           {mon && <StatsFields form={form} stats={mon.stats} update={update} />}
         </Section>
-        <Section value="ivs" title="IVs" meta={form.stats ? 'Atributos exatos' : form.ivs.every(value => value === 31) ? 'Todos 31' : form.ivs.join(' · ')}>
+        <Section value="ivs" title="IVs" meta={form.ivs.every(value => value === 31) ? 'Todos 31' : form.ivs.join(' · ')}>
           <div className="grid grid-cols-3 gap-2">
             {HUNT_IVS.map(([stat, label], index) => (
               <NumberField key={stat} id={'hunt-iv' + index} label={label} value={form.ivs[index]} min={0} max={31}
                 onChange={value => statChange({ ivs: form.ivs.map((old, at) => (at === index ? value : old)) })} />
             ))}
+            {form.stats && <p className="col-span-3 pt-1 text-xs text-muted-foreground">A simulação está usando os atributos exatos ({statOrigin.toLowerCase()}). Alterar um IV volta a calcular os atributos por eles.</p>}
           </div>
         </Section>
         <Section value="account" title="Sua conta" meta={'Nv. ' + form.trainer + (form.bonus ? ' · +' + form.bonus + '% XP' : '')}>
           <div className="grid grid-cols-2 gap-3">
-            <NumberField id="hunt-trainer" label="Nível do treinador" value={form.trainer} min={1} max={300} onChange={trainer => update({ trainer })} />
+            <NumberField id="hunt-trainer" label="Nível do treinador" value={form.trainer} min={1} max={99999} onChange={trainer => update({ trainer })} />
             <NumberField id="hunt-bonus" label="Bônus de XP (%)" value={form.bonus} min={0} max={1000} onChange={bonus => update({ bonus })} />
           </div>
         </Section>

@@ -38,14 +38,17 @@ function leagueExportSheet(sheet) {
   const dex = Number(sheet.dataset.labDex);
   const level = leagueExportInt(leagueExportText(sheet, '.lab-level'));
   if (!dex || !level) return null;
-  const stats = [...sheet.querySelectorAll('.lab-stats .lab-stat .lab-stat-n strong')]
-    .map(node => leagueExportInt(node.textContent));
+  const stats = readSheetStats(sheet);
+  const ivs = readSheetIvs(sheet);
+  const nature = readSheetNature(sheet);
   const names = [...sheet.querySelectorAll('section[data-lab-section="golpes"] .mv-name')].map(node => node.textContent.trim());
   const action = sheet.querySelector('.lab-foot-btns :is([data-tobox], [data-lead])');
   return {
     id: action?.dataset.tobox ?? action?.dataset.lead,
     dex, level, shiny: sheet.classList.contains('lab-shiny'), xp: leagueExportInt(leagueExportText(sheet, '.lab-xp strong')),
-    ...(stats.length === 6 && stats.every(value => value > 0) ? { stats } : {}),
+    ...(stats ? { stats } : {}),
+    ...(ivs ? { ivs } : {}),
+    ...(nature ? { nature } : {}),
     ...(names.length ? { moves: names.slice(0, 4) } : {}),
     ...(level > 100 ? { candy: true } : {}),
   };
@@ -155,12 +158,28 @@ function leagueObserveVisible() {
 }
 
 function leagueObservedPokemon(hud, id, current) {
-  const cache = leagueExportCache.get(leagueExportAccount(hud));
-  const card = cache?.party?.find(mon => mon.id === id) ?? cache?.box.get(id);
-  const sheet = cache?.sheets.get(id);
+  const account = leagueExportAccount(hud);
+  if (!account) return {};
+  let cache = leagueExportCache.get(account);
+  if (!cache) {
+    cache = leagueLoadStored(account);
+    leagueExportCache.set(account, cache);
+  }
+  const card = cache.party?.find(mon => mon.id === id) ?? cache.box.get(id);
+  const sheet = cache.sheets.get(id) ?? cache.sheets.get([current.dex, current.level, current.shiny].join(':'));
+  const sameIdentity = mon => mon && mon.dex === current.dex && mon.shiny === current.shiny;
+  const sameLevel = mon => sameIdentity(mon) && mon.level === current.level;
+  // IVs, nature and moves stay valid even if the Pokémon leveled up since the PC/sheet was last opened;
+  // exact stats require the exact same level.
+  const ivs = (sameIdentity(sheet) ? sheet.ivs : undefined) ?? (sameIdentity(card) ? card.ivs : undefined);
+  const nature = (sameIdentity(sheet) ? sheet.nature : undefined) ?? (sameIdentity(card) ? card.nature : undefined);
+  const stats = sameLevel(sheet) ? sheet.stats : undefined;
+  const moves = (sameIdentity(sheet) ? sheet.moves : undefined) ?? (sameIdentity(card) ? card.moves : undefined);
   return {
-    ...(card && leagueSameObservedMon(card, current) ? { ivs: card.ivs, nature: card.nature } : {}),
-    ...(sheet && leagueSameObservedMon(sheet, current) ? { stats: sheet.stats, moves: sheet.moves } : {}),
+    ...(ivs ? { ivs } : {}),
+    ...(nature ? { nature } : {}),
+    ...(stats ? { stats } : {}),
+    ...(moves ? { moves } : {}),
   };
 }
 
