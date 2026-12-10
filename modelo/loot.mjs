@@ -28,7 +28,7 @@ export function lootRules(snapshot) {
   };
   const baseWorth = new Map([...mainHunts].map(([dex, hunt]) => [dex, worth((hunt.levels[0] + hunt.levels[1]) / 2)]));
   const cache = new Map();
-  function slotLoot(hunt, dex, level, rate) {
+  function slotDrops(hunt, dex, level, rate) {
     // ec / eu: above the base value, put the extra expected value on the most expensive
     // variable common drop, when there is one. Fixed drops keep their base chance.
     const table = drops[dex] ?? [];
@@ -42,15 +42,25 @@ export function lootRules(snapshot) {
       sum + (fixed ? 0 : chance * sell(item)), 0);
     // Zm / nc: stones in Kanto are reserved for evolved and strong standalone species.
     const stones = hunt.region !== 'kanto' || evolved.has(dex) || huntLoot.strongStandaloneSpecies.includes(dex);
-    const total = table.reduce((sum, [item, chance, fixed], index) => {
-      if (!stones && itemSales[item]?.category === 'stone') return sum;
+    const items = [];
+    let total = 0;
+    for (let index = 0; index < table.length; index++) {
+      const [item, chance, fixed] = table[index];
+      if (!stones && itemSales[item]?.category === 'stone') continue;
       const scaled = common >= 0 ? Math.min(1, index === common ? chance + extra / sell(item) : chance)
         : fixed ? chance : Math.min(1, chance * scale);
-      return sum + scaled * rate * sell(item);
-    }, 0);
+      const dropChance = scaled * rate;
+      const price = sell(item);
+      if (price > 0) {
+        items.push([item, dropChance, price]);
+        total += dropChance * price;
+      }
+    }
     const cap = huntLoot.baseGoldPerKoCap[hunt.region] ?? Infinity;
     const cut = huntLoot.huntCut[hunt.id];
-    return Math.min(total, cap) * (cut >= 0 && cut <= 1 ? cut : 1);
+    const baseFactor = total > cap ? cap / total : 1;
+    const factor = baseFactor * (cut >= 0 && cut <= 1 ? cut : 1);
+    return { items, factor, preValue: total * factor };
   }
 
   function lootPerKill(hunt, trainerLevel) {
@@ -60,24 +70,44 @@ export function lootRules(snapshot) {
     const key = hunt.id + ':' + rate;
     if (cache.has(key)) return cache.get(key);
     const table = huntTable(hunt);
-    let allValue = 0, allWeight = 0, mainValue = 0, mainWeight = 0;
+    let allValue = 0, allWeight = 0;
+    const mainSlots = [];
     for (const slot of hunt.slots) {
       let value = 0;
-      for (let level = slot.lv[0]; level <= slot.lv[1]; level++) value += slotLoot(hunt, slot.dex, level, rate);
-      value *= slot.w / (slot.lv[1] - slot.lv[0] + 1);
-      allValue += value;
-      allWeight += slot.w;
-      if (slot.on === table && !slot.fm) {
-        mainValue += value;
-        mainWeight += slot.w;
+      const levels = slot.lv[1] - slot.lv[0] + 1;
+      const isMain = slot.on === table && !slot.fm;
+      const dropsByLv = isMain ? [] : null;
+      for (let level = slot.lv[0]; level <= slot.lv[1]; level++) {
+        const entry = slotDrops(hunt, slot.dex, level, rate);
+        value += entry.preValue;
+        if (dropsByLv) dropsByLv.push(entry);
       }
+      allValue += value * slot.w / levels;
+      allWeight += slot.w;
+      if (isMain) mainSlots.push({ w: slot.w, levels, dropsByLv });
     }
     // ru / su: the shared cap is computed over the entire hunt, then applies to the main table.
-    // With boost 1, the final chance clamp is already satisfied by the earlier scaling (rates ≤ 1).
+    // Zg / af / ef: regionSellBoost then scales eligible sellable drops (not stones/evo), clamped to 1.
     const mean = allWeight ? allValue / allWeight : 0;
     const cap = huntLoot.huntGoldPerKoCap[hunt.region] ?? Infinity;
-    const factor = mean > cap ? cap / mean : 1;
-    const result = mainWeight ? mainValue / mainWeight * factor : 0;
+    const huntFactor = mean > cap ? cap / mean : 1;
+    const rawBoost = huntLoot.regionSellBoost?.[hunt.region];
+    const boost = Number.isFinite(rawBoost) && rawBoost >= 1 ? rawBoost : 1;
+    let mainValue = 0, mainWeight = 0;
+    for (const { w, levels, dropsByLv } of mainSlots) {
+      let value = 0;
+      for (const { items, factor } of dropsByLv) {
+        const m = huntFactor < 1 ? factor * huntFactor : factor;
+        for (const [item, chance, price] of items) {
+          const capped = m < 1 ? chance * m : chance;
+          const boosted = boost > 1 && !['stone', 'evo'].includes(itemSales[item]?.category) ? capped * boost : capped;
+          value += Math.min(1, boosted) * price;
+        }
+      }
+      mainValue += value * w / levels;
+      mainWeight += w;
+    }
+    const result = mainWeight ? mainValue / mainWeight : 0;
     cache.set(key, result);
     return result;
   }

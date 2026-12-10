@@ -135,7 +135,9 @@ export function leagueOpponents(data, region, profile) {
       variants = data.blue.filter(id => id.includes(rematch ? '_REMATCH_' : '_FIRST_'));
       if (variants.includes(profile.blue)) variants = [profile.blue];
     } else if (rematch && data.teams[stage.trainer + '_2']) variants = [stage.trainer + '_2'];
-    return { ...stage, index, kind, variants, dodge: kind === 'gym' ? data.arena.dodge.gyms[index] : data.arena.dodge[kind] };
+    const dodge = kind === 'gym' ? data.arena.dodge.gyms[index]
+      : data.arena.dodge[kind] ?? data.arena.dodge.gyms.at(-1);
+    return { ...stage, index, kind, variants, dodge };
   });
 }
 

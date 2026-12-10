@@ -21,7 +21,7 @@ export const KNOWN_SCHEMA = {
     'psn', 'root', 'seed', 'shield', 'slp', 'stage', 'sub', 'taunt', 'torment', 'tox', 'trap', 'weather'],
   effectFields: ['chance', 'delayMs', 'kind', 'ms', 'on', 'oneOf', 'stages', 'variant'],
   huntLootFields: ['baseGoldPerKoCap', 'beginnerEndTrainerLv', 'beginnerSpecies', 'huntCut', 'huntGoldPerKoCap',
-    'rate', 'strongStandaloneSpecies'],
+    'rate', 'regionSellBoost', 'strongStandaloneSpecies'],
   huntEconomyFields: ['commonByWildLevel'],
 };
 

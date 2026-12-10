@@ -417,8 +417,120 @@ function readShopPrices(catalog, config) {
   return readTable(prices, /^(?=\{)/, 'preços da loja').root;
 }
 
+// Parses huntCut:Object.fromEntries(<term>[.concat(<term>, ...)]) without evaluating JS.
+function readBalancedCall(source, openParen) {
+  let depth = 0;
+  for (let i = openParen; i < source.length; i++) {
+    const ch = source[i];
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const quote = ch;
+      for (i++; i < source.length; i++) {
+        if (source[i] === '\\') i++;
+        else if (source[i] === quote) break;
+      }
+      continue;
+    }
+    if (ch === '(') depth++;
+    else if (ch === ')' && --depth === 0) return i;
+  }
+  return -1;
+}
+
+function splitTopLevel(source, separator = ',') {
+  const parts = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const quote = ch;
+      for (i++; i < source.length; i++) {
+        if (source[i] === '\\') i++;
+        else if (source[i] === quote) break;
+      }
+      continue;
+    }
+    if (ch === '(' || ch === '[' || ch === '{') depth++;
+    else if (ch === ')' || ch === ']' || ch === '}') depth--;
+    else if (ch === separator && depth === 0) {
+      parts.push(source.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(source.slice(start));
+  return parts;
+}
+
+function readHuntCut(config) {
+  const header = /\bhuntCut\s*:\s*Object\.fromEntries\s*\(/.exec(config);
+  if (!header) {
+    if (/\bhuntCut\s*:\s*Object\./.test(config)) throw new Error('Expressão de huntCut mudou no catálogo.');
+    return null;
+  }
+  const openParen = header.index + header[0].length - 1;
+  const closeParen = readBalancedCall(config, openParen);
+  if (closeParen < 0) throw new Error('Expressão de huntCut mudou no catálogo.');
+  const body = config.slice(openParen + 1, closeParen).trim();
+  const terms = [];
+  let concatIndex = -1, depth = 0;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const quote = ch;
+      for (i++; i < body.length; i++) {
+        if (body[i] === '\\') i++;
+        else if (body[i] === quote) break;
+      }
+      continue;
+    }
+    if (ch === '(' || ch === '[' || ch === '{') depth++;
+    else if (ch === ')' || ch === ']' || ch === '}') depth--;
+    else if (depth === 0 && body.startsWith('.concat(', i)) {
+      concatIndex = i;
+      break;
+    }
+  }
+  if (concatIndex >= 0) {
+    const concatOpen = concatIndex + '.concat'.length;
+    const concatClose = readBalancedCall(body, concatOpen);
+    if (concatClose !== body.length - 1) throw new Error('Expressão de huntCut mudou no catálogo.');
+    terms.push(body.slice(0, concatIndex), ...splitTopLevel(body.slice(concatOpen + 1, concatClose)));
+  } else {
+    terms.push(body);
+  }
+  const entries = [];
+  for (const raw of terms) {
+    const term = raw.trim();
+    const mapped = term.match(/^(\[[\s\S]*\])\.map\(\s*\(?([\w$]+)\)?\s*=>\s*\[\s*`([^`$]*)\$\{\2\}([^`$]*)`\s*,\s*([\d.e+\-*/]+)\s*\]\s*\)$/);
+    if (mapped) {
+      const [, list, , prefix, suffix, cutText] = mapped;
+      const names = readLiteral(list, 0).root;
+      const cut = readNumber(cutText);
+      if (!Array.isArray(names) || cut === undefined) throw new Error('Expressão de huntCut mudou no catálogo.');
+      for (const name of names) entries.push([prefix + name + suffix, cut]);
+      continue;
+    }
+    const filtered = term.match(/^Object\.entries\(\s*([\w$]+)\s*\)\.filter\(\s*\(\s*\[\s*,\s*([\w$]+)\s*\]\s*\)\s*=>\s*\2\.cut\s*<\s*1\s*\)\.map\(\s*\(\s*\[\s*([\w$]+)\s*,\s*([\w$]+)\s*\]\s*\)\s*=>\s*\[\s*\3\s*,\s*\4\.cut\s*\]\s*\)$/);
+    if (filtered) {
+      const [, binding] = filtered;
+      const { root: table } = readTable(config,
+        new RegExp('(?:^|[,; ])' + binding.replaceAll('$', '\\$') + '\\s*=\\s*(?=\\{)'), 'cortes de ' + binding);
+      for (const [id, hunt] of Object.entries(table)) if (hunt.cut < 1) entries.push([id, hunt.cut]);
+      continue;
+    }
+    const literal = term.match(/^Object\.entries\(\s*(\{[\s\S]*\})\s*\)$/);
+    if (literal) {
+      const parsed = readLiteral(literal[1], 0);
+      if (parsed.end !== literal[1].length) throw new Error('Expressão de huntCut mudou no catálogo.');
+      entries.push(...Object.entries(parsed.root));
+      continue;
+    }
+    throw new Error('Expressão de huntCut mudou no catálogo.');
+  }
+  return { start: header.index, end: closeParen + 1, cut: Object.fromEntries(entries) };
+}
+
 // selectStyle holds the drops, the items and the set of items the vendor won't buy.
-// socialLinks: huntCut is built from three literal tables plus map/filter. Rebuild it here from
+// socialLinks: huntCut is built from literal tables plus map/filter/concat. Rebuild it here from
 // those literals, without evaluating the shipped expression.
 function collectLoot(catalog, config) {
   const { root: drops } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*1:\s*\[\["leaf-bundle")/, 'drops por espécie');
@@ -428,27 +540,17 @@ function collectLoot(catalog, config) {
   const { root: unsellable } = readTable(catalog, /\b[\w$]+\s*=\s*new Set\((?=\["heart-scale"\]\),[\w$]+=)/, 'itens sem venda');
   const shop = readShopPrices(catalog, config);
   const { root: huntEconomy } = readTable(config, /\bhuntEconomy\s*:\s*(?=\{)/, 'escala do loot');
-  const expression = /huntCut:Object\.fromEntries\((\[[^\]]*\])\.map\(\w+=>\[`johto-\$\{\w+\}`,([\d.]+)\]\)\.concat\(Object\.entries\(([\w$]+)\)\.filter\([^)]*\)=>\w+\.cut<1\)\.map\([^)]*\)=>\[\w+,\w+\.cut\]\),Object\.entries\((\{[^}]*\})\)\)\)/;
-  const match = config.match(expression);
-  if (!match && /huntCut:Object\./.test(config)) throw new Error('Expressão de huntCut mudou no catálogo.');
+  const parsedCut = readHuntCut(config);
   // Both loot caps share the published Outland values through a spread of a literal table.
   const caps = /((?:baseGoldPerKoCap|huntGoldPerKoCap)\s*:\s*\{[^{}]*),\s*\.\.\.([\w$]+)\s*\}/g;
-  const lootSource = config.replace(expression, 'huntCut:{}').replace(caps, (_, field, name) => {
+  const withoutCut = parsedCut ? config.slice(0, parsedCut.start) + 'huntCut:{}' + config.slice(parsedCut.end) : config;
+  const lootSource = withoutCut.replace(caps, (_, field, name) => {
     const { root: outlandCaps } = readTable(config,
       new RegExp('(?:^|[,; ])' + name.replaceAll('$', '\\$') + '\\s*=\\s*(?=\\{)'), 'tetos de loot de Outland');
     return field + ',' + JSON.stringify(outlandCaps).slice(1);
   });
   const { root: huntLoot } = readTable(lootSource, /\bhuntLoot\s*:\s*(?=\{)/, 'regras de loot');
-  if (match) {
-    const [, names, cut, binding, kanto] = match;
-    const { root: hoenn } = readTable(config,
-      new RegExp('(?:^|[,; ])' + binding.replaceAll('$', '\\$') + '=\\s*(?=\\{)'), 'cortes de Hoenn');
-    huntLoot.huntCut = Object.fromEntries([
-      ...JSON.parse(names).map(name => ['johto-' + name, Number(cut)]),
-      ...Object.entries(hoenn).filter(([, hunt]) => hunt.cut < 1).map(([id, hunt]) => [id, hunt.cut]),
-      ...Object.entries(readLiteral(kanto, 0).root),
-    ]);
-  }
+  if (parsedCut) huntLoot.huntCut = parsedCut.cut;
   const itemSales = Object.fromEntries(Object.entries(items).map(([id, item]) => [id, {
     category: item.cat,
     sell: unsellable.includes(id) ? 0 : Math.min(item.sell, Math.floor((shop[id] ?? Infinity) / 2)),
@@ -650,19 +752,21 @@ function serializeDataset({ species, megaForms, hms, tms, hunts, league, drops, 
     + (hunts ? '\n  ],\n  "hunts": [\n' + rows(hunts) : '') + '\n  ]\n}\n';
 }
 
-const [, , mode, localFile, localUrl] = process.argv;
-try {
-  const local = ['--liga-local', '--loot-local'].includes(mode);
-  if (mode && !local && (mode !== '--asset' || !localFile || !localUrl?.startsWith(ASSET_PREFIX.href))) {
-    throw new Error('Uso: node scripts/collect-pokepedia.mjs [--liga-local | --loot-local | --asset arquivo URL-do-catálogo]');
+if (/[\\/]collect-pokepedia\.mjs$/.test(process.argv[1] ?? '')) {
+  const [, , mode, localFile, localUrl] = process.argv;
+  try {
+    const local = ['--liga-local', '--loot-local'].includes(mode);
+    if (mode && !local && (mode !== '--asset' || !localFile || !localUrl?.startsWith(ASSET_PREFIX.href))) {
+      throw new Error('Uso: node scripts/collect-pokepedia.mjs [--liga-local | --loot-local | --asset arquivo URL-do-catálogo]');
+    }
+    const inputs = mode === '--asset' ? { catalog: await readFile(localFile, 'utf8'), assetUrl: localUrl }
+      : local ? null : await fetchCatalog();
+    const result = inputs ? collectCatalog(inputs.catalog, inputs.assetUrl, inputs.config, inputs.trainers) : await collectFromGameCopy(mode);
+    await writeFile(OUTPUT, serializeDataset(result));
+    console.log(result.species.length + ' espécies, ' + result.megaForms.length + ' formas Mega e '
+      + (result.hunts?.length ?? 0) + ' hunts.');
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
   }
-  const inputs = mode === '--asset' ? { catalog: await readFile(localFile, 'utf8'), assetUrl: localUrl }
-    : local ? null : await fetchCatalog();
-  const result = inputs ? collectCatalog(inputs.catalog, inputs.assetUrl, inputs.config, inputs.trainers) : await collectFromGameCopy(mode);
-  await writeFile(OUTPUT, serializeDataset(result));
-  console.log(result.species.length + ' espécies, ' + result.megaForms.length + ' formas Mega e '
-    + (result.hunts?.length ?? 0) + ' hunts.');
-} catch (error) {
-  console.error(error.message);
-  process.exitCode = 1;
 }
