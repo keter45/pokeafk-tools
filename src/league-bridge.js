@@ -5,6 +5,8 @@
 // guia recebe todas as contas abertas neste navegador.
 const LIGA_PREFIX = 'liga:';
 const LIGA_PING = 'liga-at';
+const COTACAO_KEY = 'cotacao';
+const COTACAO_PING = 'cotacao-at';
 
 function ligaAccounts() {
   if (typeof GM_listValues !== 'function' || typeof GM_getValue !== 'function') return [];
@@ -17,10 +19,23 @@ function ligaSend() {
   window.postMessage({ source: 'pokeafk-tools', type: 'liga-sync', v: 1, accounts: JSON.stringify(ligaAccounts()) }, location.origin);
 }
 
+function cotacaoSend() {
+  if (typeof GM_getValue !== 'function') return;
+  const quote = GM_getValue(COTACAO_KEY, null);
+  if (!quote || typeof quote !== 'object') return;
+  window.postMessage({ source: 'pokeafk-tools', type: 'cotacao-sync', v: 1, quote: JSON.stringify(quote) }, location.origin);
+}
+
 window.addEventListener('message', event => {
   if (event.origin !== location.origin) return;
   const data = event.data;
-  if (data && data.source === 'pokeafk-guide' && data.type === 'liga-request') ligaSend();
+  if (!data || data.source !== 'pokeafk-guide') return;
+  if (data.type === 'liga-request') ligaSend();
+  else if (data.type === 'cotacao-request') cotacaoSend();
 });
-if (typeof GM_addValueChangeListener === 'function') GM_addValueChangeListener(LIGA_PING, () => ligaSend());
+if (typeof GM_addValueChangeListener === 'function') {
+  GM_addValueChangeListener(LIGA_PING, () => ligaSend());
+  GM_addValueChangeListener(COTACAO_PING, () => cotacaoSend());
+}
 ligaSend();
+cotacaoSend();

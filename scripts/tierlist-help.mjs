@@ -117,6 +117,23 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
         + topic('Como o próximo passo é escolhido',
           '<p>O guia compara lutar, treinar e preparar a equipe. Entre as ações que atingem a chance definida no seu perfil, prioriza as de menor tempo estimado e usa o custo como desempate.</p>'),
     },
+    cotacao: {
+      lead: 'Veja quanto vale cada moeda do pokeAFK (Gold, Gemas e Diamantes) em relação a USDT e Reais, com ou sem as taxas do jogo.',
+      summary: 'Como as conversões e taxas funcionam no jogo',
+      body: topic('As três moedas do jogo', `<ul>
+          <li><strong>Diamantes:</strong> compram VIP, boosts, skins e itens da Loja de Diamantes. Custam <strong>R$ 0,60 no Pix</strong> e <strong>nunca</strong> viram gemas nem podem ser sacados.</li>
+          <li><strong>Gemas:</strong> moeda do Mercado da Comunidade e do saque. <strong>100 gemas = 1 USDT</strong> no depósito (rede Solana). Viram diamantes em <em>GEMAS &gt; TRANSFERIR</em> na taxa fixa de <strong>12 gemas = 1 diamante</strong> (só de ida).</li>
+          <li><strong>Gold (₽):</strong> farmado nas caças e negociado por gemas com outros treinadores no Mercado de Gemas.</li>
+        </ul>`)
+        + topic('Taxas oficiais aplicadas no modo "Com taxas"', `<ul>
+          <li><strong>Comprar gemas com ₽ (Mercado):</strong> quem recebe gemas paga <strong>10% em gemas</strong> (recebe 90% das gemas).</li>
+          <li><strong>Vender gemas por ₽ (Mercado):</strong> quem recebe ₽ paga <strong>5% em ₽</strong> (recebe 95% do valor).</li>
+          <li><strong>Sacar gemas em USDT:</strong> taxa de <strong>10%</strong> no saque.</li>
+          <li><strong>Gemas → Diamantes:</strong> 12 gemas = 1 diamante, sem taxa extra (irreversível).</li>
+        </ul>`)
+        + topic('Sincronização automática com o jogo',
+          '<p>Com o userscript <strong>PokeAFK Tools</strong> instalado, basta abrir a aba <strong>Gemas</strong> no Mercado da Comunidade dentro do jogo para a cotação atual aparecer aqui automaticamente.</p>'),
+    },
   };
   return pages;
 }

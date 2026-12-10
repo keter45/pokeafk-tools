@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.11.5
+// @version      2.11.6
 // @description  Ferramentas para o pokeAFK só de leitura: filtros no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -3012,6 +3012,9 @@
     const LEAGUE_EXPORT_PC = '.t5-pc [data-pc-zone] .t5-mon.pcx[data-pc]';
     const LEAGUE_STORE_PREFIX = 'liga:';
     const LEAGUE_STORE_PING = 'liga-at';
+    const COTACAO_STORE_KEY = 'cotacao';
+    const COTACAO_STORE_PING = 'cotacao-at';
+    let lastCotacaoKey = '';
     const leagueStoreReady = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
     const leagueExportCache = new Map();
     const leagueExportSaved = new Map();
@@ -3161,7 +3164,32 @@
         .filter(row => !row.hidden && !row.classList.contains('pafk-filtered')).map(leagueExportOffer).filter(Boolean);
       if (offers.length) cache.offers = offers.slice(0, 60);
       leagueReadProgress(cache);
+      observeGemMarketQuote();
       return cache;
+    }
+    
+    // Passive read of the Gem Market tiles (Mercado → Gemas) for the Cotação tab (v2.11.6).
+    function observeGemMarketQuote() {
+      if (!leagueStoreReady) return;
+      const tiles = [...document.querySelectorAll('.modal.open .mk .gm-tiles .mk-tile')];
+      if (!tiles.length) return;
+      const quote = {};
+      for (const tile of tiles) {
+        const label = tile.querySelector('small')?.textContent ?? '';
+        const value = leagueExportInt(tile.querySelector('b')?.textContent);
+        if (!value) continue;
+        if (/menor pre[çc]o de venda/i.test(label)) quote.lowSell = value;
+        else if (/maior pre[çc]o de compra/i.test(label)) quote.highBuy = value;
+        else if (/pre[çc]o m[ée]dio/i.test(label)) quote.avg24h = value;
+        else if (/gemas [àa] venda/i.test(label)) quote.onSale = value;
+      }
+      if (!quote.lowSell && !quote.highBuy && !quote.avg24h) return;
+      const key = [quote.lowSell, quote.highBuy, quote.avg24h, quote.onSale].join(':');
+      if (key === lastCotacaoKey) return;
+      lastCotacaoKey = key;
+      const at = Date.now();
+      GM_setValue(COTACAO_STORE_KEY, { ...quote, at });
+      GM_setValue(COTACAO_STORE_PING, at);
     }
     
     function leagueObservedPokemon(hud, id, current) {
@@ -5525,6 +5553,8 @@
     // guia recebe todas as contas abertas neste navegador.
     const LIGA_PREFIX = 'liga:';
     const LIGA_PING = 'liga-at';
+    const COTACAO_KEY = 'cotacao';
+    const COTACAO_PING = 'cotacao-at';
 
     function ligaAccounts() {
       if (typeof GM_listValues !== 'function' || typeof GM_getValue !== 'function') return [];
@@ -5537,12 +5567,25 @@
       window.postMessage({ source: 'pokeafk-tools', type: 'liga-sync', v: 1, accounts: JSON.stringify(ligaAccounts()) }, location.origin);
     }
 
+    function cotacaoSend() {
+      if (typeof GM_getValue !== 'function') return;
+      const quote = GM_getValue(COTACAO_KEY, null);
+      if (!quote || typeof quote !== 'object') return;
+      window.postMessage({ source: 'pokeafk-tools', type: 'cotacao-sync', v: 1, quote: JSON.stringify(quote) }, location.origin);
+    }
+
     window.addEventListener('message', event => {
       if (event.origin !== location.origin) return;
       const data = event.data;
-      if (data && data.source === 'pokeafk-guide' && data.type === 'liga-request') ligaSend();
+      if (!data || data.source !== 'pokeafk-guide') return;
+      if (data.type === 'liga-request') ligaSend();
+      else if (data.type === 'cotacao-request') cotacaoSend();
     });
-    if (typeof GM_addValueChangeListener === 'function') GM_addValueChangeListener(LIGA_PING, () => ligaSend());
+    if (typeof GM_addValueChangeListener === 'function') {
+      GM_addValueChangeListener(LIGA_PING, () => ligaSend());
+      GM_addValueChangeListener(COTACAO_PING, () => cotacaoSend());
+    }
     ligaSend();
+    cotacaoSend();
   })();
 })();

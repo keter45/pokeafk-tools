@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
+import { CotacaoPage } from '@/features/cotacao/CotacaoPage';
 import { FarmsPage } from '@/features/farms/FarmsPage';
 import { HuntPage } from '@/features/hunt/HuntPage';
 import { LeaguePage } from '@/features/league/LeaguePage';
@@ -17,6 +18,7 @@ const NAV: { label: string; href: string; page?: Route['page'] }[] = [
   { label: 'Farms de shiny', href: '#farms', page: 'farms' },
   { label: 'Sugestão de hunt', href: '#hunt', page: 'hunt' },
   { label: 'Guia da Liga', href: '#liga', page: 'liga' },
+  { label: 'Cotação', href: '#cotacao', page: 'cotacao' },
   { label: 'Golpes', href: '#moves', page: 'moves' },
 ];
 
@@ -82,6 +84,7 @@ export function App() {
         {route.page === 'hunt' && <HuntPage query={route.query} />}
         {route.page === 'moves' && <MovesPage />}
         {route.page === 'liga' && <LeaguePage query={route.query} />}
+        {route.page === 'cotacao' && <CotacaoPage />}
       </main>
       <Footer />
     </>
