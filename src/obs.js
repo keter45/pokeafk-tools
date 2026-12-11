@@ -16,7 +16,7 @@ const OBS_PORT_KEY = 'obs:port';
 const OBS_DEFAULT_PORT = 8790;
 const SEND_EVERY = 2000;
 const HEARTBEAT_MS = 10000;
-const SHINY_WAIT = 30 * 1000;     // a shiny seen and not caught in this time escaped
+const SHINY_WAIT = 18 * 1000;     // a shiny seen and not caught in this time escaped
 const MAX_EVENTS = 12;
 const GAP_LIMIT = 30 * 1000;      // longest wall-clock step counted while the analyzer is closed
 
@@ -323,10 +323,14 @@ function update(hud, an, now) {
       d.caught = 0;
     }
     if (d.seen) hunt.lastShinyAt = now;
-    for (let i = 0; i < d.seen; i++) prev.pending.push(now);
+    const seenDex = hud.foeDex || dexOf(place) || null;
+    for (let i = 0; i < d.seen; i++) {
+      prev.pending.push({ at: now, dex: seenDex, name: seenDex ? speciesName(seenDex) : null, place });
+    }
     for (let i = 0; i < d.caught; i++) {
-      prev.pending.pop(); // a capture comes with the shiny just seen
-      const dex = caughtSpecies[i] ?? null;
+      const popped = prev.pending.pop(); // a capture comes with the shiny just seen
+      const poppedDex = typeof popped === 'object' && popped ? popped.dex : null;
+      const dex = caughtSpecies[i] ?? poppedDex ?? null;
       addEvent({ at: now, kind: 'caught', dex, name: dex ? speciesName(dex) : null, place });
       hunt.lastShinyAt = now;
     }
@@ -348,9 +352,13 @@ function update(hud, an, now) {
     prev.gap = (prev.gap ?? 0) + dt;
     changed ||= dt > 0;
   }
-  while (prev.pending?.length && now - prev.pending[0] > SHINY_WAIT) {
+  while (prev.pending?.length) {
+    const first = prev.pending[0];
+    const firstAt = typeof first === 'number' ? first : first?.at ?? 0;
+    if (now - firstAt <= SHINY_WAIT) break;
     prev.pending.shift();
-    addEvent({ at: now, kind: 'escaped', dex: null, name: null, place });
+    const dex = (typeof first === 'object' && first?.dex) || dexOf(place) || null;
+    addEvent({ at: now, kind: 'escaped', dex, name: dex ? speciesName(dex) : null, place: (typeof first === 'object' && first?.place) || place });
     changed = true;
   }
   prev.tickAt = now;
@@ -360,6 +368,12 @@ function update(hud, an, now) {
 function payload(hud, an, now) {
   const hunt = prev.place ? hunts[prev.place] : null;
   const targetDex = prev.place ? dexOf(prev.place) : null;
+  const pendingRaw = prev.pending?.at(-1) ?? null;
+  const pendingShiny = pendingRaw
+    ? (typeof pendingRaw === 'number'
+      ? { at: pendingRaw, dex: hud.foeDex || targetDex, name: (hud.foeDex || targetDex) ? speciesName(hud.foeDex || targetDex) : null, place: prev.place }
+      : { at: pendingRaw.at, dex: pendingRaw.dex ?? targetDex, name: pendingRaw.name ?? (targetDex ? speciesName(targetDex) : null), place: pendingRaw.place ?? prev.place })
+    : null;
   return {
     v: 1,
     account,
@@ -370,6 +384,7 @@ function payload(hud, an, now) {
     hunter: hud.hunter,
     afkLeft: hud.afk,
     foeDex: hud.foeDex,
+    pendingShiny,
     hunt: hunt ? {
       place: prev.place,
       targetDex,

@@ -8,81 +8,246 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
-  /* Mesma linguagem do widget: azul-marinho, borda azul, sombra dura. Passos numerados à esquerda,
-     prévia fixa à direita (no celular, a prévia vai para baixo do passo 3). */
-  :root { --navy: #14206b; --muted: #55638f; --line: #2f4fb8; --soft: #eef2ff; --gold: #f5b400; --gold-soft: #fff6d6; --good: #1f9d55; --bad: #d6336c; }
+  :root {
+    --navy: #14206b;
+    --ink: #172347;
+    --muted: #55638f;
+    --line: #2f4fb8;
+    --border: #cfd9f5;
+    --soft: #eef2ff;
+    --bg: #f4f6fd;
+    --card: #ffffff;
+    --gold: #f5b400;
+    --gold-soft: #fff6d6;
+    --gold-ink: #7a5200;
+    --good: #1f9d55;
+    --bad: #d6336c;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 600 16px/1.55 Nunito, system-ui, sans-serif; color: var(--navy); background: #f4f6fd; }
+  [hidden] { display: none !important; }
+  html { -webkit-font-smoothing: antialiased; }
+  body { margin: 0; font: 600 15px/1.5 Nunito, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
   a { color: var(--line); }
-  header.top { background: var(--navy); color: #fff; padding: 26px 20px 22px; }
-  header.top .in, main { max-width: 1180px; margin: 0 auto; }
-  header.top h1 { margin: 0; font: 700 30px/1.15 "Pixelify Sans", Nunito, sans-serif; letter-spacing: .02em; }
-  header.top p { margin: 8px 0 0; max-width: 720px; opacity: .9; }
-  header.top nav { margin-top: 10px; font-size: 14px; }
-  header.top nav a { color: #c9d6ff; margin-right: 14px; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 28px; padding: 26px 20px 60px; align-items: start; }
-  .need { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; padding: 0; list-style: none; }
-  .need li { background: #fff; border: 2px solid #c9d3f5; border-radius: 99px; padding: 4px 12px; font-size: 14px; }
-  .need li b { color: var(--line); }
-  ol.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 16px; }
-  ol.steps > li { counter-increment: step; position: relative; background: #fff; border: 3px solid var(--line); border-radius: 12px; box-shadow: 3px 4px 0 rgba(20, 32, 107, .35); padding: 16px 18px 16px 66px; }
-  ol.steps > li::before { content: counter(step); position: absolute; left: 16px; top: 14px; width: 36px; height: 36px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font: 900 19px Nunito, sans-serif; }
-  ol.steps h2 { margin: 2px 0 6px; font-size: 20px; line-height: 1.25; }
-  ol.steps p { margin: 6px 0; }
-  ol.clicks { margin: 8px 0 4px; padding-left: 22px; }
-  ol.clicks li { margin: 4px 0; }
-  .ui { display: inline-block; padding: 0 7px; border-radius: 6px; background: var(--soft); border: 1.5px solid #c9d3f5; font-weight: 800; white-space: nowrap; }
-  .tip { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: var(--gold-soft); border: 2px solid #f0d27a; font-size: 14.5px; }
-  .warn { background: #ffe3ec; border-color: #f8b4c8; }
+  .num { font-variant-numeric: tabular-nums; }
 
-  /* Gerador do endereço */
-  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0 14px; }
-  .modes label { position: relative; display: block; cursor: pointer; padding: 10px 12px; border: 2px solid #c9d3f5; border-radius: 10px; background: #fff; font-size: 14px; line-height: 1.35; }
+  header.top { background: var(--navy); color: #fff; padding: 22px 20px 18px; }
+  header.top .in, main { max-width: 1200px; margin: 0 auto; }
+  header.top h1 { margin: 0; font: 700 28px/1.15 "Pixelify Sans", Nunito, sans-serif; letter-spacing: .02em; text-wrap: balance; }
+  header.top p { margin: 6px 0 0; max-width: 760px; opacity: .9; font-size: 14.5px; }
+  header.top nav { margin-top: 10px; display: flex; gap: 14px; flex-wrap: wrap; font-size: 13.5px; }
+  header.top nav a { color: #c9d6ff; text-decoration: none; font-weight: 800; }
+  header.top nav a:hover { color: #fff; text-decoration: underline; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 24px; padding: 22px 20px 60px; align-items: start; }
+
+  .panel-box {
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: 0 6px 20px rgba(20, 32, 107, .06);
+  }
+  .panel-box + .panel-box { margin-top: 18px; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .sec-head h2 { margin: 0; font-size: 19px; color: var(--navy); text-wrap: balance; }
+  .sec-head span { font-size: 12.5px; color: var(--muted); }
+
+  /* Presets rápidos */
+  .presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .preset-btn {
+    text-align: left; padding: 9px 10px; border-radius: 10px;
+    border: 2px solid var(--border); background: #fff; color: var(--ink);
+    cursor: pointer; font: inherit;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, transform 100ms ease-out;
+  }
+  .preset-btn:hover { border-color: var(--line); background: var(--soft); }
+  .preset-btn:active { transform: scale(.96); }
+  .preset-btn.active { border-color: var(--line); background: var(--soft); box-shadow: inset 0 0 0 1px var(--line); }
+  .preset-btn b { display: block; font-size: 13.5px; color: var(--navy); line-height: 1.2; }
+  .preset-btn small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.25; }
+
+  /* Seletor de modos */
+  .modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; }
+  .modes label {
+    position: relative; display: block; cursor: pointer; padding: 10px;
+    border: 2px solid var(--border); border-radius: 10px; background: #fff;
+    font-size: 13px; line-height: 1.3;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out;
+  }
   .modes label:hover { border-color: var(--line); }
-  .modes input { position: absolute; opacity: 0; }
+  .modes input { position: absolute; opacity: 0; pointer-events: none; }
   .modes label:has(input:checked) { border-color: var(--line); background: var(--soft); box-shadow: inset 0 0 0 1px var(--line); }
   .modes label:has(input:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
-  .modes b { display: block; font-size: 16px; }
-  .modes .rec { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 99px; background: var(--good); color: #fff; font-size: 11px; vertical-align: 2px; }
-  .modes small { color: var(--muted); }
-  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
-  .fields label { display: grid; gap: 4px; font-size: 14px; font-weight: 800; }
-  .fields small { font-weight: 600; color: var(--muted); }
-  .fields input[type="text"] { font: inherit; font-weight: 700; padding: 7px 10px; border: 2px solid #c9d3f5; border-radius: 8px; color: var(--navy); }
-  .fields input[type="text"]:focus { outline: none; border-color: var(--line); }
-  .fields .check { display: flex; align-items: center; gap: 8px; grid-template-columns: none; }
-  .fields .check input { width: 18px; height: 18px; accent-color: var(--line); }
-  .scale { display: flex; align-items: center; gap: 10px; }
-  .scale input { flex: 1; accent-color: var(--line); }
-  .result { margin-top: 16px; padding: 14px; border-radius: 10px; background: var(--navy); color: #fff; }
-  .result .label { font-size: 13px; text-transform: uppercase; letter-spacing: .07em; opacity: .8; }
-  .url { display: flex; gap: 8px; margin: 6px 0 10px; }
-  .url input { flex: 1; min-width: 0; font: 700 14px ui-monospace, Consolas, monospace; padding: 9px 10px; border-radius: 8px; border: 0; color: var(--navy); }
-  button.copy { font: 800 15px Nunito, sans-serif; padding: 0 18px; border: 0; border-radius: 8px; background: var(--gold); color: var(--navy); cursor: pointer; box-shadow: 0 3px 0 #b88700; }
-  button.copy:active { transform: translateY(2px); box-shadow: 0 1px 0 #b88700; }
-  .size { display: flex; gap: 18px; flex-wrap: wrap; font-size: 15px; }
-  .size b { font-size: 20px; color: var(--gold); }
+  .modes b { display: flex; align-items: center; gap: 5px; font-size: 14.5px; color: var(--navy); }
+  .modes .rec { padding: 1px 6px; border-radius: 99px; background: var(--good); color: #fff; font-size: 10px; font-weight: 800; }
+  .modes small { display: block; color: var(--muted); margin-top: 3px; font-size: 11.5px; }
 
-  /* Prévia */
+  /* Abas de settings */
+  .tabs {
+    display: flex; gap: 4px; padding: 4px; border-radius: 10px;
+    background: var(--soft); border: 1.5px solid var(--border);
+    margin-bottom: 14px; overflow-x: auto;
+  }
+  .tab-btn {
+    flex: 1 0 auto; padding: 7px 10px; border: 0; border-radius: 7px;
+    background: transparent; color: var(--muted); font: 800 13px Nunito, sans-serif;
+    cursor: pointer; white-space: nowrap;
+    transition: background-color 140ms ease-out, color 140ms ease-out, transform 100ms ease-out;
+  }
+  .tab-btn:hover { color: var(--navy); }
+  .tab-btn:active { transform: scale(.96); }
+  .tab-btn[aria-selected="true"] { background: #fff; color: var(--navy); box-shadow: 0 2px 6px rgba(20, 32, 107, .12); }
+  .tab-pane[hidden] { display: none; }
+
+  /* Controles de settings (Baymard: rótulos acima, opções visíveis) */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field.span-2 { grid-column: 1 / -1; }
+  .field > label, .field > .flabel { font-size: 13px; font-weight: 800; color: var(--navy); display: flex; justify-content: space-between; align-items: center; }
+  .field small { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+  .field input[type="text"] {
+    font: 700 14px Nunito, sans-serif; padding: 8px 10px;
+    border: 2px solid var(--border); border-radius: 8px; color: var(--navy); background: #fff;
+  }
+  .field input[type="text"]:focus { outline: none; border-color: var(--line); }
+
+  /* Segmented control */
+  .seg { display: flex; flex-wrap: wrap; gap: 5px; }
+  .seg label {
+    position: relative; flex: 1 1 auto; text-align: center; cursor: pointer;
+    padding: 6px 9px; border-radius: 8px; border: 1.5px solid var(--border);
+    background: #fff; font-size: 12.5px; font-weight: 800; color: var(--muted);
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, color 140ms ease-out;
+  }
+  .seg label:hover { border-color: var(--line); color: var(--navy); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { border-color: var(--line); background: var(--navy); color: #fff; }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  /* Swatches de cor */
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .swatch {
+    position: relative; width: 30px; height: 30px; border-radius: 99px;
+    border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px var(--border);
+    cursor: pointer; background: var(--sw);
+    transition: transform 120ms ease-out, box-shadow 140ms ease-out;
+  }
+  .swatch:hover { transform: scale(1.08); }
+  .swatch input { position: absolute; opacity: 0; pointer-events: none; }
+  .swatch:has(input:checked) { box-shadow: 0 0 0 2.5px var(--navy); transform: scale(1.1); }
+
+  /* Sliders */
+  .range-row { display: flex; align-items: center; gap: 10px; }
+  .range-row input[type="range"] { flex: 1; accent-color: var(--line); }
+  .range-row b { min-width: 44px; text-align: right; font-size: 13px; color: var(--navy); }
+
+  /* Checkboxes bonitos */
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chk {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+    border-radius: 8px; border: 1.5px solid var(--border); background: #fff;
+    cursor: pointer; font-size: 13px; font-weight: 700; color: var(--ink);
+    transition: border-color 140ms ease-out, background-color 140ms ease-out;
+  }
+  .chk:hover { border-color: var(--line); }
+  .chk:has(input:checked) { background: var(--soft); border-color: #9cb3ee; }
+  .chk input { width: 16px; height: 16px; accent-color: var(--line); margin: 0; flex: none; }
+
+  /* Caixa da URL pronta */
+  .result { margin-top: 16px; padding: 14px; border-radius: 12px; background: var(--navy); color: #fff; }
+  .result .r-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .result .label { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; opacity: .8; }
+  .result .size { display: flex; gap: 14px; font-size: 13.5px; }
+  .result .size b { font-size: 17px; color: var(--gold); }
+  .url { display: flex; gap: 8px; margin-top: 8px; }
+  .url input { flex: 1; min-width: 0; font: 700 13px ui-monospace, Consolas, monospace; padding: 9px 10px; border-radius: 8px; border: 0; color: var(--navy); background: #fff; }
+  button.copy {
+    font: 800 14px Nunito, sans-serif; padding: 0 18px; border: 0; border-radius: 8px;
+    background: var(--gold); color: var(--navy); cursor: pointer;
+    box-shadow: 0 3px 0 #b88700;
+    transition: transform 100ms ease-out, background-color 140ms ease-out;
+  }
+  button.copy:active { transform: scale(.96) translateY(1px); }
+
+  /* Prévia sticky à direita */
   aside.preview { position: sticky; top: 16px; }
-  aside.preview h3 { margin: 0 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
-  .stage { position: relative; height: 420px; border-radius: 12px; overflow: hidden; border: 3px solid var(--navy);
-    background: linear-gradient(135deg, #2b4a2b, #1d3523 45%, #3b2a1f 46%, #2a1e16); }
-  .stage::after { content: "sua cena do OBS"; position: absolute; right: 10px; bottom: 8px; font-size: 12px; color: #ffffff80; }
-  .stage iframe { position: absolute; left: 8px; top: 8px; border: 0; background: transparent; transform-origin: 0 0; }
-  aside.preview p { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }
+  .preview-card {
+    background: var(--card); border: 2px solid var(--border); border-radius: 14px;
+    padding: 14px; box-shadow: 0 8px 24px rgba(20, 32, 107, .09);
+  }
+  .preview-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .preview-top h3 { margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--navy); }
+  .bg-switch { display: inline-flex; gap: 3px; background: var(--soft); padding: 3px; border-radius: 8px; }
+  .bg-switch button {
+    border: 0; background: transparent; color: var(--muted); font: 800 11px Nunito, sans-serif;
+    padding: 3px 8px; border-radius: 6px; cursor: pointer;
+  }
+  .bg-switch button.active { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 
-  details { background: #fff; border: 2px solid #c9d3f5; border-radius: 10px; padding: 10px 14px; margin-top: 10px; }
-  details summary { cursor: pointer; font-weight: 800; }
-  details[open] summary { margin-bottom: 6px; }
-  section.help { margin-top: 26px; }
-  section.help h2 { font-size: 22px; margin: 0 0 6px; }
+  /* Cena simulada da live (posiciona o widget no canto inferior direito, como na live real!) */
+  .stage-wrap {
+    position: relative; height: 295px; border-radius: 10px; overflow: hidden;
+    border: 2px solid var(--navy);
+    background: radial-gradient(circle at 22% 24%, #2d1f54, #12172b 58%, #0a0e1a 100%);
+  }
+  .stage-wrap[data-bg="claro"] { background: linear-gradient(135deg, #dce8ff, #c5d9b8 55%, #f5e6c8); }
+  .stage-wrap[data-bg="chroma"] {
+    background-color: #1c2438;
+    background-image: linear-gradient(45deg, #27314a 25%, transparent 25%), linear-gradient(-45deg, #27314a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #27314a 75%), linear-gradient(-45deg, transparent 75%, #27314a 75%);
+    background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+  }
+  .stage-wrap::before {
+    content: "Canto da live (OBS)";
+    position: absolute; left: 10px; top: 8px; font-size: 11px; font-weight: 800;
+    color: rgba(255, 255, 255, .45); pointer-events: none;
+  }
+  .stage-wrap[data-bg="claro"]::before { color: rgba(20, 32, 107, .55); }
+  .stage-wrap iframe {
+    position: absolute; right: 6px; bottom: 6px; border: 0; background: transparent;
+    transform-origin: 100% 100%;
+  }
 
-  @media (max-width: 960px) {
+  /* Botões de teste interativo de animações */
+  .sim-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
+  .sim-btn {
+    padding: 8px 10px; border-radius: 9px; border: 1.5px solid var(--border);
+    background: #fff; color: var(--navy); font: 800 12.5px Nunito, sans-serif;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, transform 100ms ease-out;
+  }
+  .sim-btn:hover { border-color: var(--line); background: var(--soft); }
+  .sim-btn:active { transform: scale(.96); }
+  .sim-btn.gold { background: var(--gold-soft); border-color: #ebc55d; color: var(--gold-ink); }
+  .sim-btn.gold:hover { background: #ffefba; border-color: var(--gold); }
+  .sim-btn.bad { background: #fff0f5; border-color: #f3b2c8; color: var(--bad); }
+  .sim-btn.bad:hover { background: #ffe0ea; border-color: var(--bad); }
+  .preview-note { font-size: 12px; color: var(--muted); margin: 10px 0 0; line-height: 1.4; }
+
+  /* Passos de instalação */
+  .need { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; padding: 0; list-style: none; }
+  .need li { background: var(--soft); border: 1.5px solid var(--border); border-radius: 99px; padding: 3px 11px; font-size: 13px; }
+  .need li b { color: var(--navy); }
+  ol.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 12px; }
+  ol.steps > li { counter-increment: step; position: relative; background: #fff; border: 2px solid var(--border); border-radius: 12px; padding: 14px 16px 14px 58px; }
+  ol.steps > li::before { content: counter(step); position: absolute; left: 14px; top: 13px; width: 32px; height: 32px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font: 900 16px Nunito, sans-serif; }
+  ol.steps h3 { margin: 1px 0 5px; font-size: 16.5px; color: var(--navy); }
+  ol.steps p { margin: 5px 0; font-size: 14px; }
+  ol.clicks { margin: 6px 0 4px; padding-left: 20px; font-size: 14px; }
+  ol.clicks li { margin: 3px 0; }
+  .ui { display: inline-block; padding: 0 6px; border-radius: 6px; background: var(--soft); border: 1.5px solid var(--border); font-weight: 800; font-size: 13px; white-space: nowrap; }
+  .tip { margin-top: 8px; padding: 8px 11px; border-radius: 8px; background: var(--gold-soft); border: 1.5px solid #f0d27a; font-size: 13.5px; }
+
+  details { background: #fff; border: 1.5px solid var(--border); border-radius: 10px; padding: 9px 12px; margin-top: 8px; font-size: 14px; }
+  details summary { cursor: pointer; font-weight: 800; color: var(--navy); }
+  details[open] summary { margin-bottom: 5px; }
+
+  @media (max-width: 980px) {
     main { grid-template-columns: 1fr; }
-    aside.preview { position: static; order: 2; }
-    .modes { grid-template-columns: 1fr; }
-    .fields { grid-template-columns: 1fr; }
+    aside.preview { position: static; order: -1; }
+    .presets, .modes { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 560px) {
+    .grid-2, .checks, .presets, .modes { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -90,119 +255,303 @@
 <header class="top">
   <div class="in">
     <h1>Widget do OBS · PokeAFK Tools</h1>
-    <p>Mostre na live, para cada conta, o Pokémon que está caçando, o tempo total na hunt, os shinies vistos e capturados e as AFK Balls gastas. Quando sai um shiny, o widget comemora. Não precisa instalar nenhum programa nem abrir o terminal.</p>
-    <nav><a href="../tierlist.html">Tier list</a><a href="https://github.com/keter45/pokeafk-tools">GitHub</a></nav>
+    <p>Palco animado para o canto da live: sprites grandes, batalha dramatizada com Pokébola quando sai shiny, fila automática entre suas contas e configurações completas.</p>
+    <nav>
+      <a href="../tierlist.html">Tier list</a>
+      <a href="#como-conectar">Como conectar no OBS</a>
+      <a href="https://github.com/keter45/pokeafk-tools">GitHub</a>
+    </nav>
   </div>
 </header>
 
 <main>
   <div>
-    <ul class="need" aria-label="O que você precisa">
-      <li><b>OBS Studio 28</b> ou mais novo</li>
-      <li><b>PokeAFK Tools</b> no Tampermonkey (<a href="https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js">instalar</a>)</li>
-      <li>uns <b>5 minutos</b>, uma vez só</li>
-    </ul>
+    <!-- ESTÚDIO DE CONFIGURAÇÃO -->
+    <section class="panel-box" id="gerador">
+      <div class="sec-head">
+        <h2>1. Personalize o widget</h2>
+        <span>Tudo salvo direto na URL do OBS</span>
+      </div>
 
-    <ol class="steps">
-      <li>
-        <h2>Ligue o servidor WebSocket do OBS</h2>
-        <p>É por ele que o jogo manda os números para a live. Já vem no OBS, só está desligado.</p>
-        <ol class="clicks">
-          <li>No OBS, abra o menu <span class="ui">Ferramentas</span> e clique em <span class="ui">Configurações do servidor WebSocket</span>.</li>
-          <li>Marque <span class="ui">Ativar servidor WebSocket</span>.</li>
-          <li>Clique em <span class="ui">Mostrar informações de conexão</span> e depois em <span class="ui">Copiar</span> ao lado de <b>Senha do servidor</b>.</li>
-          <li>Clique em <span class="ui">OK</span> nas duas janelas.</li>
-        </ol>
-        <p class="tip">A senha protege o seu OBS. Ela fica só no seu computador: no OBS e no Tampermonkey.</p>
-      </li>
+      <!-- Presets rápidos -->
+      <div class="presets" aria-label="Perfis prontos">
+        <button type="button" class="preset-btn active" data-preset="live">
+          <b>🎬 Canto da live</b>
+          <small>Escuro, batalha comum trocando a cada 5s e show no shiny</small>
+        </button>
+        <button type="button" class="preset-btn" data-preset="show">
+          <b>🔥 Show de batalha</b>
+          <small>Drama longo, farm vivo, brilho e som retrô</small>
+        </button>
+        <button type="button" class="preset-btn" data-preset="clean">
+          <b>✨ Transparente</b>
+          <small>Sem moldura, só sprites + barra mínima</small>
+        </button>
+        <button type="button" class="preset-btn" data-preset="lista">
+          <b>📋 Lista clássica</b>
+          <small>Todas as contas juntas em linhas compactas</small>
+        </button>
+      </div>
 
-      <li>
-        <h2>Ligue o widget no jogo e cole a senha</h2>
-        <p>Faça isto em <b>cada aba do jogo</b> (cada conta), com o jogo aberto:</p>
-        <ol class="clicks">
-          <li>Clique no ícone do <b>Tampermonkey</b> na barra do navegador (se não aparecer, procure no ícone de peça de quebra-cabeça).</li>
-          <li>Embaixo de <b>PokeAFK Tools</b>, clique em <span class="ui">⚙ Configurações</span>, ligue <span class="ui">Widget do OBS (live)</span> e clique em <span class="ui">Recarregar agora</span>.</li>
-          <li>Abra <span class="ui">⚙ Configurações</span> de novo, cole a senha (<b>Ctrl+V</b>) no campo de senha do OBS e clique em <span class="ui">Salvar</span>.</li>
-          <li>Para conferir, clique em <span class="ui">Testar conexão</span>. O status deve ficar <b>"Conectado ao OBS"</b>.</li>
-        </ol>
-        <p class="tip">Contas em contêineres diferentes do Firefox usam o mesmo Tampermonkey: a senha colada numa aba já vale nas outras. O widget só precisa estar ligado.</p>
-      </li>
+      <!-- Modo do widget -->
+      <div class="modes" role="radiogroup" aria-label="Formato do widget">
+        <label>
+          <input type="radio" name="modo" value="palco" checked>
+          <b>Palco <span class="rec">novo</span></b>
+          <small>Sprites grandes, batalha de shiny e fila entre contas.</small>
+        </label>
+        <label>
+          <input type="radio" name="modo" value="lista">
+          <b>Lista</b>
+          <small>Todas as contas em linhas num painel compacto.</small>
+        </label>
+        <label>
+          <input type="radio" name="modo" value="compacto">
+          <b>Faixa</b>
+          <small>Uma faixa horizontal por conta com o alvo.</small>
+        </label>
+        <label>
+          <input type="radio" name="modo" value="cartao">
+          <b>Cartão</b>
+          <small>Cartão completo com XP/h, ₽/h e estatísticas.</small>
+        </label>
+      </div>
 
-      <li id="gerador">
-        <h2>Escolha o visual e copie o endereço</h2>
-        <div class="modes" role="radiogroup" aria-label="Visual do widget">
-          <label><input type="radio" name="modo" value="lista" aria-label="Lista: todas as contas" checked><b>Lista <span class="rec">recomendado</span></b><small>Todas as contas num painel pequeno, para um canto da tela.</small></label>
-          <label><input type="radio" name="modo" value="compacto" aria-label="Faixa: uma faixa por conta"><b>Faixa</b><small>Uma faixa por conta, com o shiny do alvo em destaque.</small></label>
-          <label><input type="radio" name="modo" value="cartao" aria-label="Cartão: uma conta completa"><b>Cartão</b><small>Uma conta com tudo: XP/h, ₽/h, abates por shiny.</small></label>
+      <!-- Abas de Settings -->
+      <div class="tabs" role="tablist" aria-label="Categorias de configuração" id="settings-tabs">
+        <button type="button" class="tab-btn" role="tab" aria-selected="true" data-tab="anim">⚔️ Batalha &amp; Animação</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="visual">🎨 Visual &amp; Tema</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="contas">🔄 Contas &amp; Rotação</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="info">📊 Informações</button>
+      </div>
+
+      <!-- Aba 1: Batalha e Animação -->
+      <div class="tab-pane" data-pane="anim">
+        <div class="grid-2">
+          <div class="field span-2" data-stage-only>
+            <span class="flabel">Animação quando aparecer shiny</span>
+            <div class="seg" role="radiogroup" aria-label="Animação de shiny">
+              <label><input type="radio" name="anim" value="completa" checked> Completa (encontro + batalha + bola)</label>
+              <label><input type="radio" name="anim" value="rapida"> Direto pra bola</label>
+              <label><input type="radio" name="anim" value="off"> Desligada</label>
+            </div>
+          </div>
+
+          <div class="field" data-stage-only>
+            <span class="flabel">Duração / drama da batalha</span>
+            <div class="seg" role="radiogroup" aria-label="Duração da batalha">
+              <label><input type="radio" name="vel" value="rapida"> Rápida (~7s)</label>
+              <label><input type="radio" name="vel" value="normal" checked> Normal (~11s)</label>
+              <label><input type="radio" name="vel" value="dramatica"> Épica (~15s)</label>
+            </div>
+          </div>
+
+          <div class="field" data-stage-only>
+            <span class="flabel">Animação durante a caça normal</span>
+            <div class="seg" role="radiogroup" aria-label="Animação ociosa">
+              <label><input type="radio" name="ocioso" value="vivo" checked> Batalha comum</label>
+              <label><input type="radio" name="ocioso" value="sutil"> Alvo calmo</label>
+              <label><input type="radio" name="ocioso" value="parado"> Parada</label>
+            </div>
+          </div>
+
+          <div class="field" data-stage-only>
+            <span class="flabel">Bola arremessada na captura</span>
+            <div class="seg" role="radiogroup" aria-label="Tipo de bola">
+              <label><input type="radio" name="bola" value="afk" checked> AFK Ball</label>
+              <label><input type="radio" name="bola" value="ultra"> Ultra</label>
+              <label><input type="radio" name="bola" value="poke"> Poké</label>
+              <label><input type="radio" name="bola" value="master"> Master</label>
+            </div>
+          </div>
+
+          <div class="field" data-stage-only>
+            <span class="flabel">Efeitos extras</span>
+            <div class="checks">
+              <label class="chk"><input type="checkbox" id="shake" checked> Tremidinha (shake)</label>
+              <label class="chk"><input type="checkbox" id="brilho" checked> Brilho dourado</label>
+              <label class="chk"><input type="checkbox" id="som"> Som retrô 8-bit</label>
+            </div>
+          </div>
+
+          <div class="field span-2" id="vol-field" hidden data-stage-only>
+            <label for="vol">Volume do som retrô <b id="vol-v" class="num">35%</b></label>
+            <div class="range-row">
+              <input type="range" id="vol" min="0.1" max="1" step="0.05" value="0.35">
+            </div>
+            <small>Dica: no OBS, marque "Controlar áudio via OBS" nas propriedades da fonte de navegador para mixar o volume separado.</small>
+          </div>
+
+          <div class="field span-2" data-classic-only hidden>
+            <label class="chk"><input type="checkbox" id="festa" checked> Comemorar quando sair um shiny (modos clássicos)</label>
+          </div>
         </div>
-        <div class="fields">
-          <label>Contas
-            <input type="text" id="contas" placeholder="todas" autocomplete="off" spellcheck="false">
-            <small>Vazio mostra todas as contas abertas. Para escolher, escreva os nomes separados por vírgula, como aparecem no jogo.</small>
-          </label>
-          <label id="titulo-campo">Título do painel
+      </div>
+
+      <!-- Aba 2: Visual & Tema -->
+      <div class="tab-pane" data-pane="visual" hidden>
+        <div class="grid-2">
+          <div class="field span-2" data-stage-only>
+            <span class="flabel">Tema do palco</span>
+            <div class="seg" role="radiogroup" aria-label="Tema do palco">
+              <label><input type="radio" name="tema" value="escuro" checked> Escuro (live)</label>
+              <label><input type="radio" name="tema" value="vidro"> Vidro translúcido</label>
+              <label><input type="radio" name="tema" value="transparente"> Transparente</label>
+              <label><input type="radio" name="tema" value="claro"> Claro (HUD)</label>
+            </div>
+          </div>
+
+          <div class="field" data-stage-only>
+            <span class="flabel">Cor de destaque</span>
+            <div class="swatches" role="radiogroup" aria-label="Cor de destaque">
+              <label class="swatch" style="--sw:#f5b400" title="Ouro"><input type="radio" name="cor" value="ouro" checked></label>
+              <label class="swatch" style="--sw:#4f8cff" title="Azul"><input type="radio" name="cor" value="azul"></label>
+              <label class="swatch" style="--sw:#a855f7" title="Roxo"><input type="radio" name="cor" value="roxo"></label>
+              <label class="swatch" style="--sw:#22c55e" title="Verde"><input type="radio" name="cor" value="verde"></label>
+              <label class="swatch" style="--sw:#f43f5e" title="Rosa"><input type="radio" name="cor" value="rosa"></label>
+            </div>
+          </div>
+
+          <div class="field" data-stage-only>
+            <label for="opacidade">Opacidade em descanso <b id="opacidade-v" class="num">95%</b></label>
+            <div class="range-row">
+              <input type="range" id="opacidade" min="0.45" max="1" step="0.05" value="0.95">
+            </div>
+            <small>Fica mais discreto enquanto caça e sobe para 100% na hora do shiny.</small>
+          </div>
+
+          <div class="field span-2">
+            <label for="escala">Tamanho (escala) <b id="escala-v" class="num">100%</b></label>
+            <div class="range-row">
+              <input type="range" id="escala" min="0.6" max="1.6" step="0.05" value="1">
+            </div>
+            <small>Ajustar aqui mantém sprites pixelados e texto mais nítidos do que esticar no OBS.</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aba 3: Contas & Rotação -->
+      <div class="tab-pane" data-pane="contas" hidden>
+        <div class="grid-2">
+          <div class="field span-2" data-stage-only>
+            <label for="rotacao">Alternar entre contas a cada <b id="rotacao-v" class="num">5 s</b></label>
+            <div class="range-row">
+              <input type="range" id="rotacao" min="0" max="30" step="1" value="5">
+            </div>
+            <small>0 s mantém fixa na primeira conta (mas ainda corta na hora para qualquer conta que achar shiny e enfileira se sair em mais de uma).</small>
+          </div>
+
+          <div class="field span-2">
+            <label for="contas">Filtrar contas (opcional)</label>
+            <input type="text" id="contas" placeholder="vazio = todas as contas abertas" autocomplete="off" spellcheck="false">
+            <small>Deixe vazio para mostrar todas as contas conectadas. Para escolher, separe por vírgula (ex: Keter, Issues).</small>
+          </div>
+
+          <div class="field span-2" id="titulo-campo" hidden>
+            <label for="titulo">Título do painel (modo Lista)</label>
             <input type="text" id="titulo" value="Shiny hunt" autocomplete="off">
-            <small>Aparece no alto da lista.</small>
-          </label>
-          <label>Tamanho
-            <span class="scale"><input type="range" id="escala" min="0.6" max="1.6" step="0.05" value="1"><b id="escala-v">100%</b></span>
-            <small>Também dá para redimensionar a fonte no OBS, mas aqui o texto fica mais nítido.</small>
-          </label>
-          <label class="check"><input type="checkbox" id="festa" checked> Comemorar quando sair um shiny</label>
+          </div>
         </div>
-        <div class="result" aria-live="polite">
-          <div class="label">Endereço para o OBS</div>
-          <div class="url"><input type="text" id="url" readonly aria-label="Endereço para o OBS"><button type="button" class="copy" id="copiar">Copiar</button></div>
-          <div class="size"><span>Largura <b id="largura">350</b></span><span>Altura <b id="altura">230</b></span></div>
+      </div>
+
+      <!-- Aba 4: Informações -->
+      <div class="tab-pane" data-pane="info" hidden>
+        <div class="field" data-stage-only>
+          <span class="flabel">O que mostrar além das animações</span>
+          <div class="checks">
+            <label class="chk"><input type="checkbox" data-show="contas" checked> Barra das contas na base</label>
+            <label class="chk"><input type="checkbox" data-show="numeros" checked> Vistos, capturados e bolas</label>
+            <label class="chk"><input type="checkbox" data-show="tempo" checked> Tempo total na hunt</label>
+            <label class="chk"><input type="checkbox" data-show="local" checked> Nome da hunt / rota</label>
+            <label class="chk"><input type="checkbox" data-show="totais" checked> Total geral no cabeçalho</label>
+          </div>
+          <small>Desmarque tudo que não quiser para deixar o widget super limpo e focado nos Pokémon e nas batalhas.</small>
         </div>
-      </li>
+        <p data-classic-only hidden style="margin:0;color:var(--muted);font-size:13.5px;">Os modos clássicos (Lista, Faixa e Cartão) já têm layout fixo de informações. Escolha o modo <b>Palco</b> para ligar ou desligar cada bloco.</p>
+      </div>
 
-      <li>
-        <h2>Adicione a fonte no OBS</h2>
-        <ol class="clicks">
-          <li>No OBS, na caixa <b>Fontes</b> da sua cena, clique em <span class="ui">+</span> e escolha <span class="ui">Navegador</span>.</li>
-          <li>Dê um nome (por exemplo, <b>PokeAFK</b>) e clique em <span class="ui">OK</span>.</li>
-          <li>Em <b>URL</b>, apague o que estiver lá e cole o endereço do passo 3 (<b>Ctrl+V</b>).</li>
-          <li>Em <b>Largura</b> e <b>Altura</b>, use os números do passo 3.</li>
-          <li>Clique em <span class="ui">OK</span> e arraste o widget para o canto da tela.</li>
-        </ol>
-        <p class="tip">O fundo já é transparente, não precisa de filtro. Para mudar o visual depois, clique duas vezes na fonte e troque a URL.</p>
-      </li>
+      <!-- URL gerada -->
+      <div class="result" aria-live="polite">
+        <div class="r-top">
+          <div class="label">Endereço para colar na fonte de Navegador do OBS</div>
+          <div class="size num"><span>Largura <b id="largura">360</b></span><span>Altura <b id="altura">236</b></span></div>
+        </div>
+        <div class="url">
+          <input type="text" id="url" readonly aria-label="Endereço para o OBS">
+          <button type="button" class="copy" id="copiar">Copiar URL</button>
+        </div>
+      </div>
+    </section>
 
-      <li>
-        <h2>Deixe o Analisador de caça aberto no jogo</h2>
-        <p>Os números vêm da janela <b>ANÁLISE DA CAÇA</b> do próprio jogo. Em cada conta:</p>
-        <ol class="clicks">
-          <li>Aperte <span class="ui">H</span> (ou clique em <span class="ui">ANALISADOR</span>) para abrir.</li>
-          <li>Deixe aberto o bloco <span class="ui">Atividade da sessão</span>. É ele que conta os shinies.</li>
-        </ol>
-        <p class="tip">A contagem da hunt começa quando o widget é ligado e soma a sessão atual do Analisador. Daí em diante ela continua de uma sessão para a outra. Para recomeçar uma hunt, use <span class="ui">Zerar hunt atual</span> em <span class="ui">⚙ Configurações</span> → <b>Widget do OBS</b>.</p>
-        <p class="tip"><b>Bolas de antes da hunt:</b> abra uma vez <span class="ui">Gerenciar captura</span> → <span class="ui">Bolas lançadas em shinies</span> com o shiny da hunt na tela (use a busca se ele estiver em outra página). O widget passa a mostrar as bolas que o jogo contou nesse shiny, ainda não capturado ou desde o último capturado, e soma as AFK Balls gastas depois. Com uma calculadora, abrir a espécie na lista também traz as falhas desde a última captura. Abra de novo de vez em quando para acertar a conta.</p>
-      </li>
-    </ol>
+    <!-- PASSO A PASSO DE CONEXÃO -->
+    <section class="panel-box" id="como-conectar">
+      <div class="sec-head">
+        <h2>2. Como colocar na live (OBS)</h2>
+      </div>
 
-    <section class="help">
-      <h2>Algo não apareceu?</h2>
-      <p>Comece clicando em <span class="ui">Testar conexão</span> em <span class="ui">⚙ Configurações</span> → <b>Widget do OBS</b>. O status diz o que falta.</p>
+      <ul class="need" aria-label="Requisitos">
+        <li><b>OBS Studio 28+</b></li>
+        <li><b>PokeAFK Tools</b> no Tampermonkey (<a href="https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js">instalar / atualizar</a>)</li>
+      </ul>
+
+      <ol class="steps">
+        <li>
+          <h3>Ligue o servidor WebSocket do OBS (uma vez só)</h3>
+          <ol class="clicks">
+            <li>No OBS: <span class="ui">Ferramentas</span> → <span class="ui">Configurações do servidor WebSocket</span>.</li>
+            <li>Marque <span class="ui">Ativar servidor WebSocket</span>, clique em <span class="ui">Mostrar informações de conexão</span> e copie a <b>Senha do servidor</b>.</li>
+          </ol>
+        </li>
+        <li>
+          <h3>Ligue o widget no jogo e salve a senha</h3>
+          <ol class="clicks">
+            <li>Na aba do jogo, clique no ícone do <b>Tampermonkey</b> → <b>PokeAFK Tools</b> → <span class="ui">⚙ Configurações</span>.</li>
+            <li>Ligue <span class="ui">Widget do OBS (live)</span>, recarregue, cole a senha e clique em <span class="ui">Salvar</span> e <span class="ui">Testar conexão</span>.</li>
+          </ol>
+        </li>
+        <li>
+          <h3>Cole a URL no OBS e deixe o Analisador aberto</h3>
+          <ol class="clicks">
+            <li>No OBS: <b>Fontes</b> → <span class="ui">+</span> → <span class="ui">Navegador</span> → cole a URL gerada acima e use a <b>Largura</b> e <b>Altura</b> indicadas.</li>
+            <li>No jogo, deixe o <b>Analisador de caça</b> (tecla <span class="ui">H</span>) aberto com o bloco <span class="ui">Atividade da sessão</span> expandido.</li>
+          </ol>
+        </li>
+      </ol>
+
+      <details><summary>A batalha do shiny não apareceu no widget</summary>
+        <p>Atualize o userscript para a <b>v2.12.2+</b> (em ⚙ Configurações → Verificar) e confira se o bloco "Atividade da sessão" do Analisador de caça está aberto no jogo.</p></details>
       <details><summary>O widget mostra "Esperando o jogo"</summary>
-        <p>O jogo ainda não mandou nada. Confira se o widget está ligado em <b>⚙ Configurações → Widget do OBS (live)</b> na aba do jogo, se a página foi recarregada depois de ligar e se o status diz "Conectado ao OBS".</p></details>
-      <details><summary>"O OBS está fechado ou o servidor WebSocket dele está desligado"</summary>
-        <p>Abra o OBS antes do jogo, ou recarregue a aba do jogo depois de abrir o OBS. Confira o passo 1: <b>Ativar servidor WebSocket</b> precisa estar marcado. A porta padrão é 4455.</p></details>
-      <details><summary>"Senha do OBS errada"</summary>
-        <p>Copie de novo em <b>Ferramentas → Configurações do servidor WebSocket → Mostrar informações de conexão</b> e cole em <b>⚙ Configurações → Widget do OBS</b>. Se você clicar em "Gerar senha" no OBS, a senha muda e precisa ser colada de novo.</p></details>
-      <details><summary>Os números não mudam</summary>
-        <p>O Analisador de caça precisa estar aberto no jogo, com o bloco "Atividade da sessão" aberto (passo 5). Com a janela fechada, só o tempo continua contando.</p></details>
-      <details><summary>Uma conta antiga continua aparecendo</summary>
-        <p>O widget guarda o último estado de cada conta. Escreva no campo <b>Contas</b> (passo 3) só as que você quer mostrar e troque a URL da fonte no OBS.</p></details>
-      <details><summary>"O OBS recusou o envio"</summary>
-        <p>O OBS é anterior à versão 28. Atualize em <a href="https://obsproject.com/pt-br/download">obsproject.com</a>.</p></details>
+        <p>Use <b>Testar conexão</b> em ⚙ Configurações → Widget do OBS. Ele informa se o OBS está fechado, se o WebSocket está desligado ou se a senha está diferente.</p></details>
+      <details><summary>Posso controlar o volume do som retrô separado no OBS?</summary>
+        <p>Sim! Nas propriedades da fonte de Navegador no OBS, marque <b>Controlar áudio via OBS</b> e ajuste o slider no Mixer de Áudio do OBS.</p></details>
     </section>
   </div>
 
-  <aside class="preview" aria-label="Prévia">
-    <h3>Prévia (dados de exemplo)</h3>
-    <div class="stage"><iframe id="previa" title="Prévia do widget" scrolling="no"></iframe></div>
-    <p>É assim que aparece na live. Os números aqui são de exemplo e um shiny de mentira sai a cada 14 segundos.</p>
+  <!-- PRÉVIA INTERATIVA -->
+  <aside class="preview" aria-label="Prévia ao vivo">
+    <div class="preview-card">
+      <div class="preview-top">
+        <h3>Prévia ao vivo</h3>
+        <div class="bg-switch" role="group" aria-label="Fundo da prévia">
+          <button type="button" class="active" data-bg-btn="escuro">Jogo escuro</button>
+          <button type="button" data-bg-btn="claro">Claro</button>
+          <button type="button" data-bg-btn="chroma">Grade</button>
+        </div>
+      </div>
+
+      <div class="stage-wrap" id="stage-wrap" data-bg="escuro">
+        <iframe id="previa" title="Prévia do widget" scrolling="no"></iframe>
+      </div>
+
+      <div class="sim-bar">
+        <button type="button" class="sim-btn gold" data-sim="caught">✨ Simular Captura</button>
+        <button type="button" class="sim-btn bad" data-sim="escaped">💨 Simular Escapou</button>
+        <button type="button" class="sim-btn" data-sim="queue2">⚡ Fila (2 contas)</button>
+        <button type="button" class="sim-btn" data-sim="next">⏭ Próxima conta</button>
+      </div>
+
+      <p class="preview-note">Clique nos botões acima para testar a batalha de shiny e a fila entre contas em tempo real. Você também pode clicar direto nos ícones das contas na barra do widget.</p>
+    </div>
   </aside>
 </main>
 
@@ -210,56 +559,183 @@
 'use strict';
 const BASE = new URL('widget.html', location.href).href;
 const $ = id => document.getElementById(id);
+const q = sel => document.querySelector(sel);
+const qa = sel => [...document.querySelectorAll(sel)];
 const params = new URLSearchParams(location.search);
+
 if (params.get('conta')) $('contas').value = params.get('conta');
 if (params.get('modo')) {
-  const radio = document.querySelector(`input[name="modo"][value="${CSS.escape(params.get('modo'))}"]`);
-  if (radio) radio.checked = true;
+  const r = q(`input[name="modo"][value="${CSS.escape(params.get('modo'))}"]`);
+  if (r) r.checked = true;
 }
 
-// Tamanho da fonte do OBS: o widget mais 10 px de margem em volta.
-const SIZE = { lista: [350, n => 52 + 45 * n], compacto: [540, n => 20 + 95 * n], cartao: [400, n => 20 + 352 * n] };
+const PRESETS = {
+  live: { modo: 'palco', tema: 'escuro', cor: 'ouro', anim: 'completa', vel: 'normal', ocioso: 'vivo', bola: 'afk', shake: true, brilho: true, som: false, opacidade: 0.92, rotacao: 5, show: ['contas', 'numeros', 'tempo', 'local', 'totais'] },
+  show: { modo: 'palco', tema: 'escuro', cor: 'roxo', anim: 'completa', vel: 'dramatica', ocioso: 'vivo', bola: 'afk', shake: true, brilho: true, som: true, opacidade: 1, rotacao: 5, show: ['contas', 'numeros', 'tempo', 'local', 'totais'] },
+  clean: { modo: 'palco', tema: 'transparente', cor: 'ouro', anim: 'completa', vel: 'normal', ocioso: 'vivo', bola: 'afk', shake: true, brilho: true, som: false, opacidade: 1, rotacao: 5, show: ['contas', 'numeros'] },
+  lista: { modo: 'lista', festa: true },
+};
+
+function setRadio(name, value) {
+  const el = q(`input[name="${name}"][value="${CSS.escape(value)}"]`);
+  if (el) el.checked = true;
+}
+
+function applyPreset(name) {
+  const p = PRESETS[name];
+  if (!p) return;
+  qa('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === name));
+  setRadio('modo', p.modo);
+  if (p.tema) setRadio('tema', p.tema);
+  if (p.cor) setRadio('cor', p.cor);
+  if (p.anim) setRadio('anim', p.anim);
+  if (p.vel) setRadio('vel', p.vel);
+  if (p.ocioso) setRadio('ocioso', p.ocioso);
+  if (p.bola) setRadio('bola', p.bola);
+  if (typeof p.shake === 'boolean') $('shake').checked = p.shake;
+  if (typeof p.brilho === 'boolean') $('brilho').checked = p.brilho;
+  if (typeof p.som === 'boolean') $('som').checked = p.som;
+  if (typeof p.festa === 'boolean') $('festa').checked = p.festa;
+  if (typeof p.opacidade === 'number') $('opacidade').value = String(p.opacidade);
+  if (typeof p.rotacao === 'number') $('rotacao').value = String(p.rotacao);
+  if (p.show) {
+    const s = new Set(p.show);
+    qa('[data-show]').forEach(chk => { chk.checked = s.has(chk.dataset.show); });
+  }
+  build();
+}
+
+qa('.preset-btn').forEach(btn => btn.addEventListener('click', () => applyPreset(btn.dataset.preset)));
+
+// Abas
+qa('#settings-tabs .tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tab;
+    qa('#settings-tabs .tab-btn').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+    qa('.tab-pane').forEach(p => { p.hidden = p.dataset.pane !== target; });
+  });
+});
+
+// Fundo da prévia
+qa('[data-bg-btn]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    qa('[data-bg-btn]').forEach(b => b.classList.toggle('active', b === btn));
+    $('stage-wrap').dataset.bg = btn.dataset.bgBtn;
+  });
+});
+
+// Botões de simulação
+qa('[data-sim]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $('previa').contentWindow?.postMessage({ type: 'pafk-sim', kind: btn.dataset.sim }, '*');
+  });
+});
+
+const DEFAULT_SHOW = ['contas', 'numeros', 'tempo', 'local', 'totais'];
+
+function stageHeight(showSet, numAccounts, tema) {
+  let h = 20 + 34 + 134; // margem + header + arena
+  if (tema === 'transparente') h += 8;
+  if (showSet.has('numeros') || showSet.has('tempo')) h += 28;
+  if (showSet.has('contas') && numAccounts > 1) h += 44;
+  return h;
+}
+
+const CLASSIC_SIZE = { lista: [350, n => 52 + 45 * n], compacto: [540, n => 20 + 95 * n], cartao: [400, n => 20 + 352 * n] };
 
 function build() {
-  const modo = document.querySelector('input[name="modo"]:checked').value;
+  const modo = q('input[name="modo"]:checked').value;
+  const isStage = modo === 'palco';
   const contas = $('contas').value.split(',').map(s => s.trim()).filter(Boolean);
   const escala = Number($('escala').value);
-  const q = new URLSearchParams();
-  if (contas.length) q.set('conta', contas.join(','));
-  if (modo !== 'cartao') q.set('modo', modo);
-  if (modo === 'lista' && $('titulo').value.trim() && $('titulo').value.trim() !== 'Shiny hunt') q.set('titulo', $('titulo').value.trim());
-  if (escala !== 1) q.set('escala', String(escala));
-  if (!$('festa').checked) q.set('festa', '0');
-  const query = q.toString();
+  const opacidade = Number($('opacidade').value);
+  const rotacao = Number($('rotacao').value);
+  const vol = Number($('vol').value);
+
+  qa('[data-stage-only]').forEach(el => { el.hidden = !isStage; });
+  qa('[data-classic-only]').forEach(el => { el.hidden = isStage; });
+  $('titulo-campo').hidden = modo !== 'lista';
+  $('vol-field').hidden = !isStage || !$('som').checked;
+
+  $('escala-v').textContent = `${Math.round(escala * 100)}%`;
+  $('opacidade-v').textContent = `${Math.round(opacidade * 100)}%`;
+  $('rotacao-v').textContent = rotacao === 0 ? 'Fixa' : `${rotacao} s`;
+  $('vol-v').textContent = `${Math.round(vol * 100)}%`;
+
+  const qp = new URLSearchParams();
+  if (contas.length) qp.set('conta', contas.join(','));
+  if (modo !== 'cartao') qp.set('modo', modo);
+
+  const showSet = new Set(qa('[data-show]:checked').map(c => c.dataset.show));
+
+  if (isStage) {
+    const tema = q('input[name="tema"]:checked').value;
+    const cor = q('input[name="cor"]:checked').value;
+    const anim = q('input[name="anim"]:checked').value;
+    const vel = q('input[name="vel"]:checked').value;
+    const ocioso = q('input[name="ocioso"]:checked').value;
+    const bola = q('input[name="bola"]:checked').value;
+    if (tema !== 'escuro') qp.set('tema', tema);
+    if (cor !== 'ouro') qp.set('cor', cor);
+    if (anim !== 'completa') qp.set('anim', anim);
+    if (vel !== 'normal') qp.set('vel', vel);
+    if (ocioso !== 'vivo') qp.set('ocioso', ocioso);
+    if (bola !== 'afk') qp.set('bola', bola);
+    if (!$('shake').checked) qp.set('shake', '0');
+    if (!$('brilho').checked) qp.set('brilho', '0');
+    if (opacidade !== 0.95) qp.set('opacidade', String(opacidade));
+    if (rotacao !== 5) qp.set('rotacao', String(rotacao));
+    if ($('som').checked) {
+      qp.set('som', '1');
+      if (vol !== 0.35) qp.set('vol', String(vol));
+    }
+    const sameShow = showSet.size === DEFAULT_SHOW.length && DEFAULT_SHOW.every(k => showSet.has(k));
+    if (!sameShow) qp.set('mostrar', showSet.size ? [...showSet].join(',') : 'nenhum');
+  } else {
+    if (modo === 'lista' && $('titulo').value.trim() && $('titulo').value.trim() !== 'Shiny hunt') {
+      qp.set('titulo', $('titulo').value.trim());
+    }
+    if (!$('festa').checked) qp.set('festa', '0');
+  }
+
+  if (escala !== 1) qp.set('escala', String(escala));
+
+  const query = qp.toString();
   const url = BASE + (query ? `?${query}` : '');
   $('url').value = url;
-  $('escala-v').textContent = `${Math.round(escala * 100)}%`;
-  $('titulo-campo').hidden = modo !== 'lista';
 
-  // Sem contas escolhidas: lista para 4 contas, faixa e cartão para 1.
-  const n = contas.length || (modo === 'lista' ? 4 : 1);
-  const [w, h] = SIZE[modo];
-  const width = Math.ceil(w * escala), height = Math.ceil(h(n) * escala);
+  const n = contas.length || (modo === 'lista' || isStage ? 4 : 1);
+  const temaAtual = q('input[name="tema"]:checked').value;
+  const rawW = isStage ? 360 : CLASSIC_SIZE[modo][0];
+  const rawH = isStage ? stageHeight(showSet, n, temaAtual) : CLASSIC_SIZE[modo][1](n);
+  const width = Math.ceil(rawW * escala);
+  const height = Math.ceil(rawH * escala);
   $('largura').textContent = width;
   $('altura').textContent = height;
 
   const preview = $('previa');
-  const demo = new URLSearchParams(q);
+  const demo = new URLSearchParams(qp);
   demo.set('demo', '1');
+  demo.set('manual', '1');
   const src = `${BASE}?${demo}`;
   if (preview.dataset.src !== src) {
     preview.dataset.src = src;
     preview.src = src;
   }
-  const stage = preview.parentElement.getBoundingClientRect();
-  const fit = Math.min(1, (stage.width - 16) / width, (stage.height - 16) / height);
+
+  const stageRect = $('stage-wrap').getBoundingClientRect();
+  const fit = Math.min(1, (stageRect.width - 14) / width, (stageRect.height - 22) / height);
   preview.style.width = `${width}px`;
   preview.style.height = `${height}px`;
   preview.style.transform = `scale(${fit})`;
 }
 
-document.querySelectorAll('input').forEach(input => input.addEventListener('input', build));
+qa('input').forEach(input => input.addEventListener('input', () => {
+  qa('.preset-btn').forEach(b => b.classList.remove('active'));
+  build();
+}));
 addEventListener('resize', build);
+
 $('copiar').addEventListener('click', async () => {
   const button = $('copiar');
   try {
@@ -269,9 +745,10 @@ $('copiar').addEventListener('click', async () => {
     document.execCommand('copy');
   }
   button.textContent = 'Copiado!';
-  setTimeout(() => { button.textContent = 'Copiar'; }, 1800);
+  setTimeout(() => { button.textContent = 'Copiar URL'; }, 1800);
 });
 $('url').addEventListener('focus', event => event.target.select());
+
 build();
 </script>
 </body>

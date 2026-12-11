@@ -1,54 +1,53 @@
 # Widget do OBS
 
-Um cartão por conta para a live: o Pokémon que está caçando (animado), a hunt, o **tempo total na hunt** (somando todas as sessões), os **shinies vistos e capturados**, as **AFK Balls gastas** nos shinies, o último shiny (capturado ou escapou), abates, 1 shiny a cada N abates, taxa de captura, tempo sem shiny, XP/h e ₽/h. Quando sai um shiny, o cartão comemora ("SHINY CAPTURADO!" ou "O shiny escapou…").
+Um palco animado para o canto da live com suas contas do PokeAFK: sprites grandes e animados, alternância automática entre as contas, **batalha dramatizada de shiny** (encontro, troca de golpes com barras de HP, arremesso da bola com balanços de suspense e desfecho de captura ou fuga), **fila automática** quando mais de uma conta encontra shiny ao mesmo tempo, e configurações completas direto na URL.
 
 Não precisa instalar nada além do OBS (versão 28 ou mais nova) e do PokeAFK Tools no Tampermonkey.
 
 ## Como ligar
 
-O passo a passo completo, com o gerador do endereço e uma prévia, está em **https://keter45.github.io/pokeafk-tools/obs-widget/** (no jogo: menu do Tampermonkey → **⚙ Configurações** → **Como colocar na live ↗**, que já abre com a conta preenchida). Em resumo:
+O configurador completo, com prévia ao vivo e botões para testar as batalhas, está em **https://keter45.github.io/pokeafk-tools/obs-widget/** (no jogo: menu do Tampermonkey → **⚙ Configurações** → **Como colocar na live ↗**).
 
-1. **No OBS:** menu **Ferramentas → Configurações do servidor WebSocket**. Marque **Ativar servidor WebSocket**, clique em **Mostrar informações de conexão** e copie a **senha do servidor**. Clique em OK.
-2. **Em cada aba do jogo:** ícone do Tampermonkey → **PokeAFK Tools** → **⚙ Configurações** → ligue **Widget do OBS (live)** e recarregue a página. Depois, abra **⚙ Configurações**, cole a senha no campo do OBS e clique em **Salvar**.
-3. **Na página do passo a passo:** escolha o visual e copie o endereço e o tamanho.
-4. **No OBS:** **Fontes → + → Navegador**, cole o endereço em **URL**, use a largura e a altura da página, OK. Arraste para o canto.
-5. **No jogo:** deixe o **Analisador de caça** aberto (tecla H), com o bloco **Atividade da sessão** aberto.
-6. **Bolas de antes da hunt (opcional):** abra uma vez **Gerenciar captura → Bolas lançadas em shinies** com o shiny da hunt na tela. O widget passa a mostrar as bolas que o jogo contou nesse shiny (ainda não capturado, ou desde o último capturado) e soma as AFK Balls gastas depois. Com a janela fechada, ele mostra as AFK Balls gastas na hunt desde que o módulo foi ligado.
+1. **No OBS (uma vez só):** **Ferramentas → Configurações do servidor WebSocket** → marque **Ativar servidor WebSocket** → **Mostrar informações de conexão** → copie a **senha do servidor**.
+2. **No jogo:** ícone do Tampermonkey → **PokeAFK Tools** → **⚙ Configurações** → ligue **Widget do OBS (live)** e recarregue. Cole a senha do OBS, clique em **Salvar** e em **Testar conexão**.
+3. **No configurador:** escolha um preset ou personalize tema, batalha, bola, rotação e informações, teste a animação na prévia e copie a URL.
+4. **No OBS:** **Fontes → + → Navegador**, cole a URL e use a **Largura** e **Altura** indicadas. Arraste para o canto da live.
+5. **No jogo:** deixe o **Analisador de caça** aberto (tecla H), com o bloco **Atividade da sessão** expandido.
 
-O botão **Testar conexão** em **⚙ Configurações → Widget do OBS** mostra se os dados estão chegando ao OBS.
+## Visuais (`modo=`)
 
-## Visuais
-
-| `modo=` | Para quê | Tamanho da fonte no OBS |
+| `modo=` | Para quê | Tamanho base no OBS |
 |---|---|---|
-| `lista` | Todas as contas num painel pequeno (uma linha por conta: Pokémon animado, hunt, tempo na hunt, shinies vistos/capturados, AFK Balls, último shiny). Feito para um canto da tela. | 350 × (52 + 45 por conta) |
-| `compacto` | Uma faixa por conta, com o shiny do alvo em destaque. | 540 × 95 por conta |
+| `palco` **(recomendado)** | Palco compacto para o canto da live: sprites grandes, batalha dramatizada de shiny, fila entre contas e barra de alternância. | 360 × 260 (ajusta conforme os blocos ativos) |
+| `lista` | Todas as contas em linhas num painel pequeno. | 350 × (52 + 45 por conta) |
+| `compacto` | Uma faixa horizontal por conta, com o shiny do alvo em destaque. | 540 × 95 por conta |
 | (nenhum) | Cartão completo de uma conta (XP/h, ₽/h, abates por shiny, taxa de captura). | 400 × 352 por conta |
 
-## Outras opções no endereço
+## Opções na URL (Settings)
 
-| Opção | Efeito |
-|---|---|
-| `conta=Nome` ou `conta=A,B` | Só essas contas. |
-| `titulo=Texto` | Título do painel no modo lista (padrão "Shiny hunt"). |
-| `layout=linha` | Cartões lado a lado (faixa e cartão). |
-| `escala=1.3` | Aumenta ou diminui. |
-| `festa=0` | Sem a comemoração de shiny. |
-| `demo=1` | Dados de exemplo. |
-
-## Problemas comuns
-
-- **"Esperando o jogo" no OBS:** use **Testar conexão** em **⚙ Configurações → Widget do OBS**. Ele diz se o OBS está fechado, se o servidor WebSocket está desligado ou se a senha está errada.
-- **Números parados:** o Analisador de caça precisa estar aberto no jogo, com o bloco "Atividade da sessão" aberto.
-- **Contagem errada numa hunt:** **Zerar hunt atual** em **⚙ Configurações → Widget do OBS** recomeça a contagem da hunt aberta.
-- A contagem por hunt começa quando o módulo é ligado: a primeira leitura soma a sessão atual do Analisador. Sessões anteriores do jogo não entram.
+| Opção | Valores | Efeito |
+|---|---|---|
+| `tema=` | `escuro` (padrão), `vidro`, `transparente`, `claro` | Tema visual do modo `palco`. |
+| `cor=` | `ouro` (padrão), `azul`, `roxo`, `verde`, `rosa` ou `#hex` | Cor de destaque da arena e da conta ativa. |
+| `anim=` | `completa` (padrão), `rapida`, `off` | Estilo da animação de shiny (encontro + batalha + bola, direto pra bola, ou desligada). |
+| `vel=` | `rapida` (~7s), `normal` (~11s), `dramatica` (~15s) | Duração/drama da batalha de shiny. |
+| `ocioso=` | `vivo` (padrão), `sutil`, `parado` | Movimento durante a caça normal (`vivo` mantém uma batalha contínua contra selvagens comuns com `+XP`). |
+| `bola=` | `afk` (padrão), `ultra`, `poke`, `master` | Bola arremessada na animação de captura. |
+| `shake=` / `brilho=` | `1` (padrão) ou `0` | Tremidinha de impacto e borda dourada pulsante. |
+| `opacidade=` | `0.45` a `1` (padrão `0.95`) | Opacidade em descanso (sempre vai a 100% durante shiny). |
+| `rotacao=` | segundos (`0` = fixa, padrão `5`) | Intervalo para alternar entre contas. |
+| `som=` / `vol=` | `som=1` (`0` padrão), `vol=0.1..1` | Efeitos sonoros retrô 8-bit via Web Audio. |
+| `mostrar=` | lista separada por vírgula: `contas,numeros,tempo,local,totais` ou `nenhum` | Quais blocos de informação aparecem no modo `palco`. |
+| `conta=` | `Nome` ou `A,B` | Filtra quais contas aparecem. |
+| `escala=` | `0.6` a `1.6` | Aumenta ou diminui com nitidez. |
+| `demo=1` | — | Mostra dados de exemplo. |
 
 ## Servidor próprio (avançado)
 
-Quem não quer ligar o servidor WebSocket do OBS pode rodar um servidor local (precisa do Node.js):
+Quem não quer ligar o servidor WebSocket do OBS pode rodar o servidor local (Node.js):
 
 ```powershell
 node obs-widget/server.mjs
 ```
 
-Em **⚙ Configurações → Widget do OBS → Avançado: servidor próprio**, selecione **Servidor próprio**, digite a porta (8790) e clique em **Aplicar**. A fonte do OBS fica em `http://127.0.0.1:8790/`. Para voltar ao OBS direto, selecione **Direto ao OBS**. O servidor só escuta em `127.0.0.1` e guarda o último estado em `obs-widget/.estado.json` (fora do git).
+Em **⚙ Configurações → Widget do OBS → Avançado: servidor próprio**, selecione **Servidor próprio**, digite a porta (8790) e clique em **Aplicar**. A fonte do OBS fica em `http://127.0.0.1:8790/?modo=palco`.
