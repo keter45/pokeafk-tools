@@ -17,10 +17,41 @@ const SUPPLY_CRIT_MS = 30 * 60 * 1000;
 const POSITION_STORAGE = 'pokeafk-monitor:pos';
 const OPEN_STORAGE = 'pokeafk-monitor:open';
 const COMPACT_KEY = 'ui:compact';   // shared by every tab, like the records
+const SPRITE_GEN_KEY = 'ui:spriteGen';
+const DEFAULT_SPRITE_GEN = 'gen5-gif';
 // A phone on its side (the game asks for landscape) fits the four accounts only in the compact list.
 const SHORT_SCREEN = matchMedia('(max-height: 500px)');
 
-// Game images (same origin as the game).
+// Game images (same origin as the game) + PokeAPI/sprites repository (GIFs & sprites by generation).
+const POKEAPI_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon';
+const POKEAPI_MEGA = {
+  '3-mega': 10033, '6-mega-x': 10034, '6-mega-y': 10035, '9-mega': 10036, '15-mega': 10090,
+  '18-mega': 10073, '65-mega': 10037, '80-mega': 10071, '94-mega': 10038, '115-mega': 10039,
+  '127-mega': 10040, '130-mega': 10041, '142-mega': 10042, '181-mega': 10045, '208-mega': 10072,
+  '212-mega': 10046, '214-mega': 10047, '229-mega': 10048, '248-mega': 10049, '254-mega': 10065,
+  '257-mega': 10050, '260-mega': 10064, '282-mega': 10051, '302-mega': 10066, '303-mega': 10052,
+  '306-mega': 10053, '308-mega': 10054, '310-mega': 10055, '319-mega': 10070, '323-mega': 10087,
+  '334-mega': 10067, '354-mega': 10056, '359-mega': 10057, '362-mega': 10074, '373-mega': 10089,
+  '376-mega': 10076,
+};
+const SPRITE_GENS = [
+  { id: 'gen5-gif', label: 'Gen V · GIF 2D', smooth: false },
+  { id: 'showdown', label: 'Gen VI+ · GIF 3D', smooth: false },
+  { id: 'gen4', label: 'Gen IV · HG/SS', smooth: false },
+  { id: 'gen3-em', label: 'Gen III · Emerald', smooth: false },
+  { id: 'gen3-frlg', label: 'Gen III · FR/LG', smooth: false },
+  { id: 'gen2', label: 'Gen II · Crystal', smooth: false },
+  { id: 'gen1', label: 'Gen I · Yellow', smooth: false },
+  { id: 'gen6', label: 'Gen VI · X/Y', smooth: true },
+  { id: 'artwork', label: 'Arte oficial', smooth: true },
+  { id: 'game', label: 'Padrão do jogo', smooth: false },
+];
+const SPRITE_GEN_IDS = new Set(SPRITE_GENS.map(g => g.id));
+const spriteGen = () => {
+  const saved = store.get(SPRITE_GEN_KEY, DEFAULT_SPRITE_GEN);
+  return SPRITE_GEN_IDS.has(saved) ? saved : DEFAULT_SPRITE_GEN;
+};
+
 const IMG = {
   ball: '/assets/ui/hud-icons/24-poke-ball.png',
   afk: '/assets/items/afk-ball.png',
@@ -31,6 +62,76 @@ const IMG = {
   icon: dex => `/assets/mon/icon/${dex}.png`, // two 32×32 frames, one above the other
   typeBg: type => `/assets/ui/v5/fundos/${type}.webp`,
 };
+
+function spriteInfo(src, fallbackName = '') {
+  const match = String(src ?? '').match(/\/mon\/(?:front|icon)\/(\d+)(s?)(?:-([a-z0-9-]+?))?(s?)\.png/i);
+  if (match) {
+    return { dex: Number(match[1]), shiny: Boolean(match[2] || match[4]), form: match[3] || null };
+  }
+  const byName = fallbackName ? speciesByName(fallbackName) : null;
+  return byName ? { dex: byName.dex, shiny: false, form: null } : null;
+}
+
+function pokeapiIdOf(dex, form) {
+  if (!dex) return null;
+  if (form) {
+    const megaKey = `${dex}-${form.toLowerCase()}`;
+    if (POKEAPI_MEGA[megaKey]) return POKEAPI_MEGA[megaKey];
+  }
+  return dex;
+}
+
+function spriteChain(info, gameFront, genId = spriteGen()) {
+  const urls = [];
+  const push = url => { if (url && !urls.includes(url)) urls.push(url); };
+  const dex = info?.dex || null;
+  const shiny = Boolean(info?.shiny);
+  const sh = shiny ? 'shiny/' : '';
+  const apiId = pokeapiIdOf(dex, info?.form);
+  const isMega = Boolean(apiId && apiId !== dex);
+
+  if (genId === 'game') {
+    push(gameFront);
+    if (dex) push(`${IMG.front(`${dex}${shiny ? 's' : ''}`)}`);
+    return urls;
+  }
+
+  if (apiId) {
+    if (genId === 'gen5-gif') {
+      if (!isMega && dex <= 649) push(`${POKEAPI_BASE}/versions/generation-v/black-white/animated/${sh}${dex}.gif`);
+      push(`${POKEAPI_BASE}/other/showdown/${sh}${apiId}.gif`);
+    } else if (genId === 'showdown') {
+      push(`${POKEAPI_BASE}/other/showdown/${sh}${apiId}.gif`);
+      if (!isMega && dex <= 649) push(`${POKEAPI_BASE}/versions/generation-v/black-white/animated/${sh}${dex}.gif`);
+    } else if (genId === 'gen4') {
+      if (!isMega && dex <= 493) push(`${POKEAPI_BASE}/versions/generation-iv/heartgold-soulsilver/${sh}${dex}.png`);
+      push(`${POKEAPI_BASE}/other/showdown/${sh}${apiId}.gif`);
+    } else if (genId === 'gen3-em') {
+      if (!isMega && dex <= 386) push(`${POKEAPI_BASE}/versions/generation-iii/emerald/${sh}${dex}.png`);
+      if (isMega) push(`${POKEAPI_BASE}/other/showdown/${sh}${apiId}.gif`);
+      else if (dex <= 649) push(`${POKEAPI_BASE}/versions/generation-v/black-white/animated/${sh}${dex}.gif`);
+    } else if (genId === 'gen3-frlg') {
+      if (!isMega && dex <= 151) push(`${POKEAPI_BASE}/versions/generation-iii/firered-leafgreen/${sh}${dex}.png`);
+      if (!isMega && dex <= 386) push(`${POKEAPI_BASE}/versions/generation-iii/emerald/${sh}${dex}.png`);
+    } else if (genId === 'gen2') {
+      if (!isMega && dex <= 251) push(`${POKEAPI_BASE}/versions/generation-ii/crystal/transparent/${sh}${dex}.png`);
+      if (!isMega && dex <= 386) push(`${POKEAPI_BASE}/versions/generation-iii/emerald/${sh}${dex}.png`);
+    } else if (genId === 'gen1') {
+      if (!isMega && dex <= 151) push(`${POKEAPI_BASE}/versions/generation-i/yellow/transparent/${dex}.png`);
+      if (!isMega && dex <= 251) push(`${POKEAPI_BASE}/versions/generation-ii/crystal/transparent/${sh}${dex}.png`);
+    } else if (genId === 'gen6') {
+      push(`${POKEAPI_BASE}/versions/generation-vi/x-y/${sh}${apiId}.png`);
+      push(`${POKEAPI_BASE}/other/showdown/${sh}${apiId}.gif`);
+    } else if (genId === 'artwork') {
+      push(`${POKEAPI_BASE}/other/official-artwork/${sh}${apiId}.png`);
+      push(`${POKEAPI_BASE}/${sh}${apiId}.png`);
+    }
+    push(`${POKEAPI_BASE}/${sh}${apiId}.png`);
+  }
+  push(gameFront);
+  if (dex) push(`/assets/mon/front/${dex}${shiny ? 's' : ''}.png`);
+  return urls;
+}
 
 // Species by dex number, "Name:firstType": the DEX table in src/data/dex.js (build-data.mjs).
 // The HUD shows the wild Pokémon only by name, so its sprite comes from here.
@@ -103,6 +204,16 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const text = element => element?.textContent.replace(/\s+/g, ' ').trim() ?? '';
 const count = value => Number(String(value ?? '').replace(/\D/g, '')) || 0;
+function parseCompactNum(value) {
+  const raw = String(value ?? '').trim();
+  const match = raw.match(/(-?[\d.]+(?:,\d+)?)\s*(mil|mi|bi|k|m|b)?/i);
+  if (!match) return null;
+  const unit = (match[2] ?? '').toLowerCase();
+  const num = Number(match[1].replace(/\./g, '').replace(',', '.'));
+  if (!Number.isFinite(num)) return null;
+  const scale = { k: 1e3, mil: 1e3, m: 1e6, mi: 1e6, b: 1e9, bi: 1e9 }[unit] ?? 1;
+  return Math.round(num * scale);
+}
 
 function isOn(button) {
   if (!button || button.hidden) return false;
@@ -147,8 +258,51 @@ function readHud() {
 
   const hp = text($('.hud-hp-numbers')).match(/(\d+)\s*\/\s*(\d+)/);
   const activeButton = $('button.hud-active-button');
-  const active = activeButton?.getAttribute('aria-label')?.match(/Resumo de (.+), nível (\d+)/i);
+  const active = activeButton?.getAttribute('aria-label')?.match(/(?:Resumo|Ver equipe da guerra) de (.+), nível (\d+)/i);
   const portrait = $('.hud-mon-portrait', activeButton ?? document);
+  const frontSrc = $('img.front', portrait ?? document)?.getAttribute('src') ?? null;
+  const activeInfo = active ? spriteInfo(frontSrc, active[1]) : null;
+  const isShiny = Boolean(activeInfo?.shiny || $('.hud-mon-name .red', activeButton ?? document));
+  const ivTierMatch = text($('.hud-mon-tier', portrait ?? document)).match(/\d+/);
+
+  // Trainer level, channel, VIP, exact wallet money, gems and party health.
+  const trainerLvNode = $('.hud-trainer-level', hud);
+  const trainerLv = count(trainerLvNode?.getAttribute('aria-label') || text(trainerLvNode)) || null;
+  const canalNode = $('.hud-canal', hud);
+  const canal = canalNode?.dataset.n || text($('.hud-canal-t', canalNode ?? hud)) || null;
+  const vipNode = $('.hud-vip-status', hud);
+  const vipLabel = vipNode?.getAttribute('aria-label') ?? '';
+  const vip = vipNode ? {
+    on: /^VIP\b/i.test(vipLabel),
+    title: vipNode.getAttribute('title') || vipLabel,
+  } : null;
+
+  // Exact money from .hud-wallet[title] ("Dinheiro: ₽1.234.567"), falling back to compact .hud-amt.
+  const wallet = $('.hud-wallet', hud);
+  const walletTitle = wallet?.getAttribute('title')?.match(/Dinheiro:\s*₽?\s*([\d.]+)/i);
+  const money = walletTitle ? count(walletTitle[1]) : (parseCompactNum(text($('.hud-amt', wallet ?? hud))) ?? null);
+  const gemsNode = $('.hud-gems.hud-gemas', hud);
+  const gemsTitle = gemsNode?.getAttribute('title')?.match(/Gemas:\s*([\d.]+)/i);
+  const gems = gemsNode ? (gemsTitle ? count(gemsTitle[1]) : parseCompactNum(text($('.hud-amt', gemsNode)))) : null;
+
+  // Party slots (fainted count warns if reserves are dropping).
+  const partySlots = $$('.hud-party-slot', hud);
+  const partyFainted = partySlots.filter(slot => slot.classList.contains('fainted')).length;
+
+  // Hunt analyzer (passive read only while the game's own pane is open).
+  let analyzer = null;
+  const haPane = $('.ha-pane');
+  if (haPane && !haPane.hidden) {
+    const place = $('.ha-where', haPane)?.getAttribute('title') || text($('.ha-where', haPane)) || null;
+    const shinyTitle = $('.ha-shiny', haPane)?.getAttribute('title') ?? '';
+    const shinySeen = shinyTitle ? parseCompactNum(shinyTitle.match(/Shiny:\s*([^·]+)vistos/i)?.[1]) : null;
+    const shinyCaught = shinyTitle ? parseCompactNum(shinyTitle.match(/·\s*([^·]+)capturados/i)?.[1]) : null;
+    const killsRate = text($('.ha-kills-rate b', haPane)) || null;
+    const netH = text($('.ha-profit-rate b', haPane)) || null;
+    if (place || netH || shinySeen !== null) {
+      analyzer = { place, shinySeen, shinyCaught, killsRate, netH };
+    }
+  }
 
   let state = 'idle';
   if ($('.in-arena') || $('.ah-result[data-result]')) state = 'battle';
@@ -174,6 +328,9 @@ function readHud() {
     v: 1,
     name,
     state,
+    trainerLv,
+    canal,
+    vip,
     balls,
     // Poké, Great, Super and Ultra Ball count as balls; the AFK Ball (kept for shinies) apart.
     ballsTotal: balls.filter(ball => ball.id !== AFK_BALL).reduce((sum, ball) => sum + ball.n, 0),
@@ -181,14 +338,21 @@ function readHud() {
     potions: heal.length ? potions : null,
     potionsTotal: heal.length ? potions.reduce((sum, item) => sum + item.n, 0) : null,
     potionsFrom,
-    money: count(text($('.hud-wallet .hud-amt'))) || null,
+    money,
+    gems: gems || null,
+    party: partySlots.length ? { total: partySlots.length, fainted: partyFainted } : null,
+    analyzer,
     main: active ? {
       name: active[1].charAt(0) + active[1].slice(1).toLowerCase(),
       level: Number(active[2]),
+      dex: activeInfo?.dex ?? null,
+      shiny: isShiny,
+      form: activeInfo?.form ?? null,
+      tier: ivTierMatch ? Number(ivTierMatch[0]) : null,
       hp: hp ? Number(hp[1]) : null,
       hpMax: hp ? Number(hp[2]) : null,
       // Sprite, type background and type color exactly as the HUD shows them.
-      front: $('img.front', portrait ?? document)?.getAttribute('src') ?? null,
+      front: frontSrc,
       bg: $('img.hud-mon-bg', portrait ?? document)?.getAttribute('src') ?? null,
       color: portrait?.style.getPropertyValue('--tc').trim() || null,
     } : null,
@@ -205,12 +369,14 @@ function readHud() {
 function readXp(bar) {
   const title = bar?.getAttribute('title') ?? '';
   const level = title.match(/([\d.]+)\s*\/\s*([\d.]+)/);
-  const total = title.match(/XP total:\s*([\d.]+)/i);
+  const total = title.match(/XP total(?: preservada)?:\s*([\d.]+)/i);
   if (!total) return null;
   return {
     total: count(total[1]),
     cur: level ? count(level[1]) : null,
     max: level ? count(level[2]) : null,
+    locked: /Aguarda o treinador subir/i.test(title),
+    atCap: /Limite(?: atual| de treinador)?:|Limite de treinador atingido/i.test(title),
     rate: null,
   };
 }
@@ -542,8 +708,12 @@ function compare(record) {
   // every hit; the heartbeat carries the exact value.
   const hpStep = record.main?.hpMax ? Math.round(record.main.hp / record.main.hpMax * 10) : null;
   const { league, raid, donor, vote } = record.checks ?? {};
-  return JSON.stringify([record.state, record.ballsTotal, record.potionsTotal,
-    record.afkBalls, record.money, record.main?.level, record.main?.name, record.main?.front, hpStep, record.foe?.name,
+  return JSON.stringify([record.state, record.trainerLv, record.canal, record.vip?.on,
+    record.ballsTotal, record.potionsTotal, record.afkBalls,
+    record.money !== null && record.money !== undefined ? Math.round(record.money / 1000) : null,
+    record.gems, record.party?.fainted, record.analyzer?.netH, record.analyzer?.shinySeen, record.analyzer?.shinyCaught,
+    record.main?.level, record.main?.name, record.main?.front, record.main?.shiny, hpStep, record.foe?.name,
+    record.xp?.mon?.locked, record.xp?.mon?.atCap,
     Math.round((record.xp?.trainer?.rate ?? -1) / 5000), Math.round((record.xp?.mon?.rate ?? -1) / 5000),
     Math.round((record.supply?.balls?.rate ?? -1) / 50), Math.round((record.supply?.potions?.rate ?? -1) / 5),
     Math.round((record.supply?.afk?.rate ?? -1) * 10),
@@ -766,6 +936,7 @@ box.id = 'pafk-monitor';
 box.dataset.pafk = '';
 box.dataset.mode = 'full';
 box.setAttribute('aria-label', 'Monitor de contas');
+const SPRITE_OPTIONS = SPRITE_GENS.map(g => `<option value="${g.id}">${g.label}</option>`).join('');
 box.innerHTML = `
   <button type="button" class="pafk-mon-chip" aria-expanded="false" data-mon-toggle title="Contas abertas (arraste para mover)">
     <span>CONTAS</span><span class="pafk-mon-dots" data-mon-dots></span>
@@ -779,6 +950,13 @@ box.innerHTML = `
       </div>
       <button type="button" class="pafk-mon-x" aria-label="Fechar" data-mon-toggle>✕</button>
     </header>
+    <div class="pafk-mon-bar">
+      <div class="pafk-mon-sum" data-mon-summary></div>
+      <label class="pafk-mon-gen" title="Geração dos GIFs e sprites (PokeAPI/sprites)">
+        <span class="pafk-mon-sr">Geração dos sprites</span>
+        <select data-mon-sprite-gen aria-label="Geração dos sprites e GIFs">${SPRITE_OPTIONS}</select>
+      </label>
+    </div>
     <ul class="pafk-mon-list" data-mon-list></ul>
     <p class="pafk-mon-empty" hidden data-mon-empty>Nenhuma conta ainda. Abra o jogo em outras abas com este script ligado.</p>
     <p class="pafk-mon-foot pafk-mon-sound"><button type="button" data-mon-sound aria-pressed="true"></button><button type="button" data-mon-sound-test>Testar</button></p>
@@ -788,6 +966,9 @@ const list = $('[data-mon-list]', box);
 const empty = $('[data-mon-empty]', box);
 const dots = $('[data-mon-dots]', box);
 const countEl = $('[data-mon-count]', box);
+const summaryEl = $('[data-mon-summary]', box);
+const genSelect = $('[data-mon-sprite-gen]', box);
+genSelect.value = spriteGen();
 
 const NAVY = '#14206b';
 const MUTED = '#55638f';
@@ -797,11 +978,17 @@ style.textContent = `
   #pafk-monitor {
     position: fixed; right: 170px; top: 72px; z-index: 41;
     display: flex; flex-direction: column; align-items: flex-end;
-    font: 12px/1.35 system-ui, sans-serif; color: ${NAVY};
+    font: 12px/1.35 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: ${NAVY};
+    -webkit-font-smoothing: antialiased;
   }
   #pafk-monitor [hidden] { display: none !important; }
-  #pafk-monitor button { font: inherit; color: inherit; cursor: pointer; }
+  #pafk-monitor button {
+    font: inherit; color: inherit; cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 90ms ease;
+  }
+  #pafk-monitor button:active:not(:disabled) { transform: scale(0.96); }
   #pafk-monitor img, #pafk-monitor .pafk-mon-foe-ic { image-rendering: pixelated; }
+  #pafk-monitor img[data-smooth] { image-rendering: auto; }
   #pafk-monitor .pafk-mon-pixel, #pafk-monitor .pafk-mon-chip, #pafk-monitor header strong,
   #pafk-monitor .pafk-mon-name b, #pafk-monitor .pafk-mon-pill, #pafk-monitor .pafk-mon-n,
   #pafk-monitor .pafk-mon-foe-n, #pafk-monitor .pafk-mon-monname { font-family: "HUD Pixel", system-ui, sans-serif; }
@@ -823,77 +1010,122 @@ style.textContent = `
 
   /* Panel */
   #pafk-monitor .pafk-mon-body {
-    box-sizing: border-box; width: min(380px, calc(100vw - 24px)); margin-top: 6px;
+    box-sizing: border-box; width: min(418px, calc(100vw - 12px)); margin-top: 6px;
     border: 6px solid transparent; border-image: url("${IMG.frame}") 10 fill / 6px;
-    box-shadow: 2px 3px 0 rgb(7 26 63 / .33); padding: 6px 6px 8px; display: grid; gap: 8px;
-    max-height: calc(100vh - 130px); overflow: auto; overscroll-behavior: contain;
+    box-shadow: 2px 3px 0 rgb(7 26 63 / .33); padding: 5px 6px 6px; display: grid; gap: 5px;
+    max-height: calc(100vh - 54px); overflow: auto; overscroll-behavior: contain;
   }
-  #pafk-monitor[data-mode="compact"] .pafk-mon-body { width: min(350px, calc(100vw - 24px)); }
+  #pafk-monitor[data-mode="compact"] .pafk-mon-body { width: min(376px, calc(100vw - 12px)); }
   #pafk-monitor header { display: flex; align-items: center; gap: 8px; padding: 0 2px; }
   #pafk-monitor header strong { font-size: 16px; font-weight: 400; margin-right: auto; letter-spacing: .02em; }
-  #pafk-monitor header strong small { font-size: 13px; color: ${MUTED}; }
+  #pafk-monitor header strong small { font-size: 13px; color: ${MUTED}; font-variant-numeric: tabular-nums; }
   #pafk-monitor .pafk-mon-seg { display: flex; border: 1px solid #b7c6db; border-radius: 6px; overflow: hidden; }
   #pafk-monitor .pafk-mon-seg button { border: 0; background: #fff; padding: 2px 8px; font-size: 11px; font-weight: 600; }
   #pafk-monitor .pafk-mon-seg button + button { border-left: 1px solid #b7c6db; }
   #pafk-monitor .pafk-mon-seg button[aria-pressed="true"] { background: ${NAVY}; color: #fff; }
-  #pafk-monitor .pafk-mon-x { border: 0; background: none; color: ${MUTED}; padding: 2px 4px; border-radius: 4px; }
+  #pafk-monitor .pafk-mon-x { border: 0; background: none; color: ${MUTED}; padding: 2px 5px; border-radius: 4px; }
   #pafk-monitor .pafk-mon-x:hover { background: #e9eef8; color: ${NAVY}; }
+
+  /* Toolbar: aggregate status summary + sprite generation selector */
+  #pafk-monitor .pafk-mon-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 3px 6px; border-radius: 6px; background: #f2f6fd; border: 1px solid #d5deee;
+  }
+  #pafk-monitor .pafk-mon-sum {
+    display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0;
+    font-size: 11px; color: ${MUTED}; font-variant-numeric: tabular-nums;
+  }
+  #pafk-monitor .pafk-mon-sum b { color: ${NAVY}; font-weight: 700; }
+  #pafk-monitor .pafk-mon-sum-tag {
+    display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; height: 17px;
+    border-radius: 4px; background: #fff; border: 1px solid #cfd9ec; color: ${NAVY}; font-weight: 600;
+  }
+  #pafk-monitor .pafk-mon-sum-tag[data-t="warn"] { color: #b75b00; border-color: #f0c36d; background: #fff7e6; }
+  #pafk-monitor .pafk-mon-sum-tag[data-t="crit"] { color: #c92a2a; border-color: #f0b4ae; background: #fff0f0; }
+  #pafk-monitor .pafk-mon-gen { flex: none; display: inline-flex; align-items: center; }
+  #pafk-monitor .pafk-mon-gen select {
+    height: 21px; padding: 0 4px; border: 1px solid #b7c6db; border-radius: 5px;
+    background: #fff; color: ${NAVY}; font: 600 11px/1 system-ui, sans-serif; cursor: pointer;
+    max-width: 138px;
+  }
+  #pafk-monitor .pafk-mon-gen select:hover { border-color: #7c96c7; }
+
   #pafk-monitor p { margin: 0; }
   #pafk-monitor .pafk-mon-foot, #pafk-monitor .pafk-mon-empty { color: ${MUTED}; font-size: 11px; padding: 0 2px; }
-  #pafk-monitor .pafk-mon-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  #pafk-monitor .pafk-mon-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
   #pafk-monitor[data-mode="compact"] .pafk-mon-list { gap: 0; border: 1px solid #d5deee; border-radius: 8px; background: #fff; overflow: hidden; }
 
   /* Shared pieces */
   #pafk-monitor .pafk-mon-pic {
     position: relative; display: block; overflow: hidden; border-radius: 6px;
-    background: var(--tc, #dfe6f2) center / cover no-repeat; box-shadow: inset 0 0 0 1px rgb(20 32 107 / .18);
+    background: radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--tc, #9eb4dc) 15%, #fff) 0%, color-mix(in srgb, var(--tc, #9eb4dc) 5%, #f7f9fe) 100%);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc, #b7c6db) 22%, #e3eaf6);
   }
-  #pafk-monitor .pafk-mon-pic img { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #pafk-monitor .pafk-mon-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-  #pafk-monitor .pafk-mon-name b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #pafk-monitor .pafk-mon-name small { color: ${MUTED}; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #pafk-monitor .pafk-mon-age { color: ${MUTED}; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #pafk-monitor .pafk-mon-pic img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; box-sizing: border-box; padding: 2px;
+    filter: drop-shadow(0 1px 1px rgb(20 32 107 / .16));
+  }
+  #pafk-monitor .pafk-mon-pic-star {
+    position: absolute; top: 2px; right: 3px; z-index: 2; font-size: 11px; line-height: 1;
+    color: #e6a100; text-shadow: 0 1px 0 rgb(255 255 255 / .9); pointer-events: none;
+  }
+  #pafk-monitor .pafk-mon-pic-tier {
+    position: absolute; left: 2px; bottom: 2px; z-index: 2; padding: 0 3px; border-radius: 3px;
+    background: rgb(255 255 255 / .88); color: ${NAVY}; border: 1px solid #cfd9ec;
+    font: 700 8.5px/12px system-ui, sans-serif; letter-spacing: .02em; pointer-events: none;
+  }
+  #pafk-monitor .pafk-mon-name { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+  #pafk-monitor .pafk-mon-name b { font-weight: 400; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pafk-monitor .pafk-mon-name small { color: ${MUTED}; font-size: 11px; flex: 0 99 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #pafk-monitor .pafk-mon-canal {
+    flex: none; padding: 0 4px; border-radius: 3px; background: #eaf0fb; border: 1px solid #c9d7ef;
+    color: ${NAVY}; font: 700 9.5px/14px system-ui, sans-serif; align-self: center;
+  }
+  #pafk-monitor .pafk-mon-age { color: ${MUTED}; font-size: 10.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   #pafk-monitor .pafk-mon-pill {
-    display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px 1px 6px; border-radius: 99px;
-    color: var(--c); background: color-mix(in srgb, var(--c) 13%, #fff); font-size: 13px; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px 1px 5px; border-radius: 99px;
+    color: var(--c); background: color-mix(in srgb, var(--c) 13%, #fff); font-size: 12.5px; white-space: nowrap;
   }
-  #pafk-monitor .pafk-mon-pill i { width: 7px; height: 7px; border-radius: 2px; background: var(--c); }
+  #pafk-monitor .pafk-mon-pill i { width: 6px; height: 6px; border-radius: 2px; background: var(--c); }
   #pafk-monitor .pafk-mon-muted { color: ${MUTED}; }
-  #pafk-monitor .pafk-mon-n { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  #pafk-monitor .pafk-mon-n img { width: 18px; height: 18px; }
+  #pafk-monitor .pafk-mon-n { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #pafk-monitor .pafk-mon-n img { width: 16px; height: 16px; flex: none; }
   #pafk-monitor .pafk-mon-n[data-low] { color: #c92a2a; }
   #pafk-monitor .pafk-mon-supply { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0; line-height: 1.15; }
-  #pafk-monitor .pafk-mon-nv { display: inline-flex; align-items: center; gap: 3px; }
+  #pafk-monitor .pafk-mon-nv { display: inline-flex; align-items: center; gap: 3px; min-width: 0; }
   #pafk-monitor .pafk-mon-eta {
     font-family: system-ui, sans-serif; font-size: 10px; font-weight: 600;
-    color: ${MUTED}; line-height: 1.1; font-variant-numeric: tabular-nums;
+    color: ${MUTED}; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap;
   }
-  #pafk-monitor .pafk-mon-eta[data-t="warn"] { color: #c76a00; font-weight: 700; }
+  #pafk-monitor .pafk-mon-eta[data-t="warn"] { color: #b75b00; font-weight: 700; }
   #pafk-monitor .pafk-mon-eta[data-t="crit"] { color: #c92a2a; font-weight: 800; }
-  #pafk-monitor .pafk-mon-money { font-size: 12px; color: ${MUTED}; line-height: 18px; }
+  #pafk-monitor .pafk-mon-money { font-size: 12px; color: ${NAVY}; line-height: 16px; }
   #pafk-monitor .pafk-mon-foe { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
-  #pafk-monitor .pafk-mon-foe-n { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #pafk-monitor .pafk-mon-foe small { color: ${MUTED}; font-size: 11px; white-space: nowrap; }
+  #pafk-monitor .pafk-mon-foe-n { font-size: 12.5px; color: ${NAVY}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #pafk-monitor .pafk-mon-foe small { color: ${MUTED}; font-size: 10.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   #pafk-monitor .pafk-mon-foe-ic {
-    --s: 32px; flex: none; width: var(--s); height: var(--s); margin: -4px -2px;
+    --s: 26px; flex: none; width: var(--s); height: var(--s); margin: -3px -1px;
     background: 0 0 / var(--s) calc(var(--s) * 2) no-repeat; animation: pafk-mon-bob .6s infinite;
+  }
+  #pafk-monitor .pafk-mon-foe-img {
+    flex: none; width: 24px; height: 24px; margin: -3px 0; object-fit: contain;
   }
   @keyframes pafk-mon-bob { 0%, 49.9% { background-position: 0 0; } 50%, 100% { background-position: 0 calc(var(--s) * -1); } }
   @media (prefers-reduced-motion: reduce) { #pafk-monitor .pafk-mon-foe-ic { animation: none; } }
-  /* Touch screens have no hover, so the per-type tooltips never show. */
   /* On a phone the game's windows (market, MAPA, ficha) fill the screen; stay under them. */
   @media (max-height: 500px) { body:has(.hud .modal.open) #pafk-monitor { display: none; } }
   #pafk-monitor .pafk-mon-hp {
-    position: relative; flex: 1; min-width: 40px; height: 6px; border-radius: 99px;
+    position: relative; flex: 1; min-width: 38px; height: 6px; border-radius: 99px;
     background: #e6edf6; box-shadow: inset 0 0 0 1px #b7c6db; overflow: hidden;
   }
-  #pafk-monitor .pafk-mon-hp i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: #2fb344; }
+  #pafk-monitor .pafk-mon-hp i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: #2fb344; transition: width 180ms ease; }
   #pafk-monitor .pafk-mon-hp i[data-mid] { background: #f2b705; }
   #pafk-monitor .pafk-mon-hp i[data-low] { background: #e03131; }
-  #pafk-monitor :is(.pafk-mon-card, .pafk-mon-row):is([data-state="stale"], [data-state="closed"]) :is(.pafk-mon-pic, .pafk-mon-foe-ic) { filter: grayscale(1); opacity: .6; }
-  #pafk-monitor .pafk-mon-meta { display: flex; align-items: center; gap: 1px; }
-  #pafk-monitor .pafk-mon-meta .pafk-mon-age { margin-right: 4px; }
-  #pafk-monitor .pafk-mon-meta button { border: 0; background: none; color: ${MUTED}; padding: 0 4px; font-size: 12px; border-radius: 4px; line-height: 20px; }
+  #pafk-monitor :is(.pafk-mon-card, .pafk-mon-row):is([data-state="stale"], [data-state="closed"]) :is(.pafk-mon-pic, .pafk-mon-foe-ic, .pafk-mon-foe-img) { filter: grayscale(1); opacity: .6; }
+  #pafk-monitor .pafk-mon-meta { display: flex; align-items: center; gap: 1px; flex: none; }
+  #pafk-monitor .pafk-mon-meta .pafk-mon-age { margin-right: 2px; }
+  #pafk-monitor .pafk-mon-meta button { border: 0; background: none; color: ${MUTED}; padding: 0 4px; font-size: 12px; border-radius: 4px; line-height: 19px; }
   #pafk-monitor .pafk-mon-meta button:hover { background: #e9eef8; color: ${NAVY}; }
   #pafk-monitor .pafk-mon-name input {
     width: 100%; box-sizing: border-box; font: 13px system-ui, sans-serif; font-weight: 700; color: ${NAVY};
@@ -901,41 +1133,99 @@ style.textContent = `
   }
   #pafk-monitor :focus-visible { outline: 2px solid #2459aa; outline-offset: 1px; }
 
-  /* Full mode: one card per account */
+  /* Full mode: compact-rich card with zero wasted space (3 aligned zones) */
   #pafk-monitor .pafk-mon-card {
-    display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 3px 10px; align-items: center;
-    padding: 8px 8px 7px 10px; background: #fff; border: 1px solid #d5deee; border-radius: 8px;
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 6px 8px 5px 10px; background: #fff; border: 1px solid #d5deee; border-radius: 8px;
     box-shadow: inset 3px 0 0 var(--c);
   }
-  #pafk-monitor .pafk-mon-card[data-me] { border-color: #8fa6d6; }
-  #pafk-monitor .pafk-mon-card .pafk-mon-pic { width: 60px; height: 60px; }
-  #pafk-monitor .pafk-mon-card .pafk-mon-name b { font-size: 16px; }
-  #pafk-monitor .pafk-mon-status { grid-column: 2 / 4; display: flex; align-items: center; gap: 6px; min-width: 0; }
-  #pafk-monitor .pafk-mon-status small { color: ${MUTED}; font-size: 11px; white-space: nowrap; }
-  #pafk-monitor .pafk-mon-mon { grid-column: 2 / 4; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; color: ${MUTED}; }
-  #pafk-monitor .pafk-mon-xp { grid-column: 2 / 4; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; color: ${MUTED}; }
-  #pafk-monitor .pafk-mon-xp:empty { display: none; }
-  #pafk-monitor .pafk-mon-xp img { width: 16px; height: 16px; }
-  #pafk-monitor .pafk-mon-xplbl { font-weight: 700; color: ${NAVY}; }
-  #pafk-monitor .pafk-mon-xpcell { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; white-space: nowrap; }
-  #pafk-monitor .pafk-mon-xpcell + .pafk-mon-xpcell::before { content: "·"; margin-right: 2px; }
-  #pafk-monitor .pafk-mon-xpcell b { font-weight: 400; font-size: 13px; color: ${NAVY}; }
-  #pafk-monitor .pafk-mon-monname { font-size: 13px; color: ${NAVY}; white-space: nowrap; }
-  #pafk-monitor .pafk-mon-cardfoot {
-    grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap;
-    margin-top: 4px; padding-top: 6px; border-top: 1px dashed #d5deee; min-height: 24px;
+  #pafk-monitor .pafk-mon-card[data-me] { border-color: #8fa6d6; background: #fbfdff; }
+  #pafk-monitor .pafk-mon-top {
+    display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0 9px; align-items: stretch;
   }
-  #pafk-monitor .pafk-mon-doing { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 140px; }
-  #pafk-monitor .pafk-mon-counts { display: flex; align-items: flex-start; gap: 10px; margin-left: auto; }
+  #pafk-monitor .pafk-mon-card .pafk-mon-pic { width: 58px; height: 58px; }
+  #pafk-monitor .pafk-mon-topinfo {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 2px; min-width: 0;
+  }
+  #pafk-monitor .pafk-mon-headrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+  #pafk-monitor .pafk-mon-card .pafk-mon-name b { font-size: 15.5px; }
+  #pafk-monitor .pafk-mon-actrow {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0;
+  }
+  #pafk-monitor .pafk-mon-status { display: flex; align-items: center; gap: 5px; min-width: 0; flex: none; }
+  #pafk-monitor .pafk-mon-status small { color: ${MUTED}; font-size: 10.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #pafk-monitor .pafk-mon-doing {
+    display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; overflow: hidden; font-size: 11px;
+  }
+  #pafk-monitor .pafk-mon-mon {
+    display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 11px; color: ${MUTED};
+    font-variant-numeric: tabular-nums;
+  }
+  #pafk-monitor .pafk-mon-monname { font-size: 13px; color: ${NAVY}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #pafk-monitor .pafk-mon-shiny { color: #d98200; font-size: 11px; margin-left: 1px; }
+
+  /* Full mode XP row: two balanced cells with progress bar & ETA */
+  #pafk-monitor .pafk-mon-xp {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
+  }
+  #pafk-monitor .pafk-mon-xp:empty { display: none; }
+  #pafk-monitor .pafk-mon-xpbox {
+    display: flex; flex-direction: column; gap: 3px; min-width: 0;
+    padding: 3px 6px 4px; border-radius: 5px; background: #f4f7fd; border: 1px solid #e1e9f6;
+  }
+  #pafk-monitor .pafk-mon-xpbox[data-locked] { background: #fff8eb; border-color: #f0d08a; }
+  #pafk-monitor .pafk-mon-xptop {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 4px; min-width: 0;
+    font-size: 10.5px; color: ${MUTED}; font-variant-numeric: tabular-nums;
+  }
+  #pafk-monitor .pafk-mon-xptop-l { display: inline-flex; align-items: center; gap: 3px; min-width: 0; overflow: hidden; }
+  #pafk-monitor .pafk-mon-xptop-l img { width: 12px; height: 12px; flex: none; }
+  #pafk-monitor .pafk-mon-xptop-l span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pafk-monitor .pafk-mon-xptop-l em { font-style: normal; font-weight: 700; color: ${NAVY}; white-space: nowrap; }
+  #pafk-monitor .pafk-mon-xptop-r { display: inline-flex; align-items: baseline; gap: 4px; flex: none; }
+  #pafk-monitor .pafk-mon-xptop-r b { font-weight: 400; font-size: 12.5px; color: ${NAVY}; }
+  #pafk-monitor .pafk-mon-xptop-r small { font-size: 10px; font-weight: 600; color: ${MUTED}; }
+  #pafk-monitor .pafk-mon-xptop-r small[data-lock] { color: #b75b00; font-weight: 700; }
+  #pafk-monitor .pafk-mon-xpbar {
+    position: relative; height: 3px; border-radius: 99px; background: #dce5f4; overflow: hidden;
+  }
+  #pafk-monitor .pafk-mon-xpbar i {
+    position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: #2b6cb0; transition: width 220ms ease;
+  }
+  #pafk-monitor .pafk-mon-xpbox[data-kind="mon"] .pafk-mon-xpbar i { background: #3b9c5c; }
+  #pafk-monitor .pafk-mon-xpbox[data-locked] .pafk-mon-xpbar i { background: #d98200; }
+
+  /* Full mode supplies & currency: 4 uniform columns aligned across every card */
+  #pafk-monitor .pafk-mon-card .pafk-mon-counts {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
+  }
+  #pafk-monitor .pafk-mon-card .pafk-mon-cell {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    padding: 2px 4px; border-radius: 5px; background: #f8faff; border: 1px solid #e3eaf6;
+    min-width: 0; min-height: 28px; box-sizing: border-box;
+  }
+  #pafk-monitor .pafk-mon-card .pafk-mon-cell[data-t="warn"] { background: #fff8eb; border-color: #f0cc7a; }
+  #pafk-monitor .pafk-mon-card .pafk-mon-cell[data-t="crit"],
+  #pafk-monitor .pafk-mon-card .pafk-mon-cell[data-low] { background: #fff2f2; border-color: #f1b5b5; }
+  #pafk-monitor .pafk-mon-card .pafk-mon-cell .pafk-mon-nv { font-size: 13px; max-width: 100%; }
+  #pafk-monitor .pafk-mon-card .pafk-mon-cell .pafk-mon-nv span { overflow: hidden; text-overflow: ellipsis; }
+  #pafk-monitor .pafk-mon-card .pafk-mon-cell .pafk-mon-n { width: 100%; align-items: center; justify-content: center; }
+  #pafk-monitor .pafk-mon-money-sub {
+    font-family: system-ui, sans-serif; font-size: 9.5px; font-weight: 600; color: ${MUTED};
+    line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+  #pafk-monitor .pafk-mon-money-sub[data-pos] { color: #2b8a3e; }
 
   /* Compact mode: one line per account */
   #pafk-monitor .pafk-mon-row {
-    display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 0 10px; align-items: center;
+    display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 0 9px; align-items: center;
     padding: 4px 8px; box-shadow: inset 3px 0 0 var(--c);
   }
   #pafk-monitor .pafk-mon-row + .pafk-mon-row { border-top: 1px solid #e3e9f4; }
   #pafk-monitor .pafk-mon-row[data-me] { background: #f5f8fe; }
-  #pafk-monitor .pafk-mon-row .pafk-mon-pic { width: 34px; height: 34px; border-radius: 5px; }
+  #pafk-monitor .pafk-mon-row .pafk-mon-pic { width: 36px; height: 36px; border-radius: 5px; }
+  #pafk-monitor .pafk-mon-row .pafk-mon-pic-tier { display: none; }
   #pafk-monitor .pafk-mon-row .pafk-mon-name b { font-size: 14px; }
   #pafk-monitor .pafk-mon-row .pafk-mon-name .pafk-mon-age { margin-left: auto; padding-left: 6px; }
   #pafk-monitor .pafk-mon-row .pafk-mon-foe small { display: none; }
@@ -943,6 +1233,7 @@ style.textContent = `
   #pafk-monitor .pafk-mon-line .pafk-mon-dot { width: 7px; height: 7px; border-radius: 2px; background: var(--c); flex: none; }
   #pafk-monitor .pafk-mon-line b { font-weight: 600; color: var(--c); }
   #pafk-monitor .pafk-mon-row .pafk-mon-foe-ic { --s: 22px; margin: -3px -1px; }
+  #pafk-monitor .pafk-mon-row .pafk-mon-foe-img { width: 19px; height: 19px; margin: -2px 0; }
   #pafk-monitor .pafk-mon-row .pafk-mon-foe-n { font-size: 12px; color: ${NAVY}; }
   #pafk-monitor .pafk-mon-row .pafk-mon-counts { display: grid; grid-template-columns: auto auto; justify-items: end; align-items: start; gap: 2px 8px; }
   #pafk-monitor .pafk-mon-row .pafk-mon-xpn { font-size: 12px; }
@@ -958,23 +1249,25 @@ style.textContent = `
   #pafk-monitor .pafk-mon-sound button[aria-pressed="false"] { color: ${MUTED}; }
   #pafk-monitor .pafk-mon-sound button:hover { background: #e9eef8; }
 
-  /* Daily checks: League square, raid time + donation, vote bonus */
+  /* Daily checks + contextual badges (party, analyzer, VIP) */
   #pafk-monitor .pafk-mon-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; min-width: 0; }
   #pafk-monitor .pafk-mon-checks:empty { display: none; }
-  #pafk-monitor .pafk-mon-card .pafk-mon-checks { grid-column: 1 / -1; padding-top: 6px; border-top: 1px dashed #d5deee; }
+  #pafk-monitor .pafk-mon-card .pafk-mon-checks { padding-top: 4px; border-top: 1px dashed #d5deee; }
   #pafk-monitor .pafk-mon-row .pafk-mon-checks { grid-column: 2 / 4; margin-top: 2px; }
   #pafk-monitor .pafk-mon-chk {
     --k: #868e96; display: inline-flex; align-items: center; gap: 4px; height: 18px; box-sizing: border-box;
     padding: 0 6px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--k) 45%, #fff);
     background: color-mix(in srgb, var(--k) 10%, #fff); color: var(--k);
-    font-size: 11px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default;
+    font-size: 10.5px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: default;
   }
   #pafk-monitor .pafk-mon-chk[data-t="ok"] { --k: #2b8a3e; }
   #pafk-monitor .pafk-mon-chk[data-t="todo"] { --k: #c76a00; }
   #pafk-monitor .pafk-mon-chk[data-t="alert"] { --k: #c92a2a; background: color-mix(in srgb, var(--k) 14%, #fff); }
   #pafk-monitor .pafk-mon-chk[data-t="info"] { --k: #2459aa; }
+  #pafk-monitor .pafk-mon-chk[data-t="shiny"] { --k: #9c6500; background: #fff6d6; border-color: #e8c35a; }
   #pafk-monitor .pafk-mon-chk[data-t="off"] { --k: #6b7590; font-weight: 600; }
   #pafk-monitor .pafk-mon-chk[data-t="unknown"] { --k: #868e96; border-style: dashed; background: #fff; font-weight: 600; }
+  #pafk-monitor .pafk-mon-chk-r { margin-left: auto; }
   #pafk-monitor .pafk-mon-sq {
     position: relative; flex: none; width: 10px; height: 10px; box-sizing: border-box;
     border: 1.5px solid currentColor; border-radius: 2px; background: #fff;
@@ -989,10 +1282,25 @@ style.textContent = `
 document.head.append(style);
 document.body.append(box);
 
-// Typing a nickname must not reach the game's hotkeys.
+// Fallback chain for PokeAPI sprites/GIFs: if a Pokémon is missing in the chosen generation, try the next URL.
+box.addEventListener('error', event => {
+  const img = event.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.next) return;
+  let next = [];
+  try { next = JSON.parse(img.dataset.next); } catch {}
+  if (!next.length) {
+    delete img.dataset.next;
+    img.style.visibility = 'hidden';
+    return;
+  }
+  img.dataset.next = JSON.stringify(next.slice(1));
+  img.src = next[0];
+}, true);
+
+// Typing a nickname or using the sprite selector must not reach the game's hotkeys.
 for (const type of ['keydown', 'keyup', 'keypress']) {
   box.addEventListener(type, event => {
-    if (event.target instanceof HTMLInputElement) event.stopPropagation();
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) event.stopPropagation();
   });
 }
 
@@ -1026,30 +1334,47 @@ function byName(a, b) {
 const esc = value => String(value).replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
 const clock = ms => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-function picHtml(main) {
-  const bg = main?.bg ? `background-image:url('${esc(main.bg)}');` : '';
-  const tint = main?.color ? `--tc:${esc(main.color)};` : '';
-  const img = main?.front ? `<img src="${esc(main.front)}" alt="" draggable="false">` : '';
-  return `<span class="pafk-mon-pic" style="${tint}${bg}" title="${esc(main ? `${main.name} Nv. ${main.level}` : '')}">${img}</span>`;
+function spriteTag(urls, genId, className = '') {
+  if (!urls.length) return '';
+  const smooth = SPRITE_GENS.find(g => g.id === genId)?.smooth ? ' data-smooth' : '';
+  const cls = className ? ` class="${className}"` : '';
+  const next = urls.length > 1 ? ` data-next="${esc(JSON.stringify(urls.slice(1)))}"` : '';
+  return `<img src="${esc(urls[0])}"${cls}${next}${smooth} alt="" draggable="false" referrerpolicy="no-referrer">`;
 }
 
-function foeHtml(foe) {
+function picHtml(main, genId) {
+  const tint = main?.color ? `--tc:${esc(main.color)};` : '';
+  const info = main ? (main.dex ? { dex: main.dex, shiny: main.shiny, form: main.form } : spriteInfo(main.front, main.name)) : null;
+  const img = main ? spriteTag(spriteChain(info, main.front, genId), genId) : '';
+  const star = main?.shiny ? '<span class="pafk-mon-pic-star" title="Shiny" aria-hidden="true">★</span>' : '';
+  const tier = main?.tier ? `<span class="pafk-mon-pic-tier" title="Classe de IV: Tier ${main.tier}">T${main.tier}</span>` : '';
+  const title = main ? `${main.name}${main.shiny ? ' ★' : ''} Nv. ${main.level}${main.tier ? ` · Tier ${main.tier}` : ''}` : '';
+  return `<span class="pafk-mon-pic" style="${tint}" title="${esc(title)}">${img}${star}${tier}</span>`;
+}
+
+function foeHtml(foe, genId) {
   if (!foe) return '';
-  const icon = foe.dex
-    ? `<i class="pafk-mon-foe-ic" style="background-image:url('${IMG.icon(foe.dex)}')" aria-hidden="true"></i>` : '';
+  let icon = '';
+  if (foe.dex) {
+    if (genId === 'game') {
+      icon = `<i class="pafk-mon-foe-ic" style="background-image:url('${IMG.icon(foe.dex)}')" aria-hidden="true"></i>`;
+    } else {
+      icon = spriteTag(spriteChain({ dex: foe.dex, shiny: false, form: null }, null, genId), genId, 'pafk-mon-foe-img');
+    }
+  }
   return `<span class="pafk-mon-foe" title="Pokémon selvagem na tela">${icon}`
     + `<span class="pafk-mon-foe-n">${esc(foe.name)}</span>${foe.level ? `<small>Nv. ${foe.level}</small>` : ''}</span>`;
 }
 
 // What the account is doing, besides the state name.
-function doingHtml(record, state, compact) {
-  if (state === 'closed') return `<span class="pafk-mon-muted">Fechada às ${clock(record.at)}</span>`;
-  if (state === 'stale') return `<span class="pafk-mon-muted">Última leitura às ${clock(record.at)}</span>`;
-  if ((state === 'hunting' || state === 'fishing') && record.foe) return foeHtml(record.foe);
-  if (state === 'hunting' || state === 'fishing') return '<span class="pafk-mon-muted">Procurando selvagens…</span>';
+function doingHtml(record, state, compact, genId) {
+  if (state === 'closed') return `<span class="pafk-mon-muted">Fechada ${clock(record.at)}</span>`;
+  if (state === 'stale') return `<span class="pafk-mon-muted">Visto ${clock(record.at)}</span>`;
+  if ((state === 'hunting' || state === 'fishing') && record.foe) return foeHtml(record.foe, genId);
+  if (state === 'hunting' || state === 'fishing') return '<span class="pafk-mon-muted">Procurando…</span>';
   if (state === 'battle') return '<span>Luta em andamento</span>';
-  if (state === 'out') return '<span class="pafk-mon-muted">Na tela de entrada</span>';
-  return compact ? '' : '<span class="pafk-mon-muted">Sem caçar nem lutar</span>';
+  if (state === 'out') return '<span class="pafk-mon-muted">Tela de entrada</span>';
+  return compact ? '' : '<span class="pafk-mon-muted">Parado</span>';
 }
 
 function supplyTip(unit, total, info, active, recordAt, now) {
@@ -1068,7 +1393,13 @@ function supplyTip(unit, total, info, active, recordAt, now) {
   return '';
 }
 
-function countsHtml(record, withMoney, state, now) {
+function moneyShort(n) {
+  if (n === null || n === undefined) return '—';
+  if (n >= 100000) return `₽${nfc.format(n)}`;
+  return `₽${fmt(n)}`;
+}
+
+function countsHtml(record, full, state, now) {
   const active = state === 'hunting' || state === 'fishing';
   const ballList = (record.balls ?? []).filter(ball => ball.id !== AFK_BALL && (ball.n > 0 || ball.auto))
     .map(ball => `${ball.label}: ${fmt(ball.n)}${ball.auto ? ' (captura automática)' : ''}`).join('\n');
@@ -1082,34 +1413,55 @@ function countsHtml(record, withMoney, state, now) {
     if (low) tipParts.push(`⚠ Menos de ${unit === 'bolas' ? LOW_BALLS : LOW_POTIONS} ${unit}`);
     const etaBadge = leftMs !== null
       ? `<span class="pafk-mon-eta"${tone ? ` data-t="${tone}"` : ''}>${tone === 'crit' ? '⚠ ' : '~'}${supplyShort(leftMs)}</span>`
-      : '';
-    return `<span class="pafk-mon-n pafk-mon-supply${extraClass ? ` ${extraClass}` : ''}" title="${esc(tipParts.join('\n'))}"${low ? ' data-low' : ''}${extraAttr}>`
-      + `<span class="pafk-mon-nv"><img src="${img}" alt="" draggable="false">${low ? '⚠' : ''}${n}</span>`
+      : (full && active && info?.rate === 0 ? '<span class="pafk-mon-eta">sem uso</span>' : '');
+    const inner = `<span class="pafk-mon-n pafk-mon-supply${extraClass ? ` ${extraClass}` : ''}" title="${esc(tipParts.join('\n'))}"${low ? ' data-low' : ''}${extraAttr}>`
+      + `<span class="pafk-mon-nv"><img src="${img}" alt="" draggable="false"><span>${low ? '⚠' : ''}${n}</span></span>`
       + `${etaBadge}<span class="pafk-mon-sr"> ${unit}${leftMs !== null ? `, acaba em ${supplyShort(leftMs)}` : ''}</span></span>`;
+    if (!full) return inner;
+    return `<div class="pafk-mon-cell"${tone ? ` data-t="${tone}"` : ''}${low ? ' data-low' : ''}>${inner}</div>`;
   };
-  const cell = (img, n, unit, title, low) => `<span class="pafk-mon-n" title="${esc(title)}"${low ? ' data-low' : ''}>`
-    + `<img src="${img}" alt="" draggable="false">${low ? '⚠' : ''}${n}<span class="pafk-mon-sr"> ${unit}</span></span>`;
+  const cell = (img, n, unit, title, low) => {
+    const inner = `<span class="pafk-mon-n" title="${esc(title)}"${low ? ' data-low' : ''}>`
+      + `<img src="${img}" alt="" draggable="false"><span>${low ? '⚠' : ''}${n}</span><span class="pafk-mon-sr"> ${unit}</span></span>`;
+    return full ? `<div class="pafk-mon-cell"${low ? ' data-low' : ''}>${inner}</div>` : inner;
+  };
   const balls = supplyCell(IMG.ball, record.ballsTotal, fmt(record.ballsTotal), 'bolas', ballList || 'Sem bolas', lowBalls(record), record.supply?.balls);
   const potions = record.potionsTotal === null
     ? cell(IMG.potion, '?', 'poções', 'O HUD desta conta não mostra as poções; abra a Bolsa uma vez.', false)
     : supplyCell(IMG.potion, record.potionsTotal, fmt(record.potionsTotal), 'poções', potionList || 'Sem poções', lowPotions(record), record.supply?.potions);
-  const money = withMoney && record.money ? `<span class="pafk-mon-money pafk-mon-pixel" title="Dinheiro">₽${fmt(record.money)}</span>` : '';
-  const afk = record.afkBalls === null || record.afkBalls === undefined ? ''
+  const afk = record.afkBalls === null || record.afkBalls === undefined
+    ? (full ? `<div class="pafk-mon-cell">${cell(IMG.afk, '—', 'AFK Balls', 'AFK Ball indisponível nesta leitura', false)}</div>` : '')
     : supplyCell(
       IMG.afk, record.afkBalls, fmt(record.afkBalls), 'AFK Balls',
       'AFK Ball (separada das outras bolas; costuma ser usada nos shinies)', false, record.supply?.afk,
       'pafk-mon-afk', record.afkBalls ? '' : ' data-zero',
     );
-  return `${balls}${potions}${afk}${money}`;
+  if (!full) return `${balls}${potions}${afk}`;
+
+  const moneyTips = [];
+  if (record.money !== null && record.money !== undefined) moneyTips.push(`Dinheiro: ₽${fmt(record.money)}`);
+  if (record.gems) moneyTips.push(`Gemas: ${fmt(record.gems)}`);
+  if (record.analyzer?.netH) moneyTips.push(`Saldo da hunt (Analisador): ${record.analyzer.netH}`);
+  const subMoney = record.analyzer?.netH
+    ? `<span class="pafk-mon-money-sub"${/^-/.test(record.analyzer.netH) ? '' : ' data-pos'}>${esc(record.analyzer.netH)}</span>`
+    : record.gems
+      ? `<span class="pafk-mon-money-sub">💎 ${fmt(record.gems)}</span>`
+      : '';
+  const moneyCell = `<div class="pafk-mon-cell" title="${esc(moneyTips.join('\n') || 'Dinheiro')}">`
+    + `<span class="pafk-mon-money pafk-mon-pixel">${esc(moneyShort(record.money))}</span>${subMoney}</div>`;
+  return `${balls}${potions}${afk}${moneyCell}`;
 }
 
 const nfc = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
-function eta(xp) {
+function etaShort(xp) {
   if (!xp?.rate || xp.max === null || xp.cur === null) return '';
   const minutes = Math.ceil((xp.max - xp.cur) / xp.rate * 60);
-  if (minutes > 99 * 60) return '';
-  const time = minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}`;
-  return `próximo nível em ~${time}`;
+  if (minutes <= 0 || minutes > 99 * 60) return '';
+  return minutes < 60 ? `~${minutes}m` : `~${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}`;
+}
+function eta(xp) {
+  const shortVal = etaShort(xp);
+  return shortVal ? `próximo nível em ${shortVal}` : '';
 }
 // One XP rate: "348 mil/h", "medindo…" or "—" (old record).
 function rateText(xp, live) {
@@ -1120,8 +1472,13 @@ function rateText(xp, live) {
 function rateTitle(label, xp, live) {
   if (!xp) return `${label}: sem dados`;
   const parts = [`${label}: ${live && xp.rate !== null ? `${fmt(xp.rate)} XP/h nos últimos 10 min` : 'XP/h ainda sem medida'}`];
-  if (xp.max !== null) parts.push(`${fmt(xp.cur)} / ${fmt(xp.max)} XP neste nível`);
-  const next = live ? eta(xp) : '';
+  if (xp.max !== null) {
+    const pct = xp.max > 0 ? Math.min(100, Math.round(xp.cur / xp.max * 100)) : 0;
+    parts.push(`${fmt(xp.cur)} / ${fmt(xp.max)} XP neste nível (${pct}%)`);
+  }
+  if (xp.locked) parts.push('Travado: aguarda o treinador subir de nível.');
+  else if (xp.atCap) parts.push('Limite de nível atingido.');
+  const next = live && !xp.locked && !xp.atCap ? eta(xp) : '';
   if (next) parts.push(next);
   return parts.join('\n');
 }
@@ -1136,18 +1493,37 @@ function xpHtml(record, state, compact) {
     const title = [rateTitle('Treinador', trainer, live), rateTitle(record.main?.name ?? 'Pokémon', mon, live)].join('\n\n');
     return `<span class="pafk-mon-n pafk-mon-xpn" title="${esc(title)}">${icon}${esc(rateText(trainer, live))}<span class="pafk-mon-sr"> XP do treinador</span></span>`;
   }
-  const cell = (label, xp) => `<span class="pafk-mon-xpcell" title="${esc(rateTitle(label, xp, live))}">`
-    + `<span>${esc(label)}</span><b class="pafk-mon-pixel">${esc(rateText(xp, live))}</b></span>`;
-  return `${icon}<span class="pafk-mon-xplbl">XP/h</span>${cell('Treinador', trainer)}${cell(record.main?.name ?? 'Pokémon', mon)}`;
+  const boxCell = (kind, label, lv, xp) => {
+    const pct = xp?.max > 0 && xp.cur !== null ? Math.max(0, Math.min(100, Math.round(xp.cur / xp.max * 100))) : 0;
+    const locked = Boolean(xp?.locked);
+    const rightSub = locked
+      ? '<small data-lock>teto</small>'
+      : xp?.atCap
+        ? '<small>MAX</small>'
+        : (live && etaShort(xp))
+          ? `<small>${esc(etaShort(xp))}</small>`
+          : (xp?.max > 0 ? `<small>${pct}%</small>` : '');
+    const lvTag = lv ? `<em>Nv.${lv}</em>` : '';
+    return `<div class="pafk-mon-xpbox" data-kind="${kind}"${locked ? ' data-locked' : ''} title="${esc(rateTitle(label, xp, live))}">`
+      + `<div class="pafk-mon-xptop">`
+      + `<span class="pafk-mon-xptop-l">${kind === 'trainer' ? icon : ''}<span>${esc(label)}</span>${lvTag}</span>`
+      + `<span class="pafk-mon-xptop-r"><b class="pafk-mon-pixel">${esc(rateText(xp, live))}</b>${rightSub}</span>`
+      + `</div>`
+      + `<div class="pafk-mon-xpbar"><i style="width:${pct}%"></i></div>`
+      + `</div>`;
+  };
+  return boxCell('trainer', record.trainerLv ? 'Tr.' : 'Treinador', record.trainerLv, trainer)
+    + boxCell('mon', record.main?.name ?? 'Pokémon', null, mon);
 }
 
 function hpHtml(main) {
   if (!main) return '';
-  const name = `<span class="pafk-mon-monname">${esc(main.name)}</span><span>Nv. ${main.level}</span>`;
+  const star = main.shiny ? '<span class="pafk-mon-shiny" aria-hidden="true">★</span>' : '';
+  const name = `<span class="pafk-mon-monname">${esc(main.name)}${star}</span><span>Nv. ${main.level}</span>`;
   if (main.hp === null || !main.hpMax) return name;
   const ratio = Math.max(0, Math.min(1, main.hp / main.hpMax));
   const level = ratio <= 0.2 ? ' data-low' : ratio <= 0.5 ? ' data-mid' : '';
-  return `${name}<span class="pafk-mon-hp" title="HP ${main.hp}/${main.hpMax}"><i${level} style="width:${Math.round(ratio * 100)}%"></i></span>`
+  return `${name}<span class="pafk-mon-hp" title="HP ${main.hp}/${main.hpMax} (${Math.round(ratio * 100)}%)"><i${level} style="width:${Math.round(ratio * 100)}%"></i></span>`
     + `<span>${main.hp}/${main.hpMax}</span>`;
 }
 
@@ -1233,11 +1609,63 @@ function voteCheck(vote, now) {
   return checkPill('off', `Voto${left}`, `${vote.label}\n${when}`);
 }
 
-function checksHtml(record, now) {
+function extraChecksHtml(record) {
+  const pills = [];
+  if (record.party?.fainted > 0) {
+    pills.push(checkPill('alert', `⚠ ${record.party.fainted}/${record.party.total} desm.`,
+      `${record.party.fainted} de ${record.party.total} Pokémon reservas estão desmaiados.`));
+  }
+  const an = record.analyzer;
+  if (an) {
+    if (an.shinySeen !== null || an.shinyCaught !== null) {
+      const lbl = `★ ${an.shinyCaught ?? 0}/${an.shinySeen ?? 0}`;
+      const tip = `Analisador de caça${an.place ? ` (${an.place})` : ''}\nShinies: ${an.shinyCaught ?? 0} capturados de ${an.shinySeen ?? 0} vistos`;
+      pills.push(checkPill('shiny', esc(lbl), tip));
+    }
+    if (an.killsRate) {
+      pills.push(checkPill('info', esc(an.killsRate), `Ritmo de abates${an.place ? ` em ${an.place}` : ''}: ${an.killsRate}`));
+    }
+  }
+  if (record.vip) {
+    pills.push(checkPill(record.vip.on ? 'info' : 'off', record.vip.on ? 'VIP' : 'FREE', record.vip.title || (record.vip.on ? 'VIP ativo' : 'Conta gratuita')));
+  }
+  if (!pills.length) return '';
+  return pills.map((pill, i) => (i === 0 ? pill.replace('class="pafk-mon-chk"', 'class="pafk-mon-chk pafk-mon-chk-r"') : pill)).join('');
+}
+
+function checksHtml(record, now, compact) {
   const checksOf = record.checks;
-  if (!checksOf) return '';
   const day = gameDay(now);
-  return leagueCheck(checksOf.league, day) + raidCheck(checksOf, day, now) + voteCheck(checksOf.vote, now);
+  const daily = checksOf ? (leagueCheck(checksOf.league, day) + raidCheck(checksOf, day, now) + voteCheck(checksOf.vote, now)) : '';
+  return compact ? daily : daily + extraChecksHtml(record);
+}
+
+function summaryHtml(all, now) {
+  if (!all.length) return '<span>Sem contas abertas</span>';
+  const day = gameDay(now);
+  let active = 0;
+  let idle = 0;
+  let totalXp = 0;
+  let warnSupply = 0;
+  let todoDaily = 0;
+  for (const record of all) {
+    const state = viewState(record, now);
+    if (state === 'hunting' || state === 'fishing') active += 1;
+    else if (state === 'idle') idle += 1;
+    if (state !== 'stale' && state !== 'closed' && state !== 'out') {
+      if (record.xp?.trainer?.rate > 0) totalXp += record.xp.trainer.rate;
+      if (lowBalls(record) || lowPotions(record) || supplyAlert(record, state, now) || record.party?.fainted > 0) warnSupply += 1;
+    }
+    const lg = record.checks?.league;
+    if (lg && !lg.locked && !(lg.done && lg.day === day)) todoDaily += 1;
+  }
+  const parts = [];
+  if (totalXp > 0) parts.push(`<span class="pafk-mon-sum-tag" title="Soma do XP/h de treinador das contas ativas">Σ <b>${esc(nfc.format(totalXp))}/h</b></span>`);
+  else parts.push(`<span class="pafk-mon-sum-tag">${active}/${all.length} ativas</span>`);
+  if (warnSupply > 0) parts.push(`<span class="pafk-mon-sum-tag" data-t="crit" title="Contas com suprimento baixo/crítico ou reservas desmaiados">⚠ ${warnSupply}</span>`);
+  if (idle > 0) parts.push(`<span class="pafk-mon-sum-tag" data-t="warn" title="Contas paradas">${idle} parada${idle > 1 ? 's' : ''}</span>`);
+  if (todoDaily > 0) parts.push(`<span class="pafk-mon-sum-tag" data-t="warn" title="Contas que ainda não venceram a Liga hoje">Liga: ${todoDaily}</span>`);
+  return parts.join('');
 }
 
 function setHtml(element, html) {
@@ -1271,20 +1699,26 @@ function makeRow(name, compact) {
   }
   item.className = 'pafk-mon-card';
   item.innerHTML = `
-    <span data-f="pic" style="grid-row: 1 / 5; align-self: start"></span>
-    <div class="pafk-mon-name"><b data-f="name"></b><small data-f="sub"></small></div>
-    <div class="pafk-mon-meta">
-      <span class="pafk-mon-age" data-f="age"></span>
-      <button type="button" data-mon-rename title="Dar um apelido" aria-label="Dar um apelido a ${esc(name)}">✎</button>
-      <button type="button" data-mon-forget title="Tirar da lista (volta quando a aba da conta atualizar)" aria-label="Tirar ${esc(name)} da lista">✕</button>
+    <div class="pafk-mon-top">
+      <span data-f="pic"></span>
+      <div class="pafk-mon-topinfo">
+        <div class="pafk-mon-headrow">
+          <div class="pafk-mon-name"><b data-f="name"></b><small data-f="sub"></small><span class="pafk-mon-canal" data-f="canal" hidden></span></div>
+          <div class="pafk-mon-meta">
+            <span class="pafk-mon-age" data-f="age"></span>
+            <button type="button" data-mon-rename title="Dar um apelido" aria-label="Dar um apelido a ${esc(name)}">✎</button>
+            <button type="button" data-mon-forget title="Tirar da lista (volta quando a aba da conta atualizar)" aria-label="Tirar ${esc(name)} da lista">✕</button>
+          </div>
+        </div>
+        <div class="pafk-mon-actrow">
+          <div class="pafk-mon-status" data-f="status"></div>
+          <div class="pafk-mon-doing" data-f="doing"></div>
+        </div>
+        <div class="pafk-mon-mon" data-f="mon"></div>
+      </div>
     </div>
-    <div class="pafk-mon-status" data-f="status"></div>
-    <div class="pafk-mon-mon" data-f="mon"></div>
     <div class="pafk-mon-xp" data-f="xp"></div>
-    <div class="pafk-mon-cardfoot">
-      <div class="pafk-mon-doing" data-f="doing"></div>
-      <div class="pafk-mon-counts" data-f="counts"></div>
-    </div>
+    <div class="pafk-mon-counts" data-f="counts"></div>
     <div class="pafk-mon-checks" data-f="checks"></div>`;
   $('[data-mon-rename]', item).addEventListener('click', () => startRename(item, name));
   $('[data-mon-forget]', item).addEventListener('click', () => {
@@ -1299,6 +1733,8 @@ function makeRow(name, compact) {
 
 function renderList(all, now) {
   const current = mode();
+  const genId = spriteGen();
+  if (genSelect.value !== genId) genSelect.value = genId;
   if (current !== shownMode) {
     shownMode = current;
     box.dataset.mode = current;
@@ -1311,6 +1747,7 @@ function renderList(all, now) {
   const compact = current === 'compact';
   empty.hidden = all.length > 0;
   countEl.textContent = all.length ? `(${all.length})` : '';
+  setHtml(summaryEl, summaryHtml(all, now));
   const allNicks = nicks();
   const seen = new Set();
   all.forEach((record, index) => {
@@ -1333,16 +1770,24 @@ function renderList(all, now) {
       $('[data-f="sub"]', item).textContent = [nick ? record.name : '', record.name === myName ? 'esta aba' : '']
         .filter(Boolean).join(' · ');
     }
-    setHtml($('[data-f="pic"]', item), picHtml(record.main));
+    const canalEl = $('[data-f="canal"]', item);
+    if (canalEl) {
+      canalEl.hidden = !record.canal;
+      if (record.canal) {
+        canalEl.textContent = record.canal;
+        canalEl.title = `Canal ${record.canal}`;
+      }
+    }
+    setHtml($('[data-f="pic"]', item), picHtml(record.main, genId));
     const age = $('[data-f="age"]', item);
     age.textContent = ago(now - record.at);
     age.title = `Última leitura: ${new Date(record.at).toLocaleString('pt-BR')}`;
     const since = state !== 'closed' && state !== 'stale' && record.since ? ago(now - record.since) : '';
     setHtml($('[data-f="counts"]', item), countsHtml(record, !compact, state, now) + (compact ? xpHtml(record, state, true) : ''));
-    setHtml($('[data-f="checks"]', item), checksHtml(record, now));
+    setHtml($('[data-f="checks"]', item), checksHtml(record, now, compact));
 
     if (compact) {
-      const doing = doingHtml(record, state, true);
+      const doing = doingHtml(record, state, true, genId);
       setHtml($('[data-f="line"]', item), `<i class="pafk-mon-dot"></i><b>${esc(info.label)}</b>`
         + (doing ? ` · ${doing}` : since ? ` · ${esc(since)}` : ''));
       return;
@@ -1351,7 +1796,7 @@ function renderList(all, now) {
       + (since ? `<small>${esc(since)}</small>` : ''));
     setHtml($('[data-f="mon"]', item), hpHtml(record.main));
     setHtml($('[data-f="xp"]', item), xpHtml(record, state, false));
-    setHtml($('[data-f="doing"]', item), doingHtml(record, state, false));
+    setHtml($('[data-f="doing"]', item), doingHtml(record, state, false, genId));
   });
   for (const [name, item] of rows) {
     if (!seen.has(name)) {
@@ -1359,6 +1804,7 @@ function renderList(all, now) {
       item.remove();
     }
   }
+  if (!('dragging' in box.dataset)) placeBox();
 }
 
 for (const button of $$('[data-mon-mode]', box)) {
@@ -1367,6 +1813,11 @@ for (const button of $$('[data-mon-mode]', box)) {
     renderChip();
   });
 }
+genSelect.addEventListener('change', () => {
+  if (!SPRITE_GEN_IDS.has(genSelect.value)) return;
+  store.set(SPRITE_GEN_KEY, genSelect.value);
+  renderChip();
+});
 
 const soundButton = $('[data-mon-sound]', box);
 function showSound() {
@@ -1424,7 +1875,7 @@ function startRename(item, name) {
 const listening = new Set();
 function listen() {
   if (typeof GM_addValueChangeListener !== 'function') return;
-  for (const key of [NICKS_KEY, ...store.keys().filter(key => key.startsWith(PREFIX))]) {
+  for (const key of [NICKS_KEY, COMPACT_KEY, SPRITE_GEN_KEY, ...store.keys().filter(key => key.startsWith(PREFIX))]) {
     if (listening.has(key)) continue;
     listening.add(key);
     GM_addValueChangeListener(key, (_key, _old, _value, remote) => {
@@ -1446,6 +1897,7 @@ setInterval(() => {
 }, 1000);
 
 // ---- Opening, position and dragging ----
+const EDGE_MARGIN = 6;
 function setOpen(open) {
   body.hidden = !open;
   $('.pafk-mon-chip', box).setAttribute('aria-expanded', String(open));
@@ -1455,6 +1907,7 @@ function setOpen(open) {
     // Remembered for this page only.
   }
   if (open) renderChip();
+  if (!('dragging' in box.dataset)) placeBox();
 }
 
 let saved = null;
@@ -1464,21 +1917,35 @@ try {
   saved = null;
 }
 function clampPosition({ right, top }) {
-  const width = $('.pafk-mon-chip', box).offsetWidth || 90;
+  const vw = document.documentElement.clientWidth || innerWidth;
+  const vh = document.documentElement.clientHeight || innerHeight;
+  const chip = $('.pafk-mon-chip', box);
+  const chipW = chip?.offsetWidth || 96;
+  const chipH = chip?.offsetHeight || 34;
+  // Cap the panel's scrollable body so the whole container always fits inside the viewport height.
+  if (!body.hidden) {
+    body.style.maxHeight = `${Math.max(160, vh - chipH - EDGE_MARGIN * 2 - 8)}px`;
+  }
+  const boxW = Math.max(chipW, body.hidden ? 0 : body.offsetWidth, box.offsetWidth || 0);
+  const boxH = Math.max(chipH, box.offsetHeight || 0);
+  const maxRight = Math.max(EDGE_MARGIN, vw - boxW - EDGE_MARGIN);
+  const maxTop = Math.max(EDGE_MARGIN, vh - boxH - EDGE_MARGIN);
   return {
-    right: Math.min(Math.max(0, right), Math.max(0, innerWidth - width)),
-    top: Math.min(Math.max(0, top), Math.max(0, innerHeight - 40)),
+    right: Math.round(Math.min(Math.max(EDGE_MARGIN, right), maxRight)),
+    top: Math.round(Math.min(Math.max(EDGE_MARGIN, top), maxTop)),
   };
 }
 // Until dragged, it sits left of the game's AUTO button, over the map (the column under AUTO
-// holds the quick actions and the XP boost).
+// holds the quick actions and the XP boost). Always clamped so it never leaves the viewport.
 function placeBox() {
+  if ('dragging' in box.dataset) return;
   let position = saved ? clampPosition(saved) : null;
   if (!position) {
     const auto = $('.hud.world-hud .hud-auto-toggle')?.getBoundingClientRect();
-    position = auto && auto.width > 0
-      ? { top: Math.round(auto.top), right: Math.round(innerWidth - auto.left + 8) }
+    const raw = auto && auto.width > 0
+      ? { top: Math.round(auto.top), right: Math.round((document.documentElement.clientWidth || innerWidth) - auto.left + 8) }
       : { top: 72, right: 170 };
+    position = clampPosition(raw);
   }
   box.style.top = `${position.top}px`;
   box.style.right = `${position.right}px`;
@@ -1490,10 +1957,11 @@ addEventListener('resize', placeBox);
 let dragged = false;
 for (const handle of $$('.pafk-mon-chip, .pafk-mon-body > header', box)) {
   handle.addEventListener('pointerdown', event => {
-    // Buttons inside the header (mode, close) are not drag handles; pointer capture would eat their click.
-    if (event.button !== 0 || (event.target.closest('button') && event.target.closest('button') !== handle)) return;
+    // Interactive controls inside the header (mode, close, select, input) are not drag handles.
+    const interactive = event.target.closest('button, select, input, option, label');
+    if (event.button !== 0 || (interactive && interactive !== handle)) return;
     const start = { x: event.clientX, y: event.clientY };
-    const origin = { right: parseFloat(box.style.right) || 0, top: parseFloat(box.style.top) || 0 };
+    const origin = { right: parseFloat(box.style.right) || EDGE_MARGIN, top: parseFloat(box.style.top) || EDGE_MARGIN };
     let moving = false;
     dragged = false;
     handle.setPointerCapture(event.pointerId);
@@ -1504,7 +1972,8 @@ for (const handle of $$('.pafk-mon-chip, .pafk-mon-body > header', box)) {
       moving = true;
       box.dataset.dragging = '';
       saved = clampPosition({ right: origin.right - dx, top: origin.top + dy });
-      placeBox();
+      box.style.top = `${saved.top}px`;
+      box.style.right = `${saved.right}px`;
     };
     const end = () => {
       handle.removeEventListener('pointermove', move);
@@ -1531,7 +2000,7 @@ $('.pafk-mon-body > header', box).addEventListener('dblclick', () => {
   } catch {
     // Nothing to forget.
   }
-  placeBox();
+  if (!('dragging' in box.dataset)) placeBox();
 });
 for (const toggle of $$('[data-mon-toggle]', box)) {
   toggle.addEventListener('click', () => {
