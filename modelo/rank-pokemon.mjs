@@ -1217,23 +1217,29 @@ function analyzeFillers(mode, shownMoves, pool, rawEval, usesByName = null) {
 
   const alts = [];
   const reasonCounts = new Map();
-  for (const { move, reason } of candidates) {
-    if (alts.length >= 4) break;
-    if ((reasonCounts.get(reason) ?? 0) >= 2) continue;
-    // Check that putting this alternative into a filler slot does not hurt the core score.
-    if (evalFn([...core, move]) < full * 0.985) continue;
-    const tag = machineLabel(move);
-    alts.push({ name: move.name, reason, ...(tag ? { machine: tag } : {}) });
-    reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1);
-  }
+  const tryAdd = minShare => {
+    for (const { move, reason } of candidates) {
+      if (alts.length >= 4) break;
+      if (alts.some(item => item.name === move.name)) continue;
+      if ((reasonCounts.get(reason) ?? 0) >= 2) continue;
+      if (evalFn([...core, move]) < full * minShare) continue;
+      const tag = machineLabel(move);
+      alts.push({ name: move.name, reason, ...(tag ? { machine: tag } : {}) });
+      reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1);
+    }
+  };
+  tryAdd(0.985);
+  // If every extra attack slightly delays AUTO, still show practical coverage/utility alternatives.
+  if (alts.length < 2) tryAdd(0.93);
   return { fillers, alts };
 }
 
-// Refines a Hunt moveset directly against the real scoreHunt simulation (groupFight), using a fast
-// representative subset of bands during the hill climb and caching every evaluated move set.
-function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats, types) {
+// Refines a Hunt moveset directly against the real scoreHunt simulation (groupFight), covering both
+// early bands (critical for C/D Pokémon) and late bands (S/A/B), with memoization.
+function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats, types, huntBandsList = null) {
+  const fastLevels = new Set([50, 100, 150, 225, 275, 300]);
   const fastPlan = {
-    bands: plan.bands.filter(band => [75, 150, 225, 275, 300].includes(band.level))
+    bands: plan.bands.filter(band => fastLevels.has(band.level))
       .map(band => ({ ...band, hunts: band.hunts.slice(0, 2) })),
   };
   const searchPlan = fastPlan.bands.length ? fastPlan : plan;
@@ -1251,7 +1257,7 @@ function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats
     * neutralStats[move.category === 'physical' ? 'atk' : 'spa'] / Math.max(gcd, move.cast, move.cooldown);
   const sorted = [...allDamage].sort((a, b) => rankScore(b) - rankScore(a));
   const areaBest = allDamage.filter(move => move.targets >= 1.5).sort((a, b) => rankScore(b) - rankScore(a));
-  const damagePool = [...new Set([...sorted.slice(0, 7), ...areaBest.slice(0, 3), ...allDamage.filter(move => move.airborne)])];
+  const damagePool = [...new Set([...sorted.slice(0, 12), ...areaBest.slice(0, 4), ...allDamage.filter(move => move.airborne)])];
 
   let current = initialMoves.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang && !move.needsSleep);
   if (!current.length) current = damagePool.slice(0, 1);
@@ -1287,24 +1293,32 @@ function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats
     bestScore = improved.score;
   }
 
-  // Verify every machine move against the full plan so no HM/TM is kept when it acts as a filler.
-  const fullEval = list => scoreHunt(data, species, list.filter(move => move.kind === 'damage').map(move => move.key), plan).score;
-  let fullScore = current.some(move => move.machine) ? fullEval(current) : null;
+  // Verify against the full plan (re-picked for the refined moveset) to drop any hurting move or filler machine.
+  const finalPlan = huntBandsList ? pickHunts(current, types, neutralStats, huntBandsList) : plan;
+  const fullEval = list => scoreHunt(data, species, list.filter(move => move.kind === 'damage').map(move => move.key), finalPlan).score;
+  let fullScore = fullEval(current);
   for (let i = 0; i < current.length; i++) {
-    if (!current[i].machine || current.length <= 1) continue;
+    if (current.length <= 1) break;
     const trial = current.filter((_, idx) => idx !== i);
     const score = fullEval(trial);
-    if (score >= fullScore * (1 - (current[i].machineCost ?? HM_MIN_GAIN))) {
+    const dropThreshold = current[i].machine ? fullScore * (1 - (current[i].machineCost ?? HM_MIN_GAIN)) : fullScore * 1.01;
+    if (score >= dropThreshold) {
       current = trial;
       fullScore = score;
-      bestScore = evalFast(current);
       i = -1;
     }
   }
 
-  // Pad to 4 moves without dropping the refined scoreHunt result.
-  const filled = fillSlots('pve', { moves: current, value: bestScore, uses: current.map(() => 1) },
-    pool, neutralStats, types, searchPlan, evalFast);
+  // Pad to 4 moves without dropping the refined full-plan scoreHunt result.
+  const fullCache = new Map();
+  const cachedFull = list => {
+    const damage = list.filter(move => move.kind === 'damage');
+    const id = damage.map(move => move.key).sort().join('|');
+    if (!fullCache.has(id)) fullCache.set(id, fullEval(damage));
+    return fullCache.get(id);
+  };
+  const filled = fillSlots('pve', { moves: current, value: fullScore, uses: current.map(() => 1) },
+    pool, neutralStats, types, finalPlan, cachedFull);
   return { moves: filled.moves, moveObjs: filled.moveObjs, score: filled.value };
 }
 
@@ -1589,7 +1603,7 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
   let huntResult = null;
   if (searchPlan) {
     const initial = pve.moves.map(name => moves.find(move => move.name === name)).filter(Boolean);
-    const refined = refineHuntMoveset(rules.huntData, species, initial, moves, searchPlan, huntStats, types);
+    const refined = refineHuntMoveset(rules.huntData, species, initial, moves, searchPlan, huntStats, types, rules.huntBands);
     pve.moves = refined.moves;
     const shown = refined.moveObjs;
     plan = pickHunts(shown, types, huntStats, rules.huntBands);

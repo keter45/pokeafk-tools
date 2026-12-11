@@ -239,13 +239,25 @@ function collectConfig(config) {
   const quotaPlus = readNumber(config.match(/\bquotaPlus\s*:\s*([\d.e+\-/]+)/)?.[1]);
   if (!wildSpawnEveryMs || !wildsPerPlayer || !quotaPlus || !packSpawn?.everyMs) throw new Error('Ritmo de aparição dos selvagens não encontrado na configuração do jogo.');
   const spawn = { packFrom: packSpawn.from, packSize: packSpawn.size, packEveryMs: packSpawn.everyMs, everyMs: wildSpawnEveryMs, wildsPerPlayer, quotaPlus, dodge: wildDodge };
+  const regenPerSec = readNumber(config.match(/\bregenPerSec\s*:\s*([\d.e+\-/]+)/)?.[1]) ?? 0.01;
+  const cooldownMs = readNumber(config.match(/\bhealCooldownMs\s*:\s*([\d.e+\-/]+)/)?.[1]) ?? 7000;
+  const sacred = outland?.sacred;
+  const heal = {
+    regenPerSec, cooldownMs, potionHp: 200, potionPrice: 1200,
+    ...(sacred?.potion ? {
+      sacred: { hp: sacred.potion.hp ?? 600, price: sacred.potion.price ?? 720, monLv: sacred.monLv ?? 200, regions: ['outland', 'frontier'] },
+    } : {}),
+    ...(sacred?.mist ? {
+      mist: { hp: sacred.mist.hp ?? 1000, price: sacred.mist.price ?? 1500, monLv: sacred.mist.monLv ?? 300, regions: ['outland', 'frontier'] },
+    } : {}),
+  };
   const [poke, great, net, ultra] = ballTable.slice(1).map(Number);
   const balls = { poke, great, net, ultra, afk: 2 * ultra };
   return {
     outland,
     shiny: { odds: shinyOdds, outlandMult, killsPerHour,
       ...(randomOutland ? { outlandAnyOdds: outland.anyShiny, outlandSoulOdds: outland.soulShiny } : {}) },
-    hunting: { shinyStats, koExpMult, koExpCut, koExpFloor, veteran, spawn },
+    hunting: { shinyStats, koExpMult, koExpCut, koExpFloor, veteran, spawn, heal, wildStarSign: { outland: 1 } },
     // The ball chance also needs the regional floors (regionFloor), fixed prices (speciesCatch), the
     // guaranteed multiple (certainAt) and the margin schedule (profitSchedule); see the "Captura" guide.
     capture: {
@@ -359,6 +371,7 @@ function collectHuntOverrides(catalog, config, hunts, species, hunting, outland)
       if (!levels) continue;
       const tierBulk = typeof outland.bulk === 'number' ? outland.bulk : (outland.bulk?.[entry.tier] ?? 1);
       const bulk = Number((tierBulk * (outland.tune?.[entry.id]?.bulk ?? 1)).toFixed(6));
+      const dmg = outland.tune?.[entry.id]?.dmg;
       let ladder = 1;
       for (const [lv, mult] of outland.xpLadder.steps ?? []) if (levels[0] >= lv) ladder = mult;
       const rate = (outland.xpRate[entry.tier] ?? 1) * ladder * outland.xpLadder.ref / ((levels[0] + levels[1]) / 2);
@@ -369,7 +382,11 @@ function collectHuntOverrides(catalog, config, hunts, species, hunting, outland)
         const yieldVal = sp.expYield * (hunting.koExpCut?.[sp.id] ?? 1);
         xp[sp.id] = Number((rate * 100 / Math.max(1, yieldVal)).toFixed(6));
       }
-      overrides[entry.id] = { ...(bulk !== 1 ? { bulk } : {}), xp };
+      overrides[entry.id] = {
+        ...(bulk !== 1 ? { bulk } : {}),
+        ...(dmg !== undefined && dmg !== 1 ? { dmg } : {}),
+        xp,
+      };
     }
   }
 

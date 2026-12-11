@@ -1,12 +1,13 @@
 // Sincronização com a tela do jogo: um único MutationObserver para mercado, MAPA, ficha e PC.
 function syncAll() {
-  if (document.querySelector('.mk, .modal .mx-row, .modal .mx-card, .mc-hunts, .lab[data-lab-dex], .t5-pc')) ensureStyles();
+  if (document.querySelector('.mk, .modal .mx-row, .modal .mx-card, .mc-hunts, .mc-kept, .mc-capxs, .lab[data-lab-dex], .t5-pc')) ensureStyles();
   decorateMap();
   decorateSheet();
   decorateNatures();
   decoratePc();
   syncLeagueExport();
   decorateHuntGuide();
+  decorateCapture();
   syncMarket();
 }
 

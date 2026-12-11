@@ -410,7 +410,7 @@ function render() {
     .sort((a, b) => String(a.account).localeCompare(String(b.account), 'pt-BR'));
   let root = document.getElementById('root');
   if (!list.length) {
-    root.innerHTML = `<div class="empty"><b>Widget do PokeAFK Tools</b><br>Esperando o jogo${ONLY.length ? ` (${esc(ONLY.join(', '))})` : ''}.<br>1. OBS: Ferramentas → Configurações do servidor WebSocket → Ativar.<br>2. Tampermonkey: ligue "Widget do OBS" e cole a senha em "Widget do OBS: senha do OBS".<br>3. No jogo, abra o Analisador de caça (tecla H).<br>Passo a passo: keter45.github.io/pokeafk-tools/obs-widget</div>`;
+    root.innerHTML = `<div class="empty"><b>Widget do PokeAFK Tools</b><br>Esperando o jogo${ONLY.length ? ` (${esc(ONLY.join(', '))})` : ''}.<br>1. OBS: Ferramentas → Configurações do servidor WebSocket → Ativar.<br>2. Tampermonkey → ⚙ Configurações: ligue "Widget do OBS" e salve a senha.<br>3. No jogo, abra o Analisador de caça (tecla H).<br>Passo a passo: keter45.github.io/pokeafk-tools/obs-widget</div>`;
     return;
   }
   root.querySelector('.empty')?.remove();

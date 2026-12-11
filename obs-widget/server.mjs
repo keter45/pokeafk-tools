@@ -119,7 +119,7 @@ const server = createServer(async (req, res) => {
 server.on('error', error => {
   if (error.code === 'EADDRINUSE') {
     console.error(`A porta ${PORT} está ocupada. Rode com outra: node obs-widget/server.mjs ${PORT + 1}`);
-    console.error('(e troque a porta também no menu do Tampermonkey: "Widget do OBS: porta")');
+    console.error('(e troque a porta em ⚙ Configurações → Widget do OBS → Avançado: servidor próprio)');
   } else {
     console.error(error);
   }

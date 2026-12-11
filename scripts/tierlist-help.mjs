@@ -91,17 +91,19 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
       summary: 'Como a simulação funciona',
       body: topic('Quando uma hunt é recomendada', `<ul>
           <li>Até <strong>2 golpes por abate</strong> e perda de vida dentro do limite que você escolheu. O padrão é 100% dos PS por minuto.</li>
-          <li>A caça precisa caber na cura das Hiperpoções. O modelo considera 200 PS por poção e um intervalo de 7 s entre usos.</li>
+          <li>A caça precisa caber na cura das poções (1 uso a cada 7 s): Hiperpoção (200 PS · ₽1.200) em geral; na Outland e na Frontier, Poção Sagrada (600 PS · ₽720, Nv. 200+) e Poção da Névoa (1.000 PS · ₽1.500, Nv. 300+).</li>
           <li>O selo <strong>jogo sugere</strong> usa os critérios da aba Caças do jogo, que também considera a diferença de nível dos selvagens.</li>
         </ul>`)
         + topic('Como calculamos XP, ₽ e vida perdida',
           formulas(['XP/h', 'abates por hora × XP médio por abate × multiplicador total de XP'],
-            ['₽/h', 'abates por hora × (loot médio por abate + lucro estimado da captura)'],
+            ['₽/h líquido', 'abates por hora × (loot médio × bônus de Drop + lucro estimado da captura) − custo de poções/h'],
             ['Vida perdida por minuto', 'dano recebido por minuto − recuperação entre bandos (mínimo de zero)']),
-          '<p>Os abates dependem do ritmo de aparição e de quantos selvagens o Pokémon consegue derrubar. O AUTO escolhe o melhor golpe pronto contra o selvagem mais próximo.</p>',
-          '<p>O bônus informado entra no multiplicador de XP. O bônus de veterano acrescenta 10% a cada 10 níveis que o treinador tem acima do Pokémon, até 200%.</p>')
+          '<p>Os abates dependem do ritmo de aparição e de quantos selvagens o Pokémon consegue derrubar. O AUTO escolhe o melhor golpe pronto contra o selvagem mais próximo. Em Outland, os selvagens incluem +20% de Star Sign e os ajustes de vida/dano de cada hunt.</p>',
+          '<p>O bônus informado entra no multiplicador de XP e o Bônus de Drop multiplica o loot. O bônus de veterano acrescenta 10% a cada 10 níveis que o treinador tem acima do Pokémon, até 200%. Também é possível simular formas Mega.</p>')
         + topic('Achar o melhor moveset',
-          '<p>Testa a troca de um golpe por vez para aumentar o XP/h das hunts recomendadas. Um golpe novo de HM ou TM rara precisa render mais de 3% de ganho. Uma Mini TM precisa render mais de 1%.</p>')
+          '<p>Testa a troca de um golpe por vez para aumentar o XP/h (ou ₽/h líquido, quando ordenado por ₽/h) das hunts recomendadas. Um golpe novo de HM ou TM rara precisa render mais de 3% de ganho. Uma Mini TM precisa render mais de 1%.</p>')
+        + topic('Caçar um Pokémon alvo',
+          '<p>Em <strong>Caçar Pokémon alvo</strong> você escolhe um selvagem específico (ou busca pela evolução dele). A tela compara a melhor hunt onde ele aparece com a melhor hunt sugerida para o seu Pokémon — mostrando o ganho ou a perda em <strong>XP/h</strong>, <strong>₽/h líquido</strong>, golpes por abate e vida perdida — e libera o botão <strong>Achar melhor moveset</strong> focado exatamente nessa hunt.</p>')
         + topic('Ordenação XP + shiny S/A',
           formulas(['Pontuação', 'fração do melhor XP/h + 0,4 × fração do melhor ritmo de captura']),
           '<p>Para calcular o ritmo de captura, cada shiny S vale 1 e cada shiny A vale 0,6.</p>')

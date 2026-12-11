@@ -53,10 +53,11 @@ function ivBonus(ivs) {
   return sum >= 186 ? 1.05 : sum >= 163 ? 1 + 0.025 * (sum - 163) / 22 : 1;
 }
 
-// Stats at a level (z1): Gen 3 formula without EVs, nature ±10%, times the shiny multiplier and the IV bonus.
-export function statsOf(data, species, level, ivs, nature = 0, shiny = false) {
+// Stats at a level (z1/q3): Gen 3 formula without EVs, nature ±10%, times (shiny + Star Sign) and the IV bonus.
+const STAR_BONUS = [0, 0.2, 0.5, 1, 1, 1];
+export function statsOf(data, species, level, ivs, nature = 0, shiny = false, starSign = 0) {
   const base = species.base;
-  const mult = Math.max(shiny ? data.config.shinyStats : 1, 1) * ivBonus(ivs);
+  const mult = (Math.max(shiny ? data.config.shinyStats : 1, 1) + (STAR_BONUS[starSign] ?? 0)) * ivBonus(ivs);
   const up = NATURE_STATS[Math.floor(nature / 5)];
   const down = NATURE_STATS[nature % 5];
   const stat = (value, iv, key) => {
@@ -344,6 +345,8 @@ export function estimateHunt(data, mon, hunt, { trackMoves = false } = {}) {
   const pack = packSize(hunt.recLv);
   const areaGain = 1 + ESTIMATE.areaTargets * (Math.min(pack, 6) - 1);
   const bulk = data.overrides?.[hunt.id]?.bulk ?? 1;
+  const dmgMult = data.overrides?.[hunt.id]?.dmg ?? 1;
+  const wildStar = data.config.wildStarSign?.[hunt.region] ?? 0;
   let ttkSum = 0;
   let incoming = 0;
   let xpKill = 0;
@@ -359,15 +362,15 @@ export function estimateHunt(data, mon, hunt, { trackMoves = false } = {}) {
     const species = data.species[slot.dex];
     const middle = Math.round((slot.lv[0] + slot.lv[1]) / 2);
     const level = displayLevel(hunt.region, middle);
-    const stats = statsOf(data, species, level, [15, 15, 15, 15, 15, 15], 0, false);
+    const stats = statsOf(data, species, level, [15, 15, 15, 15, 15, 15], 0, false, wildStar);
     if (bulk !== 1) for (const key of ['hp', 'def', 'spd']) stats[key] = Math.max(1, Math.round(stats[key] * bulk));
     const wild = { lv: level, types: species.types, stats };
     const single = sustainedDps(data, mon, wild, mon.moves);
     const area = pack > 1 ? sustainedDps(data, mon, wild, mon.moves, { area: true }).dps * areaGain : 0;
     const dps = Math.max(single.dps, area);
     ttkSum += share * (dps > 0 ? wild.stats.hp / dps : Infinity);
-    // Each wild one deals 1 ÷ band of its damage ("Dano de cada um" of the hunt bands).
-    const wildDps = sustainedDps(data, wild, mon, wildMoves(data, species, level, hunt.id), { pack: 1 / Math.max(1, pack) }).dps;
+    // Each wild one deals 1 ÷ band of its damage ("Dano de cada um" of the hunt bands), scaled by Outland tune.dmg.
+    const wildDps = sustainedDps(data, wild, mon, wildMoves(data, species, level, hunt.id), { pack: dmgMult / Math.max(1, pack) }).dps;
     incoming += share * wildDps;
     const fight = groupFight(data, mon, wild, wildDps, pack, moveUses, share);
     capacityTime += share * (fight.kills > 0 ? fight.time / fight.kills : Infinity);
@@ -406,21 +409,38 @@ export function estimateHunt(data, mon, hunt, { trackMoves = false } = {}) {
   const hurtMinute = Number.isFinite(hurt) ? hurt * rate * 60 : Infinity;
   // Net loss: the Pokémon regains HP while no wild one fights it, the share of the time the pace leaves
   // it waiting for the next pack (1 − pace ÷ capacity). Potions heal the rest, one every cooldownMs at most.
+  // In Outland/Frontier, Poção Sagrada (Nv. 200+, 600 PS / ₽720) and Poção da Névoa (Nv. 300+, 1.000 PS / ₽1.500) apply.
   const heal = data.config.heal ?? { regenPerSec: 0.01, cooldownMs: 7000, potionHp: 200, potionPrice: 1200 };
   const idle = capacity > 0 ? clamp(0, 1, 1 - rate / capacity) : 0;
   const regenMinute = heal.regenPerSec * 60 * idle;
   const lossMinute = Number.isFinite(hurtMinute) ? Math.max(0, hurtMinute - regenMinute) : Infinity;
-  const potionsHour = lossMinute * mon.stats.hp * 60 / heal.potionHp;
-  const dies = !(lossMinute * mon.stats.hp <= 60000 / heal.cooldownMs * heal.potionHp);
+  const hpLostMin = lossMinute * mon.stats.hp;
+  const maxPerMin = hp => 60000 / heal.cooldownMs * hp;
+  let potion = { name: 'Hiperpoção', hp: heal.potionHp, price: heal.potionPrice };
+  if (heal.sacred && mon.lv >= heal.sacred.monLv && heal.sacred.regions?.includes(hunt.region)) {
+    potion = { name: 'Poção Sagrada', hp: heal.sacred.hp, price: heal.sacred.price };
+    if (heal.mist && mon.lv >= heal.mist.monLv && heal.mist.regions?.includes(hunt.region) && hpLostMin > maxPerMin(potion.hp)) {
+      potion = { name: 'Poção da Névoa', hp: heal.mist.hp, price: heal.mist.price };
+    }
+  }
+  const potionsHour = hpLostMin * 60 / potion.hp;
+  const potionCostHour = potionsHour * potion.price;
+  const dies = !(hpLostMin <= maxPerMin(potion.hp));
   const maxWild = Math.max(0, ...slots.map(slot => displayLevel(hunt.region, slot.lv[1])));
   const gap = displayLevel(hunt.region, hunt.recLv) - mon.lv;
-  const goldKill = (mon.trainerLevel < data.config.loot?.beginnerEnd ? hunt.beginnerGoldPerKill : hunt.goldPerKill) ?? 0;
+  const captureKill = data.config.loot ? data.config.loot.ballValue * data.config.loot.margin : 0;
+  const baseGoldKill = (mon.trainerLevel < data.config.loot?.beginnerEnd ? hunt.beginnerGoldPerKill : hunt.goldPerKill) ?? 0;
+  const lootKill = Math.max(0, baseGoldKill - captureKill);
+  const dropBonus = mon.dropBonus ?? 1;
+  const goldKill = lootKill * dropBonus + captureKill;
+  const goldHour = killsHour * goldKill;
+  const netGoldHour = goldHour - potionCostHour;
   return {
-    hunt, pack, ttk: ttkSum, perKill, killsHour, hurt, hurtMinute, regenMinute, lossMinute, potionsHour,
-    potionCostHour: potionsHour * heal.potionPrice, dies, hits: hitsPerKill, bySpecies,
+    hunt, pack, ttk: ttkSum, perKill, killsHour, hurt, hurtMinute, regenMinute, lossMinute,
+    potionName: potion.name, potionsHour, potionCostHour, dies, hits: hitsPerKill, bySpecies,
     fewHits: hitsPerKill <= PACK.maxHits + 0.05, spawnHour: spawn * 3600, capacityHour: capacity * 3600, gamePerKill, gameHurt, xpKill, xpHour: killsHour * xpKill * (mon.xpBonus ?? 1),
     offense, move: [...bestMoves].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, gap, maxWild,
-    goldKill, goldHour: killsHour * goldKill, moveUses,
+    goldKill, goldHour, netGoldHour, moveUses,
     // Would the game's own page suggest it? (level, pace and damage limits of qMe)
     gameWouldShow: gap <= ESTIMATE.above
       && maxWild - mon.lv <= -(pack >= data.config.packFrom ? ESTIMATE.mobGap : ESTIMATE.calmGap)
@@ -431,12 +451,12 @@ export function estimateHunt(data, mon, hunt, { trackMoves = false } = {}) {
 // A Pokémon as the user describes it.
 // stats: the exact current stats read from the game's sheet (nature, shiny, IVs and lab boost included);
 // without them, they come from level, nature, IVs and shiny.
-export function makeMon(data, { dex, level, nature = 0, ivs = [31, 31, 31, 31, 31, 31], shiny = false, moves = [], trainerLevel = level, xpBonus = 1, stats = null, species = data.species[dex] }) {
+export function makeMon(data, { dex, level, nature = 0, ivs = [31, 31, 31, 31, 31, 31], shiny = false, moves = [], trainerLevel = level, xpBonus = 1, dropBonus = 1, stats = null, species = data.species[dex] }) {
   const veteran = data.config.veteran
     ? Math.min(data.config.veteran.max, Math.floor(Math.max(0, trainerLevel - level) / data.config.veteran.perLevels) * data.config.veteran.bonus) : 0;
   return {
     dex, lv: level, trainerLevel, types: species.types, stats: stats ?? statsOf(data, species, level, ivs, nature, shiny), moves,
-    xpBonus: xpBonus * (1 + veteran),
+    xpBonus: xpBonus * (1 + veteran), dropBonus,
   };
 }
 
@@ -444,10 +464,10 @@ export function makeMon(data, { dex, level, nature = 0, ivs = [31, 31, 31, 31, 3
 export const viable = (row, maxLoss = PACK.maxLoss) => row.fewHits && !row.dies && row.lossMinute <= maxLoss + 1e-9;
 
 // Every hunt, best XP per hour first.
-export function rankHunts(data, mon, { maxAbove = ESTIMATE.above, hunts = data.hunts } = {}) {
+export function rankHunts(data, mon, { maxAbove = ESTIMATE.above, hunts = data.hunts, trackMoves = false } = {}) {
   return hunts
     .filter(hunt => displayLevel(hunt.region, hunt.recLv) - mon.lv <= maxAbove)
-    .map(hunt => estimateHunt(data, mon, hunt))
+    .map(hunt => estimateHunt(data, mon, hunt, { trackMoves }))
     .filter(row => Number.isFinite(row.perKill))
     .sort((a, b) => b.xpHour - a.xpHour);
 }
@@ -463,31 +483,38 @@ export function huntCeiling(data, mon, hunt) {
   for (const slot of slots) xpKill += slot.w / total * xpOf(data, data.species[slot.dex], Math.round((slot.lv[0] + slot.lv[1]) / 2), hunt.region, hunt.id);
   return spawnRate(data.config, packSize(hunt.recLv)) * 3600 * xpKill * (mon.xpBonus ?? 1);
 }
+export function huntGoldCeiling(data, mon, hunt) {
+  const captureKill = data.config.loot ? data.config.loot.ballValue * data.config.loot.margin : 0;
+  const baseGoldKill = (mon.trainerLevel < data.config.loot?.beginnerEnd ? hunt.beginnerGoldPerKill : hunt.goldPerKill) ?? 0;
+  const lootKill = Math.max(0, baseGoldKill - captureKill);
+  return spawnRate(data.config, packSize(hunt.recLv)) * 3600 * (lootKill * (mon.dropBonus ?? 1) + captureKill);
+}
 // The moveset (up to 4 of "pool") whose best recommended hunt (viable: at most PACK.maxHits hits per knockout and maxLoss)
-// gives the most XP per hour. Only damaging moves count: the simulation leaves status moves out.
-// Hill climbing from the current moves and from the strongest moves alone: swap, add or drop one move
-// at a time while the best hunt gets better. Each moveset looks at the hunts from the highest ceiling
-// down and stops when no hunt left can beat the best found, so most movesets cost a few hunts.
-// Returns {moves, value, row} (row = the best hunt with them), or null without damaging moves.
-// The search runs in steps (a generator: it yields after each moveset it scores), so the page can spread it
-// over several frames; searchMoveset runs it to the end in one go (Node, tests).
+// gives the most XP per hour (or net gold per hour when objective === 'gold'). Only damaging moves count.
 export function searchMoveset(data, mon, pool, options) {
   const steps = searchMovesetSteps(data, mon, pool, options);
   for (;;) { const step = steps.next(); if (step.done) return step.value; }
 }
 // costs: {moveKey: share} for moves that cost something to learn (an HM, a TM): a moveset with them must
-// give that share more XP per hour (each one) to win, like HM_MIN_GAIN in the tier list (3%), so a free
+// give that share more XP/₽ per hour (each one) to win, like HM_MIN_GAIN in the tier list (3%), so a free
 // level-up move is not swapped for a bought one over a tiny gain.
-export function* searchMovesetSteps(data, mon, pool, { maxAbove = ESTIMATE.above, hunts = data.hunts, start = mon.moves, costs = {}, maxLoss = PACK.maxLoss } = {}) {
+// allowNonViable: when optimizing a single chosen hunt, prioritize making it viable (tier 2), then
+// surviving with potions (tier 1), then highest metric (tier 0) so the user always gets the best moveset for it.
+export function* searchMovesetSteps(data, mon, pool, { maxAbove = ESTIMATE.above, hunts = data.hunts, start = mon.moves, costs = {}, maxLoss = PACK.maxLoss, objective = 'xp', allowNonViable = false } = {}) {
   // Damaging moves only, strongest first (on a neutral target), so good swaps are tried early.
   const neutral = { lv: mon.lv, types: [], stats: mon.stats };
   const moves = [...new Set(pool)].filter(key => DAMAGING(data.moves[key]))
     .map(key => ({ key, dps: sustainedDps(data, mon, neutral, [key]).dps }))
     .sort((a, b) => b.dps - a.dps).map(item => item.key);
   if (!moves.length) return null;
-  const list = hunts.filter(hunt => displayLevel(hunt.region, hunt.recLv) - mon.lv <= maxAbove)
-    .map(hunt => ({ hunt, ceiling: huntCeiling(data, mon, hunt) }))
+  const metric = objective === 'gold' ? row => row.netGoldHour : row => row.xpHour;
+  const ceilingOf = objective === 'gold' ? hunt => huntGoldCeiling(data, mon, hunt) : hunt => huntCeiling(data, mon, hunt);
+  const list = (allowNonViable ? hunts : hunts.filter(hunt => displayLevel(hunt.region, hunt.recLv) - mon.lv <= maxAbove))
+    .map(hunt => ({ hunt, ceiling: ceilingOf(hunt) }))
     .sort((a, b) => b.ceiling - a.ceiling);
+  if (!list.length) return null;
+  const factor = set => set.reduce((product, key) => product * (1 + (costs[key] ?? 0)), 1);
+  const adjusted = (val, cost) => (val >= 0 ? val / cost : val * cost);
   // value(set, floor): the best hunt with these moves, looking only at hunts whose ceiling passes "floor"
   // (the value to beat). A result at or below its floor only says "not better than floor"; above it, it is
   // exact. Cached per moveset with the floor it was computed for.
@@ -495,25 +522,53 @@ export function* searchMovesetSteps(data, mon, pool, { maxAbove = ESTIMATE.above
   const value = (set, floor = 0) => {
     const id = [...set].sort().join('|');
     const known = cache.get(id);
-    if (known && (known.value > known.floor || floor >= known.floor)) return known;
+    if (known && (allowNonViable || known.value > known.floor || floor >= known.floor)) return known;
     const one = { ...mon, moves: set };
-    let best = { value: 0, row: null, floor };
+    let best = { value: -Infinity, tier: -1, row: null, floor };
     for (const item of list) {
-      if (item.ceiling <= Math.max(best.value, floor)) break;
+      if (!allowNonViable && item.ceiling <= Math.max(best.value, floor)) break;
       const row = estimateHunt(data, one, item.hunt);
-      if (viable(row, maxLoss) && Number.isFinite(row.perKill) && row.xpHour > best.value) best = { value: row.xpHour, row, floor };
+      if (!Number.isFinite(row.perKill)) continue;
+      const ok = viable(row, maxLoss);
+      if (!allowNonViable && !ok) continue;
+      const tier = ok ? 2 : !row.dies ? 1 : 0;
+      const score = metric(row);
+      if (tier > best.tier || (tier === best.tier && score > best.value)) best = { value: score, tier, row, floor };
     }
+    if (!best.row) { best.value = 0; best.tier = -1; }
     cache.set(id, best);
     return best;
   };
-  const factor = set => set.reduce((product, key) => product * (1 + (costs[key] ?? 0)), 1);
   let scored = 0;
-  const seeds = [start.filter(key => moves.includes(key)).slice(0, 4), moves.slice(0, 4)].filter(seed => seed.length);
-  let best = null;
+  const seeds = [start.filter(key => moves.includes(key)).slice(0, 4), moves.slice(0, 4)];
+  if (allowNonViable && list.length === 1) {
+    const main = data.species[list[0].hunt.main];
+    if (main) {
+      const target = { lv: list[0].hunt.recLv, types: main.types, stats: statsOf(data, main, list[0].hunt.recLv, [15, 15, 15, 15, 15, 15], 0, false) };
+      const byMain = moves.map(key => ({ key, dps: sustainedDps(data, mon, target, [key]).dps }))
+        .sort((a, b) => b.dps - a.dps).slice(0, 4).map(item => item.key);
+      if (byMain.length) seeds.push(byMain);
+    }
+  }
+  const uniqueSeeds = [];
+  const seenSeeds = new Set();
   for (const seed of seeds) {
+    if (!seed.length) continue;
+    const key = [...seed].sort().join('|');
+    if (!seenSeeds.has(key)) { seenSeeds.add(key); uniqueSeeds.push(seed); }
+  }
+  const better = (candRes, candSet, ref) => {
+    if (!candRes.row) return false;
+    if (!ref || !ref.row) return true;
+    if (candRes.tier !== ref.tier) return candRes.tier > ref.tier;
+    const candAdj = adjusted(candRes.value, factor(candSet));
+    return candAdj > ref.score + Math.max(Math.abs(ref.score) * 1e-6, 1e-6);
+  };
+  let best = null;
+  for (const seed of uniqueSeeds) {
     let set = seed;
     let current = value(set);
-    let score = current.value / factor(set);
+    let score = current.row ? adjusted(current.value, factor(set)) : -Infinity;
     for (let round = 0; round < 12; round++) {
       let next = null;
       const tries = [];
@@ -524,16 +579,24 @@ export function* searchMovesetSteps(data, mon, pool, { maxAbove = ESTIMATE.above
       if (set.length < 4) for (const key of moves) if (!set.includes(key)) tries.push([...set, key]);
       for (const candidate of tries) {
         if (!candidate.length) continue;
-        // The XP per hour this candidate must pass: the best score so far times its own cost.
-        const floor = (next ? next.score : score) * (1 + 1e-6) * factor(candidate);
-        const result = value(candidate, floor);
-        if (result.value > floor) next = { set: candidate, result, score: result.value / factor(candidate) };
+        const ref = next ? { row: next.result.row, tier: next.result.tier, score: next.score } : { row: current.row, tier: current.tier, score };
+        if (allowNonViable) {
+          const result = value(candidate, -Infinity);
+          if (better(result, candidate, ref)) next = { set: candidate, result, score: adjusted(result.value, factor(candidate)) };
+        } else {
+          // The XP/₽ per hour this candidate must pass: the best score so far times its own cost.
+          const floor = (next ? next.score : score) * (1 + 1e-6) * factor(candidate);
+          const result = value(candidate, floor);
+          if (result.value > floor) next = { set: candidate, result, score: result.value / factor(candidate) };
+        }
         yield ++scored;
       }
       if (!next) break;
       set = next.set; current = next.result; score = next.score;
     }
-    if (!best || score > best.score) best = { moves: set, value: current.value, row: current.row, score };
+    if (!best || better(current, set, { row: best.row, tier: best.tier, score: best.score })) {
+      best = { moves: set, value: current.value, row: current.row, score, tier: current.tier };
+    }
   }
   return best;
 }

@@ -453,7 +453,7 @@ function connectObs() {
       const auth = msg.d?.authentication;
       if (auth) {
         if (!wsPassword()) {
-          link.error = 'O OBS pede senha. Copie a senha em Ferramentas → Configurações do servidor WebSocket → Mostrar informações de conexão, e cole em "Widget do OBS: senha do OBS".';
+          link.error = 'O OBS pede senha. Copie em Ferramentas → Configurações do servidor WebSocket → Mostrar informações de conexão, e cole abaixo.';
           link.retryAt = Date.now() + 60000;
           socket.close();
           return;
@@ -473,7 +473,7 @@ function connectObs() {
   socket.onclose = event => {
     if (link.ws !== socket) return;
     if (event.code === 4009) {
-      link.error = 'Senha do OBS errada. Confira em "Widget do OBS: senha do OBS".';
+      link.error = 'Senha do OBS errada. Confira a senha em Configurações → Widget do OBS.';
       link.retryAt = Date.now() + 60000;
     } else {
       if (!link.ready && !link.error) link.error = 'O OBS está fechado ou o servidor WebSocket dele está desligado.';
@@ -563,57 +563,64 @@ function tick() {
 setInterval(tick, SEND_EVERY);
 tick();
 
-if (typeof GM_registerMenuCommand === 'function') {
-  GM_registerMenuCommand('Widget do OBS: como colocar na live', () => {
-    // The setup page: steps, address generator (with this account filled in) and a preview.
+// Hooks for the unified settings dialog (src/settings-dialog.js).
+registerSettingsHook('obs', {
+  getState: () => ({
+    account: account || '',
+    place: prev.place || '',
+    transport: transport(),
+    port: port(),
+    password: wsPassword(),
+    ready: link.ready,
+    version: link.version || '',
+    error: link.error || '',
+    failures,
+  }),
+  openSetup: () => {
     const query = account ? `?conta=${encodeURIComponent(account)}` : '';
     const url = transport() === 'node' ? `http://127.0.0.1:${port()}/${query}` : `${SETUP_URL}${query}`;
     if (typeof GM_openInTab === 'function') GM_openInTab(url, { active: true });
-    else prompt('Abra este endereço no navegador:', url);
-  });
-  GM_registerMenuCommand('Widget do OBS: senha do OBS', () => {
-    const answer = prompt('Senha do servidor WebSocket do OBS (Ferramentas → Configurações do servidor WebSocket → '
-      + 'Mostrar informações de conexão). Deixe vazio se a autenticação estiver desligada.', wsPassword());
-    if (answer === null) return;
-    store.set('obs:wsPassword', answer.trim());
+    else window.open(url, '_blank', 'noopener');
+  },
+  setPassword: value => {
+    store.set('obs:wsPassword', String(value ?? '').trim());
     closeObs();
     Object.assign(link, { error: '', retryAt: 0, backoff: 5000 });
     lastSent = '';
-  });
-  GM_registerMenuCommand('Widget do OBS: testar conexão', () => {
+    if (transport() !== 'node') connectObs();
+  },
+  testConnection: () => {
     if (transport() === 'node') {
-      return alert(failures ? `Sem resposta do servidor em 127.0.0.1:${port()}. Ele está rodando?`
-        : `Enviando para o servidor em 127.0.0.1:${port()}.`);
+      lastSent = '';
+      tick();
+      return;
     }
-    if (link.ready) return alert(`Conectado ao OBS${link.version ? ` (obs-websocket ${link.version})` : ''}. Os dados de ${account ?? 'esta conta'} estão indo para o widget.`);
-    Object.assign(link, { retryAt: 0 });
-    connectObs();
-    alert(link.error || 'Conectando ao OBS… Abra este menu de novo em alguns segundos.');
-  });
-  GM_registerMenuCommand('Widget do OBS: zerar a hunt atual', () => {
-    if (!account || !prev.place) return alert('Abra o Analisador de caça numa hunt primeiro.');
-    if (!confirm(`Zerar os números da hunt "${prev.place}" para ${account}? (tempo, abates, shinies e AFK Balls)`)) return;
-    hunts[prev.place] = blankHunt(Date.now());
-    events = events.filter(event => event.place !== prev.place);
+    if (!link.ready) {
+      Object.assign(link, { error: '', retryAt: 0 });
+      connectObs();
+    }
+  },
+  resetHunt: () => {
+    if (!account || !prev.place) return '';
+    const place = prev.place;
+    hunts[place] = blankHunt(Date.now());
+    events = events.filter(event => event.place !== place);
     prev.pending = [];
     persist();
     lastSent = '';
-  });
-  GM_registerMenuCommand('Widget do OBS: servidor próprio (avançado)', () => {
-    const node = transport() === 'node';
-    const answer = prompt(node
-      ? `Usando o servidor próprio (node obs-widget/server.mjs) na porta ${port()}. Digite outra porta, ou "obs" para voltar a mandar direto ao OBS:`
-      : 'Hoje os dados vão direto ao OBS. Para usar o servidor próprio (node obs-widget/server.mjs), digite a porta dele:', node ? String(port()) : '8790');
-    if (answer === null) return;
-    if (answer.trim().toLowerCase() === 'obs') {
-      store.set('obs:transport', 'obs');
-    } else {
-      const value = Number(answer);
-      if (!Number.isInteger(value) || value <= 0 || value >= 65536) return alert('Porta inválida.');
-      store.set(OBS_PORT_KEY, value);
+    return place;
+  },
+  setTransport: (mode, portNum) => {
+    if (mode === 'node') {
+      store.set(OBS_PORT_KEY, portNum);
       store.set('obs:transport', 'node');
+      closeObs();
+    } else {
+      store.set('obs:transport', 'obs');
+      Object.assign(link, { error: '', retryAt: 0, backoff: 5000 });
+      connectObs();
     }
     failures = 0;
     lastSent = '';
-  });
-}
+  },
+});

@@ -43,7 +43,7 @@ function Detail({ entry, mode, moveSet, bossId }: { entry: Entry; mode: ListMode
   const list = moveSet === 'tm' ? entry.tm : entry;
   const first: ListKey = mode === 'general' ? 'pve' : mode;
   const pve = pickBuild(entry, 'pve', moveSet, bossId);
-  const huntQuery = new URLSearchParams({ dex: String(entry.dex), lv: '100',
+  const huntQuery = new URLSearchParams({ dex: String(entry.id), lv: '100',
     moves: pve.moves.filter(name => huntMoveByName.has(name)).map(name => name.toUpperCase()).join('|') });
   return (
     <>

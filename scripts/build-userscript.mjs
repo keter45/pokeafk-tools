@@ -26,8 +26,12 @@ const meta = (await read('meta.js')).trim();
 if (!meta.startsWith('// ==UserScript==') || !meta.endsWith('// ==/UserScript==')) {
   throw new Error('src/meta.js precisa ser só o cabeçalho do userscript.');
 }
+const version = meta.match(/@version\s+(\S+)/)?.[1] ?? '0.0.0';
+const updateUrl = meta.match(/@updateURL\s+(\S+)/)?.[1] ?? '';
+const downloadUrl = meta.match(/@downloadURL\s+(\S+)/)?.[1] || updateUrl;
+const metaConsts = `// Metadados lidos de src/meta.js no build.\nconst SCRIPT_VERSION = ${JSON.stringify(version)};\nconst SCRIPT_UPDATE_URL = ${JSON.stringify(updateUrl)};\nconst SCRIPT_DOWNLOAD_URL = ${JSON.stringify(downloadUrl)};`;
 
-const parts = [await section('settings.js'), await section('data/guide.js'), await section('data/dex.js')];
+const parts = [metaConsts, await section('settings.js'), await section('settings-dialog.js'), await section('data/guide.js'), await section('data/dex.js')];
 for (const { id, files } of GROUPS) {
   const body = (await Promise.all(files.map(section))).join('\n\n');
   parts.push(`if (ON_GAME && moduleEnabled('${id}')) (() => {\n${indent(body, 2)}\n})();`);
@@ -56,5 +60,4 @@ if (original !== output) {
     await rm(temporary, { force: true });
   }
 }
-const version = meta.match(/@version\s+(\S+)/)?.[1];
 console.log(`${OUTPUT} v${version}: ${output.split('\n').length} linhas, ${Math.round(output.length / 1024)} KB.`);

@@ -1,8 +1,8 @@
 {
   "date": "2026-12-10",
   "catalog": "selectStyle-BiOyApKW.js",
-  "version": "2.11.9",
-  "report": "referencia/patches/2026-12-10-3.md",
+  "version": "2.11.10",
+  "report": "referencia/patches/2026-12-10-5.md",
   "review": 0,
-  "tierChanges": 918
+  "tierChanges": 255
 }

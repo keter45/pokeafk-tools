@@ -6,16 +6,16 @@ Não precisa instalar nada além do OBS (versão 28 ou mais nova) e do PokeAFK T
 
 ## Como ligar
 
-O passo a passo completo, com o gerador do endereço e uma prévia, está em **https://keter45.github.io/pokeafk-tools/obs-widget/** (no jogo: menu do Tampermonkey → **Widget do OBS: como colocar na live**, que já abre com a conta preenchida). Em resumo:
+O passo a passo completo, com o gerador do endereço e uma prévia, está em **https://keter45.github.io/pokeafk-tools/obs-widget/** (no jogo: menu do Tampermonkey → **⚙ Configurações** → **Como colocar na live ↗**, que já abre com a conta preenchida). Em resumo:
 
 1. **No OBS:** menu **Ferramentas → Configurações do servidor WebSocket**. Marque **Ativar servidor WebSocket**, clique em **Mostrar informações de conexão** e copie a **senha do servidor**. Clique em OK.
-2. **Em cada aba do jogo:** ícone do Tampermonkey → **PokeAFK Tools** → ligue **Widget do OBS (live)** e deixe a página recarregar. Depois **Widget do OBS: senha do OBS** e cole a senha.
+2. **Em cada aba do jogo:** ícone do Tampermonkey → **PokeAFK Tools** → **⚙ Configurações** → ligue **Widget do OBS (live)** e recarregue a página. Depois, abra **⚙ Configurações**, cole a senha no campo do OBS e clique em **Salvar**.
 3. **Na página do passo a passo:** escolha o visual e copie o endereço e o tamanho.
 4. **No OBS:** **Fontes → + → Navegador**, cole o endereço em **URL**, use a largura e a altura da página, OK. Arraste para o canto.
 5. **No jogo:** deixe o **Analisador de caça** aberto (tecla H), com o bloco **Atividade da sessão** aberto.
 6. **Bolas de antes da hunt (opcional):** abra uma vez **Gerenciar captura → Bolas lançadas em shinies** com o shiny da hunt na tela. O widget passa a mostrar as bolas que o jogo contou nesse shiny (ainda não capturado, ou desde o último capturado) e soma as AFK Balls gastas depois. Com a janela fechada, ele mostra as AFK Balls gastas na hunt desde que o módulo foi ligado.
 
-**Widget do OBS: testar conexão** no menu do Tampermonkey diz se os dados estão chegando ao OBS.
+O botão **Testar conexão** em **⚙ Configurações → Widget do OBS** mostra se os dados estão chegando ao OBS.
 
 ## Visuais
 
@@ -38,9 +38,9 @@ O passo a passo completo, com o gerador do endereço e uma prévia, está em **h
 
 ## Problemas comuns
 
-- **"Esperando o jogo" no OBS:** use "Widget do OBS: testar conexão". Ele diz se o OBS está fechado, se o servidor WebSocket está desligado ou se a senha está errada.
+- **"Esperando o jogo" no OBS:** use **Testar conexão** em **⚙ Configurações → Widget do OBS**. Ele diz se o OBS está fechado, se o servidor WebSocket está desligado ou se a senha está errada.
 - **Números parados:** o Analisador de caça precisa estar aberto no jogo, com o bloco "Atividade da sessão" aberto.
-- **Contagem errada numa hunt:** "Widget do OBS: zerar a hunt atual" recomeça a contagem da hunt aberta.
+- **Contagem errada numa hunt:** **Zerar hunt atual** em **⚙ Configurações → Widget do OBS** recomeça a contagem da hunt aberta.
 - A contagem por hunt começa quando o módulo é ligado: a primeira leitura soma a sessão atual do Analisador. Sessões anteriores do jogo não entram.
 
 ## Servidor próprio (avançado)
@@ -51,4 +51,4 @@ Quem não quer ligar o servidor WebSocket do OBS pode rodar um servidor local (p
 node obs-widget/server.mjs
 ```
 
-No menu do Tampermonkey, **Widget do OBS: servidor próprio (avançado)** e digite a porta (8790). A fonte do OBS fica em `http://127.0.0.1:8790/`. Para voltar ao OBS direto, use o mesmo item e digite `obs`. O servidor só escuta em `127.0.0.1` e guarda o último estado em `obs-widget/.estado.json` (fora do git).
+Em **⚙ Configurações → Widget do OBS → Avançado: servidor próprio**, selecione **Servidor próprio**, digite a porta (8790) e clique em **Aplicar**. A fonte do OBS fica em `http://127.0.0.1:8790/`. Para voltar ao OBS direto, selecione **Direto ao OBS**. O servidor só escuta em `127.0.0.1` e guarda o último estado em `obs-widget/.estado.json` (fora do git).

@@ -121,9 +121,9 @@
         <p>Faça isto em <b>cada aba do jogo</b> (cada conta), com o jogo aberto:</p>
         <ol class="clicks">
           <li>Clique no ícone do <b>Tampermonkey</b> na barra do navegador (se não aparecer, procure no ícone de peça de quebra-cabeça).</li>
-          <li>Embaixo de <b>PokeAFK Tools</b>, clique em <span class="ui">⬜ Widget do OBS (live)</span> e aceite recarregar a página. Ele vira <span class="ui">✅ Widget do OBS (live)</span>.</li>
-          <li>Abra o menu de novo e clique em <span class="ui">Widget do OBS: senha do OBS</span>. Cole a senha (<b>Ctrl+V</b>) e clique em <span class="ui">OK</span>.</li>
-          <li>Para conferir, clique em <span class="ui">Widget do OBS: testar conexão</span>. Deve aparecer <b>"Conectado ao OBS"</b>.</li>
+          <li>Embaixo de <b>PokeAFK Tools</b>, clique em <span class="ui">⚙ Configurações</span>, ligue <span class="ui">Widget do OBS (live)</span> e clique em <span class="ui">Recarregar agora</span>.</li>
+          <li>Abra <span class="ui">⚙ Configurações</span> de novo, cole a senha (<b>Ctrl+V</b>) no campo de senha do OBS e clique em <span class="ui">Salvar</span>.</li>
+          <li>Para conferir, clique em <span class="ui">Testar conexão</span>. O status deve ficar <b>"Conectado ao OBS"</b>.</li>
         </ol>
         <p class="tip">Contas em contêineres diferentes do Firefox usam o mesmo Tampermonkey: a senha colada numa aba já vale nas outras. O widget só precisa estar ligado.</p>
       </li>
@@ -176,20 +176,20 @@
           <li>Aperte <span class="ui">H</span> (ou clique em <span class="ui">ANALISADOR</span>) para abrir.</li>
           <li>Deixe aberto o bloco <span class="ui">Atividade da sessão</span>. É ele que conta os shinies.</li>
         </ol>
-        <p class="tip">A contagem da hunt começa quando o widget é ligado e soma a sessão atual do Analisador. Daí em diante ela continua de uma sessão para a outra. Para recomeçar uma hunt, use <span class="ui">Widget do OBS: zerar a hunt atual</span> no menu do Tampermonkey.</p>
+        <p class="tip">A contagem da hunt começa quando o widget é ligado e soma a sessão atual do Analisador. Daí em diante ela continua de uma sessão para a outra. Para recomeçar uma hunt, use <span class="ui">Zerar hunt atual</span> em <span class="ui">⚙ Configurações</span> → <b>Widget do OBS</b>.</p>
         <p class="tip"><b>Bolas de antes da hunt:</b> abra uma vez <span class="ui">Gerenciar captura</span> → <span class="ui">Bolas lançadas em shinies</span> com o shiny da hunt na tela (use a busca se ele estiver em outra página). O widget passa a mostrar as bolas que o jogo contou nesse shiny, ainda não capturado ou desde o último capturado, e soma as AFK Balls gastas depois. Com uma calculadora, abrir a espécie na lista também traz as falhas desde a última captura. Abra de novo de vez em quando para acertar a conta.</p>
       </li>
     </ol>
 
     <section class="help">
       <h2>Algo não apareceu?</h2>
-      <p>Comece pelo <span class="ui">Widget do OBS: testar conexão</span> no menu do Tampermonkey. Ele diz o que falta.</p>
+      <p>Comece clicando em <span class="ui">Testar conexão</span> em <span class="ui">⚙ Configurações</span> → <b>Widget do OBS</b>. O status diz o que falta.</p>
       <details><summary>O widget mostra "Esperando o jogo"</summary>
-        <p>O jogo ainda não mandou nada. Confira se o widget está ligado (<b>✅ Widget do OBS</b> no menu) na aba do jogo, se a página foi recarregada depois de ligar e se o teste de conexão diz "Conectado ao OBS".</p></details>
+        <p>O jogo ainda não mandou nada. Confira se o widget está ligado em <b>⚙ Configurações → Widget do OBS (live)</b> na aba do jogo, se a página foi recarregada depois de ligar e se o status diz "Conectado ao OBS".</p></details>
       <details><summary>"O OBS está fechado ou o servidor WebSocket dele está desligado"</summary>
         <p>Abra o OBS antes do jogo, ou recarregue a aba do jogo depois de abrir o OBS. Confira o passo 1: <b>Ativar servidor WebSocket</b> precisa estar marcado. A porta padrão é 4455.</p></details>
       <details><summary>"Senha do OBS errada"</summary>
-        <p>Copie de novo em <b>Ferramentas → Configurações do servidor WebSocket → Mostrar informações de conexão</b> e cole em <b>Widget do OBS: senha do OBS</b>. Se você clicar em "Gerar senha" no OBS, a senha muda e precisa ser colada de novo.</p></details>
+        <p>Copie de novo em <b>Ferramentas → Configurações do servidor WebSocket → Mostrar informações de conexão</b> e cole em <b>⚙ Configurações → Widget do OBS</b>. Se você clicar em "Gerar senha" no OBS, a senha muda e precisa ser colada de novo.</p></details>
       <details><summary>Os números não mudam</summary>
         <p>O Analisador de caça precisa estar aberto no jogo, com o bloco "Atividade da sessão" aberto (passo 5). Com a janela fechada, só o tempo continua contando.</p></details>
       <details><summary>Uma conta antiga continua aparecendo</summary>

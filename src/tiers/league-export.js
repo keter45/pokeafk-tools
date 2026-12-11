@@ -359,6 +359,14 @@ function syncLeagueExport() {
 
 addEventListener('pagehide', () => { for (const cache of leagueExportCache.values()) leagueSaveStored(cache, true); });
 
+function openLeagueGuideTab() {
+  const url = leagueExportUrl(leagueObserveVisible());
+  if (typeof GM_openInTab === 'function') GM_openInTab(url, { active: true });
+  else window.open(url, '_blank', 'noopener');
+}
+
+registerSettingsHook('tiers', { openLeagueGuide: openLeagueGuideTab });
+
 if (typeof GM_registerMenuCommand === 'function' && typeof GM_openInTab === 'function') {
-  GM_registerMenuCommand('Abrir Guia da Liga', () => GM_openInTab(leagueExportUrl(leagueObserveVisible()), { active: true }));
+  GM_registerMenuCommand('Abrir Guia da Liga', openLeagueGuideTab);
 }

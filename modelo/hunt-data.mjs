@@ -66,6 +66,15 @@ export function buildHuntData(snapshot, chart) {
       expYield: row.expYield ?? 0, learn, evolutions: row.evolutions ?? [],
     };
   }
+  for (const mega of snapshot.megaForms ?? []) {
+    const base = species[mega.baseId];
+    if (!base) continue;
+    species[mega.id] = {
+      id: mega.id, baseId: mega.baseId, name: mega.name, key: mega.id,
+      types: mega.types.map(lower), base: mega.stats, expYield: base.expYield,
+      learn: base.learn, evolutions: [], mega: true,
+    };
+  }
   const machines = {};
   for (const [kind, list] of [['HM', snapshot.hms ?? []], ['TM', snapshot.tms ?? []]]) {
     for (const machine of list) {
@@ -94,9 +103,15 @@ export function buildHuntData(snapshot, chart) {
       spawn: hunting.spawn ?? null,
       ...(loot ? { loot: { beginnerEnd: loot.beginnerEnd, ballValue: loot.ballValue, margin: loot.margin } } : {}),
       // Healing during the hunt (configuration module socialLinks-*.js and the Poképédia guide "Itens e
-      // bolsa", read 2026-12-06): out of a fight the Pokémon regains regenPerSec of its HP per second;
-      // potions and berries share a wait of healCooldownMs; Hiperpoção heals 200 HP for ₽1.200.
-      heal: hunting.heal ?? { regenPerSec: 0.01, cooldownMs: 7000, potionHp: 200, potionPrice: 1200 },
+      // bolsa"): out of a fight the Pokémon regains regenPerSec of its HP per second; potions share a wait
+      // of healCooldownMs; Hiperpoção heals 200 HP (₽1.200), Poção Sagrada heals 600 HP (₽720, Outland/Frontier
+      // Nv. 200+), Poção da Névoa heals 1.000 HP (₽1.500, Outland/Frontier Nv. 300+).
+      heal: hunting.heal ?? {
+        regenPerSec: 0.01, cooldownMs: 7000, potionHp: 200, potionPrice: 1200,
+        sacred: { hp: 600, price: 720, monLv: 200, regions: ['outland', 'frontier'] },
+        mist: { hp: 1000, price: 1500, monLv: 300, regions: ['outland', 'frontier'] },
+      },
+      wildStarSign: hunting.wildStarSign ?? { outland: 1 },
     },
     overrides: { ...STATIC_HUNT_OVERRIDES, ...(snapshot.huntOverrides ?? {}) },
   };

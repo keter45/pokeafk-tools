@@ -12,6 +12,8 @@ const HEARTBEAT = 20 * 1000;     // rewrite even without changes, so others know
 const STALE_AFTER = 150 * 1000;
 const LOW_BALLS = 50;
 const LOW_POTIONS = 20;
+const SUPPLY_WARN_MS = 2 * 3600 * 1000;
+const SUPPLY_CRIT_MS = 30 * 60 * 1000;
 const POSITION_STORAGE = 'pokeafk-monitor:pos';
 const OPEN_STORAGE = 'pokeafk-monitor:open';
 const COMPACT_KEY = 'ui:compact';   // shared by every tab, like the records
@@ -364,6 +366,138 @@ function trackXp(record) {
   }
 }
 
+// ---- Supply burn rate (balls, potions and AFK Balls per hour) ----
+// Tracks cumulative decreases while hunting/fishing over a sliding window, so restocking
+// (buying balls/potions) or small loot drops do not break or reset the measured rate.
+const SUPPLY_CFG = {
+  balls: {
+    window: 15 * 60 * 1000, pauseReset: 15 * 60 * 1000, sampleEvery: 10 * 1000,
+    fastUsed: 15, fastSpan: 60 * 1000, minUsed: 2, minSpan: 3 * 60 * 1000, zeroSpan: 5 * 60 * 1000,
+  },
+  potions: {
+    window: 15 * 60 * 1000, pauseReset: 15 * 60 * 1000, sampleEvery: 10 * 1000,
+    fastUsed: 15, fastSpan: 60 * 1000, minUsed: 2, minSpan: 3 * 60 * 1000, zeroSpan: 5 * 60 * 1000,
+  },
+  // AFK Ball is thrown mostly at shinies (~1.4/h normally, more with boosts), so it needs
+  // a wider sliding window (4 h) to stay accurate between shinies.
+  afk: {
+    window: 4 * 3600 * 1000, pauseReset: 60 * 60 * 1000, sampleEvery: 30 * 1000,
+    fastUsed: 2, fastSpan: 5 * 60 * 1000, minUsed: 1, minSpan: 15 * 60 * 1000, zeroSpan: 60 * 60 * 1000,
+  },
+};
+const SUPPLY_MAX_STEP = 120 * 1000;
+const SUPPLY_STORAGE = 'pokeafk-monitor:supply';
+let supplySeries = {};
+try {
+  supplySeries = JSON.parse(sessionStorage.getItem(SUPPLY_STORAGE) ?? '{}') ?? {};
+} catch {
+  supplySeries = {};
+}
+
+function supplyRate(kind, account, total, active, now = Date.now()) {
+  if (total === null || total === undefined) return null;
+  const cfg = SUPPLY_CFG[kind];
+  let series = supplySeries[kind];
+  if (!series || series.key !== account || !Array.isArray(series.samples)) {
+    series = supplySeries[kind] = {
+      key: account,
+      lastVal: total,
+      lastAt: now,
+      wasActive: active,
+      used: 0,
+      activeMs: 0,
+      samples: active ? [[now, 0, 0]] : [],
+    };
+  } else if (active) {
+    if (series.wasActive) {
+      const dt = Math.max(0, Math.min(now - series.lastAt, SUPPLY_MAX_STEP));
+      series.activeMs += dt;
+      if (total < series.lastVal) series.used += series.lastVal - total;
+    }
+    series.lastVal = total;
+    series.lastAt = now;
+    series.wasActive = true;
+    const samples = series.samples;
+    if (samples.length && now - samples.at(-1)[0] > cfg.pauseReset) samples.length = 0;
+    if (!samples.length || now - samples.at(-1)[0] >= cfg.sampleEvery) {
+      samples.push([now, series.used, series.activeMs]);
+    }
+    while (samples.length > 2 && now - samples[1][0] >= cfg.window) samples.shift();
+  } else {
+    series.wasActive = false;
+    series.lastVal = total;
+    series.lastAt = now;
+  }
+
+  const samples = series.samples;
+  if (!samples.length || now - samples.at(-1)[0] > cfg.pauseReset) return { rate: null, spanMs: 0 };
+  const first = samples[0];
+  const spanMs = series.activeMs - first[2];
+  const usedDelta = series.used - first[1];
+  const ready = (usedDelta >= cfg.fastUsed && spanMs >= cfg.fastSpan)
+    || (usedDelta >= cfg.minUsed && spanMs >= cfg.minSpan)
+    || spanMs >= cfg.zeroSpan;
+  if (!ready || spanMs <= 0) return { rate: null, spanMs };
+  if (usedDelta <= 0) return { rate: 0, spanMs };
+  const raw = usedDelta / spanMs * 3600 * 1000;
+  const rate = raw >= 10 ? Math.round(raw) : Math.max(0.1, Math.round(raw * 10) / 10);
+  return { rate, spanMs };
+}
+
+function trackSupply(record, now = Date.now()) {
+  const active = record.state === 'hunting' || record.state === 'fishing';
+  const balls = supplyRate('balls', record.name, record.ballsTotal, active, now);
+  const potions = record.potionsFrom === 'hud'
+    ? supplyRate('potions', record.name, record.potionsTotal, active, now)
+    : null;
+  const afk = supplyRate('afk', record.name, record.afkBalls, active, now);
+  record.supply = { balls, potions, afk };
+  try {
+    sessionStorage.setItem(SUPPLY_STORAGE, JSON.stringify(supplySeries));
+  } catch {
+    // The rate starts over after a reload.
+  }
+}
+
+// Remaining time (ms) until a supply runs out at its current burn rate, or null if not depleting.
+function supplyLeftMs(total, info, active, recordAt, now) {
+  if (!active || !total || !info?.rate || info.rate <= 0) return null;
+  const elapsed = Math.max(0, now - (recordAt ?? now));
+  return Math.max(0, total / info.rate * 3600 * 1000 - elapsed);
+}
+
+function supplyShort(ms) {
+  const mins = Math.ceil(ms / 60000);
+  if (mins <= 1) return '<1m';
+  if (mins < 60) return `${mins}m`;
+  const totalHours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  if (totalHours < 10) return remMins ? `${totalHours}h${String(remMins).padStart(2, '0')}` : `${totalHours}h`;
+  if (totalHours < 24) return `${totalHours}h`;
+  const days = Math.floor(totalHours / 24);
+  const remHours = totalHours % 24;
+  if (days < 4) return remHours ? `${days}d ${remHours}h` : `${days}d`;
+  if (days < 100) return `${days}d`;
+  return '99d+';
+}
+
+function supplyTone(ms) {
+  if (ms === null) return '';
+  if (ms < SUPPLY_CRIT_MS) return 'crit';
+  if (ms < SUPPLY_WARN_MS) return 'warn';
+  return '';
+}
+
+function supplyAlert(record, state, now) {
+  const active = state === 'hunting' || state === 'fishing';
+  const bMs = supplyLeftMs(record.ballsTotal, record.supply?.balls, active, record.at, now);
+  const pMs = supplyLeftMs(record.potionsTotal, record.supply?.potions, active, record.at, now);
+  const aMs = supplyLeftMs(record.afkBalls, record.supply?.afk, active, record.at, now);
+  return (bMs !== null && bMs < SUPPLY_CRIT_MS)
+    || (pMs !== null && pMs < SUPPLY_CRIT_MS)
+    || (aMs !== null && aMs < SUPPLY_CRIT_MS);
+}
+
 // ---- Formatting ----
 const nf = new Intl.NumberFormat('pt-BR');
 const fmt = n => (n === null || n === undefined ? '—' : nf.format(n));
@@ -411,6 +545,8 @@ function compare(record) {
   return JSON.stringify([record.state, record.ballsTotal, record.potionsTotal,
     record.afkBalls, record.money, record.main?.level, record.main?.name, record.main?.front, hpStep, record.foe?.name,
     Math.round((record.xp?.trainer?.rate ?? -1) / 5000), Math.round((record.xp?.mon?.rate ?? -1) / 5000),
+    Math.round((record.supply?.balls?.rate ?? -1) / 50), Math.round((record.supply?.potions?.rate ?? -1) / 5),
+    Math.round((record.supply?.afk?.rate ?? -1) * 10),
     league && [league.day, league.done, league.locked], raid && [raid.day, raid.status, raid.time, raid.going],
     donor && [donor.need, donor.in, donor.freeDay], vote && [vote.on, vote.ready, vote.label]]);
 }
@@ -426,7 +562,7 @@ function save(record, force = false) {
 
 function titleFor(record) {
   const state = STATES[record.state];
-  const warn = lowBalls(record) || lowPotions(record) ? '⚠' : '';
+  const warn = lowBalls(record) || lowPotions(record) || supplyAlert(record, record.state, Date.now()) ? '⚠' : '';
   const doing = record.state === 'idle' || record.state === 'battle' ? ` · ${state.label.toLowerCase()}` : '';
   return `${state.dot}${warn} ${displayName(record.name)}${doing} · ◓${short(record.ballsTotal)} ✚${short(record.potionsTotal)}`;
 }
@@ -474,6 +610,7 @@ function tick() {
     }
     record.checks = readChecks(record.name);
     trackXp(record);
+    trackSupply(record);
     me = record;
     if (myName && myName !== record.name) {
       // Another account logged in on this tab.
@@ -598,7 +735,7 @@ function soon() {
   }, 400);
 }
 new MutationObserver(mutations => {
-  if (mutations.every(m => (m.target instanceof Element ? m.target : m.target.parentElement)?.closest('#pafk-monitor'))) return;
+  if (mutations.every(m => (m.target instanceof Element ? m.target : m.target.parentElement)?.closest('#pafk-monitor, #pafk-settings-dialog'))) return;
   soon();
 }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'data-running', 'aria-label'] });
 setInterval(tick, 5000);
@@ -725,7 +862,15 @@ style.textContent = `
   #pafk-monitor .pafk-mon-n { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   #pafk-monitor .pafk-mon-n img { width: 18px; height: 18px; }
   #pafk-monitor .pafk-mon-n[data-low] { color: #c92a2a; }
-  #pafk-monitor .pafk-mon-money { font-size: 12px; color: ${MUTED}; }
+  #pafk-monitor .pafk-mon-supply { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0; line-height: 1.15; }
+  #pafk-monitor .pafk-mon-nv { display: inline-flex; align-items: center; gap: 3px; }
+  #pafk-monitor .pafk-mon-eta {
+    font-family: system-ui, sans-serif; font-size: 10px; font-weight: 600;
+    color: ${MUTED}; line-height: 1.1; font-variant-numeric: tabular-nums;
+  }
+  #pafk-monitor .pafk-mon-eta[data-t="warn"] { color: #c76a00; font-weight: 700; }
+  #pafk-monitor .pafk-mon-eta[data-t="crit"] { color: #c92a2a; font-weight: 800; }
+  #pafk-monitor .pafk-mon-money { font-size: 12px; color: ${MUTED}; line-height: 18px; }
   #pafk-monitor .pafk-mon-foe { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
   #pafk-monitor .pafk-mon-foe-n { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #pafk-monitor .pafk-mon-foe small { color: ${MUTED}; font-size: 11px; white-space: nowrap; }
@@ -781,7 +926,7 @@ style.textContent = `
     margin-top: 4px; padding-top: 6px; border-top: 1px dashed #d5deee; min-height: 24px;
   }
   #pafk-monitor .pafk-mon-doing { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 140px; }
-  #pafk-monitor .pafk-mon-counts { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  #pafk-monitor .pafk-mon-counts { display: flex; align-items: flex-start; gap: 10px; margin-left: auto; }
 
   /* Compact mode: one line per account */
   #pafk-monitor .pafk-mon-row {
@@ -799,7 +944,7 @@ style.textContent = `
   #pafk-monitor .pafk-mon-line b { font-weight: 600; color: var(--c); }
   #pafk-monitor .pafk-mon-row .pafk-mon-foe-ic { --s: 22px; margin: -3px -1px; }
   #pafk-monitor .pafk-mon-row .pafk-mon-foe-n { font-size: 12px; color: ${NAVY}; }
-  #pafk-monitor .pafk-mon-row .pafk-mon-counts { display: grid; grid-template-columns: auto auto; justify-items: end; gap: 0 8px; }
+  #pafk-monitor .pafk-mon-row .pafk-mon-counts { display: grid; grid-template-columns: auto auto; justify-items: end; align-items: start; gap: 2px 8px; }
   #pafk-monitor .pafk-mon-row .pafk-mon-xpn { font-size: 12px; }
   #pafk-monitor .pafk-mon-afk[data-zero] { color: ${MUTED}; }
   #pafk-monitor .pafk-mon-afk[data-zero] img { opacity: .55; }
@@ -865,9 +1010,9 @@ function renderChip() {
     const state = viewState(record, now);
     const dot = document.createElement('i');
     dot.style.background = STATES[state]?.color ?? '#868e96';
-    const warn = state !== 'closed' && state !== 'stale' && (lowBalls(record) || lowPotions(record));
+    const warn = state !== 'closed' && state !== 'stale' && (lowBalls(record) || lowPotions(record) || supplyAlert(record, state, now));
     if (warn) dot.dataset.warn = '';
-    dot.title = `${displayName(record.name)}: ${STATES[state]?.label ?? state}${warn ? ' (pouco estoque)' : ''}`;
+    dot.title = `${displayName(record.name)}: ${STATES[state]?.label ?? state}${warn ? ' (reabastecer em breve)' : ''}`;
     return dot;
   }));
   if (!body.hidden) renderList(all, now);
@@ -907,21 +1052,54 @@ function doingHtml(record, state, compact) {
   return compact ? '' : '<span class="pafk-mon-muted">Sem caçar nem lutar</span>';
 }
 
-function countsHtml(record, withMoney) {
+function supplyTip(unit, total, info, active, recordAt, now) {
+  const leftMs = supplyLeftMs(total, info, active, recordAt, now);
+  if (info?.rate > 0) {
+    const rateLine = `Consumo: ~${fmt(info.rate)} ${unit}/h`;
+    if (leftMs === null) return rateLine;
+    const endAt = now + leftMs;
+    const when = leftMs >= 24 * 3600 * 1000
+      ? new Date(endAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+      : clock(endAt);
+    return `${rateLine}\nReabastecer em ~${supplyShort(leftMs)} (por volta de ${when})`;
+  }
+  if (info?.rate === 0) return `Sem consumo de ${unit} nos últimos minutos`;
+  if (active && info) return `Medindo consumo de ${unit}/h…`;
+  return '';
+}
+
+function countsHtml(record, withMoney, state, now) {
+  const active = state === 'hunting' || state === 'fishing';
   const ballList = (record.balls ?? []).filter(ball => ball.id !== AFK_BALL && (ball.n > 0 || ball.auto))
     .map(ball => `${ball.label}: ${fmt(ball.n)}${ball.auto ? ' (captura automática)' : ''}`).join('\n');
   const potionList = (record.potions ?? []).map(potion => `${potion.label}: ${fmt(potion.n)}`).join('\n');
-  const cell = (img, n, unit, title, low) => `<span class="pafk-mon-n" title="${esc(low ? `${title}
-⚠ Menos de ${unit === 'bolas' ? LOW_BALLS : LOW_POTIONS} ${unit}` : title)}"${low ? ' data-low' : ''}>`
+  const supplyCell = (img, total, n, unit, baseTitle, low, info, extraClass = '', extraAttr = '') => {
+    const leftMs = supplyLeftMs(total, info, active, record.at, now);
+    const tone = supplyTone(leftMs);
+    const tipParts = [baseTitle];
+    const burnTip = supplyTip(unit, total, info, active, record.at, now);
+    if (burnTip) tipParts.push(burnTip);
+    if (low) tipParts.push(`⚠ Menos de ${unit === 'bolas' ? LOW_BALLS : LOW_POTIONS} ${unit}`);
+    const etaBadge = leftMs !== null
+      ? `<span class="pafk-mon-eta"${tone ? ` data-t="${tone}"` : ''}>${tone === 'crit' ? '⚠ ' : '~'}${supplyShort(leftMs)}</span>`
+      : '';
+    return `<span class="pafk-mon-n pafk-mon-supply${extraClass ? ` ${extraClass}` : ''}" title="${esc(tipParts.join('\n'))}"${low ? ' data-low' : ''}${extraAttr}>`
+      + `<span class="pafk-mon-nv"><img src="${img}" alt="" draggable="false">${low ? '⚠' : ''}${n}</span>`
+      + `${etaBadge}<span class="pafk-mon-sr"> ${unit}${leftMs !== null ? `, acaba em ${supplyShort(leftMs)}` : ''}</span></span>`;
+  };
+  const cell = (img, n, unit, title, low) => `<span class="pafk-mon-n" title="${esc(title)}"${low ? ' data-low' : ''}>`
     + `<img src="${img}" alt="" draggable="false">${low ? '⚠' : ''}${n}<span class="pafk-mon-sr"> ${unit}</span></span>`;
-  const balls = cell(IMG.ball, fmt(record.ballsTotal), 'bolas', ballList || 'Sem bolas', lowBalls(record));
+  const balls = supplyCell(IMG.ball, record.ballsTotal, fmt(record.ballsTotal), 'bolas', ballList || 'Sem bolas', lowBalls(record), record.supply?.balls);
   const potions = record.potionsTotal === null
     ? cell(IMG.potion, '?', 'poções', 'O HUD desta conta não mostra as poções; abra a Bolsa uma vez.', false)
-    : cell(IMG.potion, fmt(record.potionsTotal), 'poções', potionList, lowPotions(record));
+    : supplyCell(IMG.potion, record.potionsTotal, fmt(record.potionsTotal), 'poções', potionList || 'Sem poções', lowPotions(record), record.supply?.potions);
   const money = withMoney && record.money ? `<span class="pafk-mon-money pafk-mon-pixel" title="Dinheiro">₽${fmt(record.money)}</span>` : '';
   const afk = record.afkBalls === null || record.afkBalls === undefined ? ''
-    : cell(IMG.afk, fmt(record.afkBalls), 'AFK Balls', 'AFK Ball (separada das outras bolas; costuma ser usada nos shinies)', false)
-      .replace('class="pafk-mon-n"', `class="pafk-mon-n pafk-mon-afk"${record.afkBalls ? '' : ' data-zero'}`);
+    : supplyCell(
+      IMG.afk, record.afkBalls, fmt(record.afkBalls), 'AFK Balls',
+      'AFK Ball (separada das outras bolas; costuma ser usada nos shinies)', false, record.supply?.afk,
+      'pafk-mon-afk', record.afkBalls ? '' : ' data-zero',
+    );
   return `${balls}${potions}${afk}${money}`;
 }
 
@@ -1160,7 +1338,7 @@ function renderList(all, now) {
     age.textContent = ago(now - record.at);
     age.title = `Última leitura: ${new Date(record.at).toLocaleString('pt-BR')}`;
     const since = state !== 'closed' && state !== 'stale' && record.since ? ago(now - record.since) : '';
-    setHtml($('[data-f="counts"]', item), countsHtml(record, !compact) + (compact ? xpHtml(record, state, true) : ''));
+    setHtml($('[data-f="counts"]', item), countsHtml(record, !compact, state, now) + (compact ? xpHtml(record, state, true) : ''));
     setHtml($('[data-f="checks"]', item), checksHtml(record, now));
 
     if (compact) {
@@ -1370,22 +1548,32 @@ try {
   // Starts closed.
 }
 
-// Menu of the userscript manager: nickname for this tab's account.
-if (typeof GM_registerMenuCommand === 'function') {
-  GM_registerMenuCommand('Dar um apelido a esta conta', () => {
-    if (!myName) {
-      alert('Entre no jogo primeiro para o script saber qual é a conta.');
-      return;
-    }
-    const value = prompt(`Apelido para ${myName} (vazio volta ao nome da conta):`, nicks()[myName] ?? '');
-    if (value === null) return;
+// Hooks for the unified settings dialog (src/settings-dialog.js).
+registerSettingsHook('monitor', {
+  getState: () => ({
+    name: myName || '',
+    nick: myName ? (nicks()[myName] ?? '') : '',
+    panelOpen: !body.hidden,
+  }),
+  setNick: value => {
+    if (!myName) return false;
     const all = nicks();
-    if (value.trim()) all[myName] = value.trim().slice(0, 24);
+    const cleaned = String(value ?? '').trim().slice(0, 24);
+    if (cleaned) all[myName] = cleaned;
     else delete all[myName];
     store.set(NICKS_KEY, all);
     tick();
-  });
-  GM_registerMenuCommand('Mostrar ou esconder o painel de contas', () => setOpen(body.hidden));
-}
+    return Boolean(cleaned);
+  },
+  togglePanel: () => {
+    setOpen(body.hidden);
+    return !body.hidden;
+  },
+  resetPosition: () => {
+    saved = null;
+    try { localStorage.removeItem(POSITION_STORAGE); } catch {}
+    placeBox();
+  },
+});
 
 tick();

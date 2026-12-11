@@ -344,6 +344,58 @@ function decorateHuntGuide() {
   setHuntLink(link, params);
 }
 
+// MECÂNICAS → Captura: destaca os Pokémon Shiny em "Sorte acumulada em outras espécies"
+// (ul.mc-kept) e oferece um filtro rápido no cabeçalho para ver só os shinies.
+let captureOnlyShiny = false;
+
+function isKeptShiny(item) {
+  const bg = item.querySelector('.mc-cap-ic')?.style.backgroundImage ?? '';
+  if (/\/assets\/mon\/icon\/\d+s\.png\b/.test(bg)) return true;
+  return item.querySelector('small')?.textContent.trim().toLowerCase() === 'shiny';
+}
+
+function decorateCapture() {
+  for (const list of document.querySelectorAll('.modal .mc-kept')) {
+    const items = [...list.querySelectorAll(':scope > li')];
+    const shinyFlags = items.map(isKeptShiny);
+    const shinyCount = shinyFlags.filter(Boolean).length;
+    const filterActive = captureOnlyShiny && shinyCount > 0;
+    items.forEach((item, index) => {
+      const shiny = shinyFlags[index];
+      item.classList.toggle('pafk-kept-shiny', shiny);
+      item.toggleAttribute('data-pafk-filtered', filterActive && !shiny);
+    });
+    const header = list.closest('.mc-panel')?.querySelector(':scope > .mc-panel-h');
+    if (!header) continue;
+    let button = header.querySelector(':scope > [data-pafk-kept-shiny]');
+    if (!shinyCount) {
+      button?.remove();
+      continue;
+    }
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pafk-kept-toggle';
+      button.dataset.pafk = '';
+      button.dataset.pafkKeptShiny = '';
+      button.addEventListener('click', event => {
+        event.stopPropagation();
+        captureOnlyShiny = !captureOnlyShiny;
+        decorateCapture();
+      });
+      const side = header.querySelector(':scope > .mc-panel-side');
+      if (side) side.before(button);
+      else header.append(button);
+    }
+    const label = `✦ Só shinies (${shinyCount})`;
+    if (button.textContent !== label) button.textContent = label;
+    button.setAttribute('aria-pressed', String(captureOnlyShiny));
+    button.title = captureOnlyShiny
+      ? 'Mostrando só os Pokémon Shiny. Clique para voltar a ver todos.'
+      : `Mostrar só os ${shinyCount} ${shinyCount === 1 ? 'Pokémon Shiny' : 'Pokémon Shinies'} desta lista.`;
+  }
+}
+
 function decorateTierBadges() {
   for (const button of document.querySelectorAll('.mk .mk-sp-go[data-species]')) {
     const row = button.parentElement;

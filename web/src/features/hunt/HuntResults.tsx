@@ -1,7 +1,8 @@
-import { Fragment } from 'react';
-import { AlertTriangle, Sparkles } from 'lucide-react';
+import { Fragment, useState } from 'react';
+import { AlertTriangle, ArrowDown, ArrowUpDown, ChevronDown, Sparkles } from 'lucide-react';
 import { displayLevel } from '../../../../modelo/hunt-sim.mjs';
 import { InfoTip, TipBody } from '@/components/info-tip';
+import { MoveChip } from '@/components/move-chip';
 import { Sprite } from '@/components/sprite';
 import { TierBadge } from '@/components/tier-badge';
 import { Badge } from '@/components/ui/badge';
@@ -12,8 +13,9 @@ import { shortNumber } from '@/lib/pokemon';
 import { artUrl, iconUrl } from '@/lib/sprites';
 import { cn } from '@/lib/utils';
 import { REGIONS } from '../farms/data';
-import { HUNT } from './data';
-import { MAX_HITS, hitsLines, hitsText, hurtLines, hurtText, placeOf, riskWhy, type HuntResult, type Ranked, type ShinyFarm } from './results';
+import { HUNT, huntMoveByName } from './data';
+import { MAX_HITS, hitsLines, hitsText, hurtLines, hurtText, moveUseEntries, placeOf, riskWhy, type HuntResult, type Ranked, type ShinyFarm } from './results';
+import type { HuntSort } from './state';
 
 const pct = (value: number) => integer.format(Math.round(value * 100)) + '%';
 
@@ -30,7 +32,7 @@ function ShinyTip({ farm }: { farm: ShinyFarm }) {
 }
 
 /** "✨ S Larvitar ~120 h": the S/A shinies of the hunt, at most "max", the rest as "+N". */
-function ShinyLine({ list, max }: { list: ShinyFarm[]; max: number }) {
+export function ShinyLine({ list, max }: { list: ShinyFarm[]; max: number }) {
   if (!list.length) return null;
   return (
     <span className="flex flex-wrap items-center gap-1">
@@ -56,36 +58,59 @@ function ShinyLine({ list, max }: { list: ShinyFarm[]; max: number }) {
 const lossTone = (row: Ranked, maxLoss: number) => (row.dies || !(row.lossMinute <= maxLoss + 1e-9) ? 'text-destructive'
   : row.lossMinute >= maxLoss * 0.6 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400');
 
-function HitsValue({ row }: { row: Ranked }) {
+export function HitsValue({ row }: { row: Ranked }) {
   return (
     <InfoTip content={<TipBody title="Golpes até cair" lines={[...hitsLines(row), 'Contra o bando de 3 a 5']} />}>
       <button type="button" className={cn('font-semibold tabular-nums underline decoration-dotted underline-offset-4', !row.fewHits && 'text-destructive')}>{hitsText(row)}</button>
     </InfoTip>
   );
 }
-function LossValue({ row, maxLoss }: { row: Ranked; maxLoss: number }) {
+export function LossValue({ row, maxLoss }: { row: Ranked; maxLoss: number }) {
   return (
     <InfoTip content={<TipBody title="Vida perdida por minuto" lines={hurtLines(row)} />}>
       <button type="button" className={cn('font-semibold tabular-nums underline decoration-dotted underline-offset-4', lossTone(row, maxLoss))}>{hurtText(row)}</button>
     </InfoTip>
   );
 }
-function GoldValue({ row }: { row: Ranked }) {
+export function GoldValue({ row, dropBonus, bold }: { row: Ranked; dropBonus: number; bold?: boolean }) {
+  const net = Math.round(row.netGoldHour);
+  const sign = net < 0 ? '−' : '';
+  const potionCost = Math.round(row.potionCostHour);
+  const lines: ([string, string] | string)[] = [
+    ['Loot + capturas', '₽' + integer.format(Math.round(row.goldHour)) + '/h'],
+    potionCost > 0
+      ? [row.potionName || 'Poções', '−₽' + integer.format(potionCost) + '/h (≈ ' + integer.format(Math.round(row.potionsHour)) + '/h)']
+      : ['Poções', '₽0/h'],
+    ['Saldo líquido', sign + '₽' + integer.format(Math.abs(net)) + '/h'],
+    dropBonus > 0 ? ['Bônus de Drop', '+' + integer.format(dropBonus) + '% no loot'] : 'Sem Bônus de Drop · venda ao balconista com VIP',
+  ];
   return (
-    <InfoTip content={<TipBody title={'₽' + integer.format(Math.round(row.goldHour)) + ' por hora'} lines={[
-      'Loot + lucro das capturas', 'Venda ao balconista com VIP',
-      ['Ultra Ball por abate', '₽' + HUNT.config.loot.ballValue], ['Margem', pct(HUNT.config.loot.margin)], 'Sem Boost de Drop, custos de cura à parte']} />}>
-      <button type="button" className="tabular-nums underline decoration-dotted underline-offset-4">~₽{shortNumber(row.goldHour)}</button>
+    <InfoTip content={<TipBody title={sign + '₽' + integer.format(Math.abs(net)) + ' líquidos por hora'} lines={lines} />}>
+      <button type="button" className={cn('tabular-nums underline decoration-dotted underline-offset-4', bold && 'font-bold', net < 0 && 'text-destructive')}>
+        {sign}~₽{shortNumber(Math.abs(row.netGoldHour))}
+      </button>
     </InfoTip>
+  );
+}
+
+function MetricBar({ value, max, tone }: { value: number; max: number; tone: 'xp' | 'gold' }) {
+  if (!(max > 0) || !(value > 0)) return null;
+  const width = Math.max(4, Math.min(100, Math.round(value / max * 100)));
+  return (
+    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+      <div className={cn('h-full rounded-full', tone === 'gold' ? 'bg-amber-500/80' : 'bg-primary/80')} style={{ width: width + '%' }} />
+    </div>
   );
 }
 
 // ---------- Highlights ----------
 const PICK_TONES: Record<string, string> = {
-  xp: 'bg-primary text-primary-foreground', shiny: 'bg-shiny text-black', safe: 'bg-emerald-600 text-white', game: 'bg-muted text-foreground', league: 'bg-sky-600 text-white',
+  xp: 'bg-primary text-primary-foreground', gold: 'bg-amber-500 text-black', shiny: 'bg-shiny text-black', safe: 'bg-emerald-600 text-white', game: 'bg-muted text-foreground', league: 'bg-sky-600 text-white',
 };
-function PickCard({ tone, title, row, why, maxLoss }: { tone: string; title: string; row: Ranked; why: string; maxLoss: number }) {
+function PickCard({ tone, title, row, why, maxLoss, dropBonus }: { tone: string; title: string; row: Ranked; why: string; maxLoss: number; dropBonus: number }) {
   const place = placeOf(row.hunt, REGIONS);
+  const moveKey = row.move ? huntMoveByName.get(row.move) : undefined;
+  const moveObj = moveKey ? HUNT.moves[moveKey] : undefined;
   return (
     <article className="grid content-start gap-3 rounded-xl border bg-card p-4">
       <div className="flex items-start justify-between gap-2">
@@ -94,55 +119,148 @@ function PickCard({ tone, title, row, why, maxLoss }: { tone: string; title: str
       </div>
       <div className="-mt-4 grid min-w-0 gap-0.5">
         <h3 className="truncate text-base font-bold">{place.title}</h3>
-        <p className="truncate text-xs text-muted-foreground">{place.sub} · Nv. {displayLevel(row.hunt.region, row.hunt.recLv)}</p>
+        <p className="truncate text-xs text-muted-foreground tabular-nums">{place.sub} · Nv. {displayLevel(row.hunt.region, row.hunt.recLv)}</p>
       </div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-        <div><dt className="text-xs text-muted-foreground">XP por hora</dt><dd className="text-lg leading-tight font-bold tabular-nums">~{shortNumber(row.xpHour)}</dd></div>
-        <div><dt className="text-xs text-muted-foreground">Abates por hora</dt><dd className="font-semibold tabular-nums">~{shortNumber(row.killsHour)}</dd></div>
-        <div><dt className="text-xs text-muted-foreground">Golpes por abate</dt><dd><HitsValue row={row} /></dd></div>
-        <div><dt className="text-xs text-muted-foreground">Vida perdida/min</dt><dd><LossValue row={row} maxLoss={maxLoss} /></dd></div>
+        <div>
+          <dt className="text-xs text-muted-foreground">XP/h</dt>
+          <dd className={cn('leading-tight font-bold tabular-nums', tone === 'xp' || tone === 'shiny' || tone === 'league' ? 'text-lg text-foreground' : 'text-base')}>~{shortNumber(row.xpHour)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">₽/h líquido</dt>
+          <dd className={cn('leading-tight font-bold tabular-nums', tone === 'gold' ? 'text-lg text-amber-600 dark:text-amber-400' : 'text-base')}><GoldValue row={row} dropBonus={dropBonus} bold /></dd>
+        </div>
+        <div><dt className="text-xs text-muted-foreground">Golpes/abate</dt><dd><HitsValue row={row} /></dd></div>
+        <div><dt className="text-xs text-muted-foreground">Vida/min</dt><dd className={cn(tone === 'safe' && 'text-base')}><LossValue row={row} maxLoss={maxLoss} /></dd></div>
       </dl>
-      {why && <p className="text-xs text-muted-foreground">{why}</p>}
+      {moveObj && (
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] text-muted-foreground">Melhor golpe</span>
+          <MoveChip name={moveObj.name} type={moveObj.type} className="h-5 px-1.5 text-[11px]" />
+        </div>
+      )}
+      {why && <p className="text-xs text-pretty text-muted-foreground">{why}</p>}
       <ShinyLine list={row.shiny.list} max={2} />
     </article>
   );
 }
 
-export function Picks({ result, maxLoss }: { result: HuntResult; maxLoss: number }) {
-  const { best, mixed, safest, game, picked, rows } = result;
+export function Picks({ result, maxLoss, dropBonus }: { result: HuntResult; maxLoss: number; dropBonus: number }) {
+  const { best, bestGold, mixed, safest, game, picked, rows } = result;
   if (!best) {
     const fewHits = rows.filter(row => row.fewHits);
     const text = !rows.length ? 'Nenhuma hunt com esses filtros.'
-      : fewHits.length ? 'Toda hunt que ele derruba em até ' + MAX_HITS + ' golpes tira vida demais: a que menos tira perde ' + hurtText([...fewHits].sort((a, b) => a.lossMinute - b.lossMinute)[0]) + ' por minuto. Aceite mais vida perdida, troque um golpe por um mais forte ou de área, ou suba de nível.'
-      : 'Nenhuma hunt derruba os selvagens em até ' + MAX_HITS + ' golpes. A mais perto pede ' + hitsText([...rows].sort((a, b) => a.hits - b.hits)[0]) + ' golpes por abate: troque um golpe por um mais forte ou de área, ou suba de nível.';
-    return <p className="flex gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />{text}</p>;
+      : fewHits.length ? 'Toda hunt de até ' + MAX_HITS + ' golpes/abate tira vida demais (mínimo: ' + hurtText([...fewHits].sort((a, b) => a.lossMinute - b.lossMinute)[0]) + '/min). Aceite mais vida perdida, troque um golpe ou suba de nível.'
+      : 'Nenhuma hunt derruba em até ' + MAX_HITS + ' golpes (mais perto: ' + hitsText([...rows].sort((a, b) => a.hits - b.hits)[0]) + '). Troque um golpe ou suba de nível.';
+    return <p className="flex gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-pretty"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />{text}</p>;
   }
-  const bestWhy = (best.move ? best.move + ' é o melhor golpe aqui. ' : '') + (game && game !== best
-    ? (best.xpHour >= game.xpHour ? integer.format(Math.round((best.xpHour / game.xpHour - 1) * 100)) + '% a mais que a melhor que o jogo mostraria.' : 'O jogo mostraria uma com mais XP, mas ela ' + riskWhy(game, maxLoss) + '.')
-    : 'É também a que o jogo mostraria.');
+  const bestWhy = game && game !== best
+    ? (best.xpHour >= game.xpHour ? '+' + integer.format(Math.round((best.xpHour / game.xpHour - 1) * 100)) + '% de XP sobre a sugestão do jogo.' : 'A do jogo ' + riskWhy(game, maxLoss) + '.')
+    : 'Mesma escolha sugerida pelo jogo.';
   const cards = [
-    picked && picked !== best && { tone: 'league', title: 'Do Guia da Liga', row: picked, why: picked.ok ? 'Local da rota planejada.' : 'Não recomendada: ' + riskWhy(picked, maxLoss) + '.' },
+    picked && picked !== best && { tone: 'league', title: 'Guia da Liga', row: picked, why: picked.ok ? 'Rota planejada.' : 'Não recomendada: ' + riskWhy(picked, maxLoss) + '.' },
     { tone: 'xp', title: 'Mais XP', row: best, why: bestWhy },
-    mixed && { tone: 'shiny', title: 'XP + shiny', row: mixed, why: integer.format(Math.round(mixed.xpHour / best.xpHour * 100)) + '% da XP da melhor, com um shiny S ou A para farmar junto.' },
-    safest && safest !== best && { tone: 'safe', title: 'Mais segura', row: safest, why: 'Menos vida perdida entre as que dão pelo menos metade da XP da melhor.' },
-    game && game !== best && { tone: 'game', title: 'O jogo sugeriria', row: game, why: 'A melhor em XP no filtro do jogo (selvagens 20 níveis abaixo com bando).' + (game.ok ? '' : ' Não recomendada: ' + riskWhy(game, maxLoss) + '.') },
-  ].filter(Boolean) as { tone: string; title: string; row: Ranked; why: string }[];
+    bestGold && { tone: 'gold', title: 'Mais ₽/h', row: bestGold, why: 'Maior saldo líquido (' + (bestGold.potionName || 'poções') + ' descontadas).' },
+    mixed && { tone: 'shiny', title: 'XP + shiny', row: mixed, why: integer.format(Math.round(mixed.xpHour / best.xpHour * 100)) + '% da melhor XP com shiny S/A.' },
+    safest && safest !== best && { tone: 'safe', title: 'Mais segura', row: safest, why: 'Menor dano com pelo menos 50% da melhor XP.' },
+    game && game !== best && { tone: 'game', title: 'Jogo sugere', row: game, why: game.ok ? 'Filtro do jogo (selvagens −20 níveis).' : 'Não recomendada: ' + riskWhy(game, maxLoss) + '.' },
+  ].filter((card): card is { tone: string; title: string; row: Ranked; why: string } => Boolean(card));
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3">
-      {cards.map(card => <PickCard key={card.title} {...card} maxLoss={maxLoss} />)}
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
+      {cards.map(card => <PickCard key={card.title} {...card} maxLoss={maxLoss} dropBonus={dropBonus} />)}
+    </div>
+  );
+}
+
+// ---------- Expandable row breakdown (NN/g progressive disclosure) ----------
+function HuntDetails({ row, dropBonus }: { row: Ranked; dropBonus: number }) {
+  const species = [...row.bySpecies].filter(one => one.share >= 0.01).sort((a, b) => b.share - a.share);
+  const usesEntries = moveUseEntries(row.moveUses);
+  const net = Math.round(row.netGoldHour);
+  const netSign = net < 0 ? '−' : '';
+  const potionCost = Math.round(row.potionCostHour);
+  return (
+    <div className="grid gap-4 rounded-lg bg-muted/35 p-3 text-xs sm:grid-cols-3">
+      <div className="grid content-start gap-2">
+        <p className="font-semibold text-muted-foreground uppercase tracking-wide text-[11px]">Selvagens da hunt</p>
+        <ul className="grid gap-1.5">
+          {species.map(one => {
+            const sp = HUNT.species[one.dex];
+            if (!sp) return null;
+            return (
+              <li key={one.dex} className="flex items-center gap-2">
+                <img src={iconUrl(one.dex)} alt="" width={32} height={24} loading="lazy" className="pixel shrink-0" />
+                <span className="min-w-0 flex-1 truncate font-medium">{sp.name} <span className="text-muted-foreground tabular-nums">Nv. {one.level}</span></span>
+                <span className="text-muted-foreground tabular-nums">{Math.round(one.share * 100)}%</span>
+                <span className={cn('font-semibold tabular-nums', one.hits > MAX_HITS + 0.05 && 'text-destructive')}>
+                  {Number.isFinite(one.hits) ? decimal.format(Math.round(one.hits * 10) / 10) : '—'} g
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div className="grid content-start gap-2">
+        <p className="font-semibold text-muted-foreground uppercase tracking-wide text-[11px]">Ritmo e golpes usados</p>
+        <dl className="grid grid-cols-3 gap-2 rounded-md bg-background/60 p-2 tabular-nums">
+          <div><dt className="text-[10px] text-muted-foreground">Abates/h</dt><dd className="font-bold">~{shortNumber(row.killsHour)}</dd></div>
+          <div><dt className="text-[10px] text-muted-foreground">Por abate</dt><dd className="font-bold">{decimal.format(Math.round(row.perKill * 10) / 10)} s</dd></div>
+          <div><dt className="text-[10px] text-muted-foreground">Bando</dt><dd className="font-bold">{row.pack}× selv.</dd></div>
+        </dl>
+        {usesEntries.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {usesEntries.map(entry => (
+              <span key={entry.name} className="inline-flex items-center gap-1">
+                <MoveChip name={entry.name} type={entry.type} className="h-6 text-[11px]" />
+                {entry.share > 0 && <span className="text-[11px] text-muted-foreground tabular-nums">{entry.share}%</span>}
+              </span>
+            ))}
+          </div>
+        ) : row.move ? (
+          <p className="text-muted-foreground">Melhor golpe: <b className="text-foreground">{row.move}</b></p>
+        ) : null}
+      </div>
+
+      <div className="grid content-start gap-2">
+        <p className="font-semibold text-muted-foreground uppercase tracking-wide text-[11px]">Economia e cura</p>
+        <dl className="grid gap-1 tabular-nums">
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">Loot + capturas{dropBonus > 0 ? ' (+' + integer.format(dropBonus) + '% Drop)' : ''}</dt>
+            <dd className="font-medium">₽{integer.format(Math.round(row.goldHour))}/h</dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">{row.potionName || 'Poções'}{row.potionsHour >= 0.5 ? ' (≈ ' + integer.format(Math.round(row.potionsHour)) + '/h)' : ''}</dt>
+            <dd className={cn('font-medium', potionCost > 0 && 'text-destructive')}>{potionCost > 0 ? '−₽' + integer.format(potionCost) + '/h' : '₽0/h'}</dd>
+          </div>
+          <div className="flex justify-between gap-2 border-t pt-1">
+            <dt className="font-semibold">Saldo líquido</dt>
+            <dd className={cn('font-bold', net < 0 ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400')}>{netSign}₽{integer.format(Math.abs(net))}/h</dd>
+          </div>
+          <div className="flex justify-between gap-2 pt-1 text-muted-foreground">
+            <dt>Vida lutando / esperando</dt>
+            <dd>{Number.isFinite(row.hurtMinute) ? pct(row.hurtMinute) + ' / +' + pct(row.regenMinute) + '/min' : '—'}</dd>
+          </div>
+        </dl>
+      </div>
     </div>
   );
 }
 
 // ---------- All hunts ----------
-function HuntName({ row, maxLoss }: { row: Ranked; maxLoss: number }) {
+function HuntName({ row, maxLoss, expanded, isTarget, onToggle }: { row: Ranked; maxLoss: number; expanded: boolean; isTarget?: boolean; onToggle: () => void }) {
   const place = placeOf(row.hunt, REGIONS);
   return (
     <div className="flex min-w-0 items-start gap-2">
+      <button type="button" onClick={onToggle} aria-expanded={expanded} aria-label={(expanded ? 'Recolher ' : 'Detalhar ') + place.title}
+        className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground active:scale-[0.96] transition-transform">
+        <ChevronDown className={cn('size-4 transition-transform duration-150', expanded && 'rotate-180')} aria-hidden />
+      </button>
       <img src={iconUrl(row.hunt.main)} alt="" width={40} height={30} loading="lazy" className="pixel -my-0.5 shrink-0" />
       <div className="grid min-w-0 gap-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <b className="truncate">{place.title}</b>
+          <button type="button" onClick={onToggle} className="truncate text-left font-bold hover:underline">{place.title}</button>
+          {isTarget && <Badge className="h-5 bg-primary px-1.5 text-[11px] text-primary-foreground">alvo</Badge>}
           {row.gameWouldShow && <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">jogo sugere</Badge>}
         </p>
         <p className="truncate text-xs text-muted-foreground">{place.sub} · selvagens até Nv. {row.maxWild}</p>
@@ -154,73 +272,124 @@ function HuntName({ row, maxLoss }: { row: Ranked; maxLoss: number }) {
 }
 const levelText = (row: Ranked) => displayLevel(row.hunt.region, row.hunt.recLv) + (row.gap > 0 ? ' (+' + row.gap + ')' : '');
 
-export function HuntTable({ result, shown, maxLoss, onMore }: { result: HuntResult; shown: number; maxLoss: number; onMore: () => void }) {
+function SortHead({ label, sortKey, current, onSort, className }: {
+  label: string; sortKey: HuntSort; current: HuntSort; onSort: (sort: HuntSort) => void; className?: string;
+}) {
+  const active = current === sortKey;
+  return (
+    <TableHead aria-sort={active ? 'descending' : 'none'} className={cn('text-right', className)}>
+      <button type="button" onClick={() => onSort(sortKey)}
+        className={cn('inline-flex items-center gap-1 font-semibold hover:text-foreground transition-colors', active ? 'text-foreground' : 'text-muted-foreground')}>
+        {label}
+        {active ? <ArrowDown className="size-3.5" aria-hidden /> : <ArrowUpDown className="size-3 opacity-50" aria-hidden />}
+      </button>
+    </TableHead>
+  );
+}
+
+export function HuntTable({ result, shown, maxLoss, dropBonus, sort, highlightHuntId, onSort, onMore }: {
+  result: HuntResult; shown: number; maxLoss: number; dropBonus: number; sort: HuntSort; highlightHuntId?: string; onSort: (sort: HuntSort) => void; onMore: () => void;
+}) {
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const toggle = (id: string) => setOpen(current => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
   const rows = result.rows.slice(0, shown);
   const firstRisky = rows.findIndex(row => !row.ok);
   const sepText = 'Não recomendadas: pedem mais de ' + MAX_HITS + ' golpes por abate ou tiram mais vida do que ' + (Number.isFinite(maxLoss) ? pct(maxLoss) + ' por minuto.' : 'as poções curam.');
   const more = result.rows.length - shown;
+  const xpFocus = sort === 'xp' || sort === 'shiny';
+  const goldFocus = sort === 'gold';
+
   return (
     <section aria-labelledby="hunt-all" className="grid gap-3">
-      <h2 id="hunt-all" className="text-base font-bold">Todas as hunts</h2>
-      {/* Desktop: a table (PatternFly, tabular numbers, the main column bold). */}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="hunt-all" className="text-base font-bold">Comparação das hunts</h2>
+        <p className="text-xs text-muted-foreground">Clique numa hunt para ver selvagens, golpes usados e custo das poções.</p>
+      </div>
+      {/* Desktop: 6 scannable columns + expandable row breakdown (Baymard + NN/g). */}
       <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50 hover:bg-muted/50">
-              <TableHead className="w-[38%]">Hunt</TableHead>
-              <TableHead className="text-right">Nv. rec.</TableHead>
-              <TableHead className="text-right">Golpes/abate</TableHead>
-              <TableHead className="text-right">Por abate</TableHead>
-              <TableHead className="text-right">Abates/h</TableHead>
-              <TableHead className="text-right">XP/h</TableHead>
-              <TableHead className="text-right">₽/h</TableHead>
-              <TableHead className="text-right">Vida/min</TableHead>
-              <TableHead>Melhor golpe</TableHead>
+              <TableHead className="w-[44%]">Hunt</TableHead>
+              <TableHead className="text-right">Nv.</TableHead>
+              <SortHead label="XP/h" sortKey="xp" current={sort} onSort={onSort} className="w-[15%]" />
+              <SortHead label="₽/h líq." sortKey="gold" current={sort} onSort={onSort} className="w-[15%]" />
+              <SortHead label="Golpes" sortKey="fast" current={sort} onSort={onSort} />
+              <SortHead label="Vida/min" sortKey="safe" current={sort} onSort={onSort} />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((row, index) => (
-              <Fragment key={row.hunt.id}>
-                {index === firstRisky && (
-                  <TableRow className="hover:bg-transparent"><TableCell colSpan={9} className="bg-destructive/5 text-xs font-medium whitespace-normal text-destructive">{sepText}</TableCell></TableRow>
-                )}
-                <TableRow className={cn('align-top', !row.ok && 'opacity-75')}>
-                  <TableCell className="whitespace-normal"><HuntName row={row} maxLoss={maxLoss} /></TableCell>
-                  <TableCell className="text-right tabular-nums">{levelText(row)}</TableCell>
-                  <TableCell className="text-right"><HitsValue row={row} /></TableCell>
-                  <TableCell className="text-right tabular-nums">{decimal.format(Math.round(row.perKill * 10) / 10)} s</TableCell>
-                  <TableCell className="text-right tabular-nums">~{shortNumber(row.killsHour)}</TableCell>
-                  <TableCell className="text-right font-bold tabular-nums">~{shortNumber(row.xpHour)}</TableCell>
-                  <TableCell className="text-right"><GoldValue row={row} /></TableCell>
-                  <TableCell className="text-right"><LossValue row={row} maxLoss={maxLoss} /></TableCell>
-                  <TableCell className="whitespace-normal">{row.move ?? '—'}</TableCell>
-                </TableRow>
-              </Fragment>
-            ))}
+            {rows.map((row, index) => {
+              const expanded = open.has(row.hunt.id);
+              return (
+                <Fragment key={row.hunt.id}>
+                  {index === firstRisky && (
+                    <TableRow className="hover:bg-transparent"><TableCell colSpan={6} className="bg-destructive/5 text-xs font-medium whitespace-normal text-destructive">{sepText}</TableCell></TableRow>
+                  )}
+                  <TableRow className={cn('align-top', !row.ok && 'opacity-75', expanded && 'bg-muted/25', highlightHuntId === row.hunt.id && 'bg-primary/5')}>
+                    <TableCell className="whitespace-normal"><HuntName row={row} maxLoss={maxLoss} expanded={expanded} isTarget={highlightHuntId === row.hunt.id} onToggle={() => toggle(row.hunt.id)} /></TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{levelText(row)}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      <span className={cn(xpFocus ? 'font-bold text-foreground' : 'font-medium')}>~{shortNumber(row.xpHour)}</span>
+                      {row.ok && <MetricBar value={row.xpHour} max={result.maxXp} tone="xp" />}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <GoldValue row={row} dropBonus={dropBonus} bold={goldFocus} />
+                      {row.ok && goldFocus && <MetricBar value={row.netGoldHour} max={result.maxGold} tone="gold" />}
+                    </TableCell>
+                    <TableCell className="text-right"><HitsValue row={row} /></TableCell>
+                    <TableCell className="text-right"><LossValue row={row} maxLoss={maxLoss} /></TableCell>
+                  </TableRow>
+                  {expanded && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={6} className="p-2 pt-0 whitespace-normal">
+                        <HuntDetails row={row} dropBonus={dropBonus} />
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              );
+            })}
           </TableBody>
         </Table>
       </div>
-      {/* Phone: one card per hunt, XP per hour first. */}
+      {/* Phone: one card per hunt, primary metric first + expandable breakdown. */}
       <div className="grid gap-2 md:hidden">
-        {rows.map((row, index) => (
-          <Fragment key={row.hunt.id}>
-            {index === firstRisky && <p className="rounded-lg bg-destructive/5 px-3 py-2 text-xs font-medium text-destructive">{sepText}</p>}
-            <article className={cn('grid gap-3 rounded-xl border bg-card p-3', !row.ok && 'opacity-80')}>
-              <HuntName row={row} maxLoss={maxLoss} />
-              <dl className="grid grid-cols-3 gap-2 text-sm">
-                <div><dt className="text-xs text-muted-foreground">XP/h</dt><dd className="font-bold tabular-nums">~{shortNumber(row.xpHour)}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">Golpes/abate</dt><dd><HitsValue row={row} /></dd></div>
-                <div><dt className="text-xs text-muted-foreground">Vida/min</dt><dd><LossValue row={row} maxLoss={maxLoss} /></dd></div>
-                <div><dt className="text-xs text-muted-foreground">Nv. rec.</dt><dd className="tabular-nums">{levelText(row)}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">Abates/h</dt><dd className="tabular-nums">~{shortNumber(row.killsHour)}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">₽/h</dt><dd><GoldValue row={row} /></dd></div>
-              </dl>
-              {row.move && <p className="text-xs text-muted-foreground">Melhor golpe: <span className="font-medium text-foreground">{row.move}</span></p>}
-            </article>
-          </Fragment>
-        ))}
+        {rows.map((row, index) => {
+          const expanded = open.has(row.hunt.id);
+          return (
+            <Fragment key={row.hunt.id}>
+              {index === firstRisky && <p className="rounded-lg bg-destructive/5 px-3 py-2 text-xs font-medium text-destructive">{sepText}</p>}
+              <article className={cn('grid gap-3 rounded-xl border bg-card p-3', !row.ok && 'opacity-80', highlightHuntId === row.hunt.id && 'border-primary/50 bg-primary/5')}>
+                <HuntName row={row} maxLoss={maxLoss} expanded={expanded} isTarget={highlightHuntId === row.hunt.id} onToggle={() => toggle(row.hunt.id)} />
+                <dl className="grid grid-cols-3 gap-2 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">XP/h</dt>
+                    <dd className="font-bold tabular-nums">~{shortNumber(row.xpHour)}</dd>
+                    {row.ok && <MetricBar value={row.xpHour} max={result.maxXp} tone="xp" />}
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">₽/h líq.</dt>
+                    <dd><GoldValue row={row} dropBonus={dropBonus} bold={goldFocus} /></dd>
+                    {row.ok && goldFocus && <MetricBar value={row.netGoldHour} max={result.maxGold} tone="gold" />}
+                  </div>
+                  <div><dt className="text-xs text-muted-foreground">Vida/min</dt><dd><LossValue row={row} maxLoss={maxLoss} /></dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Nv. rec.</dt><dd className="tabular-nums">{levelText(row)}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Golpes</dt><dd><HitsValue row={row} /></dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Abates/h</dt><dd className="tabular-nums">~{shortNumber(row.killsHour)}</dd></div>
+                </dl>
+                {expanded && <HuntDetails row={row} dropBonus={dropBonus} />}
+              </article>
+            </Fragment>
+          );
+        })}
       </div>
-      {more > 0 && <Button type="button" variant="outline" className="justify-self-center" onClick={onMore}>Mostrar mais {Math.min(30, more)} de {more}</Button>}
+      {more > 0 && <Button type="button" variant="outline" className="justify-self-center active:scale-[0.96] transition-transform" onClick={onMore}>Mostrar mais {Math.min(30, more)} de {more}</Button>}
     </section>
   );
 }

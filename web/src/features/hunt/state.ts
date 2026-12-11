@@ -6,10 +6,11 @@ import { HUNT, huntByName, huntLearnable, huntMoveByName, huntMoveByUpper, type 
 
 // The form of the Sugestão de hunt. Saved under the same key as tierlist.html ("pafk-hunt"), so both pages
 // open the same Pokémon; the region is kept here too (the old page keeps it with its filters).
-export type HuntSort = 'xp' | 'shiny' | 'safe' | 'fast';
+export type HuntSort = 'xp' | 'gold' | 'shiny' | 'safe' | 'fast';
 export interface HuntForm {
-  species: string; level: number; nature: number; ivs: number[]; shiny: boolean; moves: string[]; movesFor: number | null;
-  trainer: number; bonus: number; above: number; aboveV?: number; maxLoss: number; sort: HuntSort; shown: number;
+  species: string; level: number; nature: number; ivs: number[]; shiny: boolean; moves: string[]; movesFor: number | string | null;
+  trainer: number; bonus: number; dropBonus: number; above: number; aboveV?: number; maxLoss: number; sort: HuntSort; shown: number; onlyOk?: boolean;
+  targetDex?: number | null; targetHunt?: string;
   stats: number[] | null; statsFrom: '' | 'manual' | 'print' | 'ficha'; source: string;
   pool: { hm: boolean; mini: boolean; tm: boolean }; sections: Record<string, boolean>; pickedHunt: string; region: string;
 }
@@ -19,8 +20,8 @@ const STORE = 'pafk-hunt';
 const ABOVE_VERSION = 2;
 
 const DEFAULT: HuntForm = {
-  species: 'Tyranitar', level: 100, nature: 3, ivs: [31, 31, 31, 31, 31, 31], shiny: false, moves: [], movesFor: null, trainer: 100, bonus: 0,
-  above: Infinity, aboveV: ABOVE_VERSION, maxLoss: 1, sort: 'xp', shown: 30, stats: null, statsFrom: '', source: '', pool: { hm: true, mini: true, tm: false },
+  species: 'Tyranitar', level: 100, nature: 3, ivs: [31, 31, 31, 31, 31, 31], shiny: false, moves: [], movesFor: null, trainer: 100, bonus: 0, dropBonus: 0,
+  above: Infinity, aboveV: ABOVE_VERSION, maxLoss: 1, sort: 'xp', shown: 30, onlyOk: false, targetDex: null, targetHunt: '', stats: null, statsFrom: '', source: '', pool: { hm: true, mini: true, tm: false },
   sections: {}, pickedHunt: '', region: 'all',
 };
 
@@ -29,7 +30,7 @@ export const speciesOf = (form: HuntForm): HuntSpecies | undefined => huntByName
 /** Starting moves: the recommended Hunt moveset when the species has one, else its strongest attacks. */
 export function defaultMoves(species: HuntSpecies, level: number) {
   const usable = new Set(huntLearnable(species.id, level).map(([moveKey]) => moveKey));
-  const entry = LIST.entries.find(item => Number(item.id) === species.id);
+  const entry = LIST.entries.find(item => String(item.id) === String(species.id));
   const recommended = entry ? entry.pve.moves.map(name => huntMoveByName.get(name)).filter((moveKey): moveKey is string => !!moveKey && usable.has(moveKey)) : [];
   if (recommended.length) return recommended.slice(0, 4);
   const stab = (moveKey: string) => (HUNT.moves[moveKey].power ?? 0) * (species.types.includes(HUNT.moves[moveKey].type) ? 1.5 : 1);
@@ -77,7 +78,8 @@ export function fromQuery(form: HuntForm, query: string): HuntForm {
   if (!query) return form;
   const params = new URLSearchParams(query);
   const next: HuntForm = { ...form };
-  const species = HUNT.species[Number(params.get('dex'))];
+  const rawDex = params.get('dex') ?? '';
+  const species = HUNT.species[rawDex] ?? HUNT.species[Number(rawDex)];
   const speciesChanged = Boolean(species && species.name !== form.species);
   if (species) { next.species = species.name; next.moves = []; next.movesFor = null; }
   const level = Number(params.get('lv'));
@@ -85,8 +87,14 @@ export function fromQuery(form: HuntForm, query: string): HuntForm {
   const trainer = Number(params.get('trainer'));
   next.trainer = trainer >= 1 ? Math.min(99999, Math.round(trainer)) : Math.max(next.trainer, next.level);
   if (params.has('bonus')) next.bonus = Math.max(0, Number(params.get('bonus')) || 0);
+  if (params.has('drop')) next.dropBonus = Math.max(0, Number(params.get('drop')) || 0);
   if (params.has('region') && Object.hasOwn(REGIONS, params.get('region')!)) next.region = params.get('region')!;
   next.pickedHunt = params.get('local') ?? '';
+  if (params.has('target')) {
+    const tDex = Number(params.get('target'));
+    next.targetDex = tDex >= 1 && HUNT.species[tDex] ? tDex : null;
+    next.targetHunt = params.get('thunt') ?? '';
+  }
   if (params.has('shiny') || species) next.shiny = params.get('shiny') === '1';
   const ivs = parseIntList(params.get('ivs'), 0, 31);
   if (ivs) next.ivs = ivs;
@@ -109,11 +117,14 @@ export function shareLink(form: HuntForm) {
   const base = location.href.split('#')[0];
   if (!species) return base + '#hunt';
   const params = new URLSearchParams({ dex: String(species.id), lv: String(form.level), trainer: String(form.trainer) });
+  if (form.bonus) params.set('bonus', String(form.bonus));
+  if (form.dropBonus) params.set('drop', String(form.dropBonus));
   if (form.shiny) params.set('shiny', '1');
   else params.set('shiny', '0');
   params.set('ivs', form.ivs.join(','));
   params.set('nat', NATURE_NAMES[form.nature]);
   if (form.stats) params.set('stats', form.stats.join(','));
+  if (form.targetDex) { params.set('target', String(form.targetDex)); if (form.targetHunt) params.set('thunt', form.targetHunt); }
   params.set('moves', form.moves.map(moveKey => HUNT.moves[moveKey].name.toUpperCase()).join('|'));
   return base + '#hunt?' + params.toString();
 }

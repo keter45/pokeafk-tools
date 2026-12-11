@@ -57,7 +57,7 @@ O que ele acrescenta:
 - **Ficha do Pokémon:** selo de tier, seção **Moveset recomendado** (hunt, boss e competitivo, com avisos como o custo do Belly Drum) e o link **Simular hunts deste Pokémon ↗**.
 - **Monitor de contas** (para quem joga com várias abas): título e ícone de cada aba com a conta, o estado e as bolas e poções; painel **Contas** com todas as contas abertas (HP, XP por hora, o selvagem caçado, bolas, poções, dinheiro), os diários de cada conta (Liga Indigo, raid da guilda e doação, voto no TopIdle) e um aviso sonoro 5 min antes da raid. Funciona entre contêineres do Firefox.
 
-No menu do Tampermonkey dá para ligar e desligar **Tiers, filtros do mercado e ficha**, **Monitor de contas** e **Widget do OBS (live)** (vale ao recarregar).
+No menu do Tampermonkey, **⚙ Configurações** abre o painel para ligar/desligar **Tiers, filtros do mercado e ficha**, **Monitor de contas** e **Widget do OBS (live)**, configurar apelido da conta e OBS, e verificar atualizações. Quando houver versão nova, aparece também o botão **⬆ Atualizar para vX.Y.Z** direto no menu.
 
 ## Widget do OBS (live)
 
@@ -65,16 +65,16 @@ Um painel para a live com a sua hunt: o Pokémon que está caçando (animado), a
 
 Precisa só do **OBS 28 ou mais novo** e do userscript acima. Não instala nada no computador.
 
-**Passo a passo completo, com o gerador do endereço e uma prévia:** https://keter45.github.io/pokeafk-tools/obs-widget/ (no jogo: menu do Tampermonkey → **Widget do OBS: como colocar na live**, que já abre com a sua conta preenchida). Em resumo:
+**Passo a passo completo, com o gerador do endereço e uma prévia:** https://keter45.github.io/pokeafk-tools/obs-widget/ (no jogo: menu do Tampermonkey → **⚙ Configurações** → **Como colocar na live ↗**, que já abre com a sua conta preenchida). Em resumo:
 
 1. **No OBS:** menu **Ferramentas → Configurações do servidor WebSocket**. Marque **Ativar servidor WebSocket**, clique em **Mostrar informações de conexão** e copie a **senha do servidor**.
-2. **Em cada aba do jogo:** ícone do Tampermonkey → **PokeAFK Tools** → ligue **Widget do OBS (live)** e deixe a página recarregar. Depois, **Widget do OBS: senha do OBS** e cole a senha.
+2. **Em cada aba do jogo:** ícone do Tampermonkey → **PokeAFK Tools** → **⚙ Configurações** → ligue **Widget do OBS (live)** e recarregue a página. Depois abra **⚙ Configurações**, cole a senha e clique em **Salvar**.
 3. **Na página do passo a passo:** escolha o visual e copie o endereço e o tamanho.
 4. **No OBS:** **Fontes → + → Navegador**, cole o endereço em **URL**, use a largura e a altura da página e arraste para o canto da tela.
 5. **No jogo:** deixe o **Analisador de caça** aberto (tecla H), com o bloco **Atividade da sessão** aberto.
 6. **Opcional, para contar as bolas de antes:** abra uma vez **Gerenciar captura → Bolas lançadas em shinies** com o shiny da hunt na tela. O widget passa a mostrar as bolas que o jogo contou nesse shiny.
 
-**Widget do OBS: testar conexão**, no menu do Tampermonkey, diz se os dados estão chegando ao OBS.
+O botão **Testar conexão** em **⚙ Configurações → Widget do OBS** mostra se os dados estão chegando ao OBS.
 
 | Visual | Para quê | Tamanho da fonte no OBS |
 |---|---|---|
