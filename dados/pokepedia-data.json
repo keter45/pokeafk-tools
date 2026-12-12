@@ -1,9 +1,9 @@
 {
   "sourceUrl": "https://pokeafk.io/pokepedia/",
   "assets": [
-    "https://pokeafk.io/assets/selectStyle-BiOyApKW.js"
+    "https://pokeafk.io/assets/selectStyle-BdIIwmXb.js"
   ],
-  "sha256": "8cfdfd98d8f82f31b4faa6eb7ff2dc8440b68008213c22933c8c75afbb68ecc0",
+  "sha256": "d8e02f8f35ea1c6f6603a9730b238c29a062393d43439026fd52d0a07b6d84dd",
   "schema": {
     "combatFields": [
       "cast",
