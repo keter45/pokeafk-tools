@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.12.2
+// @version      2.12.3
 // @description  Ferramentas para o pokeAFK só de leitura: filtros no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -32,7 +32,7 @@
   'use strict';
 
   // Metadados lidos de src/meta.js no build.
-  const SCRIPT_VERSION = "2.12.2";
+  const SCRIPT_VERSION = "2.12.3";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js";
 
@@ -3509,6 +3509,47 @@
           #pafk-tier-dialog .pafk-tier-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           #pafk-tier-dialog .pafk-tier-controls label:first-child { grid-column: span 2; }
         }
+        /* Conversão compacta das gemas no Mercado da Comunidade ($ e ₽). */
+        .pafk-gem-eq {
+          display: flex;
+          align-items: baseline;
+          gap: 3px;
+          margin-top: 2px;
+          font-size: 10.5px;
+          font-weight: 700;
+          line-height: 1.15;
+          font-variant-numeric: tabular-nums;
+          white-space: nowrap;
+          letter-spacing: -0.01em;
+        }
+        .pafk-gem-eq .pafk-gem-usd { color: #0b6e4f; }
+        .pafk-gem-eq .pafk-gem-sep { color: #8a97b0; font-weight: 600; }
+        .pafk-gem-eq .pafk-gem-gold { color: #945600; }
+        .pafk-gem-eq .pafk-gem-gold.is-missing { color: #6e7b94; font-weight: 600; }
+        .pafk-gem-eq.is-inline {
+          display: inline-flex;
+          margin-top: 0;
+          margin-inline-start: 4px;
+          padding: 1px 5px;
+          border-radius: 5px;
+          background: rgba(21, 41, 100, .06);
+          font-size: 10px;
+          vertical-align: middle;
+        }
+        .pafk-gem-eq.is-chip {
+          display: inline-flex;
+          margin-top: 0;
+          margin-inline-start: 4px;
+          padding-inline-start: 6px;
+          border-left: 1px solid rgba(21, 41, 100, .18);
+          font-size: 10.5px;
+        }
+        :root[data-theme="dark"] .pafk-gem-eq .pafk-gem-usd { color: #5eead4; }
+        :root[data-theme="dark"] .pafk-gem-eq .pafk-gem-sep { color: #7a8499; }
+        :root[data-theme="dark"] .pafk-gem-eq .pafk-gem-gold { color: #f2c14e; }
+        :root[data-theme="dark"] .pafk-gem-eq .pafk-gem-gold.is-missing { color: #9aa4b8; }
+        :root[data-theme="dark"] .pafk-gem-eq.is-inline { background: rgba(255, 255, 255, .08); }
+        :root[data-theme="dark"] .pafk-gem-eq.is-chip { border-left-color: rgba(255, 255, 255, .18); }
       `;
       document.head.append(style);
     }
@@ -4244,7 +4285,7 @@
       ?? leagueExportText(hud, '.hud-trainer-name');
     const leagueExportXp = node => leagueExportInt(node?.title.match(/XP total:\s*([\d.]+)/i)?.[1]);
     const leagueSameObservedMon = (a, b) => a.dex === b.dex && a.level === b.level && a.shiny === b.shiny;
-
+    
     function leagueExportCard(card) {
       const asset = card.querySelector('.pcx-spr')?.getAttribute('src') ?? '';
       const dex = Number(asset.match(/\/assets\/mon\/(?:icon|front)\/(\d+)/)?.[1]);
@@ -4259,7 +4300,7 @@
         ...(nature ? { nature } : {}), ...(candy || level > 100 ? { candy: true } : {}),
       };
     }
-
+    
     function leagueExportSheet(sheet) {
       const dex = Number(sheet.dataset.labDex);
       const level = leagueExportInt(leagueExportText(sheet, '.lab-level'));
@@ -4279,7 +4320,7 @@
         ...(level > 100 ? { candy: true } : {}),
       };
     }
-
+    
     function leagueExportOffer(row) {
       const sprite = potentialSprite(row.querySelector('img.mk-front'));
       const dex = Number(row.querySelector('[data-species]')?.dataset.species ?? sprite?.[1]);
@@ -4291,7 +4332,7 @@
       return { dex, level, price, shiny: !!row.querySelector('.mk-badge.is-shiny'), ...(nature ? { nature } : {}),
         ...(ivs.every(Number.isInteger) ? { ivs } : {}), ...(level > 100 ? { candy: true } : {}) };
     }
-
+    
     function leagueReadProgress(cache) {
       const gyms = document.querySelector('.modal.open .gy-shell');
       if (gyms) {
@@ -4323,7 +4364,7 @@
         (cache.progress[region] ??= {}).pass = true;
       }
     }
-
+    
     function leagueObserveVisible() {
       const hud = document.querySelector('.hud.world-hud');
       const account = leagueExportAccount(hud);
@@ -4383,7 +4424,7 @@
       observeGemMarketQuote();
       return cache;
     }
-
+    
     // Passive read of the Gem Market tiles (Mercado → Gemas) for the Cotação tab (v2.11.6).
     function observeGemMarketQuote() {
       if (!leagueStoreReady) return;
@@ -4404,10 +4445,12 @@
       if (key === lastCotacaoKey) return;
       lastCotacaoKey = key;
       const at = Date.now();
-      GM_setValue(COTACAO_STORE_KEY, { ...quote, at });
+      const saved = { ...quote, at };
+      GM_setValue(COTACAO_STORE_KEY, saved);
       GM_setValue(COTACAO_STORE_PING, at);
+      if (typeof setGemQuoteCache === 'function') setGemQuoteCache(saved);
     }
-
+    
     function leagueObservedPokemon(hud, id, current) {
       const account = leagueExportAccount(hud);
       if (!account) return {};
@@ -4433,7 +4476,7 @@
         ...(moves ? { moves } : {}),
       };
     }
-
+    
     function leagueExportData(cache) {
       if (!cache) return { v: 1, type: 'pokeafk-liga' };
       const { box, sheets, offers, ...summary } = cache;
@@ -4449,7 +4492,7 @@
         sheets: [...sheets.values()].filter(sheet => !known.has(sheet.id) || leagueSameObservedMon(known.get(sheet.id), sheet)).slice(-120),
       };
     }
-
+    
     // The link only names the account: the guide page receives the data from the userscript itself,
     // so nothing about the account goes into the address or the browser history.
     function leagueExportUrl(cache) {
@@ -4457,7 +4500,7 @@
       leagueSaveStored(cache, true);
       return HUNT_PAGE + '#liga?' + new URLSearchParams({ conta: cache.account }).toString();
     }
-
+    
     function leagueLoadStored(account) {
       const cache = { account, v: 1, type: 'pokeafk-liga', box: new Map(), sheets: new Map(), progress: {} };
       let saved = null;
@@ -4470,7 +4513,7 @@
       leagueExportSaved.set(account, { text: JSON.stringify(leagueExportData(cache)), at: 0 });
       return cache;
     }
-
+    
     // Saves at most every 3 s while the player browses the PC; opening the guide saves at once.
     function leagueSaveStored(cache, now = false) {
       if (!leagueStoreReady) return;
@@ -4489,7 +4532,7 @@
       GM_setValue(LEAGUE_STORE_PREFIX + cache.account, { ...data, at });
       GM_setValue(LEAGUE_STORE_PING, at);
     }
-
+    
     // What the guide already has and what is still missing, next to the buttons.
     function leagueExportSummary(cache) {
       const party = cache.party ?? [];
@@ -4512,7 +4555,7 @@
       ].filter(Boolean);
       return { text: parts.join(' · '), title: tips.join(' ') };
     }
-
+    
     // The link saves what was read and opens the guide on this account.
     function leagueGuideLink(label, title) {
       const open = document.createElement('a');
@@ -4526,7 +4569,7 @@
       for (const event of ['click', 'auxclick', 'contextmenu']) open.addEventListener(event, refreshLink);
       return open;
     }
-
+    
     // Gyms, Mecânicas, the market and the bag are read without changing anything on screen. Only the PC
     // (buttons and summary) and the sheet (one export button) get something (user's request: keep the game's windows clean).
     function syncLeagueExport() {
@@ -4579,19 +4622,232 @@
       if (status.textContent !== summary.text) status.textContent = summary.text;
       if (status.title !== summary.title) status.title = summary.title;
     }
-
+    
     addEventListener('pagehide', () => { for (const cache of leagueExportCache.values()) leagueSaveStored(cache, true); });
-
+    
     function openLeagueGuideTab() {
       const url = leagueExportUrl(leagueObserveVisible());
       if (typeof GM_openInTab === 'function') GM_openInTab(url, { active: true });
       else window.open(url, '_blank', 'noopener');
     }
-
+    
     registerSettingsHook('tiers', { openLeagueGuide: openLeagueGuideTab });
-
+    
     if (typeof GM_registerMenuCommand === 'function' && typeof GM_openInTab === 'function') {
       GM_registerMenuCommand('Abrir Guia da Liga', openLeagueGuideTab);
+    }
+
+    // ==== src/market/gem-value.js ====
+    // Pedido do usuário (2026-12-13): mostrar de forma bem compacta quanto as gemas no Mercado da
+    // Comunidade valem em dólar (USDT, paridade oficial 100 gemas = $1) e em gold (₽, usando a
+    // cotação lida passivamente de Mercado → Gemas e salva em GM_getValue('cotacao')).
+    // Somente leitura: apenas insere um selo discreto após .mk-gem-n (e no saldo .mk-chip.mk-gems).
+    const GEM_USD_RATE = 100;         // 100 gemas = 1 USDT
+    const GEM_MARKET_BUY_FEE = 0.10;  // comprador de gemas paga 10% em gemas
+    const GEM_MARKET_SELL_FEE = 0.05; // vendedor de gemas paga 5% em ₽
+    const GEM_WITHDRAW_FEE = 0.10;    // saque de gemas em USDT paga 10%
+    const GEM_EQ_CLASS = 'pafk-gem-eq';
+    const GEM_EQ_STAMP = 'data-pafk-gem-eq';
+
+    let cachedGemQuote = null;
+    let cachedGemQuoteLoaded = false;
+
+    function readGemQuote() {
+      if (!cachedGemQuoteLoaded) {
+        cachedGemQuoteLoaded = true;
+        try {
+          cachedGemQuote = typeof GM_getValue === 'function' ? GM_getValue(COTACAO_STORE_KEY, null) : null;
+        } catch {
+          cachedGemQuote = null;
+        }
+      }
+      return cachedGemQuote && typeof cachedGemQuote === 'object' ? cachedGemQuote : null;
+    }
+
+    function setGemQuoteCache(quote) {
+      cachedGemQuote = quote;
+      cachedGemQuoteLoaded = true;
+    }
+
+    function refreshGemQuoteFromStore() {
+      cachedGemQuoteLoaded = false;
+      readGemQuote();
+      const market = document.querySelector('.mk');
+      if (market) decorateMarketGemValues(market);
+    }
+
+    if (typeof GM_addValueChangeListener === 'function') {
+      try {
+        GM_addValueChangeListener(COTACAO_STORE_PING, () => refreshGemQuoteFromStore());
+      } catch {}
+    }
+
+    function gemQuoteBasis(quote) {
+      if (!quote) return null;
+      if (quote.lowSell > 0) return { price: quote.lowSell, label: 'menor venda' };
+      if (quote.avg24h > 0) return { price: quote.avg24h, label: 'média 24h' };
+      if (quote.highBuy > 0) return { price: quote.highBuy, label: 'maior compra' };
+      return null;
+    }
+
+    function parseGemAmount(raw) {
+      const text = String(raw ?? '').trim();
+      if (!text || text === '—') return 0;
+      const abbr = text.match(/(\d+(?:[.,]\d+)?)\s*([KMBT])\b/i);
+      if (abbr) {
+        const base = Number(abbr[1].replace(',', '.'));
+        const mult = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[abbr[2].toUpperCase()] ?? 1;
+        return Number.isFinite(base) ? Math.round(base * mult) : 0;
+      }
+      const digits = text.match(/\d[\d.]*/)?.[0];
+      if (!digits) return 0;
+      const value = Number(digits.replace(/\./g, ''));
+      return Number.isFinite(value) && value > 0 ? value : 0;
+    }
+
+    function formatUsdCompact(usd) {
+      if (!Number.isFinite(usd) || usd <= 0) return '';
+      if (usd >= 1e3) {
+        return '$' + (usd / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'K';
+      }
+      if (usd >= 100) {
+        return '$' + usd.toLocaleString('pt-BR', { maximumFractionDigits: usd % 1 === 0 ? 0 : 1 });
+      }
+      return '$' + usd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatGoldCompact(gold) {
+      if (!Number.isFinite(gold) || gold <= 0) return '';
+      if (gold >= 1e9) {
+        return '₽' + (gold / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + 'B';
+      }
+      if (gold >= 1e6) {
+        const millions = gold / 1e6;
+        return '₽' + millions.toLocaleString('pt-BR', { maximumFractionDigits: millions >= 100 ? 0 : 1 }) + 'M';
+      }
+      if (gold >= 1e3) {
+        const thousands = gold / 1e3;
+        return '₽' + thousands.toLocaleString('pt-BR', { maximumFractionDigits: thousands >= 100 ? 0 : 1 }) + 'K';
+      }
+      return '₽' + Math.round(gold).toLocaleString('pt-BR');
+    }
+
+    function gemQuoteAge(at) {
+      if (!at) return '';
+      const mins = Math.max(0, Math.round((Date.now() - at) / 60000));
+      if (mins < 1) return 'agora';
+      if (mins < 60) return `há ${mins} min`;
+      const hours = Math.round(mins / 60);
+      if (hours < 24) return `há ${hours} h`;
+      return `há ${Math.round(hours / 24)} d`;
+    }
+
+    function gemValueTitle(gems, basis, quote) {
+      const usd = gems / GEM_USD_RATE;
+      const usdNet = usd * (1 - GEM_WITHDRAW_FEE);
+      const fmtUsd = value => '$' + value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const fmtGold = value => '₽' + Math.round(value).toLocaleString('pt-BR');
+      const lines = [
+        `${gems.toLocaleString('pt-BR')} ${gems === 1 ? 'gema' : 'gemas'}`,
+        `Dólar (100 = $1): ${fmtUsd(usd)} (saque −10%: ${fmtUsd(usdNet)})`,
+      ];
+      if (basis) {
+        const grossGold = gems * basis.price;
+        const buyGold = grossGold / (1 - GEM_MARKET_BUY_FEE);
+        const sellGold = grossGold * (1 - GEM_MARKET_SELL_FEE);
+        const age = gemQuoteAge(quote?.at);
+        lines.push(
+          `Gold (cotação): ${fmtGold(grossGold)}`,
+          `Comprando gemas com ₽ (−10%): ${fmtGold(buyGold)}`,
+          `Vendendo gemas por ₽ (−5%): ${fmtGold(sellGold)}`,
+          `Ref.: ${fmtGold(basis.price)}/gema (${basis.label}${age ? ` · ${age}` : ''})`,
+        );
+      } else {
+        lines.push('Gold: abra Mercado → Gemas uma vez para ler a cotação atual.');
+      }
+      return lines.join('\n');
+    }
+
+    function buildGemEqNode(gems, basis, quote, extraClass) {
+      const usd = gems / GEM_USD_RATE;
+      const node = document.createElement('span');
+      node.className = extraClass ? `${GEM_EQ_CLASS} ${extraClass}` : GEM_EQ_CLASS;
+      node.dataset.pafk = '';
+      node.setAttribute('translate', 'no');
+      node.title = gemValueTitle(gems, basis, quote);
+
+      const usdEl = document.createElement('span');
+      usdEl.className = 'pafk-gem-usd';
+      usdEl.textContent = formatUsdCompact(usd);
+      node.append(usdEl);
+
+      const sep = document.createElement('span');
+      sep.className = 'pafk-gem-sep';
+      sep.textContent = '·';
+      sep.setAttribute('aria-hidden', 'true');
+      node.append(sep);
+
+      const goldEl = document.createElement('span');
+      if (basis) {
+        goldEl.className = 'pafk-gem-gold';
+        goldEl.textContent = formatGoldCompact(gems * basis.price);
+      } else {
+        goldEl.className = 'pafk-gem-gold is-missing';
+        goldEl.textContent = '₽?';
+      }
+      node.append(goldEl);
+      return node;
+    }
+
+    function decorateGemPriceNode(node, basis, quote) {
+      // Skip gem-market order book tables (already priced in ₽ per gem) and form calculators.
+      if (node.closest('.gm-book, .gm-mine, .gm-row, .mk-calc-row')) return;
+      const raw = node.getAttribute('title') || node.querySelector('b')?.textContent || node.textContent;
+      const gems = parseGemAmount(raw);
+      const stamp = `${gems}:${basis?.price ?? 0}`;
+      const existing = node.nextElementSibling?.classList.contains(GEM_EQ_CLASS) ? node.nextElementSibling : null;
+      if (!gems) {
+        existing?.remove();
+        node.removeAttribute(GEM_EQ_STAMP);
+        return;
+      }
+      if (existing && node.getAttribute(GEM_EQ_STAMP) === stamp) return;
+      existing?.remove();
+      const inline = Boolean(node.closest('.mk-offer-prices, .mk-sp-prices, .mk-bs-from, .mk-history-amt, .mk-pay-btn'));
+      const badge = buildGemEqNode(gems, basis, quote, inline ? 'is-inline' : '');
+      node.after(badge);
+      node.setAttribute(GEM_EQ_STAMP, stamp);
+    }
+
+    function decorateGemWalletChip(chip, basis, quote) {
+      const b = chip.querySelector('b');
+      if (!b) return;
+      const gems = parseGemAmount(b.textContent);
+      const stamp = `${gems}:${basis?.price ?? 0}`;
+      const existing = chip.querySelector(`:scope > .${GEM_EQ_CLASS}`);
+      if (!gems) {
+        existing?.remove();
+        chip.removeAttribute(GEM_EQ_STAMP);
+        return;
+      }
+      if (existing && chip.getAttribute(GEM_EQ_STAMP) === stamp) return;
+      existing?.remove();
+      chip.append(buildGemEqNode(gems, basis, quote, 'is-chip'));
+      chip.setAttribute(GEM_EQ_STAMP, stamp);
+    }
+
+    function decorateMarketGemValues(market) {
+      if (!market) return;
+      const quote = readGemQuote();
+      const basis = gemQuoteBasis(quote);
+
+      for (const chip of market.querySelectorAll('.mk-chip.mk-gems')) {
+        decorateGemWalletChip(chip, basis, quote);
+      }
+      if (market.dataset.page === 'gems') return;
+      for (const node of market.querySelectorAll('.mk-gem-n:not(.mk-dia-n)')) {
+        decorateGemPriceNode(node, basis, quote);
+      }
     }
 
     // ==== src/tiers/observer.js ====
@@ -4658,9 +4914,11 @@
     }
 
     function syncMarketView(main) {
-      if (document.querySelector('.mk')) {
+      const mk = document.querySelector('.mk');
+      if (mk) {
         ensureStyles();
         decorateTierBadges();
+        decorateMarketGemValues(mk);
       }
       if (main) decorateMarketOffers(main);
       const speciesTools = main?.querySelector(':scope > .mk-offer-tools');

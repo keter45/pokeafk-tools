@@ -11,7 +11,7 @@ const GROUPS = [
     'data/capture.js', 'tiers/common.js', 'tiers/badges.js', 'market/filters.js', 'tiers/dialog.js', 'market/panel.js',
     'tiers/styles.js', 'market/state.js', 'market/tier-sort.js',
     'tiers/nature-tips.js', 'tiers/pc-potential.js', 'market/offer-potential.js',
-    'market/search.js', 'tiers/league-export.js', 'tiers/observer.js',
+    'market/search.js', 'tiers/league-export.js', 'market/gem-value.js', 'tiers/observer.js',
   ] },
   { id: 'monitor', files: ['monitor.js'] },
   { id: 'obs', files: ['obs.js'] },

@@ -181,8 +181,10 @@ function observeGemMarketQuote() {
   if (key === lastCotacaoKey) return;
   lastCotacaoKey = key;
   const at = Date.now();
-  GM_setValue(COTACAO_STORE_KEY, { ...quote, at });
+  const saved = { ...quote, at };
+  GM_setValue(COTACAO_STORE_KEY, saved);
   GM_setValue(COTACAO_STORE_PING, at);
+  if (typeof setGemQuoteCache === 'function') setGemQuoteCache(saved);
 }
 
 function leagueObservedPokemon(hud, id, current) {

@@ -61,9 +61,11 @@ function syncMarket() {
 }
 
 function syncMarketView(main) {
-  if (document.querySelector('.mk')) {
+  const mk = document.querySelector('.mk');
+  if (mk) {
     ensureStyles();
     decorateTierBadges();
+    decorateMarketGemValues(mk);
   }
   if (main) decorateMarketOffers(main);
   const speciesTools = main?.querySelector(':scope > .mk-offer-tools');

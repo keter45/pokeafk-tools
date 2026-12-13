@@ -578,6 +578,47 @@ function installStyles() {
       #pafk-tier-dialog .pafk-tier-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       #pafk-tier-dialog .pafk-tier-controls label:first-child { grid-column: span 2; }
     }
+    /* Conversão compacta das gemas no Mercado da Comunidade ($ e ₽). */
+    .pafk-gem-eq {
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+      margin-top: 2px;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      letter-spacing: -0.01em;
+    }
+    .pafk-gem-eq .pafk-gem-usd { color: #0b6e4f; }
+    .pafk-gem-eq .pafk-gem-sep { color: #8a97b0; font-weight: 600; }
+    .pafk-gem-eq .pafk-gem-gold { color: #945600; }
+    .pafk-gem-eq .pafk-gem-gold.is-missing { color: #6e7b94; font-weight: 600; }
+    .pafk-gem-eq.is-inline {
+      display: inline-flex;
+      margin-top: 0;
+      margin-inline-start: 4px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(21, 41, 100, .06);
+      font-size: 10px;
+      vertical-align: middle;
+    }
+    .pafk-gem-eq.is-chip {
+      display: inline-flex;
+      margin-top: 0;
+      margin-inline-start: 4px;
+      padding-inline-start: 6px;
+      border-left: 1px solid rgba(21, 41, 100, .18);
+      font-size: 10.5px;
+    }
+    :root[data-theme="dark"] .pafk-gem-eq .pafk-gem-usd { color: #5eead4; }
+    :root[data-theme="dark"] .pafk-gem-eq .pafk-gem-sep { color: #7a8499; }
+    :root[data-theme="dark"] .pafk-gem-eq .pafk-gem-gold { color: #f2c14e; }
+    :root[data-theme="dark"] .pafk-gem-eq .pafk-gem-gold.is-missing { color: #9aa4b8; }
+    :root[data-theme="dark"] .pafk-gem-eq.is-inline { background: rgba(255, 255, 255, .08); }
+    :root[data-theme="dark"] .pafk-gem-eq.is-chip { border-left-color: rgba(255, 255, 255, .18); }
   `;
   document.head.append(style);
 }
