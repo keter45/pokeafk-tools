@@ -6,6 +6,7 @@ import { FarmsPage } from '@/features/farms/FarmsPage';
 import { HuntPage } from '@/features/hunt/HuntPage';
 import { LeaguePage } from '@/features/league/LeaguePage';
 import { MovesPage } from '@/features/moves/MovesPage';
+import { StatusPage } from '@/features/status/StatusPage';
 import { LIST } from '@/features/tierlist/data';
 import { TierListPage } from '@/features/tierlist/TierListPage';
 import { useRoute, type Route } from '@/lib/router';
@@ -18,6 +19,7 @@ const NAV: { label: string; href: string; page?: Route['page'] }[] = [
   { label: 'Farms de shiny', href: '#farms', page: 'farms' },
   { label: 'Sugestão de hunt', href: '#hunt', page: 'hunt' },
   { label: 'Guia da Liga', href: '#liga', page: 'liga' },
+  { label: 'Status', href: '#status', page: 'status' },
   { label: 'Cotação', href: '#cotacao', page: 'cotacao' },
   { label: 'Golpes', href: '#moves', page: 'moves' },
 ];
@@ -84,6 +86,7 @@ export function App() {
         {route.page === 'hunt' && <HuntPage query={route.query} />}
         {route.page === 'moves' && <MovesPage />}
         {route.page === 'liga' && <LeaguePage query={route.query} />}
+        {route.page === 'status' && <StatusPage query={route.query} />}
         {route.page === 'cotacao' && <CotacaoPage />}
       </main>
       <Footer />

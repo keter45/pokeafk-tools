@@ -3,7 +3,14 @@ import { useSyncExternalStore } from 'react';
 // Hash routes, so the page stays one HTML file on GitHub Pages: #tier/pve, #farms, #hunt?dex=… (the
 // userscript's "Simular hunts" link uses #hunt?…, like tierlist.html; #liga?conta= opens the Guia da Liga on an account).
 export type ListMode = 'general' | 'pve' | 'boss' | 'pvp';
-export type Route = { page: 'tier'; mode: ListMode } | { page: 'farms' } | { page: 'moves' } | { page: 'hunt'; query: string } | { page: 'liga'; query: string } | { page: 'cotacao' };
+export type Route =
+  | { page: 'tier'; mode: ListMode }
+  | { page: 'farms' }
+  | { page: 'moves' }
+  | { page: 'hunt'; query: string }
+  | { page: 'liga'; query: string }
+  | { page: 'cotacao' }
+  | { page: 'status'; query: string };
 const MODES: ListMode[] = ['general', 'pve', 'boss', 'pvp'];
 
 export function parseRoute(hash: string): Route {
@@ -14,11 +21,14 @@ export function parseRoute(hash: string): Route {
   if (page === 'hunt') return { page: 'hunt', query };
   if (page === 'liga') return { page: 'liga', query };
   if (page === 'cotacao') return { page: 'cotacao' };
+  if (page === 'status' || page === 'calc') return { page: 'status', query };
   return { page: 'tier', mode: MODES.includes(mode as ListMode) ? (mode as ListMode) : 'general' };
 }
 
 export const routeHash = (route: Route) => (route.page === 'tier' ? '#tier/' + route.mode
-  : route.page === 'hunt' || route.page === 'liga' ? '#' + route.page + (route.query ? '?' + route.query : '') : '#' + route.page);
+  : route.page === 'hunt' || route.page === 'liga' || route.page === 'status'
+    ? '#' + route.page + (route.query ? '?' + route.query : '')
+    : '#' + route.page);
 
 export function useRoute() {
   const hash = useSyncExternalStore(
