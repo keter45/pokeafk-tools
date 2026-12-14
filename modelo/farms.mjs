@@ -15,13 +15,12 @@
 // ball-by-ball stepping (rule 2), computed by meanCaptureBalls in capture.mjs.
 // The shiny capture price comes from the game's shinyCatch table (selectStyle: mE), the species' own
 // capture tier, and does not depend on the hunt.
-import { captureMargin, meanCaptureBalls, shinyCaptureMargin } from './capture.mjs';
-export { captureMargin, shinyCaptureMargin };
+import { meanCaptureBalls, shinyCaptureMargin } from './capture.mjs';
+import { LEGENDARY_DEX as LEGENDARY, evolutionParents } from './core.mjs';
 
 const TIER_RANK = { S: 0, A: 1, B: 2, C: 3, D: 4 };
 export const SHINY_PER_HOUR = 1.4;
 const GOOD = new Set(['S', 'A']);
-const LEGENDARY = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386]);
 const faster = (a, b) => (a.catchHours ?? Infinity) - (b.catchHours ?? Infinity);
 export const REGION_NAMES = {
   kanto: 'Kanto', johto: 'Johto', hoenn: 'Hoenn', outland: 'Outland', frontier: 'Fronteira', orre: 'Orre', nightmare: 'Nightmare', castelo: 'Castelo',
@@ -31,8 +30,7 @@ export function buildFarms(snapshot, guide) {
   const { capture, hunts = [], shiny } = snapshot;
   if (!capture || !shiny) return [];
   const byId = new Map(snapshot.species.map(species => [species.id, species]));
-  const parent = new Map();
-  for (const species of snapshot.species) for (const into of species.evolutions) if (!parent.has(into)) parent.set(into, species.id);
+  const parent = evolutionParents(snapshot.species);
   const ancestry = dex => {
     const path = new Set([dex]);
     while (parent.has(dex) && !path.has(parent.get(dex))) {

@@ -53,16 +53,8 @@ function gemQuoteBasis(quote) {
 function parseGemAmount(raw) {
   const text = String(raw ?? '').trim();
   if (!text || text === '—') return 0;
-  const abbr = text.match(/(\d+(?:[.,]\d+)?)\s*([KMBT])\b/i);
-  if (abbr) {
-    const base = Number(abbr[1].replace(',', '.'));
-    const mult = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[abbr[2].toUpperCase()] ?? 1;
-    return Number.isFinite(base) ? Math.round(base * mult) : 0;
-  }
-  const digits = text.match(/\d[\d.]*/)?.[0];
-  if (!digits) return 0;
-  const value = Number(digits.replace(/\./g, ''));
-  return Number.isFinite(value) && value > 0 ? value : 0;
+  const parsed = pafkParseCompactNum(text);
+  return parsed && parsed > 0 ? parsed : 0;
 }
 
 function formatUsdCompact(usd) {
@@ -92,15 +84,7 @@ function formatGoldCompact(gold) {
   return '₽' + Math.round(gold).toLocaleString('pt-BR');
 }
 
-function gemQuoteAge(at) {
-  if (!at) return '';
-  const mins = Math.max(0, Math.round((Date.now() - at) / 60000));
-  if (mins < 1) return 'agora';
-  if (mins < 60) return `há ${mins} min`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `há ${hours} h`;
-  return `há ${Math.round(hours / 24)} d`;
-}
+const gemQuoteAge = at => pafkFormatAge(at);
 
 function gemValueTitle(gems, basis, quote) {
   const usd = gems / GEM_USD_RATE;

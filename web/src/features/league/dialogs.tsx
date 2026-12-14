@@ -5,10 +5,11 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { iconUrl } from '@/lib/sprites';
+import { natureLabel } from '@/lib/pokemon';
 import { cn } from '@/lib/utils';
-import { HUNT, huntSpecies } from '../hunt/data';
+import { HUNT } from '../hunt/data';
 import { recognizeHuntImage } from '../hunt/ocr.js';
+import { SPECIES_ID_OPTIONS } from '../hunt/species-options';
 import { HUNT_IVS, NATURE_NAMES } from '../hunt/state';
 import { BALLS, LEAGUE, monName, money, safeNumber, titleCase, type Stage } from './data';
 import { MonCard } from './parts';
@@ -230,8 +231,6 @@ function Progress() {
 }
 
 // ---- Pokémon ----
-const speciesOptions: ComboOption[] = huntSpecies.map(species => ({ value: String(species.id), label: species.name, search: String(species.id),
-  icon: <img src={iconUrl(species.id)} alt="" width={24} height={24} className="pixel -my-1 size-6" loading="lazy" /> }));
 const NO_MOVE = '__none';
 const moveOptions: ComboOption[] = [{ value: NO_MOVE, label: 'Sem golpe' }, ...Object.entries(LEAGUE.moves)
   .sort((a, b) => a[1].name.localeCompare(b[1].name, 'pt-BR')).map(([key, move]) => ({ value: key, label: move.name }))];
@@ -271,8 +270,8 @@ function EditMon({ zone, index }: { zone: Zone; index: number }) {
 
   const readPrint = async (file: File) => {
     try {
-      const found = await recognizeHuntImage(file, setOcr) as { species?: { id: number }; level?: number; nature?: number; shiny?: boolean; ivs?: number[]; stats?: number[]; moves?: string[] };
-      if (found.species) setDex(found.species.id);
+      const found = await recognizeHuntImage(file, setOcr);
+      if (found.species) setDex(Number(found.species.id));
       if (found.level) setLevelText(String(found.level));
       if (found.nature !== undefined) setNature(String(found.nature));
       if (found.shiny !== undefined) setShiny(found.shiny);
@@ -337,7 +336,7 @@ function EditMon({ zone, index }: { zone: Zone; index: number }) {
       <Grid>
         <div className="grid content-start gap-1">
           <span className="text-xs font-medium text-muted-foreground">Pokémon</span>
-          <Combobox value={dex ? String(dex) : ''} options={speciesOptions} onChange={value => setDex(Number(value))} label="Pokémon"
+          <Combobox value={dex ? String(dex) : ''} options={SPECIES_ID_OPTIONS} onChange={value => setDex(Number(value))} label="Pokémon"
             placeholder="Escolha a espécie" searchPlaceholder="Nome ou número" empty="Nenhuma espécie." />
         </div>
         <label className="grid content-start gap-1">
@@ -346,7 +345,7 @@ function EditMon({ zone, index }: { zone: Zone; index: number }) {
           {zone !== 'wanted' && level && level > profile.trainer
             ? <Hint>Ao salvar, o treinador sobe do Nv. {profile.trainer} para o Nv. {level}, porque o Pokémon não passa do nível do treinador.</Hint> : null}
         </label>
-        <SelectField label="Natureza" value={nature} onChange={setNature} items={[['none', 'Não informada'], ...NATURE_NAMES.map((name, i) => [String(i), name] as [string, string])]} />
+        <SelectField label="Natureza" value={nature} onChange={setNature} items={[['none', 'Não informada'], ...NATURE_NAMES.map((_, i) => [String(i), natureLabel(i, 'short')] as [string, string])]} />
         <NumField name="xp" label="XP total do Pokémon" value={mon.xp} min={0} max={1e15} />
         <CheckField name="shiny" label="Shiny" checked={shiny} onChange={setShiny} />
         <CheckField name="candy" label="Já usou Doce Dourado" checked={mon.candy} />

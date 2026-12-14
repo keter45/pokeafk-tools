@@ -1,17 +1,19 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Search, Sparkles, X } from 'lucide-react';
+import { ChevronDown, Sparkles } from 'lucide-react';
+import { ActiveFilterChips, EmptyState, LabeledSelect, SearchInput, type FilterChip } from '@/components/form-controls';
+import { HelpButton, PageTitle } from '@/components/help-block';
+import { Sprite } from '@/components/sprite';
+import { TierBadge, type Tier } from '@/components/tier-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { HelpButton, PageTitle } from '@/components/help-block';
-import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Sprite } from '@/components/sprite';
-import { TierBadge, type Tier } from '@/components/tier-badge';
 import { hoursText, integer, plural } from '@/lib/format';
 import { artUrl, iconUrl } from '@/lib/sprites';
+import { readStorage, writeStorage } from '@/lib/storage';
 import { cn } from '@/lib/utils';
+import { LIST } from '../tierlist/data';
 import {
   DEFAULT_FILTERS, FARM_REGIONS, REGIONS, filterFarms, meta,
   type FarmFilters, type FarmHunt, type FarmRow, type MethodFilter, type SortKey,
@@ -24,15 +26,13 @@ const SORTS: Record<SortKey, string> = { tier: 'Tier e tempo', time: 'Menor temp
 const METHOD_FILTERS: Record<MethodFilter, string> = { all: 'Qualquer método', land: 'Terra', surf: 'Surf', rod: 'Vara (qualquer)' };
 
 function loadFilters(): FarmFilters {
-  try { return { ...DEFAULT_FILTERS, ...JSON.parse(localStorage.getItem(STORE) || '{}'), query: '' }; } catch { return DEFAULT_FILTERS; }
+  return { ...DEFAULT_FILTERS, ...readStorage<Partial<FarmFilters>>(STORE, {}), query: '' };
 }
 
 export function FarmsPage() {
   const [filters, setFilters] = useState(loadFilters);
   const [open, setOpen] = useState<Set<number>>(() => new Set());
-  useEffect(() => {
-    try { localStorage.setItem(STORE, JSON.stringify({ ...filters, query: '' })); } catch { /* private mode */ }
-  }, [filters]);
+  useEffect(() => writeStorage(STORE, { ...filters, query: '' }), [filters]);
   const set = <K extends keyof FarmFilters>(key: K, value: FarmFilters[K]) => setFilters(current => ({ ...current, [key]: value }));
   const rows = useMemo(() => filterFarms(filters), [filters]);
   const options = rows.reduce((sum, row) => sum + row.hunts.length, 0);
@@ -47,7 +47,7 @@ export function FarmsPage() {
   return (
     <div className="mx-auto grid max-w-[1400px] gap-4 px-4 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle help={<Help />}><Sparkles className="size-5 text-shiny" aria-hidden />Farms de shiny</PageTitle>
+        <PageTitle help={<HelpButton help={LIST.help.farm} />}><Sparkles className="size-5 text-shiny" aria-hidden />Farms de shiny</PageTitle>
         <dl className="flex gap-2">
           <Stat label="Linhas" value={integer.format(rows.length)} />
           <Stat label="Opções" value={integer.format(options)} />
@@ -59,10 +59,7 @@ export function FarmsPage() {
       <Applied filters={filters} set={set} reset={() => setFilters({ ...DEFAULT_FILTERS })} />
 
       {rows.length === 0 ? (
-        <div className="grid justify-items-center gap-3 rounded-xl border border-dashed p-10 text-center">
-          <p className="font-medium">Nenhuma hunt com esses filtros.</p>
-          <Button variant="outline" onClick={() => setFilters({ ...DEFAULT_FILTERS })}>Limpar filtros</Button>
-        </div>
+        <EmptyState message="Nenhuma hunt com esses filtros." onAction={() => setFilters({ ...DEFAULT_FILTERS })} />
       ) : (
         <>
           <FarmTable rows={rows} grouped={filters.sort === 'tier'} maxHours={maxHours} open={open} toggle={toggle} />
@@ -95,11 +92,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 function Toolbar({ filters, set }: { filters: FarmFilters; set: <K extends keyof FarmFilters>(key: K, value: FarmFilters[K]) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2">
-      <label className="relative w-full sm:w-auto sm:min-w-56 sm:flex-1 sm:max-w-72">
-        <span className="sr-only">Buscar Pokémon ou lugar</span>
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input type="search" value={filters.query} onChange={event => set('query', event.target.value)} placeholder="Buscar Pokémon ou lugar" className="pl-8" />
-      </label>
+      <SearchInput label="Buscar Pokémon ou lugar" value={filters.query} onChange={value => set('query', value)} className="sm:min-w-56" />
       <ToggleGroup type="multiple" variant="outline" value={filters.tiers}
         onValueChange={value => value.length && set('tiers', value as Tier[])} aria-label="Tier da evolução">
         {(['S', 'A'] as const).map(tier => (
@@ -108,26 +101,12 @@ function Toolbar({ filters, set }: { filters: FarmFilters; set: <K extends keyof
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <Select value={filters.region} onValueChange={value => set('region', value)}>
-        <SelectTrigger aria-label="Região" className="min-w-0 flex-1 basis-36 sm:w-40 sm:flex-none"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">Todas as regiões</SelectItem>
-          {FARM_REGIONS.map(region => <SelectItem key={region} value={region}>{REGIONS[region]}</SelectItem>)}
-        </SelectContent>
-      </Select>
-      <Select value={filters.method} onValueChange={value => set('method', value as MethodFilter)}>
-        <SelectTrigger aria-label="Método de encontro" className="min-w-0 flex-1 basis-36 sm:w-40 sm:flex-none"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          {Object.entries(METHOD_FILTERS).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
-        </SelectContent>
-      </Select>
-      <Select value={String(filters.maxLevel)} onValueChange={value => set('maxLevel', Number(value))}>
-        <SelectTrigger aria-label="Nível recomendado máximo" className="min-w-0 flex-1 basis-36 sm:w-40 sm:flex-none"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="0">Qualquer nível</SelectItem>
-          {LEVELS.map(level => <SelectItem key={level} value={String(level)}>Nv. rec. até {level}</SelectItem>)}
-        </SelectContent>
-      </Select>
+      <LabeledSelect label="Região" value={filters.region} onChange={value => set('region', value)} triggerClassName="basis-36 sm:w-40"
+        options={[['all', 'Todas as regiões'], ...FARM_REGIONS.map((region): [string, string] => [region, REGIONS[region]])]} />
+      <LabeledSelect label="Método de encontro" value={filters.method} onChange={value => set('method', value as MethodFilter)} triggerClassName="basis-36 sm:w-40"
+        options={Object.entries(METHOD_FILTERS)} />
+      <LabeledSelect label="Nível recomendado máximo" value={String(filters.maxLevel)} onChange={value => set('maxLevel', Number(value))} triggerClassName="basis-36 sm:w-40"
+        options={[['0', 'Qualquer nível'], ...LEVELS.map((level): [string, string] => [String(level), 'Nv. rec. até ' + level])]} />
       <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
         <span className="text-xs font-medium text-muted-foreground" id="farm-sort">Ordenar</span>
         <Select value={filters.sort} onValueChange={value => set('sort', value as SortKey)}>
@@ -143,49 +122,13 @@ function Toolbar({ filters, set }: { filters: FarmFilters; set: <K extends keyof
 
 /** Active filters as removable chips, and one button that resets all (PatternFly filter toolbar). */
 function Applied({ filters, set, reset }: { filters: FarmFilters; set: <K extends keyof FarmFilters>(key: K, value: FarmFilters[K]) => void; reset: () => void }) {
-  const chips: [string, () => void][] = [];
-  if (filters.query.trim()) chips.push(['Busca: ' + filters.query.trim(), () => set('query', '')]);
-  if (filters.tiers.length === 1) chips.push(['Só tier ' + filters.tiers[0], () => set('tiers', ['S', 'A'])]);
-  if (filters.region !== 'all') chips.push([REGIONS[filters.region], () => set('region', 'all')]);
-  if (filters.method !== 'all') chips.push([METHOD_FILTERS[filters.method], () => set('method', 'all')]);
-  if (filters.maxLevel) chips.push(['Nv. rec. até ' + filters.maxLevel, () => set('maxLevel', 0)]);
-  if (!chips.length) return null;
-  return (
-    <div className="-mt-2 flex flex-wrap items-center gap-2" role="region" aria-label="Filtros ligados">
-      {chips.map(([label, remove]) => (
-        <Badge key={label} variant="secondary" className="gap-1 py-1 pr-1 pl-2.5 text-xs">
-          {label}
-          <button type="button" onClick={remove} className="rounded-full p-0.5 hover:bg-foreground/10" aria-label={'Remover ' + label}><X className="size-3" /></button>
-        </Badge>
-      ))}
-      <Button variant="link" size="sm" className="h-auto px-1" onClick={reset}>Limpar filtros</Button>
-    </div>
-  );
-}
-
-function Help() {
-  return (
-    <HelpButton title="Como estimamos o tempo de captura" lead="Onde capturar mais rápido um shiny que evolui para tier S ou A.">
-      <div className="grid gap-2 text-sm md:grid-cols-3">
-        <Formula label="Shinies da forma por hora" value={`${String(meta.shinyPerHour).replace('.', ',')} × fração dos encontros`} />
-        <Formula label="AFK Balls em média" value="preço de captura ÷ (1 + margem VIP) ÷ valor da AFK Ball" />
-        <Formula label="Horas por captura" value="AFK Balls em média ÷ shinies da forma por hora" />
-        <p className="text-muted-foreground md:col-span-3">
-          Cada AFK Ball soma {integer.format(meta.afkValue)} à Sorte acumulada do VIP. Quando várias formas valem na mesma hunt e método, os ritmos se somam.
-          No empate, a forma menos evoluída vem primeiro. Outland fica de fora: lá os shinies não vêm da tabela da hunt.
-        </p>
-      </div>
-    </HelpButton>
-  );
-}
-
-function Formula({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="grid gap-0.5 rounded-lg bg-muted px-3 py-2">
-      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
-      <span className="font-medium">{value}</span>
-    </div>
-  );
+  const chips: FilterChip[] = [];
+  if (filters.query.trim()) chips.push({ key: 'q', label: 'Busca: ' + filters.query.trim(), remove: () => set('query', '') });
+  if (filters.tiers.length === 1) chips.push({ key: 't', label: 'Só tier ' + filters.tiers[0], remove: () => set('tiers', ['S', 'A']) });
+  if (filters.region !== 'all') chips.push({ key: 'r', label: REGIONS[filters.region], remove: () => set('region', 'all') });
+  if (filters.method !== 'all') chips.push({ key: 'm', label: METHOD_FILTERS[filters.method], remove: () => set('method', 'all') });
+  if (filters.maxLevel) chips.push({ key: 'lv', label: 'Nv. rec. até ' + filters.maxLevel, remove: () => set('maxLevel', 0) });
+  return <ActiveFilterChips chips={chips} onClear={reset} />;
 }
 
 function TierHeading({ tier, count }: { tier: Tier; count: number }) {

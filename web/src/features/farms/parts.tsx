@@ -1,4 +1,5 @@
 import { Fish, Footprints, Medal, Waves } from 'lucide-react';
+import { MetricBar } from '@/components/form-controls';
 import { InfoTip, TipBody } from '@/components/info-tip';
 import { TierBadge } from '@/components/tier-badge';
 import { decimal, hoursText, integer, plural } from '@/lib/format';
@@ -50,13 +51,11 @@ export function Finals({ finals, dex }: { finals: FarmFinal[]; dex: number }) {
 
 /** Relative catch time: the bar grows with the hours (shorter is faster), the number carries the value. */
 export function TimeBar({ hours, max, className }: { hours: number | null; max: number; className?: string }) {
-  const width = hours && max ? Math.max(6, Math.round(100 * hours / max)) : 0;
+  const ratio = hours && max ? Math.max(0.06, hours / max) : 0;
   return (
     <div className={cn('grid gap-1', className)}>
       <span className="text-base font-bold tabular-nums">{hoursText(hours)}</span>
-      <span className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
-        <span className="block h-full rounded-full bg-primary/70" style={{ width: width + '%' }} />
-      </span>
+      <MetricBar ratio={ratio} barClassName="bg-primary/70" />
     </div>
   );
 }

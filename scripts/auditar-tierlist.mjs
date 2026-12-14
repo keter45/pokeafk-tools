@@ -5,6 +5,7 @@
 // attack like Metal Claw stacks in the game). What to look for: a move that adds far more with the others
 // than alone, a weak species in S or A, a Mega below its base form.
 import { readFile } from 'node:fs/promises';
+import { cheapMachinesOf } from '../modelo/core.mjs';
 import { INTERNALS, battleStats, buildGuide } from '../modelo/rank-pokemon.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
 
@@ -12,7 +13,7 @@ const { simulatePve, simulatePvp, simulateBoss, scoreHunt, classify, typeKey, CH
 const withTm = process.argv[2] === 'tm';
 const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
 const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
-const machines = withTm ? [...snapshot.hms, ...snapshot.tms] : snapshot.hms;
+const machines = withTm ? [...snapshot.hms, ...snapshot.tms] : cheapMachinesOf(snapshot);
 const rules = { focusPunchFails: withTm };
 const huntData = buildHuntData(snapshot, CHART);
 const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines, ...rules, snapshot, huntData });

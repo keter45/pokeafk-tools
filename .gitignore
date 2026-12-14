@@ -4,3 +4,7 @@
 # Cópia local do cliente do jogo (node scripts/download-game.mjs)
 game-copy/
 obs-widget/.estado.json
+
+# Arquivos temporários locais de testes/sessão
+.claude/scheduled_tasks.lock
+.claude/prints/

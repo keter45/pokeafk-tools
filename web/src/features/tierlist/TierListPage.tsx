@@ -1,9 +1,10 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { HelpButton, PageTitle } from '@/components/help-block';
+import { EmptyState } from '@/components/form-controls';
 import { TIER_BG } from '@/components/tier-badge';
-import { Button } from '@/components/ui/button';
 import { decimal, integer, searchKey } from '@/lib/format';
 import type { ListMode } from '@/lib/router';
+import { readStorage, writeStorage } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { BossPicker } from './BossPicker';
 import { DetailSheet } from './DetailSheet';
@@ -16,10 +17,7 @@ const STORE = 'pafk-beta-tier';
 const MODES: ListMode[] = ['general', 'pve', 'boss', 'pvp'];
 
 function loadFilters(): ListFilters {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
-    return { ...DEFAULT_LIST_FILTERS, ...saved, query: '', types: [], vs: [] };
-  } catch { return DEFAULT_LIST_FILTERS; }
+  return { ...DEFAULT_LIST_FILTERS, ...readStorage<Partial<ListFilters>>(STORE, {}), query: '', types: [], vs: [] };
 }
 
 export function TierListPage({ mode }: { mode: ListMode }) {
@@ -27,7 +25,7 @@ export function TierListPage({ mode }: { mode: ListMode }) {
   const [open, setOpen] = useState<Entry | null>(null);
   useEffect(() => {
     const { query: _q, types: _t, vs: _v, ...kept } = filters;
-    try { localStorage.setItem(STORE, JSON.stringify(kept)); } catch { /* private mode */ }
+    writeStorage(STORE, kept);
   }, [filters]);
   const set = <K extends keyof ListFilters>(key: K, value: ListFilters[K]) => setFilters(current => ({ ...current, [key]: value }));
   const deferred = useDeferredValue(filters);
@@ -85,10 +83,7 @@ export function TierListPage({ mode }: { mode: ListMode }) {
         </p>
       )}
       {list.length === 0 ? (
-        <div className="grid justify-items-center gap-3 rounded-xl border border-dashed p-10 text-center">
-          <p className="font-medium">Nenhum Pokémon com esses filtros.</p>
-          <Button variant="outline" onClick={() => setFilters(current => ({ ...DEFAULT_LIST_FILTERS, moveSet: current.moveSet }))}>Limpar filtros</Button>
-        </div>
+        <EmptyState message="Nenhum Pokémon com esses filtros." onAction={() => setFilters(current => ({ ...DEFAULT_LIST_FILTERS, moveSet: current.moveSet }))} />
       ) : TIERS.map(tier => {
         const members = list.filter(entry => score(entry).tier === tier);
         if (!members.length) return null;

@@ -15,11 +15,11 @@
 //   overrides: {huntId: {bulk, xp:{dex: mult}}}   (optional, per-hunt tweaks of the game)
 // }
 
-export const NATURES = ['Hardy', 'Lonely', 'Brave', 'Adamant', 'Naughty', 'Bold', 'Docile', 'Relaxed', 'Impish',
-  'Lax', 'Timid', 'Hasty', 'Serious', 'Jolly', 'Naive', 'Modest', 'Mild', 'Quiet', 'Bashful', 'Rash', 'Calm',
-  'Gentle', 'Sassy', 'Careful', 'Quirky'];
-// Nature index n raises NATURE_STATS[floor(n / 5)] and lowers NATURE_STATS[n % 5] (the game's Br).
-const NATURE_STATS = ['atk', 'def', 'spe', 'spa', 'spd'];
+import {
+  HIGH_CRIT, MULTI_HITS as HITS, NATURES, calcStats, clamp, mulberry32 as seeded,
+} from './core.mjs';
+
+export { NATURES };
 // The game's constants of the estimate (wc and SN in main-*.js).
 export const ESTIMATE = {
   setupS: 1.4, perTtk: 1.2, floorS: 1.8, floorPackS: 2.6, areaTargets: 0.65,
@@ -37,41 +37,20 @@ export const ESTIMATE = {
 // Hoenn levels are shown remapped (Fr in selectStyle-*.js): 175–275 → 200–300.
 const HOENN = { from: 175, to: 275, low: 200, high: 300 };
 const AREA_SHAPES = new Set(['cone', 'circle', 'area', 'beam']);
-const HITS = { EFFECT_MULTI_HIT: 3, EFFECT_DOUBLE_HIT: 2, EFFECT_TWINEEDLE: 2, EFFECT_TRIPLE_KICK: 3 };
-const HIGH_CRIT = new Set(['EFFECT_HIGH_CRITICAL', 'EFFECT_RAZOR_WIND', 'EFFECT_SKY_ATTACK', 'EFFECT_BLAZE_KICK', 'EFFECT_POISON_TAIL']);
-
-const clamp = (min, max, value) => Math.max(min, Math.min(max, value));
 
 export function displayLevel(region, level) {
   return region !== 'hoenn' ? level : Math.round(HOENN.low + (level - HOENN.from) * (HOENN.high - HOENN.low) / (HOENN.to - HOENN.from));
 }
 
-// IV class bonus (j1): all six IVs summing 186 (all 31) give +5%; from 163 up, a linear part of it.
-function ivBonus(ivs) {
-  if (!ivs || ivs.length !== 6) return 1;
-  const sum = ivs.reduce((total, value) => total + clamp(0, 31, Math.floor(value || 0)), 0);
-  return sum >= 186 ? 1.05 : sum >= 163 ? 1 + 0.025 * (sum - 163) / 22 : 1;
-}
-
 // Stats at a level (z1/q3): Gen 3 formula without EVs, nature ±10%, times (shiny + Star Sign) and the IV bonus.
-const STAR_BONUS = [0, 0.2, 0.5, 1, 1, 1];
 export function statsOf(data, species, level, ivs, nature = 0, shiny = false, starSign = 0) {
-  const base = species.base;
-  const mult = (Math.max(shiny ? data.config.shinyStats : 1, 1) + (STAR_BONUS[starSign] ?? 0)) * ivBonus(ivs);
-  const up = NATURE_STATS[Math.floor(nature / 5)];
-  const down = NATURE_STATS[nature % 5];
-  const stat = (value, iv, key) => {
-    const raw = Math.floor((2 * value + iv) * level / 100) + 5;
-    return up === down ? raw : Math.floor(raw * (key === up ? 1.1 : key === down ? 0.9 : 1));
-  };
-  return {
-    hp: species.id === 292 ? 1 : Math.floor((Math.floor((2 * base.hp + ivs[0]) * level / 100) + level + 10) * mult),
-    atk: Math.floor(stat(base.atk, ivs[1], 'atk') * mult),
-    def: Math.floor(stat(base.def, ivs[2], 'def') * mult),
-    spa: Math.floor(stat(base.spa, ivs[3], 'spa') * mult),
-    spd: Math.floor(stat(base.spd, ivs[4], 'spd') * mult),
-    spe: Math.floor(stat(base.spe, ivs[5], 'spe') * mult),
-  };
+  return calcStats(species.base, level, ivs, {
+    nature,
+    shiny,
+    shinyStats: data.config.shinyStats,
+    starSign,
+    isShedinja: species.id === 292,
+  });
 }
 
 // Interval between moves (Ny), in ms.
@@ -171,16 +150,6 @@ export const PACK = {
   maxLoss: 1,
 };
 const DAMAGING = move => move && (move.power > 0 || ['EFFECT_LEVEL_DAMAGE', 'EFFECT_DRAGON_RAGE', 'EFFECT_SONICBOOM'].includes(move.effect));
-// Small seeded generator (mulberry32), so the page and Node give the same numbers.
-function seeded(seed) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6D2B79F5) >>> 0;
-    let value = Math.imul(state ^ (state >>> 15), 1 | state);
-    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-  };
-}
 // "around": each one in a random direction, 1 to 2 tiles away. "sides": two groups on opposite sides,
 // 2 tiles away, the members of a group side by side.
 function layout(kind, size, random) {
@@ -491,10 +460,6 @@ export function huntGoldCeiling(data, mon, hunt) {
 }
 // The moveset (up to 4 of "pool") whose best recommended hunt (viable: at most PACK.maxHits hits per knockout and maxLoss)
 // gives the most XP per hour (or net gold per hour when objective === 'gold'). Only damaging moves count.
-export function searchMoveset(data, mon, pool, options) {
-  const steps = searchMovesetSteps(data, mon, pool, options);
-  for (;;) { const step = steps.next(); if (step.done) return step.value; }
-}
 // costs: {moveKey: share} for moves that cost something to learn (an HM, a TM): a moveset with them must
 // give that share more XP/₽ per hour (each one) to win, like HM_MIN_GAIN in the tier list (3%), so a free
 // level-up move is not swapped for a bought one over a tiny gain.

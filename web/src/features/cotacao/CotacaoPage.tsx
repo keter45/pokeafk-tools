@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, Coins, Diamond, DollarSign, Gem, Info, RefreshCw, SlidersHorizontal, TrendingUp } from 'lucide-react';
+import { MetricBar } from '@/components/form-controls';
 import { HelpButton, PageTitle } from '@/components/help-block';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { decimal, integer } from '@/lib/format';
+import { decimal, integer, timeAgo } from '@/lib/format';
 import { shortNumber } from '@/lib/pokemon';
+import { readStorage, writeStorage } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { LIST } from '../tierlist/data';
 import {
@@ -15,35 +17,7 @@ import {
   type CotacaoConfig, type CurrencyKey, type MarketSnapshot, type PriceBasis,
 } from './math';
 
-type HelpPage = { lead: string; summary: string; body: string };
-
 const STORE = 'pafk-cotacao';
-
-const COTACAO_HELP: HelpPage = {
-  lead: 'Cotação rápida entre Gold (₽), Gemas e USDT, com equivalentes em Reais e Diamantes.',
-  summary: 'Regras e taxas oficiais das moedas',
-  body: `
-    <div class="help-topic">
-      <h4>As três moedas</h4>
-      <ul>
-        <li><strong>Gold (₽):</strong> farmado nas caças e trocado por gemas no Mercado.</li>
-        <li><strong>Gemas:</strong> moeda do Mercado e do saque. <strong>100 gemas = 1 USDT</strong> (Solana) e <strong>12 gemas = 1 diamante</strong> (só de ida).</li>
-        <li><strong>Diamantes:</strong> <strong>R$ 0,60 no Pix</strong>; compram VIP, boosts e itens da loja. Nunca viram gemas nem sacam.</li>
-      </ul>
-    </div>
-    <div class="help-topic">
-      <h4>Taxas oficiais</h4>
-      <ul>
-        <li><strong>Mercado (₽ → Gemas):</strong> −10% em gemas.</li>
-        <li><strong>Mercado (Gemas → ₽):</strong> −5% em ₽.</li>
-        <li><strong>Saque (Gemas → USDT):</strong> −10% no saque.</li>
-      </ul>
-    </div>
-    <div class="help-topic">
-      <h4>Sincronização com o jogo</h4>
-      <p>Com o userscript <strong>PokeAFK Tools</strong>, abrir <strong>Mercado → Gemas</strong> preenche a cotação automaticamente.</p>
-    </div>`,
-};
 
 const brl2 = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const brl3 = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 3, maximumFractionDigits: 3 });
@@ -68,28 +42,8 @@ function formatInput(key: CurrencyKey, value: number): string {
   return String(Math.round(value * 10000) / 10000);
 }
 
-function loadConfig(): CotacaoConfig {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE) || '{}') as Partial<CotacaoConfig>;
-    return { ...DEFAULT_CONFIG, ...saved };
-  } catch {
-    return DEFAULT_CONFIG;
-  }
-}
-
-function saveConfig(cfg: CotacaoConfig) {
-  try { localStorage.setItem(STORE, JSON.stringify(cfg)); } catch { /* private mode */ }
-}
-
-function timeAgo(at?: number): string {
-  if (!at) return '';
-  const mins = Math.max(0, Math.round((Date.now() - at) / 60_000));
-  if (mins < 1) return 'agora';
-  if (mins < 60) return `há ${mins} min`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `há ${hours} h`;
-  return `há ${Math.round(hours / 24)} d`;
-}
+const loadConfig = (): CotacaoConfig => ({ ...DEFAULT_CONFIG, ...readStorage<Partial<CotacaoConfig>>(STORE, {}) });
+const saveConfig = (cfg: CotacaoConfig) => writeStorage(STORE, cfg);
 
 function pickMarketPrice(market: MarketSnapshot | undefined, basis: PriceBasis): number | undefined {
   if (!market) return undefined;
@@ -136,9 +90,7 @@ function CompareBar({ label, sub, valueText, pct, highlight, tone }: {
         </span>
         <span className="font-bold tabular-nums">{valueText}</span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
-        <div className={cn('h-full rounded-full transition-[width] duration-200', tone)} style={{ width: `${Math.max(8, Math.min(100, Math.round(pct)))}%` }} />
-      </div>
+      <MetricBar ratio={Math.max(0.08, pct / 100)} className="h-2" barClassName={tone} />
       <p className="text-[11px] text-muted-foreground tabular-nums">{sub}</p>
     </div>
   );
@@ -161,8 +113,9 @@ export function CotacaoPage() {
 
   // Listen for live gem market prices sent by the PokeAFK Tools userscript bridge (src/league-bridge.js).
   useEffect(() => {
+    const targetOrigin = location.origin && location.origin !== 'null' ? location.origin : '*';
     const onMessage = (event: MessageEvent) => {
-      if (event.source !== window || event.data?.source !== 'pokeafk-tools' || event.data?.type !== 'cotacao-sync') return;
+      if (event.source !== window || (targetOrigin !== '*' && event.origin !== targetOrigin) || event.data?.source !== 'pokeafk-tools' || event.data?.type !== 'cotacao-sync') return;
       let quote: MarketSnapshot | null = null;
       try {
         quote = typeof event.data.quote === 'string' ? JSON.parse(event.data.quote) : event.data.quote;
@@ -179,7 +132,7 @@ export function CotacaoPage() {
       });
     };
     window.addEventListener('message', onMessage);
-    window.postMessage({ source: 'pokeafk-guide', type: 'cotacao-request' }, '*');
+    window.postMessage({ source: 'pokeafk-guide', type: 'cotacao-request' }, targetOrigin);
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
@@ -228,7 +181,7 @@ export function CotacaoPage() {
   const rates = useMemo(() => computeRates(cfg), [cfg]);
   const converted = useMemo(() => convertCurrency(source, amount, cfg), [source, amount, cfg]);
   const farm = useMemo(() => computeFarmYield(cfg), [cfg]);
-  const help = (LIST.help as Record<string, HelpPage>).cotacao ?? COTACAO_HELP;
+  const help = LIST.help.cotacao;
 
   const goal = Math.max(1, cfg.diamondGoal || 1);
   const goalPixBrl = goal * rates.diamondBrlPix;

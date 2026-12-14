@@ -136,6 +136,24 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
         + topic('Sincronização automática com o jogo',
           '<p>Com o userscript <strong>PokeAFK Tools</strong> instalado, basta abrir a aba <strong>Gemas</strong> no Mercado da Comunidade dentro do jogo para a cotação atual aparecer aqui automaticamente.</p>'),
     },
+    status: {
+      lead: 'Compare dois Pokémon lado a lado para medir o impacto real de IVs, Shiny, natureza, Lab Boost e Star Sign.',
+      summary: 'Como o pokeAFK calcula os atributos',
+      body: topic('Fórmula oficial dos atributos',
+        formulas(['HP', '⌊(⌊(2 × Base + IV efetivo) × Nv ÷ 100⌋ + Nv + 10) × Mult⌋'],
+          ['Demais atributos', '⌊⌊(⌊(2 × Base + IV efetivo) × Nv ÷ 100⌋ + 5) × Natureza⌋ × Mult⌋'],
+          ['Multiplicador global', '(Shiny + Star Sign) × Bônus de IV']),
+        '<p><strong>Shedinja</strong> tem HP fixo em 1. O jogo não usa EVs.</p>')
+        + topic('Shiny, Natureza e Bônus de IV', `<ul>
+          <li><strong>Shiny:</strong> multiplica os 6 atributos por <strong>1,5× (+50%)</strong>. Como HP e Defesas sobem juntos, a sobrevivência sobe ~2,25×.</li>
+          <li><strong>Natureza:</strong> <strong>+10%</strong> em um atributo e <strong>−10%</strong> em outro (ou neutra).</li>
+          <li><strong>Bônus de IV (Tier 1):</strong> só conta pelos <strong>IVs originais</strong>. Soma <strong>186/186 (6×31)</strong> dá <strong>+5%</strong>; de <strong>163 a 185</strong> dá até <strong>+2,5%</strong> lineares.</li>
+          <li><strong>Lab Boost e Star Sign:</strong> Lab soma até +10 IV (Nv. 10) e +0,5 por nível até o Nv. 15 (+12,5 IV), sem alterar o Bônus de IV. Star Sign soma +20%, +50% ou +100% ao multiplicador base.</li>
+        </ul>`)
+        + topic('DPS efetivo e equivalência de nível',
+          '<p>No pokeAFK, <strong>Velocidade</strong> reduz o intervalo entre golpes (GCD, entre 0,7 s e 2,0 s). O <strong>DPS efetivo</strong> combina o ataque principal com a cadência (<code>Ataque ÷ GCD</code>) para mostrar qual Pokémon causa mais dano por segundo.</p>',
+          '<p>A <strong>equivalência de nível</strong> mostra até que nível o Pokémon mais fraco precisaria upar para alcançar o mesmo DPS do mais forte.</p>'),
+    },
   };
   return pages;
 }

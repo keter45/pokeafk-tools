@@ -2,7 +2,7 @@
 
 Como a tier list e os movesets recomendados são calculados, passo a passo. Escrito à mão; o código fica em `rank-pokemon.mjs` e os números atuais das constantes em `constantes.md` (gerado). A origem de cada mecânica (código do jogo, texto do jogo, usuário ou estimativa) está em `mecanicas.md`.
 
-Última revisão: 2026-12-02.
+Última revisão: 2026-12-14.
 
 ## 1. De onde vêm os dados
 
@@ -18,7 +18,7 @@ Nada é digitado à mão: um patch do jogo muda o catálogo e `atualizar-tierlis
 ## 2. Quais golpes cada Pokémon pode usar
 
 - Golpes por nível da **linha evolutiva inteira** (o jogo deixa relembrar golpes das pré-evoluções).
-- **HMs** da Loja de Celadon (Cut, Rock Smash, Strength, Surf, Waterfall, Fly, Dive), só para espécies compatíveis. TMs entram só na lista "Com TMs" da página.
+- **HMs** da Loja de Celadon (Cut, Rock Smash, Strength, Surf, Waterfall, Fly, Dive) e **Mini TMs** da Mini TM Box, só para espécies compatíveis (`cheapMachinesOf`). TMs raras da TM Box entram só na lista "Com TMs" da página.
 - Ficam de fora: golpes que o jogo marca como não implementados, golpes de poder variável ou que sacrificam o usuário (Explosion, Memento, OHKO, Counter…), e golpes de status sem efeito simulado (Hail, Taunt, Encore…).
 - **Ataque principal:** os golpes de dano seguem o maior entre Atq e Atq. Esp. base. Com menos de 15% de diferença (`MAIN_STAT_RATIO`), o Pokémon é misto e usa os dois. Dano fixo (Night Shade, Seismic Toss) vale sempre.
 - Pré-evoluções usam a evolução final como referência. Megas e lendários têm categoria própria e não entram no cálculo dos percentis.
@@ -117,7 +117,7 @@ Para cada espécie e cada lista (PvE e PvP), separadamente:
 3. **Hill climb:** a partir das 3 melhores, troca qualquer vaga por qualquer candidato (dano ou status: o melhor reforço próprio, a melhor redução no oponente, cura, sono, clima…) enquanto melhorar mais de 0,5%. No PvE só entram reforços de Atq, Atq. Esp. e Velocidade e clima de sol ou chuva.
 4. **HM só se valer a compra:** uma HM sai se um golpe por nível ou a vaga vazia perder no máximo 3% (`HM_MIN_GAIN`).
 5. **Contrapartida:** se o resultado tem um golpe com contrapartida (seção 6b), a busca é refeita sem ele (até 2 golpes) e fica o melhor dos dois. Assim um golpe mais fraco, mas sem custo, entra quando rende mais.
-6. **Vagas de reserva:** golpes que a simulação nunca usou (o AUTO preferiu outro) e vagas sobrando podem receber golpes de dano por nível, na ordem do dano real com o atributo do próprio Pokémon (bônus de 25% para tipo ainda não coberto; nunca HM). Cada troca é **simulada** e só fica se o resultado não cair: o AUTO usa qualquer golpe pronto mais forte, então um golpe a mais pode atrapalhar (Superpower baixando o Ataque), e no duelo um golpe pouco usado ainda dá cobertura de tipos. Sem reserva que sirva, a vaga fica livre e o moveset avisa. A nota é a do moveset mostrado.
+6. **Vagas de reserva:** golpes que a simulação nunca usou (o AUTO preferiu outro) e vagas sobrando são preenchidos com golpes livres (sem HM/TM), na ordem do dano real com o atributo do próprio Pokémon (bônus de 25% para tipo ainda não coberto). Cada troca é **simulada** (`fillSlots`), escolhendo o golpe livre que menos derruba o resultado (todo moveset sai com 4 golpes, salvo espécies que não possuem 4 golpes aprendíveis). A nota é a do moveset mostrado.
 
 ## 8. Natureza, IVs e tier
 
@@ -132,7 +132,7 @@ Para cada espécie e cada lista (PvE e PvP), separadamente:
 1. Baixa o catálogo atual da Poképédia (`collect-pokepedia.mjs`). Se o arquivo do catálogo é o mesmo, para aqui.
 2. Compara com o anterior (`patch-diff.mjs`): espécies, atributos, golpes aprendidos, golpes novos e alterados (poder, recarga, preparo, forma, alcance, velocidade, desvio, efeitos), HMs, TMs, Megas, hunts e regras de captura.
 3. Confere se o jogo trouxe algo que o modelo ainda não conhece: campo novo na tabela de combate, forma nova de golpe, tipo de efeito novo (lista em `KNOWN_SCHEMA`). Se trouxe, o relatório pede revisão.
-4. Recalcula tudo (`build-data`, `build-reference`, `build-tierlist-page`, `build-userscript`), sobe a versão do userscript se os dados mudaram e confere a sintaxe.
+4. Recalcula tudo (`build-data`, `build-reference`, `build-tierlist-page`, `npm run build --prefix web`, `build-userscript`), sobe a versão do userscript se os dados mudaram e confere a sintaxe.
 5. Compara as tiers e os movesets antes e depois (`referencia/tiers.json`).
 6. Escreve o relatório em `referencia/patches/AAAA-MM-DD.md`.
 

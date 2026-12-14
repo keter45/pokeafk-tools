@@ -1,4 +1,6 @@
 // Estado do painel do mercado e resultado dos filtros.
+const SPECIES_ROWS = '.mk-sptable .mk-itr.mk-spr, .mk-grid > article.mk-sp';
+
 function filterMarketRows(root, view, mode) {
   const grouped = view === 'grouped';
   const browsing = view !== 'species';

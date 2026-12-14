@@ -1,9 +1,7 @@
-import { ChevronDown, Search, X } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { ChevronDown } from 'lucide-react';
+import { ActiveFilterChips, LabeledSelect, SearchInput, type FilterChip } from '@/components/form-controls';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { typeFill } from '@/components/type-badge';
 import { ROLES, TYPES, TYPE_COLORS, TYPE_NAMES, typeNames } from '@/lib/pokemon';
@@ -59,33 +57,20 @@ export function TypeMenu({ label, title, hint, value, onChange, max }: {
   );
 }
 
-function FilterSelect({ value, onChange, label, options }: { value: string; onChange: (value: string) => void; label: string; options: [string, string][] }) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} className="min-w-0 flex-1 basis-32 sm:w-auto sm:flex-none"><SelectValue /></SelectTrigger>
-      <SelectContent>{options.map(([key, name]) => <SelectItem key={key} value={key}>{name}</SelectItem>)}</SelectContent>
-    </Select>
-  );
-}
-
 const REGION_OPTIONS = (): [string, string][] => [['all', 'Todas as regiões'], ...Object.entries(LIST.regions).filter(([id]) => LIST.entries.some(entry => entry.regions.includes(id)))];
 
 export function ListToolbar({ filters, set }: { filters: ListFilters; set: Set }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2">
-      <label className="relative w-full sm:w-auto sm:min-w-52 sm:flex-1 sm:max-w-64">
-        <span className="sr-only">Buscar Pokémon</span>
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input type="search" value={filters.query} onChange={event => set('query', event.target.value)} placeholder="Buscar Pokémon" className="pl-8" />
-      </label>
+      <SearchInput label="Buscar Pokémon" value={filters.query} onChange={value => set('query', value)} className="sm:max-w-64" />
       <TypeMenu label="Tipo" title="Tipo do Pokémon" hint="Mostra quem tem algum dos tipos marcados." value={filters.types} onChange={value => set('types', value)} />
       <TypeMenu label="Forte contra" title="Forte contra" max={2} value={filters.vs} onChange={value => set('vs', value)}
         hint="Quem tem golpe de dano que bate 2× ou mais. Até 2 tipos: com 2, conta o par (Dragão/Voador, por exemplo)." />
-      <FilterSelect label="Clã" value={filters.clan} onChange={value => set('clan', value)}
+      <LabeledSelect label="Clã" value={filters.clan} onChange={value => set('clan', value)}
         options={[['all', 'Todos os clãs'], ...Object.entries(LIST.clans).map(([id, clan]): [string, string] => [id, clan.name])]} />
-      <FilterSelect label="Região" value={filters.region} onChange={value => set('region', value)} options={REGION_OPTIONS()} />
-      <FilterSelect label="Perfil" value={filters.role} onChange={value => set('role', value)} options={[['all', 'Todos os perfis'], ...Object.entries(ROLES)]} />
-      <FilterSelect label="Categoria" value={filters.category} onChange={value => set('category', value as Category)} options={Object.entries(CATEGORY_NAMES)} />
+      <LabeledSelect label="Região" value={filters.region} onChange={value => set('region', value)} options={REGION_OPTIONS()} />
+      <LabeledSelect label="Perfil" value={filters.role} onChange={value => set('role', value)} options={[['all', 'Todos os perfis'], ...Object.entries(ROLES)]} />
+      <LabeledSelect label="Categoria" value={filters.category} onChange={value => set('category', value as Category)} options={Object.entries(CATEGORY_NAMES)} />
       <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
         <span className="text-xs font-medium text-muted-foreground" id="moveset-label">Golpes</span>
         <ToggleGroup type="single" variant="outline" value={filters.moveSet} onValueChange={value => value && set('moveSet', value as MoveSet)} aria-labelledby="moveset-label">
@@ -99,7 +84,7 @@ export function ListToolbar({ filters, set }: { filters: ListFilters; set: Set }
 
 /** Filters that are on, each a chip with ✕ (types in their colors), and "Limpar filtros". */
 export function AppliedFilters({ filters, set, reset }: { filters: ListFilters; set: Set; reset: () => void }) {
-  const chips: { key: string; label: string; remove: () => void; type?: string }[] = [];
+  const chips: FilterChip[] = [];
   if (filters.query.trim()) chips.push({ key: 'q', label: 'Busca: ' + filters.query.trim(), remove: () => set('query', '') });
   for (const type of filters.types) chips.push({ key: 't' + type, label: TYPE_NAMES[type], type, remove: () => set('types', filters.types.filter(other => other !== type)) });
   if (filters.vs.length) chips.push({ key: 'vs', label: 'Forte contra ' + typeNames(filters.vs), remove: () => set('vs', []) });
@@ -110,17 +95,5 @@ export function AppliedFilters({ filters, set, reset }: { filters: ListFilters; 
   if (filters.region !== 'all') chips.push({ key: 'region', label: LIST.regions[filters.region], remove: () => set('region', 'all') });
   if (filters.role !== 'all') chips.push({ key: 'role', label: ROLES[filters.role], remove: () => set('role', 'all') });
   if (filters.category !== 'normal') chips.push({ key: 'cat', label: CATEGORY_NAMES[filters.category], remove: () => set('category', 'normal') });
-  if (!chips.length) return null;
-  return (
-    <div className="-mt-2 flex flex-wrap items-center gap-2" role="region" aria-label="Filtros ligados">
-      {chips.map(chip => (
-        <Badge key={chip.key} variant="secondary" className="gap-1 py-1 pr-1 pl-2.5 text-xs"
-          style={chip.type ? { background: typeFill(chip.type), color: 'var(--fill-ink)' } : undefined}>
-          {chip.label}
-          <button type="button" onClick={chip.remove} className="rounded-full p-0.5 hover:bg-foreground/10" aria-label={'Remover ' + chip.label}><X className="size-3" /></button>
-        </Badge>
-      ))}
-      <Button variant="link" size="sm" className="h-auto px-1" onClick={reset}>Limpar filtros</Button>
-    </div>
-  );
+  return <ActiveFilterChips chips={chips} onClear={reset} />;
 }

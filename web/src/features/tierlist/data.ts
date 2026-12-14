@@ -1,25 +1,26 @@
 import listData from '@/data/tierlist.json';
 import type { Tier } from '@/components/tier-badge';
+import { decimal } from '@/lib/format';
 import type { ListMode } from '@/lib/router';
 import { effectiveness } from '../../../../modelo/hunt-sim.mjs';
 import { HUNT } from '../hunt/data';
 
 // Tier lists (rank-pokemon.mjs via build-tierlist-page.mjs → web/src/data/tierlist.json).
-export interface HuntOption { hunt: string; region: string; recLv: number; dex: number; types: string[]; kph: number; xph: number; gph: number; hits: number; viable: boolean }
+export interface HuntOption { hunt: string; region: string; recLv: number; dex: number; kph: number; xph: number; gph: number }
 export interface MoveAlt { name: string; reason: string; machine?: string }
 export interface Build {
   tier: Tier; score: number; role: string; moves: string[]; machine: string[]; fillers?: string[]; alts?: MoveAlt[];
-  natures: string[]; priority: string[]; note: string;
+  natures: string[]; priority: string[]; note?: string;
   warn?: string[]; levels?: { lv: number; options: HuntOption[] }[]; why?: string[]; strong?: string[][];
   gen3?: string; covered?: number; slots?: number;
   /** Against each boss, packed: [score, tier, move indexes in moves, HM/TM mask, damage per second]. */
   vs?: Record<string, [number, Tier, number[], number, number]>;
 }
-export interface GeneralBuild { tier: Tier; score: number; role: string; note: string }
+export interface GeneralBuild { tier: Tier; score: number; role: string }
 interface Lists { pve: Build; pvp: Build; boss: Build; general: GeneralBuild }
 export interface Entry extends Lists {
-  id: string; dex: number; name: string; types: string[]; stats: Record<string, number>; mega: boolean; legendary: boolean;
-  regions: string[]; sprite: string; wiki: string; tm: Lists;
+  id: string; dex: number; name: string; types: string[]; mega: boolean; legendary: boolean;
+  regions: string[]; wiki: string; tm: Lists;
 }
 export interface MoveRow {
   name: string; type: string; category: string; power: number | null; hits: number; accuracy: number | null; cooldown: number | null;
@@ -48,19 +49,18 @@ export const MODE_NAMES: Record<ListMode, string> = { general: 'Geral', pve: 'Hu
 export const typeMultiplier = (moveType: string, defenders: string[]) => effectiveness(HUNT.chart, moveType, defenders) as number;
 
 export type MoveSet = 'base' | 'tm';
-export type Shown = Build & { vsBoss?: Boss; dps?: number };
 
 /** The build shown: against a picked boss, the moveset, score and tier against it (nature and IVs stay). */
-export function pickBuild(entry: Entry, mode: Exclude<ListMode, 'general'>, moveSet: MoveSet, bossId: string): Shown {
+export function pickBuild(entry: Entry, mode: Exclude<ListMode, 'general'>, moveSet: MoveSet, bossId: string): Build {
   const build = (moveSet === 'tm' ? entry.tm : entry)[mode];
   const boss = mode === 'boss' && bossId ? BOSSES.get(bossId) : undefined;
   if (!boss) return build;
   const versus = build.vs?.[boss.id];
-  if (!versus) return { ...build, score: 0, tier: 'D', vsBoss: boss };
+  if (!versus) return { ...build, score: 0, tier: 'D' };
   const moves = versus[2].map(index => LIST.moves[index].name);
   return {
-    ...build, score: versus[0], tier: versus[1], moves, machine: moves.filter((_, index) => versus[3] >> index & 1), vsBoss: boss, dps: versus[4],
-    note: 'Contra ' + boss.name + ': ' + new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(versus[4]) + ' de dano por segundo',
+    ...build, score: versus[0], tier: versus[1], moves, machine: moves.filter((_, index) => versus[3] >> index & 1),
+    note: 'Contra ' + boss.name + ': ' + decimal.format(versus[4]) + ' de dano por segundo',
   };
 }
 
@@ -81,10 +81,7 @@ export function bestAgainst(entry: Entry, types: string[], mode: ListMode, moveS
 
 /** The model's note as short lines (DESIGN.md "Dicas"): one fact per line. */
 export function noteLines(note: string): string[] {
-  const text = String(note || '');
-  const general = text.match(/^Média das três notas: (.*)\.$/);
-  if (general) return general[1].replace(/(\d)\.(\d)/g, '$1,$2').split(', ');
-  return text
+  return String(note || '')
     .replace(/^Dano estimado por segundo contra um alvo só \(boss\): /, 'Dano por segundo num alvo só: ')
     .replace(/, com golpe de reforço/, '\nCom golpe de reforço')
     .replace(/^Duelo de referência: /, 'Duelo: ')

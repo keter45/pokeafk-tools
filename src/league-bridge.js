@@ -3,10 +3,7 @@
 // src/tiers/league-export.js guardou por conta no armazenamento do Tampermonkey e manda de novo
 // quando uma aba do jogo grava. O armazenamento é o mesmo em todas as abas e contêineres, então o
 // guia recebe todas as contas abertas neste navegador.
-const LIGA_PREFIX = 'liga:';
-const LIGA_PING = 'liga-at';
-const COTACAO_KEY = 'cotacao';
-const COTACAO_PING = 'cotacao-at';
+const { LIGA_PREFIX, LIGA_PING, COTACAO_KEY, COTACAO_PING } = PAFK_BRIDGE_KEYS;
 
 function ligaAccounts() {
   if (typeof GM_listValues !== 'function' || typeof GM_getValue !== 'function') return [];

@@ -4,7 +4,6 @@
 // @ts-nocheck
 import { NATURES, statsOf } from '../../../../modelo/hunt-sim.mjs';
 import { HUNT, huntSpecies, huntMoveByUpper } from './data';
-const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
 let tesseractLoad = null;
 function loadTesseract() {

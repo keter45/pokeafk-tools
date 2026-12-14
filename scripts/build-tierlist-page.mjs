@@ -4,8 +4,9 @@
 // tierlist.html from them. Two move sets: the original one (level-up moves + Celadon HMs) and a separate
 // list that also counts the TMs (they only drop at random from the TM Box, so the original list leaves them out).
 import { readFile, writeFile } from 'node:fs/promises';
+import { LEGENDARY_DEX as LEGENDARY, POKEAPI_MEGA, POKEAPI_SPRITES as SPRITES, cheapMachinesOf } from '../modelo/core.mjs';
 import { buildGuide, INTERNALS } from '../modelo/rank-pokemon.mjs';
-import { buildFarms, REGION_NAMES, SHINY_PER_HOUR, shinyCaptureMargin } from '../modelo/farms.mjs';
+import { buildFarms, REGION_NAMES, SHINY_PER_HOUR } from '../modelo/farms.mjs';
 import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
 import { buildLeagueData } from '../modelo/league-data.mjs';
@@ -14,16 +15,11 @@ import { helpPages } from './tierlist-help.mjs';
 const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
 
 // Pokémon images from PokeAPI/sprites (pedido do usuário, 2026-12-03), not from the game: the art
-// (shiny in shiny/) and the Gen 7 icons. PokeAPI numbers the Megas apart: this table comes from
-// pokeapi.co/api/v2/pokemon/{name}-{form} (all 36 Megas of the game, checked on 2026-12-03).
-// A new Mega in the game needs its number here, or it shows the base form.
-const SPRITES = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
-const POKEAPI_MEGA = {"3-mega":10033,"6-mega-x":10034,"6-mega-y":10035,"9-mega":10036,"15-mega":10090,"18-mega":10073,"65-mega":10037,"80-mega":10071,"94-mega":10038,"115-mega":10039,"127-mega":10040,"130-mega":10041,"142-mega":10042,"181-mega":10045,"208-mega":10072,"212-mega":10046,"214-mega":10047,"229-mega":10048,"248-mega":10049,"254-mega":10065,"257-mega":10050,"260-mega":10064,"282-mega":10051,"302-mega":10066,"303-mega":10052,"306-mega":10053,"308-mega":10054,"310-mega":10055,"319-mega":10070,"323-mega":10087,"334-mega":10067,"354-mega":10056,"359-mega":10057,"362-mega":10074,"373-mega":10089,"376-mega":10076};
+// (shiny in shiny/) and the Gen 7 icons. PokeAPI numbers the Megas apart (POKEAPI_MEGA in modelo/core.mjs).
+// A new Mega in the game needs its number there, or it shows the base form.
 for (const mega of snapshot.megaForms ?? []) {
   if (!POKEAPI_MEGA[mega.id]) console.warn(`Sem imagem do PokeAPI para ${mega.id} (${mega.name}): acrescente em POKEAPI_MEGA.`);
 }
-const pokeapiId = id => POKEAPI_MEGA[id] ?? String(id).split('-')[0];
-const artUrl = id => `${SPRITES}${pokeapiId(id)}.png`;
 const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
 // Last balance update (atualizar-tierlist.mjs), shown in the footer with the update button.
 const lastUpdate = await readFile(new URL('../referencia/patches/ultima.json', import.meta.url), 'utf8')
@@ -40,20 +36,18 @@ const leagueData = buildLeagueData(snapshot);
 const bossTargetDex = [...new Set([...(snapshot.bosses ?? []).map(boss => boss.dex), ...(snapshot.invasion?.dex ?? []),
   ...(snapshot.gigantamax ?? []).map(entry => entry.dex)])];
 const bosses = bossTargetDex.length ? bossTargetDex.map(dex => ({ id: String(dex), dex })) : null;
-const cheapMachines = [...(snapshot.hms ?? []), ...(snapshot.tms ?? []).filter(tm => tm.mini)];
+const cheapMachines = cheapMachinesOf(snapshot);
 const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: cheapMachines, snapshot, huntData, bosses });
 const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, snapshot, huntData, bosses,
   machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true });
 
-const LEGENDARY = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386]);
 const byId = new Map(snapshot.species.map(species => [species.id, species]));
 const hmNames = new Set((snapshot.hms ?? []).map(hm => hm.move.name));
 const miniTmNames = new Set((snapshot.tms ?? []).filter(tm => tm.mini).map(tm => tm.move.name));
 const tmNames = new Set((snapshot.tms ?? []).map(tm => tm.move.name));
 
 // General list (pedido do usuário, 2026-12-03): the average of the three scores; the card shows each tier.
-const general = profile => ({ tier: profile.general.tier, score: profile.general.score, role: profile.pve.role,
-  note: 'Média das três notas: Hunt ' + profile.pve.score + ', Boss ' + profile.boss.score + ', Competitivo ' + profile.pvp.score + '.' });
+const general = profile => ({ tier: profile.general.tier, score: profile.general.score, role: profile.pve.role });
 // Regions where the evolution line appears in a hunt (tier list region filter, pedido do usuário, 2026-12-03).
 const lineOf = new Map();
 for (const [id, row] of Object.entries(guide.species)) for (const final of row.finals) {
@@ -69,21 +63,29 @@ const lineRegions = dex => [...new Set([...(lineOf.get(dex) ?? [dex])].flatMap(i
 const entries = Object.values(guide.profiles).map(profile => {
   const dex = profile.baseId ?? profile.id;
   const key = byId.get(dex)?.key ?? String(dex);
-  const mode = build => ({
+  const trimLevels = levels => levels.map(({ lv, options }) => ({
+    lv,
+    options: options.map(({ hunt, region, recLv, dex, kph, xph, gph }) => ({ hunt, region, recLv, dex, kph, xph, gph })),
+  }));
+  const mode = (build, kind) => ({
     tier: build.tier, score: build.score, role: build.role, moves: build.moves, machine: build.machine ?? [],
     ...(build.fillers?.length ? { fillers: build.fillers } : {}),
     ...(build.alts?.length ? { alts: build.alts } : {}),
-    natures: build.natures, priority: build.priority, note: build.note, ...(build.warn ? { warn: build.warn } : {}), ...(build.levels ? { levels: build.levels } : {}), ...(build.why ? { why: build.why } : {}), ...(build.strong?.length ? { strong: build.strong } : {}),
+    natures: build.natures, priority: build.priority,
+    ...(kind !== 'pve' && build.note ? { note: build.note } : {}),
+    ...(build.warn ? { warn: build.warn } : {}),
+    ...(build.levels ? { levels: trimLevels(build.levels) } : {}),
+    ...(build.why ? { why: build.why } : {}),
+    ...(build.strong?.length ? { strong: build.strong } : {}),
     ...(build.smogon ? { gen3: build.smogon.tier, covered: build.smogon.covered, slots: build.smogon.slots } : {}),
     ...(build.vs ? { vs: build.vs } : {}),
   });
   return {
     id: String(profile.id), dex, name: profile.name, types: profile.types.map(type => type.toLowerCase()),
-    stats: profile.stats, mega: Boolean(profile.isMega), legendary: LEGENDARY.has(dex), regions: lineRegions(dex),
-    sprite: artUrl(profile.id),
+    mega: Boolean(profile.isMega), legendary: LEGENDARY.has(dex), regions: lineRegions(dex),
     wiki: `https://pokeafk.io/pokepedia/pokemon/${key}`,
-    pve: mode(profile.pve), pvp: mode(profile.pvp), boss: mode(profile.boss), general: general(profile),
-    tm: { pve: mode(tmGuide.profiles[profile.id].pve), pvp: mode(tmGuide.profiles[profile.id].pvp), boss: mode(tmGuide.profiles[profile.id].boss), general: general(tmGuide.profiles[profile.id]) },
+    pve: mode(profile.pve, 'pve'), pvp: mode(profile.pvp, 'pvp'), boss: mode(profile.boss, 'boss'), general: general(profile),
+    tm: { pve: mode(tmGuide.profiles[profile.id].pve, 'pve'), pvp: mode(tmGuide.profiles[profile.id].pvp, 'pvp'), boss: mode(tmGuide.profiles[profile.id].boss, 'boss'), general: general(tmGuide.profiles[profile.id]) },
   };
 });
 
@@ -175,17 +177,17 @@ const clans = {
   sombranox: { name: 'Sombranox', types: ['dark', 'ghost', 'poison'] },
 };
 
-const data = {
+const listData = {
   generated: new Date().toISOString().slice(0, 10), thresholds: guide.tierThresholds, tmThresholds: tmGuide.tierThresholds,
-  hms: [...hmNames], miniTms: [...miniTmNames], tms: [...tmNames], entries, farms, moves: moveRows, bosses: bossRows, bossGroups,
+  hms: [...hmNames], miniTms: [...miniTmNames], tms: [...tmNames], entries, moves: moveRows, bosses: bossRows, bossGroups,
 };
 
 // Data of the page (web/, React + shadcn/ui; pedido do usuário, 2026-12-08): one JSON per section, imported by the app.
-const pageMeta = { generated: data.generated, sprites: SPRITES, pokeapiMega: POKEAPI_MEGA, regions: REGION_NAMES,
+const pageMeta = {
+  generated: listData.generated, sprites: SPRITES, pokeapiMega: POKEAPI_MEGA, regions: REGION_NAMES,
   shinyPerHour: SHINY_PER_HOUR, afkValue: snapshot.capture?.balls?.afk ?? 260,
-  margin: shinyCaptureMargin(snapshot.capture?.profitSchedule), lastUpdate };
+};
 await writeFile(new URL('../web/src/data/farms.json', import.meta.url), JSON.stringify({ meta: pageMeta, farms }), 'utf8');
-const { farms: _farms, ...listData } = data;
 await writeFile(new URL('../web/src/data/tierlist.json', import.meta.url), JSON.stringify({ ...listData, clans, help: helpPages(REPO, helpOptions), regions: REGION_NAMES, lastUpdate, repo: REPO, assets: snapshot.assets?.[0]?.split('/').pop() ?? '?' }), 'utf8');
 await writeFile(new URL('../web/src/data/hunt.json', import.meta.url), JSON.stringify(huntData), 'utf8');
 await writeFile(new URL('../web/src/data/league.json', import.meta.url), JSON.stringify(leagueData), 'utf8');

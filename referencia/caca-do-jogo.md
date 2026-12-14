@@ -51,7 +51,7 @@ O limite é o guia "Faixas das caças" (tabela em `shell-*.js`, valores em `soci
 
 De pé = `max(instanceWildsPerPlayer 4, faixa + quotaPlus 3)`. Teto: **3.000 abates por hora** da faixa 4 em diante, 2.400 antes. O Tyranitar ficou a 98% do teto.
 
-hunt-sim.mjs` (`groupFight`, `spawnRate`): capacidade de abate = abates ÷ tempo da luta contra o bando (veja abaixo); ritmo = `(aparição^−p + capacidade^−p)^(−1/p)`, com p = 3,1 ajustado à medida do usuário (Tyranitar no Magby: capacidade ~6.800/h → 2.928/h; com a conta antiga, `killCapacity`, a capacidade era ~5.300/h e p = 4). A conta do jogo (`gamePerKill`, `gameHurt`) fica só para "o jogo sugeriria". A esquiva dos selvagens não entra (premissa do usuário: selvagens não desviam). O XP por abate bate com o jogo: 803 medido contra 476 calculado, a mesma proporção (~1,7×) dos bônus da conta.
+`hunt-sim.mjs` (`groupFight`, `spawnRate`): capacidade de abate = abates ÷ tempo da luta contra o bando (veja abaixo); ritmo = `(aparição^−p + capacidade^−p)^(−1/p)`, com p = 3,1 ajustado à medida do usuário (Tyranitar no Magby: capacidade ~6.800/h → 2.928/h; com a conta antiga, `killCapacity`, a capacidade era ~5.300/h e p = 4). A conta do jogo (`gamePerKill`, `gameHurt`) fica só para "o jogo sugeriria". A esquiva dos selvagens não entra (premissa do usuário: selvagens não desviam). O XP por abate bate com o jogo: 803 medido contra 476 calculado, a mesma proporção (~1,7×) dos bônus da conta.
 
 Consequência: um Pokémon que derruba com 1 ou 2 golpes, e com golpe em área, chega ao teto; daí em diante o que separa as hunts é o XP por abate.
 
@@ -74,7 +74,7 @@ Estimativas: os pontos de nascimento reais, o caminho até o bando, o tempo de v
 ## O que a Sugestão de hunt faz
 
 - O usuário informa espécie, nível, natureza, IVs, shiny e até 4 golpes (por nível na linha evolutiva, HM e TM compatíveis), o nível do treinador e o bônus de XP ativo.
-- Todas as hunts até N níveis acima (padrão 8, como o jogo) são simuladas com as contas acima, ordenadas por XP/h, menos dano ou abate mais rápido, com filtro de região. "Jogo: sugere" marca as que passariam no filtro do jogo.
+- Todas as hunts (sem limite de nível por padrão desde 2026-12-10; o usuário pode restringir por níveis acima) são simuladas com as contas acima, ordenadas por XP/h, ₽/h líquido, XP + shiny S/A, menos dano ou abate mais rápido, com filtro de região. "Jogo: sugere" marca as que passariam no filtro do jogo.
 
 ## Melhor moveset para caçar (2026-12-06)
 
@@ -103,7 +103,7 @@ A coluna ₽/h multiplica os abates estimados por hora pela soma do loot médio 
 
 - **Loot** (`modelo/loot.mjs`): a Poképédia fornece os drops por espécie (`Kl`) e o preço de venda dos itens (`y[item].sell`, com a regra de itens sem venda de `he`). A chance usa a escala de `ec`/`eu`: o valor de referência é nível × curva de loot no ponto médio da hunt principal da espécie. O valor cresce no nível selvagem, preserva drops marcados como fixos e concentra o excedente no item comum variável de maior valor, quando há um. Em Kanto, a regra `Zm` reserva pedras a evoluções e espécies fortes da lista do jogo.
 - **Cortes** (`To`, `nc`, `ru` e `su`): chance efetiva pela taxa do principal (25% na maioria das hunts), pelo corte do local e pelos tetos. O teto por hunt (Johto ₽200, Hoenn ₽250, Outland sem teto) usa a média ponderada de todos os slots e níveis. O mesmo fator é aplicado à tabela principal da simulação (terra, Surf ou vara). Os números consideram Boost de Drop igual a 1.
-- **Venda das capturas:** VIP ligado, uma Ultra Ball de ₽130 por abate e margem de 5% sobre o gasto. A venda ao NPC pelo preço do guia dá ₽6,50 por abate em média. Preços do Mercado da Comunidade e custo das poções ficam fora de ₽/h. A perda de vida continua determinando se uma hunt é recomendada.
+- **Venda das capturas e custo de poções:** VIP ligado, uma Ultra Ball de ₽130 por abate e margem de 5% sobre o gasto (₽6,50 por abate em média). O saldo líquido (`netGoldHour`) já desconta o custo das poções usadas por hora (Hiperpoção, Poção Sagrada e Poção da Névoa conforme região e nível). Preços do Mercado da Comunidade ficam fora de ₽/h. A perda de vida continua determinando se uma hunt é recomendada.
 
 ## Como o Pokémon chega à aba (2026-12-02)
 
@@ -121,7 +121,5 @@ A coluna ₽/h multiplica os abates estimados por hora pela soma do loot médio 
 
 ## Ainda falta (próximas fases)
 
-- **Custo das poções no saldo de ₽/h**. O cliente estima custo com base nas poções liberadas pelo nível do treinador (`EMe`: preço ÷ PS curado, × 1,3).
-- **Ajustes por hunt** (implementados em 2026-12-10): `collect-pokepedia.mjs` coleta `huntOverrides` (`bulk` e multiplicadores de XP) para Hoenn (`g`/`f` em `socialLinks-*.js`), Frontier (`Go`/`ev` em `selectStyle-*.js`) e Outland (`eo` + `outland.xpRate`/`xpLadder`/`bulk`/`tune`), e `hunt-data.mjs` soma os ajustes fixos de Kanto e Johto (`shared/huntCombatRules.ts`).
 - **Golpes especiais** no dano (Return, Low Kick, Hidden Power, Weather Ball…) usam só o poder base.
 - **Automatizar**: ler o Pokémon direto da ficha do jogo no userscript (só leitura) e mostrar a sugestão ali.

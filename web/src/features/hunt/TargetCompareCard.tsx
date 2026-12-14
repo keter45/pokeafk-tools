@@ -1,6 +1,5 @@
 import { AlertTriangle, CheckCircle2, Crosshair, Loader2, Sparkles, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { displayLevel } from '../../../../modelo/hunt-sim.mjs';
-import { MoveChip } from '@/components/move-chip';
 import { Sprite } from '@/components/sprite';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,6 +10,7 @@ import { artUrl } from '@/lib/sprites';
 import { cn } from '@/lib/utils';
 import { REGIONS } from '../farms/data';
 import { HUNT, type HuntSpot } from './data';
+import { MoveUsageList } from './MoveUsageList';
 import { GoldValue, HitsValue, LossValue, ShinyLine } from './HuntResults';
 import { hitsText, moveUseEntries, placeOf, riskWhy, type Ranked, type TargetHuntRow } from './results';
 
@@ -225,17 +225,7 @@ export function TargetCompareCard({ targetDex, targetRows, targetRow, refRow, so
           {findingTarget ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
           {findingTarget ? 'Otimizando para ' + place.title + '…' : 'Achar melhor moveset para ' + place.title}
         </Button>
-        {usesEntries.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-muted-foreground">Usados aqui:</span>
-            {usesEntries.map(entry => (
-              <span key={entry.name} className="inline-flex items-center gap-1">
-                <MoveChip name={entry.name} type={entry.type} className="h-6 text-[11px]" />
-                {entry.share > 0 && <span className="text-[11px] text-muted-foreground tabular-nums">{entry.share}%</span>}
-              </span>
-            ))}
-          </div>
-        )}
+        <MoveUsageList entries={usesEntries} label="Usados aqui:" />
       </div>
     </section>
   );

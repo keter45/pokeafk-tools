@@ -419,18 +419,6 @@ function installStyles() {
     #pafk-tier-dialog details { margin: 8px 0; }
     #pafk-tier-dialog details summary { cursor: pointer; font-weight: 700; }
     #pafk-tier-dialog details p { margin-top: 6px; }
-    #pafk-market-filters .pafk-tier-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 12px 10px; }
-    #pafk-market-filters .pafk-tier-sort label { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
-    #pafk-market-filters .pafk-tier-sort [role="status"] { color: #465982; font-variant-numeric: tabular-nums; }
-    .mk-main[data-pafk-sorted] :is(.mk-sptable, .mk-grid, .mk-pager):not([data-pafk], [data-pafk] *) { display: none !important; }
-    #pafk-tier-sorted .pafk-sort-group {
-      grid-column: 1 / -1; display: flex; align-items: center; gap: 8px;
-      margin: 10px 0 4px; padding: 6px 10px; border-radius: 8px;
-      background: #eef4ff; color: #152964; font-weight: 800;
-    }
-    #pafk-tier-sorted .pafk-sort-group[hidden] { display: none; }
-    #pafk-tier-sorted .pafk-sort-group .${TIER_BADGE} { margin: 0; font-size: 14px; }
-    #pafk-tier-sorted .pafk-sort-group small { margin-inline-start: auto; color: #465982; font-weight: 600; }
     .pafk-map-line { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-self: flex-start; align-items: center; gap: 2px 3px; margin: 2px 0 0; font-size: 9.5px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
     .pafk-map-line > .${TIER_BADGE} { flex-wrap: nowrap; gap: 2px; margin: 0; font-size: inherit; line-height: inherit; }
     .pafk-map-line .pafk-tier-seg { gap: 2px; padding: 0 3.5px; border-radius: 4px; }

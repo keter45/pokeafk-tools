@@ -4,6 +4,7 @@
 // Poképédia module selectStyle-*.js; read in game-copy/ on 2026-11-23), so the text matches the move
 // card in the game. moveMetrics measures each move for the "Golpes" ranking: damage, DPS, area,
 // reach and two judgements, hunting and PvP, scored with the same rules as rank-pokemon.mjs.
+import { HIGH_CRIT } from './core.mjs';
 import {
   EXCLUDED_EFFECTS, FIXED_DAMAGE, MODEL, areaMultiplier, discTiles, dodgeChance, huntTargets, moveReach, tierShares,
 } from './rank-pokemon.mjs';
@@ -14,7 +15,6 @@ const joinList = (list, word = 'e') => (list.length < 2 ? list.join('') : `${lis
 const STAT_TEXT = { atk: 'o ATAQUE', def: 'a DEFESA', spa: 'o AT. ESP.', spd: 'a DEF. ESP.', spe: 'a VELOCIDADE', acc: 'a PRECISÃO', eva: 'a EVASÃO' };
 const HEAL = new Set(['EFFECT_RESTORE_HP', 'EFFECT_SOFTBOILED', 'EFFECT_MORNING_SUN', 'EFFECT_SYNTHESIS', 'EFFECT_MOONLIGHT']);
 const CURE = new Set(['EFFECT_HEAL_BELL', 'EFFECT_REFRESH']);
-const HIGH_CRIT = new Set(['EFFECT_HIGH_CRITICAL', 'EFFECT_RAZOR_WIND', 'EFFECT_SKY_ATTACK', 'EFFECT_BLAZE_KICK', 'EFFECT_POISON_TAIL']);
 const HITS_MIDAIR = new Set(['GUST', 'TWISTER', 'THUNDER', 'SKY_UPPERCUT']);
 const SELF_EFFECTS = new Set([...HEAL, ...CURE, 'EFFECT_REST', 'EFFECT_WISH', 'EFFECT_BELLY_DRUM', 'EFFECT_DESTINY_BOND']);
 const POWER_RULES = {
@@ -60,7 +60,7 @@ const AURA_TEXT = {
   mudSport: 'golpes ELÉTRICOS em quem estiver perto do seu Pokémon têm metade do poder',
   waterSport: 'golpes de FOGO em quem estiver perto do seu Pokémon têm metade do poder',
 };
-const RECHARGE_MS = 1500;      // combat.rechargeMs
+const RECHARGE_MS = MODEL.rechargeSeconds * 1000;      // combat.rechargeMs
 const THUNDER_RAIN_MS = 300;   // combat.thunderRainMs
 
 // One effect as text: inf (after "chance de") and pres (a sentence of its own). Port of Ar.

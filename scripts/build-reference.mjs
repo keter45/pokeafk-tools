@@ -2,6 +2,7 @@
 // not need a new search. Moves by shape (area, range, cooldown, cast), species by main attack stat
 // and speed, and the model constants. referencia/mecanicas.md is written by hand (sources and rules).
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cheapMachinesOf } from '../modelo/core.mjs';
 import {
   MODEL, areaMultiplier, battleStats, dodgeChance, escapeTiles, gcdFor, huntTargets, mainStat, moveReach,
   buildGuide, warningSeconds,
@@ -147,7 +148,7 @@ const constantes = [
 // Tiers and movesets of the original list (the one the userscript uses), so a patch or a model change
 // shows up as a diff of referencia/tiers.json (atualizar-tierlist.mjs compares before and after).
 const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
-const cheapMachines = [...(snapshot.hms ?? []), ...(snapshot.tms ?? []).filter(tm => tm.mini)];
+const cheapMachines = cheapMachinesOf(snapshot);
 const guideOptions = { megaForms: snapshot.megaForms ?? [], competitive, machines: cheapMachines, snapshot };
 const guide = buildGuide(snapshot.species, { ...guideOptions, keepPools: true });
 const pickBuild = build => ({ tier: build.tier, score: build.score, moves: build.moves, natures: build.natures, priority: build.priority });

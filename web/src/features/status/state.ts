@@ -1,4 +1,5 @@
-import { searchKey } from '@/lib/format';
+import { parseIntList, searchKey } from '@/lib/format';
+import { readStorage, writeStorage } from '@/lib/storage';
 import { huntByName, HUNT, type HuntSpecies } from '../hunt/data';
 import { LAB_MAX_LEVEL, NATURE_NAMES, STAR_MAX_LEVEL, type AttackFocus, type MonBuild } from './calc';
 
@@ -60,35 +61,21 @@ function sanitizeBuild(raw: Partial<MonBuild> | undefined, fallback: MonBuild): 
 }
 
 export function loadStatusState(): StatusCalcState {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE) || '{}') as Partial<StatusCalcState>;
-    const syncSpeciesLevel = typeof saved.syncSpeciesLevel === 'boolean' ? saved.syncSpeciesLevel : DEFAULT_STATE.syncSpeciesLevel;
-    const focus: AttackFocus = saved.focus === 'physical' || saved.focus === 'special' || saved.focus === 'mixed' ? saved.focus : 'auto';
-    const onlyDiffs = typeof saved.onlyDiffs === 'boolean' ? saved.onlyDiffs : false;
-    const a = sanitizeBuild(saved.a, DEFAULT_STATE.a);
-    const bRaw = sanitizeBuild(saved.b, DEFAULT_STATE.b);
-    const b = syncSpeciesLevel ? { ...bRaw, species: a.species, level: a.level } : bRaw;
-    return { syncSpeciesLevel, focus, onlyDiffs, a, b };
-  } catch {
-    return DEFAULT_STATE;
-  }
+  const saved = readStorage<Partial<StatusCalcState>>(STORE, {});
+  const syncSpeciesLevel = typeof saved.syncSpeciesLevel === 'boolean' ? saved.syncSpeciesLevel : DEFAULT_STATE.syncSpeciesLevel;
+  const focus: AttackFocus = saved.focus === 'physical' || saved.focus === 'special' || saved.focus === 'mixed' ? saved.focus : 'auto';
+  const onlyDiffs = typeof saved.onlyDiffs === 'boolean' ? saved.onlyDiffs : false;
+  const a = sanitizeBuild(saved.a, DEFAULT_STATE.a);
+  const bRaw = sanitizeBuild(saved.b, DEFAULT_STATE.b);
+  const b = syncSpeciesLevel ? { ...bRaw, species: a.species, level: a.level } : bRaw;
+  return { syncSpeciesLevel, focus, onlyDiffs, a, b };
 }
 
 export function saveStatusState(state: StatusCalcState): void {
-  try {
-    localStorage.setItem(STORE, JSON.stringify(state));
-  } catch {
-    /* private mode */
-  }
+  writeStorage(STORE, state);
 }
 
-function parseIvString(raw: string | null): MonBuild['ivs'] | null {
-  if (!raw) return null;
-  const parts = raw.split(',').map(part => part.trim());
-  if (parts.length !== 6 || parts.some(part => !/^\d+$/.test(part))) return null;
-  const vals = parts.map(Number);
-  return vals.every(v => v >= 0 && v <= 31) ? (vals as MonBuild['ivs']) : null;
-}
+const parseIvString = (raw: string | null) => parseIntList(raw, 0, 31) as MonBuild['ivs'] | null;
 
 function parseNatureParam(raw: string | null): number | null {
   if (!raw) return null;

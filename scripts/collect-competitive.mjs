@@ -1,7 +1,11 @@
 // Collects Gen 3 (ADV) competitive references from Smogon and Pokémon Showdown into competitive-data.json.
 // Older generations are only used when Smogon has no Gen 3 analysis for the species.
-import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { normalizeName } from '../modelo/core.mjs';
+import { writeAtomic } from './io.mjs';
+
+export { normalizeName };
 
 export const competitiveSources = {
   gen3Sets: 'https://data.pkmn.cc/sets/gen3.json',
@@ -12,13 +16,7 @@ export const competitiveSources = {
 };
 
 // Gen 3 spellings that differ from the names used by Smogon.
-const MOVE_ALIASES = { highjumpkick: 'hijumpkick', feintattack: 'faintattack' };
 const SPECIES_ALIASES = { 29: 'nidoranf', 32: 'nidoranm' };
-
-export function normalizeName(name) {
-  const key = String(name).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
-  return MOVE_ALIASES[key] ?? key;
-}
 
 async function download(url, parse) {
   const response = await fetch(url, { headers: { 'user-agent': 'pokeafk-market-filtros data collector' } });
@@ -85,15 +83,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
   const result = await collectCompetitive(snapshot.species);
   const target = new URL('../dados/competitive-data.json', import.meta.url);
-  const temporary = new URL(`../dados/.competitive-data.${process.pid}.tmp`, import.meta.url);
   const rows = Object.entries(result.species).map(([id, entry]) => `    ${JSON.stringify(id)}: ${JSON.stringify(entry)}`);
   const text = `{\n  "sources": ${JSON.stringify(result.sources)},\n  "collectedAt": ${JSON.stringify(result.collectedAt)},\n  "species": {\n${rows.join(',\n')}\n  }\n}\n`;
-  try {
-    await writeFile(temporary, text, { encoding: 'utf8', flag: 'wx' });
-    await rename(temporary, target);
-  } finally {
-    await rm(temporary, { force: true });
-  }
+  await writeAtomic(target, text);
   const withSets = Object.values(result.species).filter(entry => entry.sets.length).length;
   console.log(`${Object.keys(result.species).length} espécies com referência competitiva, ${withSets} com sets da Smogon.`);
 }

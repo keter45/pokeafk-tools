@@ -27,7 +27,6 @@
   --border: #d4e0f2;
   --input: #c6d4ec;
   --ring: #1958b8;
-  --row: #f6f9fe;
   --best: color-mix(in srgb, #1958b8 9%, #ffffff);
   --tier-s: #ff8a8a; --tier-a: #ffbf7f; --tier-b: #ffdf7f; --tier-c: #bfe8a0; --tier-d: #9fc6f5;
   --tier-ink: #1b1b1b;
@@ -57,7 +56,6 @@
     --border: #3a404c;
     --input: #444b59;
     --ring: #7fb0ff;
-    --row: #262a33;
     --best: color-mix(in srgb, #7fb0ff 10%, #22262e);
     --tier-s: #e07070; --tier-a: #e09a5c; --tier-b: #d6b552; --tier-c: #7fb366; --tier-d: #6a96d1;
     --tier-ink: #15171c;
@@ -91,7 +89,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-row: var(--row);
   --color-best: var(--best);
   --color-shiny: var(--shiny);
   --color-ok: var(--ok);

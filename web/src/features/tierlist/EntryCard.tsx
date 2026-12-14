@@ -5,7 +5,7 @@ import { TypeBadge } from '@/components/type-badge';
 import { decimal } from '@/lib/format';
 import { ROLES, STATS, typeNames } from '@/lib/pokemon';
 import type { ListMode } from '@/lib/router';
-import { cn } from '@/lib/utils';
+import { artUrl } from '@/lib/sprites';
 import { MOVES, bestAgainst, machineOf, pickBuild, type Entry, type MoveSet } from './data';
 import { LIST_ICONS, LIST_SHORT } from './icons';
 
@@ -25,7 +25,7 @@ export function EntryCard({ entry, mode, moveSet, bossId, vs, onOpen }: {
     <button type="button" onClick={onOpen} aria-haspopup="dialog"
       className="group grid content-start gap-2.5 rounded-xl border bg-card p-3 text-left transition-[border-color,box-shadow] outline-none hover:border-primary/50 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring">
       <div className="flex items-start gap-3">
-        <Sprite src={entry.sprite} size={56} className="rounded-lg bg-muted/60" />
+        <Sprite src={artUrl(entry.id)} size={56} className="rounded-lg bg-muted/60" />
         <div className="grid min-w-0 flex-1 gap-1">
           <div className="flex items-baseline gap-2">
             <span className="truncate text-[15px] font-bold group-hover:underline">{entry.name}</span>
@@ -66,7 +66,7 @@ export function EntryCard({ entry, mode, moveSet, bossId, vs, onOpen }: {
             })}
           </div>
           <p className="text-xs text-muted-foreground">
-            <span className={cn('font-semibold text-foreground')}>{build!.natures[0] ?? '—'}</span>
+            <span className="font-semibold text-foreground">{build!.natures[0] ?? '—'}</span>
             {' · IVs '}<span className="font-semibold text-foreground">{build!.priority.map(stat => STATS[stat] ?? stat).join(' → ') || '—'}</span>
           </p>
         </>

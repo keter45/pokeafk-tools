@@ -11,17 +11,9 @@ function compactBallCount(value, threshold = 10000) {
   return captureCount.format(value);
 }
 
-function captureMargin(now = Date.now()) {
-  const schedule = CAPTURE.profitSchedule;
-  if (!schedule) return 0;
-  const day = Math.floor((now - (Date.parse(`${schedule.start}T00:00:00Z`) + 3 * 3600e3)) / 864e5);
-  const value = schedule.from + schedule.stepPerDay * Math.max(0, day);
-  return Math.min(Math.max(schedule.from, schedule.to), Math.max(Math.min(schedule.from, schedule.to), value));
-}
-
 function createCaptureSegment(huntId, level, price, name, precomputedAverage, variant = 'row') {
   const ultra = CAPTURE.ultraBallValue;
-  const average = precomputedAverage ?? Math.max(1, Math.round(price / (1 + captureMargin()) / ultra));
+  const average = precomputedAverage ?? Math.max(1, Math.round(price / ultra));
   const guaranteed = Math.ceil(CAPTURE.certainAt * price / ultra);
   const averageLabel = `${captureCount.format(average)} Ultra Ball${average === 1 ? '' : 's'}`;
 
@@ -249,7 +241,7 @@ function decorateSheet() {
 // Link to the tier list's hunt suggestion with this Pokémon (pedido do usuário, 2026-12-02): the sheet's
 // current stats (nature, shiny, IVs and lab boost already in them), level, shiny and known moves. Only
 // reads the page; the player opens the link.
-const HUNT_PAGE = 'https://keter45.github.io/pokeafk-tools/tierlist.html';
+const HUNT_PAGE = PAFK_TIERLIST_URL;
 function setHuntLink(link, params) {
   const href = HUNT_PAGE + '#hunt?' + params.toString();
   if (link.href !== href) link.href = href;
@@ -285,9 +277,8 @@ function updateHuntLink(lab, dex, movesPanel) {
   const level = lab.querySelector('.lab-level')?.textContent.match(/\d+/)?.[0];
   if (level) params.set('lv', level);
   const hud = document.querySelector('.hud.world-hud');
-  const trainerNode = hud?.querySelector('.hud-trainer-level');
-  const trainer = (trainerNode?.getAttribute('aria-label') ?? trainerNode?.textContent)?.match(/\d+/)?.[0];
-  if (trainer) params.set('trainer', trainer);
+  const trainer = pafkReadTrainerLevel(hud);
+  if (trainer) params.set('trainer', String(trainer));
   const ivs = readSheetIvs(lab);
   if (ivs) params.set('ivs', ivs.join(','));
   const nature = readSheetNature(lab);
@@ -316,11 +307,10 @@ function decorateHuntGuide() {
 
   const shiny = sprite[2] === 's';
   const hud = document.querySelector('.hud.world-hud');
-  const trainerNode = hud?.querySelector('.hud-trainer-level');
-  const trainer = (trainerNode?.getAttribute('aria-label') ?? trainerNode?.textContent)?.match(/\d+/)?.[0];
+  const trainer = pafkReadTrainerLevel(hud);
   const { ivs, nature, stats, moves } = leagueObservedPokemon(hud, mon.dataset.mcMon, { dex, level, shiny });
   const params = new URLSearchParams({ dex, lv: level, shiny: shiny ? '1' : '0', src: 'cacas' });
-  if (trainer) params.set('trainer', trainer);
+  if (trainer) params.set('trainer', String(trainer));
   if (ivs) params.set('ivs', ivs.join(','));
   if (nature) params.set('nat', nature);
   if (stats) params.set('stats', stats.join(','));

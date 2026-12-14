@@ -20,7 +20,7 @@ const POT_RULE_FIELDS = [
 const POT_ATTR = 'data-pafk-pot';
 const POT_CARD = '.t5-pc [data-pc-zone] .t5-mon.pcx[data-pc]';
 const POT_BOX_CARD = '.t5-pc [data-pc-zone="box"] .t5-mon.pcx[data-pc]';
-const POT_IV_LABELS = { hp: 'HP', atk: 'ATQ', spa: 'AT.E', spe: 'VEL' };
+const POT_IV_LABELS = Object.fromEntries(STATS.filter(([stat]) => ['hp', 'atk', 'spa', 'spe'].includes(stat)));
 
 let potStylesInstalled = false;
 
@@ -117,42 +117,49 @@ function potTitle(result, mode) {
     + `${parts.join(' · ')}.${natureText ? ` ${natureText}` : ''}`;
 }
 
-function decoratePcCard(card, mode) {
+function applyPotentialDecoration(container, mode, { result, ivCells, natureCell, placeTag }) {
   const stamp = `${mode}:${potRules.main}-${potRules.hp}-${potRules.spe}-${potRules.tier}:`;
-  if (card.getAttribute(POT_ATTR)?.startsWith(stamp)) return;
-  card.querySelectorAll('.pafk-pot-iv').forEach(cell => cell.classList.remove('pafk-pot-iv', 'is-low'));
-  card.querySelector(':scope .pafk-pot-tag')?.remove();
-  card.querySelector('.pcx-nat')?.classList.remove('pafk-pot-nat', 'is-down');
+  if (container.getAttribute(POT_ATTR)?.startsWith(stamp)) return;
+  container.querySelectorAll('.pafk-pot-iv').forEach(cell => cell.classList.remove('pafk-pot-iv', 'is-low'));
+  container.querySelectorAll('.pafk-pot-tag').forEach(tag => tag.remove());
+  container.querySelectorAll('.pafk-pot-nat').forEach(cell => cell.classList.remove('pafk-pot-nat', 'is-down'));
   // The game's own title is kept aside so a mode change does not stack two explanations.
-  if (!card.hasAttribute('data-pafk-title')) card.setAttribute('data-pafk-title', card.title);
-  card.title = card.getAttribute('data-pafk-title');
-  const result = evaluatePotential(card, mode);
-  if (!result) {
-    card.setAttribute(POT_ATTR, `${stamp}unknown`);
+  if (!container.hasAttribute('data-pafk-title')) container.setAttribute('data-pafk-title', container.title);
+  container.title = container.getAttribute('data-pafk-title');
+  const resolved = typeof result === 'function' ? result() : result;
+  if (!resolved) {
+    container.setAttribute(POT_ATTR, `${stamp}unknown`);
     return;
   }
-  card.setAttribute(POT_ATTR, `${stamp}${result.ok ? 'yes' : 'no'}`);
-  const natureCell = card.querySelector('.pcx-nat');
-  if (natureCell && result.natureFit) {
+  container.setAttribute(POT_ATTR, `${stamp}${resolved.ok ? 'yes' : 'no'}`);
+  if (natureCell && resolved.natureFit) {
     natureCell.classList.add('pafk-pot-nat');
-    natureCell.classList.toggle('is-down', result.natureFit === 'down');
+    natureCell.classList.toggle('is-down', resolved.natureFit === 'down');
   }
-  // Pedido do usuário: em todos os cartões, os 3 IVs que contam têm borda verde (atinge o mínimo)
+  // Pedido do usuário: em todos os cartões/ofertas, os 3 IVs que contam têm borda verde (atinge o mínimo)
   // ou vermelha (abaixo do mínimo), e o motivo vai no title.
-  const wanted = new Map(result.checks.map(check => [POT_IV_LABELS[check.stat], check]));
-  for (const cell of card.querySelectorAll('.pcx-ivc')) {
-    const check = wanted.get(cell.querySelector('small')?.textContent.trim());
+  const wanted = new Map(resolved.checks.map(check => [POT_IV_LABELS[check.stat], check]));
+  for (const cell of ivCells) {
+    const check = wanted.get(cell.querySelector('small')?.textContent.trim().toUpperCase());
     if (check) cell.classList.add('pafk-pot-iv', ...(check.ok ? [] : ['is-low']));
   }
-  card.title = `${card.getAttribute('data-pafk-title')} · ${potTitle(result, mode)}`;
-  if (!result.ok) return;
-  // Nada em cima da foto, só uma tag pequena ao lado do nome.
+  container.title = [container.getAttribute('data-pafk-title'), potTitle(resolved, mode)].filter(Boolean).join(' · ');
+  if (!resolved.ok) return;
   const tag = document.createElement('span');
   tag.className = 'pafk-pot-tag';
   tag.dataset.pafk = '';
   tag.textContent = 'POT';
   tag.setAttribute('aria-label', 'Tem potencial');
-  card.querySelector('.pcx-top')?.append(tag);
+  placeTag(tag);
+}
+
+function decoratePcCard(card, mode) {
+  applyPotentialDecoration(card, mode, {
+    result: () => evaluatePotential(card, mode),
+    ivCells: card.querySelectorAll('.pcx-ivc'),
+    natureCell: card.querySelector('.pcx-nat'),
+    placeTag: tag => card.querySelector('.pcx-top')?.append(tag),
+  });
 }
 
 function boxPageCounts() {
@@ -259,11 +266,9 @@ function ensurePotStyles() {
       background: #fff; color: #14206b; font: inherit; font-weight: 800; cursor: pointer;
       box-shadow: 0 2px 0 #14206b;
     }
-    .pafk-pot button:disabled { opacity: .55; cursor: default; }
-    .pafk-pot button[hidden], .pafk-pot .pafk-pot-body[hidden] { display: none; }
+    .pafk-pot .pafk-pot-body[hidden] { display: none; }
     .pafk-pot .pafk-pot-body { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .pafk-pot .pafk-pot-open { min-height: 28px; padding: 2px 10px; box-shadow: none; border-width: 1px; }
-    .pafk-pot .pafk-pot-toggle[aria-pressed="true"] { background: #ffd34d; color: #5a3b00; }
     .pafk-pot-modes { display: inline-flex; }
     .pafk-pot-modes button { border-radius: 0; min-width: 48px; }
     .pafk-pot-modes button:first-child { border-radius: 8px 0 0 8px; }

@@ -1,5 +1,4 @@
 // Filtros de natureza e IV do Mercado da Comunidade e o painel de recomendação.
-const OFFER_LIST = '.mk-offers, .mk-lrs';
 const OFFER_ROW = 'article.mk-offer, article.mk-lr';
 const FILTERED_ATTR = 'data-pafk-filtered';
 const memoryFilters = new Map();

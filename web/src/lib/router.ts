@@ -13,7 +13,7 @@ export type Route =
   | { page: 'status'; query: string };
 const MODES: ListMode[] = ['general', 'pve', 'boss', 'pvp'];
 
-export function parseRoute(hash: string): Route {
+function parseRoute(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#/, '').split('?');
   const [page, mode] = path.split('/');
   if (page === 'farms') return { page: 'farms' };
@@ -25,11 +25,6 @@ export function parseRoute(hash: string): Route {
   return { page: 'tier', mode: MODES.includes(mode as ListMode) ? (mode as ListMode) : 'general' };
 }
 
-export const routeHash = (route: Route) => (route.page === 'tier' ? '#tier/' + route.mode
-  : route.page === 'hunt' || route.page === 'liga' || route.page === 'status'
-    ? '#' + route.page + (route.query ? '?' + route.query : '')
-    : '#' + route.page);
-
 export function useRoute() {
   const hash = useSyncExternalStore(
     notify => { window.addEventListener('hashchange', notify); return () => window.removeEventListener('hashchange', notify); },
@@ -37,9 +32,4 @@ export function useRoute() {
     () => '',
   );
   return parseRoute(hash);
-}
-
-export function go(route: Route) {
-  if (location.hash !== routeHash(route)) location.hash = routeHash(route);
-  window.scrollTo(0, 0);
 }

@@ -1,5 +1,5 @@
 import { PACK, estimateHunt, huntTable, makeMon as simMakeMon, rankHunts, viable } from '../../../../modelo/hunt-sim.mjs';
-import { decimal, integer, searchKey } from '@/lib/format';
+import { decimal, integer, percent as pct, searchKey } from '@/lib/format';
 import { FARMS, REGIONS, type FarmTarget, type Method } from '../farms/data';
 import { HUNT, huntLearnable, huntMoveByName, huntTargetByDex, type HuntSpecies, type HuntSpot } from './data';
 import type { HuntForm } from './state';
@@ -114,7 +114,6 @@ export function huntResult(species: HuntSpecies, form: HuntForm, query = ''): Hu
 }
 
 // ---------- Texts ----------
-const pct = (value: number) => integer.format(Math.round(value * 100)) + '%';
 /** Hits each wild one takes before falling, in the pack fight. */
 export const hitsText = (row: HuntRow) => (Number.isFinite(row.hits) ? decimal.format(Math.round(row.hits * 10) / 10) : '—');
 export const hitsLines = (row: HuntRow): [string, string][] => row.bySpecies.filter(one => one.share >= 0.05).map(one => [HUNT.species[one.dex].name + ' Nv. ' + one.level,

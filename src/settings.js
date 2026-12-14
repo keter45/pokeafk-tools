@@ -92,9 +92,7 @@ function writeUpdateCache(entry) {
 }
 
 function openScriptUpdate() {
-  if (!DOWNLOAD_URL) return;
-  if (typeof GM_openInTab === 'function') GM_openInTab(DOWNLOAD_URL, { active: true });
-  else window.open(DOWNLOAD_URL, '_blank', 'noopener');
+  pafkOpenTab(DOWNLOAD_URL);
 }
 
 let updateMenuId = null;

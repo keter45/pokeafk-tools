@@ -10,8 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { decimal, integer } from '@/lib/format';
 import { CATEGORIES, KINDS, ROLES, STATS, TYPE_NAMES, shortNumber, typeNames } from '@/lib/pokemon';
 import type { ListMode } from '@/lib/router';
-import { iconUrl } from '@/lib/sprites';
-import { LIST, MOVES, machineOf, noteLines, pickBuild, type Entry, type MoveSet, type Shown } from './data';
+import { artUrl, iconUrl } from '@/lib/sprites';
+import { LIST, MOVES, machineOf, noteLines, pickBuild, type Build, type Entry, type MoveSet } from './data';
 import { LIST_ICONS } from './icons';
 import { huntMoveByName } from '../hunt/data';
 import { MoveDialog } from '../moves/MoveDialog';
@@ -49,7 +49,7 @@ function Detail({ entry, mode, moveSet, bossId }: { entry: Entry; mode: ListMode
     <>
       <SheetHeader className="border-b pr-12">
         <div className="flex items-center gap-3">
-          <Sprite src={entry.sprite} size={80} className="rounded-xl bg-muted/60" />
+          <Sprite src={artUrl(entry.id)} size={80} className="rounded-xl bg-muted/60" />
           <div className="grid gap-1.5">
             <SheetTitle className="text-xl">{entry.name} <span className="text-sm font-normal text-muted-foreground tabular-nums">#{String(entry.dex).padStart(3, '0')}</span></SheetTitle>
             <div className="flex flex-wrap gap-1">{entry.types.map(type => <TypeBadge key={type} type={type} />)}</div>
@@ -101,7 +101,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function BuildDetail({ build, kind }: { build: Shown; kind: ListKey }) {
+function BuildDetail({ build, kind }: { build: Build; kind: ListKey }) {
   const openMove = useContext(OpenMove);
   return (
     <div className="grid gap-5">
@@ -112,7 +112,7 @@ function BuildDetail({ build, kind }: { build: Shown; kind: ListKey }) {
         </p>
         <ul className="grid gap-0.5 text-sm text-muted-foreground">
           {/* The Hunt note is the same sentence for every Pokémon (what the list measures): it lives in the help. */}
-          {kind !== 'pve' && noteLines(build.note).filter(Boolean).map(line => <li key={line}><MoveText text={line} onOpen={openMove} /></li>)}
+          {kind !== 'pve' && build.note && noteLines(build.note).filter(Boolean).map(line => <li key={line}><MoveText text={line} onOpen={openMove} /></li>)}
           {kind === 'pvp' && build.gen3 && <li>Gen 3: {build.gen3}{build.slots ? ` · ${build.covered}/${build.slots} golpes do set` : ''}</li>}
         </ul>
       </div>
@@ -205,7 +205,7 @@ function BuildDetail({ build, kind }: { build: Shown; kind: ListKey }) {
 }
 
 /** "Caçar contra": up to three options per band of 25 levels, numbers on the screen (they were in tooltips). */
-function HuntBands({ levels }: { levels: NonNullable<Shown['levels']> }) {
+function HuntBands({ levels }: { levels: NonNullable<Build['levels']> }) {
   return (
     <Section title="Onde caçar, por faixa de nível">
       <div className="overflow-hidden rounded-lg border">

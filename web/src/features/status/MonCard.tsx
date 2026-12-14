@@ -1,20 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
-import { Camera, ChevronDown, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { Combobox, type ComboOption } from '@/components/combobox';
+import { NatureSelect, NumberInput, OcrUploadButton } from '@/components/form-controls';
 import { Sprite } from '@/components/sprite';
 import { TypeBadge } from '@/components/type-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { decimal, integer } from '@/lib/format';
 import { artUrl } from '@/lib/sprites';
 import { cn } from '@/lib/utils';
 import {
-  LAB_MAX_LEVEL, NATURE_NAMES, STAR_MAX_LEVEL, STAT_KEYS, STAT_SHORT,
-  natureLabel, type ComputedMon, type MonBuild, type StatKey,
+  LAB_MAX_LEVEL, STAR_MAX_LEVEL, STAT_KEYS, STAT_SHORT,
+  type ComputedMon, type MonBuild, type StatKey,
 } from './calc';
 
 const IV_PRESETS = [0, 15, 25, 28, 31] as const;
@@ -35,9 +35,6 @@ function IvNumberInput({ id, label, value, highlight, natDir, onChange }: {
   natDir: 'up' | 'down' | null;
   onChange: (value: number) => void;
 }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
-
   return (
     <div className="grid gap-1">
       <Label htmlFor={id} className="flex items-center justify-between gap-1 text-xs text-muted-foreground">
@@ -48,54 +45,18 @@ function IvNumberInput({ id, label, value, highlight, natDir, onChange }: {
         {natDir === 'up' && <span className="text-[10px] font-bold text-ok" title="Natureza +10%">▲</span>}
         {natDir === 'down' && <span className="text-[10px] font-bold text-low" title="Natureza −10%">▼</span>}
       </Label>
-      <Input
+      <NumberInput
         id={id}
-        type="number"
-        inputMode="numeric"
+        value={value}
         min={0}
         max={31}
-        value={text}
-        className={cn(
-          'h-9 px-2 text-center font-semibold tabular-nums',
+        selectOnFocus
+        inputClassName={cn(
+          'px-2 text-center font-semibold',
           value === 31 && 'border-ok/60 bg-ok/5',
           value >= 28 && value < 31 && 'border-primary/45',
         )}
-        onFocus={event => event.currentTarget.select()}
-        onChange={event => {
-          setText(event.target.value);
-          if (event.target.value === '') return;
-          const num = Number(event.target.value);
-          if (Number.isFinite(num)) onChange(Math.max(0, Math.min(31, Math.round(num))));
-        }}
-        onBlur={() => setText(String(value))}
-      />
-    </div>
-  );
-}
-
-function SmallNumberInput({ id, label, value, min, max, onChange }: {
-  id: string; label: string; value: number; min: number; max: number; onChange: (value: number) => void;
-}) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
-  return (
-    <div className="grid gap-1">
-      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
-      <Input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        min={min}
-        max={max}
-        value={text}
-        className="h-9 tabular-nums"
-        onChange={event => {
-          setText(event.target.value);
-          if (event.target.value === '') return;
-          const num = Number(event.target.value);
-          if (Number.isFinite(num)) onChange(Math.max(min, Math.min(max, Math.round(num))));
-        }}
-        onBlur={() => setText(String(value))}
+        onChange={onChange}
       />
     </div>
   );
@@ -122,7 +83,6 @@ export function MonCard({
   onChange: (patch: Partial<MonBuild>) => void;
   onReadPrint: (file: Blob) => void;
 }) {
-  const fileRef = useRef<HTMLInputElement>(null);
   const [extrasOpen, setExtrasOpen] = useState(computed.build.labLevel > 0 || computed.build.starSign > 0);
   const { build, species, nature } = computed;
   const sideLabel = side === 'a' ? 'Pokémon A' : 'Pokémon B';
@@ -216,7 +176,7 @@ export function MonCard({
               onChange={name => onChange({ species: name })}
             />
           </div>
-          <SmallNumberInput
+          <NumberInput
             id={`status-lv-${side}`}
             label="Nível"
             value={build.level}
@@ -233,16 +193,7 @@ export function MonCard({
           <span className="text-xs text-muted-foreground">Natureza</span>
           <span className={cn('text-xs tabular-nums', natVerdict.tone)}>{natVerdict.text}</span>
         </div>
-        <Select value={String(build.nature)} onValueChange={value => onChange({ nature: Number(value) })}>
-          <SelectTrigger className="h-9 w-full" aria-label={`Natureza ${sideLabel}`}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="max-h-72">
-            {NATURE_NAMES.map((_, index) => (
-              <SelectItem key={index} value={String(index)}>{natureLabel(index)}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <NatureSelect value={build.nature} style="short" onChange={nature => onChange({ nature })} />
       </div>
 
       {/* IVs header + presets + 3x2 grid */}
@@ -308,27 +259,13 @@ export function MonCard({
       <Collapsible open={extrasOpen} onOpenChange={setExtrasOpen} className="grid gap-2 border-t pt-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
+            <OcrUploadButton
               variant="ghost"
               size="sm"
-              disabled={ocrBusy}
-              className="h-8 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground active:scale-[0.96] transition-transform"
-              onClick={() => fileRef.current?.click()}
-            >
-              <Camera className="size-3.5" aria-hidden />
-              {ocrBusy ? 'Lendo print…' : 'Ler print'}
-            </Button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={event => {
-                const picked = event.target.files?.[0];
-                if (picked) onReadPrint(picked);
-                event.target.value = '';
-              }}
+              busy={ocrBusy}
+              busyLabel="Lendo print…"
+              className="h-8 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+              onFile={onReadPrint}
             />
           </div>
 

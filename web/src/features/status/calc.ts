@@ -1,34 +1,18 @@
-import { NATURES, gcdMs } from '../../../../modelo/hunt-sim.mjs';
+import { LAB_MAX_LEVEL, STAR_BONUS, calcStats, ivBonus as coreIvBonus, labIvBonusOf as coreLabIvBonusOf } from '../../../../modelo/core.mjs';
+import { gcdMs } from '../../../../modelo/hunt-sim.mjs';
+import { clamp } from '@/lib/format';
+import {
+  NATURE_NAMES, STAT_FULL, STAT_KEYS, STAT_SHORT,
+  natureEffect as baseNatureEffect, natureLabel as baseNatureLabel,
+  type StatKey,
+} from '@/lib/pokemon';
 import { HUNT, type HuntSpecies } from '../hunt/data';
 import { LIST } from '../tierlist/data';
 
-export type StatKey = 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe';
+export { LAB_MAX_LEVEL, NATURE_NAMES, STAT_FULL, STAT_KEYS, STAT_SHORT, type StatKey };
 export type AttackFocus = 'auto' | 'physical' | 'special' | 'mixed';
 export type ResolvedFocus = 'physical' | 'special' | 'mixed';
 
-export const STAT_KEYS: StatKey[] = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
-export const STAT_SHORT: Record<StatKey, string> = {
-  hp: 'HP',
-  atk: 'Atq',
-  def: 'Def',
-  spa: 'At. E',
-  spd: 'Df. E',
-  spe: 'Vel',
-};
-export const STAT_FULL: Record<StatKey, string> = {
-  hp: 'HP',
-  atk: 'Ataque',
-  def: 'Defesa',
-  spa: 'Atq. Esp.',
-  spd: 'Def. Esp.',
-  spe: 'Velocidade',
-};
-
-export const NATURE_NAMES = NATURES as string[];
-const NATURE_STATS: Exclude<StatKey, 'hp'>[] = ['atk', 'def', 'spe', 'spa', 'spd'];
-const STAR_BONUS = [0, 0.2, 0.5, 1];
-const LAB_BASE_LEVEL = 10;
-export const LAB_MAX_LEVEL = 15;
 export const STAR_MAX_LEVEL = 3;
 
 export interface MonBuild {
@@ -73,7 +57,7 @@ export interface ComputedMon {
 }
 
 export interface FactorBreakdown {
-  key: 'shiny' | 'nature' | 'ivs' | 'ivBonus' | 'lab' | 'star' | 'level' | 'species';
+  key: 'shiny' | 'nature' | 'ivs' | 'lab' | 'star' | 'level' | 'species';
   label: string;
   detail: string;
   dpsPct: number;
@@ -102,21 +86,13 @@ export interface ComparisonSummary {
   factors: FactorBreakdown[];
 }
 
-const clamp = (min: number, max: number, value: number) => Math.max(min, Math.min(max, value));
-
 export function natureEffect(index: number): NatureEffect {
   const safe = clamp(0, NATURE_NAMES.length - 1, Math.floor(index || 0));
-  const up = NATURE_STATS[Math.floor(safe / 5)];
-  const down = NATURE_STATS[safe % 5];
-  const neutral = up === down;
-  return { name: NATURE_NAMES[safe], up: neutral ? null : up, down: neutral ? null : down, neutral };
+  const eff = baseNatureEffect(safe);
+  return { name: eff.name, up: eff.up as Exclude<StatKey, 'hp'> | null, down: eff.down as Exclude<StatKey, 'hp'> | null, neutral: eff.neutral };
 }
 
-export function natureLabel(index: number): string {
-  const eff = natureEffect(index);
-  if (eff.neutral || !eff.up || !eff.down) return `${eff.name} (neutra)`;
-  return `${eff.name} (+${STAT_SHORT[eff.up]} −${STAT_SHORT[eff.down]})`;
-}
+export const natureLabel = (index: number) => baseNatureLabel(clamp(0, NATURE_NAMES.length - 1, Math.floor(index || 0)), 'short');
 
 /** Game IV tier (F2 in selectStyle-*.js): based on average of the 6 original IVs. */
 export function ivTierOf(ivs: readonly number[]): 1 | 2 | 3 | 4 | 5 {
@@ -127,21 +103,6 @@ export function ivTierOf(ivs: readonly number[]): 1 | 2 | 3 | 4 | 5 {
   if (avg <= 22) return 3;
   if (avg <= 27) return 2;
   return 1;
-}
-
-/** Game IV class bonus (N3 in selectStyle-*.js): +5% at 186/186, linear 0..+2.5% from 163 to 185. */
-export function ivBonusOf(ivs: readonly number[]): number {
-  if (ivs.length !== 6) return 1;
-  const sum = ivs.reduce((acc, v) => acc + clamp(0, 31, Math.floor(v || 0)), 0);
-  if (sum >= 186) return 1.05;
-  if (sum >= 163) return 1 + (0.025 * (sum - 163)) / 22;
-  return 1;
-}
-
-/** Game Lab Boost effective IV bonus (zP in selectStyle-*.js): +1/lv up to 10, +0.5/lv from 11 to 15. */
-export function labIvBonusOf(labLevel: number): number {
-  const lv = clamp(0, LAB_MAX_LEVEL, Math.floor(labLevel || 0));
-  return Math.min(lv, LAB_BASE_LEVEL) + Math.max(0, lv - LAB_BASE_LEVEL) / 2;
 }
 
 const ROLE_BY_ID = new Map<string, string>(
@@ -180,33 +141,21 @@ export function computeMonStats(species: HuntSpecies, build: MonBuild, focusMode
   const ivSum = cleanIvs.reduce((acc, v) => acc + v, 0);
   const ivPct = (ivSum / 186) * 100;
   const ivTier = ivTierOf(cleanIvs);
-  const ivBonus = ivBonusOf(cleanIvs);
-  const labIvBonus = labIvBonusOf(labLevel);
-  const effIvs = cleanIvs.map(v => v + labIvBonus);
+  const ivBonus = coreIvBonus(cleanIvs);
+  const labIvBonus = coreLabIvBonusOf(labLevel);
 
   const shinyMult = build.shiny ? (HUNT.config.shinyStats ?? 1.5) : 1;
   const starBonus = STAR_BONUS[starSign] ?? 0;
   const globalMult = (shinyMult + starBonus) * ivBonus;
 
-  const base = species.base;
-  const calcNonHp = (baseVal: number, effIv: number, key: Exclude<StatKey, 'hp'>) => {
-    const raw = Math.floor(((2 * baseVal + effIv) * level) / 100) + 5;
-    const withNat = nat.neutral ? raw : Math.floor(raw * (key === nat.up ? 1.1 : key === nat.down ? 0.9 : 1));
-    return Math.floor(withNat * globalMult);
-  };
-
-  const hp = species.id === 292
-    ? 1
-    : Math.floor((Math.floor(((2 * base.hp + effIvs[0]) * level) / 100) + level + 10) * globalMult);
-
-  const stats: Record<StatKey, number> = {
-    hp,
-    atk: calcNonHp(base.atk, effIvs[1], 'atk'),
-    def: calcNonHp(base.def, effIvs[2], 'def'),
-    spa: calcNonHp(base.spa, effIvs[3], 'spa'),
-    spd: calcNonHp(base.spd, effIvs[4], 'spd'),
-    spe: calcNonHp(base.spe, effIvs[5], 'spe'),
-  };
+  const stats = calcStats(species.base, level, cleanIvs, {
+    nature: build.nature,
+    shiny: build.shiny,
+    shinyStats: HUNT.config.shinyStats ?? 1.5,
+    starSign,
+    labLevel,
+    isShedinja: species.id === 292,
+  }) as Record<StatKey, number>;
 
   const power = stats.hp + stats.atk + stats.def + stats.spa + stats.spd + stats.spe;
   const gcd = gcdMs(HUNT.config, stats.spe, level);

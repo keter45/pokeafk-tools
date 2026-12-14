@@ -263,5 +263,5 @@ export function captureRules(snapshot) {
     const value = price(dex, level);
     return value ? { dex, level, price: value } : null;
   };
-  return { factor, caughtLevel, price, inHunt, catchTier: dex => (capture.first.includes(dex) ? 'first' : byId.get(dex)?.catchTier) };
+  return { factor, caughtLevel, price, inHunt };
 }

@@ -6,7 +6,7 @@ import { artUrl } from '@/lib/sprites';
 import { TYPE_COLORS } from '@/lib/pokemon';
 import { cn } from '@/lib/utils';
 import { HUNT } from '../hunt/data';
-import { gameAsset, monName, titleCase, type Level, type Region, type Stage } from './data';
+import { gameAsset, titleCase, type Level, type Region, type Stage } from './data';
 import { STEP_TEXT, type StepState } from './store';
 
 // Pieces of the Guia da Liga. Status always shows an icon with its text (PatternFly status), and the
@@ -116,5 +116,3 @@ export function EmptySlot({ onClick, className }: { onClick: () => void; classNa
 }
 
 export const stageTitle = (stage: Stage) => stage.badgeName ? 'Insígnia ' + titleCase(stage.badgeName) : stage.kind === 'champion' ? 'Campeão' : 'Elite ' + (stage.index - 7);
-export const rivalName = (stage: Stage) => titleCase(stage.name);
-export { monName };

@@ -20,10 +20,13 @@ O menu **Tier list** reúne Geral, Hunt, Boss e Competitivo.
 | **Hunt (XP e ₽/h)** | XP e ₽ por hora nas hunts viáveis até o Nv. 300. A simulação considera área, recarga, Velocidade e dano recebido. Cada Pokémon mostra o moveset, a natureza, os IVs prioritários e até três opções por faixa em **Caçar contra**. |
 | **Boss** | Dano por segundo contra um alvo só com muita vida (raid Gigantamax, Invasão Lendária). |
 | **Competitivo** | Duelos 1 contra 1 com desvio (golpes com preparo longo erram mais), somados à referência da Gen 3 (Smogon). |
-| **Sem TMs / Com TMs** | A lista original usa golpes por nível e as HMs da Loja de Celadon; a outra também conta as TMs. |
+| **Sem TMs / Com TMs** | A lista base usa golpes por nível, as HMs da Loja de Celadon e as Mini TMs (Mini TM Box); a lista "Com TMs" também inclui as TMs raras da TM Box. |
 | **Farms de shiny** | A melhor hunt por região para linhas que chegam a tier S ou A, com nível recomendado, frequência de cada forma, AFK Balls e tempo médio de captura com VIP. |
 | **Golpes** | Todos os golpes do jogo com a descrição do jogo, poder por segundo, área, preparo, chance de desvio e nota para caça e PvP. |
 | **Sugestão de hunt** | Simula o **seu** Pokémon contra todas as hunts (veja abaixo). |
+| **Guia da Liga** | Acompanha o progresso em Kanto, Johto e Hoenn, estima chances de vitória na simulação e sugere treino, capturas e equipe-alvo (com sincronização automática do userscript). |
+| **Cotação** | Converte Gold (₽), Gemas, Diamantes, USDT e Reais com ou sem taxas oficiais, sincronizando a cotação do Mercado de Gemas via userscript. |
+| **Calculadora de status** | Compara dois Pokémon lado a lado para medir o impacto real de IVs, Shiny, natureza, Lab Boost e Star Sign em atributos, DPS efetivo e equivalência de nível. |
 
 Tiers por percentil das espécies normais: S = 8% melhores, A até 25%, B até 50%, C até 80%, D o resto. Lendários e Megas ficam à parte. Como a nota é calculada: [referencia/regras.md](referencia/regras.md).
 
@@ -78,6 +81,7 @@ O botão **Testar conexão** em **⚙ Configurações → Widget do OBS** mostra
 
 | Visual | Para quê | Tamanho da fonte no OBS |
 |---|---|---|
+| Palco (`modo=palco`, recomendado) | Arena animada para o canto da live, alternando contas e rodando batalha dramatizada quando aparece shiny. | 340 × 310 |
 | Lista (`modo=lista`) | Todas as contas num painel pequeno, uma linha por conta. Feito para um canto da tela. | 350 × (52 + 45 por conta) |
 | Faixa (`modo=compacto`) | Uma faixa por conta, com o shiny do alvo em destaque. | 540 × 95 por conta |
 | Cartão | Cartão completo de uma conta, com XP/h, ₽/h, abates por shiny e taxa de captura. | 400 × 352 por conta |

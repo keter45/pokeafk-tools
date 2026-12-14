@@ -426,14 +426,7 @@ function installSettingsStyles() {
   document.head.append(style);
 }
 
-function formatCheckedAge(timestamp) {
-  if (!timestamp) return '';
-  const mins = Math.max(0, Math.round((Date.now() - timestamp) / 60000));
-  if (mins < 1) return 'Verificado agora';
-  if (mins < 60) return `Verificado há ${mins} min`;
-  const hours = Math.round(mins / 60);
-  return `Verificado há ${hours} h`;
-}
+const formatCheckedAge = timestamp => pafkFormatAge(timestamp, { prefix: 'Verificado', days: false });
 
 function setInlineMessage(element, text, tone = '') {
   element.textContent = text;
@@ -761,9 +754,7 @@ function createSettingsDialog() {
     settingsHooks.tiers?.openLeagueGuide?.();
   });
   q('[data-tiers-site]').addEventListener('click', () => {
-    const url = 'https://keter45.github.io/pokeafk-tools/';
-    if (typeof GM_openInTab === 'function') GM_openInTab(url, { active: true });
-    else window.open(url, '_blank', 'noopener');
+    pafkOpenTab(PAFK_SITE_BASE);
   });
 
   // Monitor actions

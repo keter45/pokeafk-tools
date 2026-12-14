@@ -4,7 +4,7 @@ import { TypeBadge } from '@/components/type-badge';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { decimal, integer } from '@/lib/format';
-import { CATEGORIES, KINDS } from '@/lib/pokemon';
+import { CATEGORIES, KINDS, machineBadgeClass } from '@/lib/pokemon';
 import { iconUrl } from '@/lib/sprites';
 import type { MoveSet } from '../tierlist/data';
 import { LIST, MOVES, type MoveRow } from '../tierlist/data';
@@ -69,7 +69,7 @@ export function MoveDialog({ name, moveSet, onClose }: { name: string | null; mo
                 <TypeBadge type={move.type} />
                 <Badge variant="secondary">{CATEGORIES[move.category] ?? move.category}</Badge>
                 {move.kind !== 'damage' && <Badge variant="outline">{KINDS[move.kind] ?? move.kind}</Badge>}
-                {move.machine && <Badge className={move.machine === 'HM' ? 'bg-[#1746a2] text-white' : 'bg-[#15703a] text-white'}>{move.machine}</Badge>}
+                {move.machine && <Badge className={machineBadgeClass(move.machine)}>{move.machine}</Badge>}
               </div>
               <DialogDescription className="text-left text-foreground">
                 {move.desc || (move.category === 'status' ? shapeText(move) + '.' : 'Só causa dano, sem efeito extra.')}

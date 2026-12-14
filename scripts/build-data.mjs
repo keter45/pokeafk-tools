@@ -1,6 +1,8 @@
-import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { cheapMachinesOf } from '../modelo/core.mjs';
 import { buildGuide } from '../modelo/rank-pokemon.mjs';
 import { captureMargin, captureRules, meanCaptureBalls } from '../modelo/capture.mjs';
+import { formatTable, writeAtomic } from './io.mjs';
 
 const dataFile = new URL('../dados/pokepedia-data.json', import.meta.url);
 const guideFile = new URL('../src/data/guide.js', import.meta.url);
@@ -18,7 +20,7 @@ if (!Array.isArray(rows) || rows.length === 0) {
 // competitive-data.json comes from collect-competitive.mjs (Smogon/Showdown Gen 3 references).
 const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
 // HMs (Celadon Store) and cheap Mini TMs (Mini TM Box) count in the base list; rare TM Box TMs stay in the TM list.
-const cheapMachines = [...(snapshot.hms ?? []), ...(snapshot.tms ?? []).filter(tm => tm.mini)];
+const cheapMachines = cheapMachinesOf(snapshot);
 const guide = buildGuide(rows, { megaForms: snapshot.megaForms ?? [], competitive, machines: cheapMachines, snapshot });
 const profiles = Object.values(guide.profiles);
 if (profiles.length === 0
@@ -26,21 +28,19 @@ if (profiles.length === 0
   throw new Error('O guia precisa de perfis válidos para todas as evoluções finais que referencia.');
 }
 
-// Separate records so the Tampermonkey editor can display the embedded data efficiently.
-function formatTable(table) {
-  return '{\n' + Object.entries(table)
-    .map(([id, entry]) => `      ${JSON.stringify(id)}: ${JSON.stringify(entry)}`)
-    .join(',\n') + '\n    }';
-}
-
 // Keep only what the userscript reads; the notes already carry the knockouts, DPS, duel and Smogon details.
-const EMBEDDED = ['tier', 'score', 'role', 'priority', 'natures', 'moves', 'fillers', 'alts', 'note', 'warn'];
+const EMBEDDED = ['tier', 'score', 'role', 'priority', 'natures', 'moves', 'fillers', 'note', 'warn'];
 for (const profile of Object.values(guide.profiles)) {
   delete profile.unmeasured;
+  delete profile.types;
+  delete profile.baseId;
   for (const mode of ['pve', 'pvp', 'boss']) {
     const build = profile[mode];
     const smogon = build.smogon;
     profile[mode] = Object.fromEntries(EMBEDDED.filter(field => build[field] !== undefined).map(field => [field, build[field]]));
+    if (build.alts?.length) {
+      profile[mode].alts = build.alts.map(({ name, reason }) => ({ name, reason }));
+    }
     // The userscript shows only the target types (huntTargetsText).
     if (build.levels) {
       const options = [...build.levels].reverse().flatMap(band => band.options);
@@ -54,11 +54,13 @@ for (const profile of Object.values(guide.profiles)) {
 }
 // General list: only the tier and the score (the badge's first segment).
 for (const profile of Object.values(guide.profiles)) profile.general = { tier: profile.general.tier, score: profile.general.score };
-const { species, profiles: profileTable, ...metadata } = guide;
+const species = Object.fromEntries(Object.entries(guide.species).map(([id, row]) => [
+  id,
+  { finals: row.finals, ...(row.variants?.length ? { variants: row.variants } : {}) },
+]));
 const fields = [
-  ...Object.entries(metadata).map(([name, value]) => `${JSON.stringify(name)}: ${JSON.stringify(value)}`),
   `"species": ${formatTable(species)}`,
-  `"profiles": ${formatTable(profileTable)}`,
+  `"profiles": ${formatTable(guide.profiles)}`,
 ];
 const payload = `{\n    ${fields.join(',\n    ')}\n  }`;
 
@@ -83,7 +85,6 @@ for (const hunt of snapshot.hunts ?? []) {
 }
 const capturePayload = JSON.stringify({
   certainAt: snapshot.capture?.certainAt ?? 3,
-  profitSchedule: snapshot.capture?.profitSchedule ?? null,
   ultraBallValue,
   hunts: captureHunts,
 });
@@ -97,16 +98,5 @@ await writeAtomic(dexFile, '// Gerado por build-data.mjs: espécies por número 
 await writeAtomic(captureFile, '// Gerado por build-data.mjs: preço de captura do Pokémon principal de cada hunt. Não edite à mão.\n'
   + `const CAPTURE = /* CAPTURE_DATA_START */ ${capturePayload} /* CAPTURE_DATA_END */;\n`);
 
-async function writeAtomic(file, text) {
-  const original = await readFile(file, 'utf8').catch(() => null);
-  if (original === text) return;
-  const temporary = new URL(`${file.pathname.split('/').pop()}.${process.pid}.tmp`, file);
-  try {
-    await writeFile(temporary, text, { encoding: 'utf8', flag: 'wx' });
-    await rename(temporary, file);
-  } finally {
-    await rm(temporary, { force: true });
-  }
-}
 console.log(`${Object.keys(species).length} espécies, ${profiles.length} perfis compilados.`);
 console.log('Rode node scripts/build-userscript.mjs para montar poke-tools.user.js.');

@@ -5,21 +5,19 @@
 // Moves: level-up moves of the evolution line plus the machines passed to buildGuide (HMs; the
 // separate TM list also passes the TMs). Damage moves follow the main attack stat (mainStat).
 // The rules and their sources are summarised in referencia/mecanicas.md.
-import { normalizeName } from '../scripts/collect-competitive.mjs';
+import {
+  LEGENDARY_DEX, NATURES as NATURE_LIST, NATURE_STATS, STATS, clamp, mulberry32 as rng, normalizeName,
+} from './core.mjs';
 import { buildHuntData } from './hunt-data.mjs';
 import { displayLevel, estimateHunt, gcdMs, huntCeiling, huntTable, makeMon, packSize, spawnRate, statsOf, viable } from './hunt-sim.mjs';
 
 export const sourceUrl = 'https://pokeafk.io/pokepedia/';
 
-const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
-const NATURE_STATS = ['atk', 'def', 'spe', 'spa', 'spd'];
-const NATURES = [
-  ['Hardy', 'Lonely', 'Brave', 'Adamant', 'Naughty'],
-  ['Bold', 'Docile', 'Relaxed', 'Impish', 'Lax'],
-  ['Timid', 'Hasty', 'Serious', 'Jolly', 'Naive'],
-  ['Modest', 'Mild', 'Quiet', 'Bashful', 'Rash'],
-  ['Calm', 'Gentle', 'Sassy', 'Careful', 'Quirky'],
-].flatMap((group, up) => group.map((name, down) => ({ name, up: NATURE_STATS[up], down: NATURE_STATS[down] })));
+const NATURES = NATURE_LIST.map((name, index) => ({
+  name,
+  up: NATURE_STATS[Math.floor(index / 5)],
+  down: NATURE_STATS[index % 5],
+}));
 
 // Documented combat constants (pokeAFK combat config and Mecânicas guide).
 const LEVEL = 100;
@@ -256,9 +254,6 @@ const TIER_POINTS = {
 
 export const tierShares = { S: 0.08, A: 0.25, B: 0.5, C: 0.8 };
 
-function clamp(min, max, value) {
-  return Math.max(min, Math.min(max, value));
-}
 function moveKey(move) {
   return (move.key ?? move.name).toUpperCase().replace(/[^A-Z0-9]+/g, '_');
 }
@@ -288,16 +283,6 @@ export function battleStats(base, nature, level = LEVEL) {
 export function gcdFor(speed, paralyzed = false, level = LEVEL) {
   const value = clamp(GCD.min, GCD.max, GCD.base * Math.sqrt((1.75 * level + 5) / Math.max(1, speed)));
   return paralyzed ? value * STATUS.par.gcdMult : value;
-}
-function rng(seed) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6D2B79F5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 // Moves that change in the user's weather (game text, describeMove): Thunder "Na chuva, nunca erra e
@@ -419,7 +404,7 @@ function makeFighter(stats, moves, types) {
   return {
     stats, maxHp: stats.hp, hp: stats.hp, types, moves,
     ready: moves.map(() => 0), stages: {}, major: null, conf: 0, attract: 0, flinch: 0, shield: 0,
-    reflect: 0, lightScreen: 0, seeded: 0, sleepImmune: 0, freezeImmune: 0, heals: 0, lock: 0, airborne: 0,
+    reflect: 0, lightScreen: 0, seeded: 0, sleepImmune: 0, freezeImmune: 0, heals: 0, airborne: 0,
     // When each boost move's own effect ends (move key → time). The AUTO casts a boost again only after
     // that, even if another move lowered the stat meanwhile (Leaf Storm after Growth): boosts do not stack.
     boosted: {},
@@ -596,7 +581,6 @@ function huntRun(stats, moves, types, random, target = [], {
   let total = 0;
   const byCategory = { physical: 0, special: 0 };
   const uses = moves.map(() => 0);
-  let failures = 0;
   while (now < seconds) {
     const gcd = gcdFor(user.stats.spe * stageMult(stage(user, 'spe', now)), false, level);
     let choice = -1;
@@ -631,7 +615,6 @@ function huntRun(stats, moves, types, random, target = [], {
     // Confused: each move has a 33% chance to fail and hit the Pokémon itself (game rule). The
     // turn is lost; the AUTO tries again after the interval.
     if (user.conf > now && random() < STATUS.conf.selfHit) {
-      failures++;
       now += move.offGcd ? 0.2 : gcd;
       continue;
     }
@@ -660,7 +643,7 @@ function huntRun(stats, moves, types, random, target = [], {
     // Hyper Beam: "Depois de acertar, o seu Pokémon fica 1,5 s sem agir" (only when it hits).
     now += (move.offGcd ? 0.2 : Math.max(gcd, move.cast)) + (move.lock ?? 0) * move.accuracy;
   }
-  return { value: total / seconds, byCategory, uses, failures, kills };
+  return { value: total / seconds, byCategory, uses, kills };
 }
 
 function coverageFactor(moves) {
@@ -879,7 +862,6 @@ function duel(stats, moves, types, opponent, seed) {
         damageFoe(drained, 'other');
         other.hp = Math.min(other.maxHp, other.hp + drained);
       }
-      if (major && fighter === foe && ['brn', 'psn', 'tox'].includes(major.kind)) dealt.other += 0;
     }
   }
 
@@ -1515,7 +1497,7 @@ function recommend(mode, base, pool, types, target = []) {
     value: filled.value, role, priority, natures, moves: filled.moves,
     ...(fillerInfo.fillers.length ? { fillers: fillerInfo.fillers } : {}),
     ...(fillerInfo.alts.length ? { alts: fillerInfo.alts } : {}),
-    status: hasStatus, share, physicalShare: physical / Math.max(1, physical + special),
+    status: hasStatus,
   };
 }
 
@@ -1678,7 +1660,6 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
   };
 }
 
-const LEGENDARY_DEX = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386]);
 const pvp_unmeasured = 'Os golpes naturais não causam dano mensurável (Transform, Sketch, Counter ou Present), então a nota fica em zero.';
 const ROLE_NAMES = { physical: 'físico', special: 'especial', mixed: 'misto', support: 'de suporte' };
 
@@ -1767,9 +1748,6 @@ function finishScores(profiles) {
     pvp.note = note;
     for (const mode of [pve, pvp, boss]) {
       delete mode.value;
-      delete mode.capacity;
-      delete mode.share;
-      delete mode.physicalShare;
     }
   }
   return thresholds;

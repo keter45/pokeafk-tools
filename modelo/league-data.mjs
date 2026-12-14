@@ -1,13 +1,13 @@
 // Data of the Guia da Liga (league-sim.mjs): the league slice of the catalog plus the evolution lines, every
 // move, the ball values and the capture price of each species in each hunt. Used by build-tierlist-page.mjs,
 // which embeds it in tierlist.html and writes web/src/data/league.json for the beta page.
-import { captureRules } from './capture.mjs';
-import { captureMargin } from './farms.mjs';
+import { captureMargin, captureRules } from './capture.mjs';
 
 export function buildLeagueData(snapshot) {
   if (!snapshot.league) return null;
   const capture = captureRules(snapshot);
-  const data = { ...snapshot.league, parents: {}, captures: {}, moves: { ...snapshot.league.moves },
+  const { passes: _passes, ...leagueRest } = snapshot.league;
+  const data = { ...leagueRest, parents: {}, captures: {}, moves: { ...snapshot.league.moves },
     ballValues: { 'poke-ball': snapshot.capture?.balls?.poke, 'great-ball': snapshot.capture?.balls?.great,
       'net-ball': snapshot.capture?.balls?.net, 'ultra-ball': snapshot.capture?.balls?.ultra, 'afk-ball': snapshot.capture?.balls?.afk },
   };

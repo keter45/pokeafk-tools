@@ -905,10 +905,10 @@ const CFG = {
   ball: ['afk', 'ultra', 'poke', 'master'].includes(ballRaw) ? ballRaw : 'afk',
   shake: params.get('shake') !== '0',
   glow: params.get('brilho') !== '0',
-  idleOpacity: Number.isFinite(opacNum) ? Math.min(1, Math.max(0.4, opacNum)) : 0.95,
+  idleOpacity: Number.isFinite(opacNum) ? Math.min(1, Math.max(0.45, opacNum)) : 0.95,
   rotateSec: Number.isFinite(rotNum) ? Math.max(0, Math.min(120, rotNum)) : 5,
   sound: params.get('som') === '1',
-  volume: Number.isFinite(volNum) ? Math.min(1, Math.max(0.05, volNum)) : 0.35,
+  volume: Number.isFinite(volNum) ? Math.min(1, Math.max(0.1, volNum)) : 0.35,
 };
 
 document.body.dataset.mode = STAGE ? 'palco' : LIST ? 'lista' : MINI ? 'compacto' : 'completo';
@@ -939,8 +939,6 @@ function playSfx(kind) {
     if (!audioCtx) audioCtx = new Ctx();
     if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     const t = audioCtx.currentTime;
-    const gain = audioCtx.createGain();
-    gain.connect(audioCtx.destination);
     const v = CFG.volume * 0.28;
     const tone = (freq, start, dur, type = 'triangle', peak = v) => {
       const osc = audioCtx.createOscillator();

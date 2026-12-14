@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { searchKey } from '@/lib/format';
+import { plural, searchKey } from '@/lib/format';
+import { readStorage, writeStorage } from '@/lib/storage';
 import { NATURE_NAMES } from '../hunt/state';
 import { HUNT } from '../hunt/data';
 import { LEAGUE, leagueLine, leagueMoves, leagueOpponents, moveOf, safeNumber, type Region, type Stage } from './data';
@@ -18,7 +19,7 @@ export interface Profile {
   name: string; goal: number; trainer: number; trainerXp: number | null; bonus: number; budget: number; candies: number; starter: number;
   keepStarter: boolean; machines: { hm: boolean; mini: boolean; tm: boolean }; diver: boolean; surf: boolean; rod: string;
   progress: Record<string, RegionProgress>; party: Mon[]; box: Mon[]; wanted: Mon[]; offers: Mon[]; balls: Record<string, number>;
-  vip: boolean; blue: string; manual: Record<string, boolean>; account?: string; syncedAt?: number; observed?: number;
+  vip: boolean; blue: string; manual: Record<string, boolean>; account?: string; syncedAt?: number;
 }
 export interface Imported {
   account: string; progress: Record<string, RegionProgress>; trainer?: number; trainerXp?: number; budget?: number; candies?: number; bonus?: number;
@@ -40,10 +41,8 @@ export const defaultProfile = (name = 'Meu treinador'): Profile => ({
 });
 
 export let store: { current: string; profiles: Record<string, Profile> } = { current: 'local', profiles: {} };
-try {
-  const previous = JSON.parse(localStorage.getItem(STORAGE) ?? 'null');
-  if (previous?.profiles && typeof previous.profiles === 'object') store = previous;
-} catch { /* storage blocked or broken: start over */ }
+const previous = readStorage<{ current?: string; profiles?: Record<string, Profile> } | null>(STORAGE, null);
+if (previous?.profiles && typeof previous.profiles === 'object') store = { current: previous.current ?? 'local', profiles: previous.profiles };
 if (!Object.hasOwn(store.profiles, store.current)) store.profiles[store.current] = defaultProfile();
 
 /** Screen state: the region and the fight on display, the open dialog, the capture filters. */
@@ -62,7 +61,7 @@ export const useLeague = () => useSyncExternalStore(
   () => version,
 );
 export const profileNow = () => store.profiles[store.current];
-const save = () => { try { localStorage.setItem(STORAGE, JSON.stringify(store)); } catch { /* full or blocked */ } };
+const save = () => writeStorage(STORAGE, store);
 
 /** After any change: saves, and with progress: true goes back to the region and the fight still ahead. */
 export function commit(options: { progress?: boolean } = {}) {
@@ -74,7 +73,6 @@ export function commit(options: { progress?: boolean } = {}) {
   save();
   notify();
 }
-export const touch = notify;
 
 export function openDialog(dialog: Dialog) { ui.dialog = dialog; notify(); }
 export function closeDialog() {
@@ -113,7 +111,6 @@ export function same(a: unknown, b: unknown) {
   const plain = (value: unknown) => value === undefined || value === null || value === false || (Array.isArray(value) && !value.length) ? null : value;
   return JSON.stringify(plain(a)) === JSON.stringify(plain(b));
 }
-const plural = (count: number, one: string, many: string) => count + ' ' + (count === 1 ? one : many);
 
 // ---- Import (PokeAFK Tools: "Copiar para Liga", the #liga?dados= link and the bridge) ----
 function importMon(input: unknown): Mon | null {
@@ -315,7 +312,6 @@ export function applyImport(target: string, data: Imported, override = false, si
     const all = lines([...profile.party, ...profile.box]);
     profile.starter = party.length === 1 ? party[0] : all.length === 1 ? all[0] : -1;
   }
-  profile.observed = Date.now();
   if (data.at) profile.syncedAt = data.at;
   store.profiles[id] = profile;
   if (silent) { commit(); return; }

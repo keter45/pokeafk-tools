@@ -1,5 +1,6 @@
-import { NATURES } from '../../../../modelo/hunt-sim.mjs';
-import { searchKey } from '@/lib/format';
+import { parseIntList, searchKey } from '@/lib/format';
+import { NATURE_NAMES, STAT_IV_PAIRS } from '@/lib/pokemon';
+import { readStorage, writeStorage } from '@/lib/storage';
 import { LIST } from '../tierlist/data';
 import { REGIONS } from '../farms/data';
 import { HUNT, huntByName, huntLearnable, huntMoveByName, huntMoveByUpper, type HuntSpecies } from './data';
@@ -11,18 +12,18 @@ export interface HuntForm {
   species: string; level: number; nature: number; ivs: number[]; shiny: boolean; moves: string[]; movesFor: number | string | null;
   trainer: number; bonus: number; dropBonus: number; above: number; aboveV?: number; maxLoss: number; sort: HuntSort; shown: number; onlyOk?: boolean;
   targetDex?: number | null; targetHunt?: string;
-  stats: number[] | null; statsFrom: '' | 'manual' | 'print' | 'ficha'; source: string;
-  pool: { hm: boolean; mini: boolean; tm: boolean }; sections: Record<string, boolean>; pickedHunt: string; region: string;
+  stats: number[] | null; statsFrom: '' | 'manual' | 'print' | 'ficha';
+  pool: { hm: boolean; mini: boolean; tm: boolean }; pickedHunt: string; region: string;
 }
-export const HUNT_IVS: [string, string][] = [['hp', 'HP'], ['atk', 'Atq'], ['def', 'Def'], ['spa', 'At. E'], ['spd', 'Df. E'], ['spe', 'Vel']];
-export const NATURE_NAMES = NATURES as string[];
+export const HUNT_IVS: [string, string][] = STAT_IV_PAIRS;
+export { NATURE_NAMES };
 const STORE = 'pafk-hunt';
 const ABOVE_VERSION = 2;
 
 const DEFAULT: HuntForm = {
   species: 'Tyranitar', level: 100, nature: 3, ivs: [31, 31, 31, 31, 31, 31], shiny: false, moves: [], movesFor: null, trainer: 100, bonus: 0, dropBonus: 0,
-  above: Infinity, aboveV: ABOVE_VERSION, maxLoss: 1, sort: 'xp', shown: 30, onlyOk: false, targetDex: null, targetHunt: '', stats: null, statsFrom: '', source: '', pool: { hm: true, mini: true, tm: false },
-  sections: {}, pickedHunt: '', region: 'all',
+  above: Infinity, aboveV: ABOVE_VERSION, maxLoss: 1, sort: 'xp', shown: 30, onlyOk: false, targetDex: null, targetHunt: '', stats: null, statsFrom: '', pool: { hm: true, mini: true, tm: false },
+  pickedHunt: '', region: 'all',
 };
 
 export const speciesOf = (form: HuntForm): HuntSpecies | undefined => huntByName.get(searchKey(form.species.trim()));
@@ -46,8 +47,7 @@ export function withMoves(form: HuntForm, reset = false): HuntForm {
 }
 
 export function loadForm(): HuntForm {
-  let saved: Partial<HuntForm> = {};
-  try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch { /* keep the default */ }
+  const saved = readStorage<Partial<HuntForm>>(STORE, {});
   const form: HuntForm = { ...DEFAULT, ...saved };
   if (form.maxLoss === null) form.maxLoss = Infinity; // saved as null: "até as poções darem conta"
   if (form.above === null || form.above === undefined || (saved.aboveV ?? 0) < ABOVE_VERSION) {
@@ -59,15 +59,7 @@ export function loadForm(): HuntForm {
 }
 
 export function saveForm(form: HuntForm) {
-  try { localStorage.setItem(STORE, JSON.stringify({ ...form, aboveV: ABOVE_VERSION })); } catch { /* private mode */ }
-}
-
-function parseIntList(raw: string | null, min: number, max: number): number[] | null {
-  if (!raw) return null;
-  const parts = raw.split(',').map(part => part.trim());
-  if (parts.length !== 6 || parts.some(part => !/^\d+$/.test(part))) return null;
-  const values = parts.map(Number);
-  return values.every(value => value >= min && value <= max) ? values : null;
+  writeStorage(STORE, { ...form, aboveV: ABOVE_VERSION });
 }
 
 /**
@@ -107,7 +99,6 @@ export function fromQuery(form: HuntForm, query: string): HuntForm {
   next.statsFrom = next.stats ? 'ficha' : '';
   const moves = (params.get('moves') || '').split('|').map(name => huntMoveByUpper.get(name.trim().toUpperCase())).filter((key): key is string => !!key);
   if (moves.length && species) { next.moves = moves.slice(0, 4); next.movesFor = species.id; }
-  next.source = params.get('src') || 'link';
   next.shown = 30;
   return withMoves(next);
 }

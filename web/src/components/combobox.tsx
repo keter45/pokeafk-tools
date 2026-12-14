@@ -3,6 +3,7 @@ import { ChevronsUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { searchKey } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export interface ComboOption { value: string; label: string; search?: string; icon?: ReactNode; hint?: ReactNode }
@@ -32,8 +33,7 @@ export function Combobox({ value, options, onChange, placeholder, searchPlacehol
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[min(22rem,calc(100vw-2rem))] p-0" align="start">
-        <Command filter={(item, search, keywords) => (((keywords ?? []).join(' ') + ' ' + item).toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
-          .includes(search.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')) ? 1 : 0)}>
+        <Command filter={(item, search, keywords) => (searchKey((keywords ?? []).join(' ') + ' ' + item).includes(searchKey(search)) ? 1 : 0)}>
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList className="max-h-72">
             <CommandEmpty>{empty}</CommandEmpty>

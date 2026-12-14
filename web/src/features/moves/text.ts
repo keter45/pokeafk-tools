@@ -1,9 +1,9 @@
-import { decimal, integer } from '@/lib/format';
+import { decimal, integer, percent } from '@/lib/format';
 import type { MoveRow } from '../tierlist/data';
 
 // Texts of a move, first written for the old generated page (shapeText, damageText, originText).
+export { percent };
 export const seconds = (value: number) => decimal.format(value) + ' s';
-export const percent = (value: number) => Math.round(value * 100) + '%';
 const steps = (value: number) => value + (value === 1 ? ' passo' : ' passos');
 
 /** Shape and size in words: "Cone de 4 passos à frente", "Área de raio 1 a até 6 passos". */

@@ -32,16 +32,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const text = element => element?.textContent.replace(/\s+/g, ' ').trim() ?? '';
 
-// "129.656" → 129656; "1,2 mil" → 1200; "3,4 mi" → 3400000; "—" → null.
-function parseNum(value) {
-  const raw = String(value ?? '').trim();
-  const match = raw.match(/(-?[\d.]+(?:,\d+)?)\s*(mil|mi|bi)?/i);
-  if (!match) return null;
-  const unit = (match[2] ?? '').toLowerCase();
-  const number = Number(match[1].replace(/\./g, '').replace(',', '.'));
-  const scale = { mil: 1e3, mi: 1e6, bi: 1e9 }[unit] ?? 1;
-  return Number.isFinite(number) ? Math.round(number * scale) : null;
-}
+const parseNum = pafkParseCompactNum;
 
 // "44:46:17", "67:53:22", "12:04" or "1d 03:12:11" → ms.
 function parseClock(value) {
@@ -54,8 +45,7 @@ function parseClock(value) {
   return (((days * 24 + h) * 60 + m) * 60 + s) * 1000;
 }
 
-const nameKey = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '')
-  .toUpperCase().replace(/[^A-Z0-9♀♂]/g, '');
+const nameKey = pafkNameKey;
 let dexByName = null;
 function dexOf(name) {
   if (!dexByName) {
@@ -73,14 +63,8 @@ function dexOf(name) {
   }
   return null;
 }
-const speciesName = dex => (DEX[dex] ?? '').split(':')[0] || null;
-
-// Sprite path in the HUD: /assets/mon/front/248.png, 248s.png (shiny), 3-mega.png…
-function spriteInfo(src) {
-  const match = String(src ?? '').match(/\/mon\/front\/(\d+)(s?)(?:-([a-z0-9-]+?))?(s?)\.png/i);
-  if (!match) return null;
-  return { dex: Number(match[1]), shiny: Boolean(match[2] || match[4]), form: match[3] || null };
-}
+const speciesName = pafkSpeciesName;
+const spriteInfo = pafkSpriteInfo;
 
 function isOn(button) {
   if (!button || button.hidden) return false;
@@ -90,7 +74,7 @@ function isOn(button) {
 
 function readHud() {
   const hud = $('.hud.world-hud');
-  const name = text($('.hud-trainer-name [translate="no"]')) || text($('.hud-trainer-name'));
+  const name = pafkReadAccountName(hud);
   if (!hud || !name) return null;
   const active = $('button.hud-active-button');
   const label = active?.getAttribute('aria-label')?.match(/Resumo de (.+), nível (\d+)/i);
@@ -147,7 +131,6 @@ function readAnalyzer() {
   const rate = who => text($(`[data-ha-xp="${who}"] .ha-xp-rate b`, pane)) || null;
   return {
     place,
-    hunting: $('.ha-state', pane)?.classList.contains('on') ?? null,
     ms,
     kills,
     caps,
@@ -416,7 +399,7 @@ function payload(hud, an, now) {
 //   Pages) listens for it. The socket opens from the game page (the CSP has no connect-src).
 // - "node" (advanced): POST to obs-widget/server.mjs through the userscript manager.
 const OBS_EVENT = 'pokeafk-state';
-const SETUP_URL = 'https://keter45.github.io/pokeafk-tools/obs-widget/';
+const SETUP_URL = PAFK_OBS_SETUP_URL;
 const transport = () => (store.get('obs:transport', 'obs') === 'node' ? 'node' : 'obs');
 const wsPort = () => Number(store.get('obs:wsPort', 4455)) || 4455;
 const wsPassword = () => String(store.get('obs:wsPassword', '') ?? '');
@@ -594,8 +577,7 @@ registerSettingsHook('obs', {
   openSetup: () => {
     const query = account ? `?conta=${encodeURIComponent(account)}` : '';
     const url = transport() === 'node' ? `http://127.0.0.1:${port()}/${query}` : `${SETUP_URL}${query}`;
-    if (typeof GM_openInTab === 'function') GM_openInTab(url, { active: true });
-    else window.open(url, '_blank', 'noopener');
+    pafkOpenTab(url);
   },
   setPassword: value => {
     store.set('obs:wsPassword', String(value ?? '').trim());

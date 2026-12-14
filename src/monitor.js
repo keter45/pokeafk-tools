@@ -60,14 +60,11 @@ const IMG = {
   frame: '/assets/ui/hud-frame-a1.svg',
   front: dex => `/assets/mon/front/${dex}.png`,
   icon: dex => `/assets/mon/icon/${dex}.png`, // two 32×32 frames, one above the other
-  typeBg: type => `/assets/ui/v5/fundos/${type}.webp`,
 };
 
 function spriteInfo(src, fallbackName = '') {
-  const match = String(src ?? '').match(/\/mon\/(?:front|icon)\/(\d+)(s?)(?:-([a-z0-9-]+?))?(s?)\.png/i);
-  if (match) {
-    return { dex: Number(match[1]), shiny: Boolean(match[2] || match[4]), form: match[3] || null };
-  }
+  const parsed = pafkSpriteInfo(src);
+  if (parsed) return parsed;
   const byName = fallbackName ? speciesByName(fallbackName) : null;
   return byName ? { dex: byName.dex, shiny: false, form: null } : null;
 }
@@ -135,8 +132,7 @@ function spriteChain(info, gameFront, genId = spriteGen()) {
 
 // Species by dex number, "Name:firstType": the DEX table in src/data/dex.js (build-data.mjs).
 // The HUD shows the wild Pokémon only by name, so its sprite comes from here.
-const nameKey = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '')
-  .toUpperCase().replace(/[^A-Z0-9♀♂]/g, '');
+const nameKey = pafkNameKey;
 let dexByName = null;
 function speciesByName(name) {
   if (!dexByName) {
@@ -204,16 +200,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const text = element => element?.textContent.replace(/\s+/g, ' ').trim() ?? '';
 const count = value => Number(String(value ?? '').replace(/\D/g, '')) || 0;
-function parseCompactNum(value) {
-  const raw = String(value ?? '').trim();
-  const match = raw.match(/(-?[\d.]+(?:,\d+)?)\s*(mil|mi|bi|k|m|b)?/i);
-  if (!match) return null;
-  const unit = (match[2] ?? '').toLowerCase();
-  const num = Number(match[1].replace(/\./g, '').replace(',', '.'));
-  if (!Number.isFinite(num)) return null;
-  const scale = { k: 1e3, mil: 1e3, m: 1e6, mi: 1e6, b: 1e9, bi: 1e9 }[unit] ?? 1;
-  return Math.round(num * scale);
-}
+const parseCompactNum = pafkParseCompactNum;
 
 function isOn(button) {
   if (!button || button.hidden) return false;
@@ -228,7 +215,7 @@ let lastFoe = null;
 
 function readHud() {
   const hud = $('.hud.world-hud');
-  const name = text($('.hud-trainer-name [translate="no"]')) || text($('.hud-trainer-name'));
+  const name = pafkReadAccountName(hud);
   if (!hud || !name) return null;
 
   const balls = $$('.capture-ball[data-capture-ball]').map(button => ({
@@ -319,7 +306,6 @@ function readHud() {
       name: foeName.charAt(0) + foeName.slice(1).toLowerCase(),
       level: Number(text($('.lv', foeBox)).match(/\d+/)?.[0] ?? 0) || null,
       dex: species?.dex ?? null,
-      type: species?.type ?? null,
     };
   }
   if (state !== 'hunting' && state !== 'fishing') lastFoe = null;
@@ -351,9 +337,8 @@ function readHud() {
       tier: ivTierMatch ? Number(ivTierMatch[0]) : null,
       hp: hp ? Number(hp[1]) : null,
       hpMax: hp ? Number(hp[2]) : null,
-      // Sprite, type background and type color exactly as the HUD shows them.
+      // Sprite and type color exactly as the HUD shows them.
       front: frontSrc,
-      bg: $('img.hud-mon-bg', portrait ?? document)?.getAttribute('src') ?? null,
       color: portrait?.style.getPropertyValue('--tc').trim() || null,
     } : null,
     foe: lastFoe,
@@ -1854,13 +1839,7 @@ function startRename(item, name) {
     done = true;
     input.remove();
     for (const child of target.children) child.hidden = false;
-    if (keep) {
-      const all = nicks();
-      const value = input.value.trim();
-      if (value) all[name] = value;
-      else delete all[name];
-      store.set(NICKS_KEY, all);
-    }
+    if (keep) saveNick(name, input.value);
     editing = null;
     tick();
   };
@@ -1993,7 +1972,16 @@ for (const handle of $$('.pafk-mon-chip, .pafk-mon-body > header', box)) {
     handle.addEventListener('pointercancel', end);
   });
 }
-$('.pafk-mon-body > header', box).addEventListener('dblclick', () => {
+function saveNick(accountName, raw) {
+  const all = nicks();
+  const cleaned = String(raw ?? '').trim().slice(0, 24);
+  if (cleaned) all[accountName] = cleaned;
+  else delete all[accountName];
+  store.set(NICKS_KEY, all);
+  return Boolean(cleaned);
+}
+
+function resetMonitorPosition() {
   saved = null;
   try {
     localStorage.removeItem(POSITION_STORAGE);
@@ -2001,7 +1989,9 @@ $('.pafk-mon-body > header', box).addEventListener('dblclick', () => {
     // Nothing to forget.
   }
   if (!('dragging' in box.dataset)) placeBox();
-});
+}
+
+$('.pafk-mon-body > header', box).addEventListener('dblclick', resetMonitorPosition);
 for (const toggle of $$('[data-mon-toggle]', box)) {
   toggle.addEventListener('click', () => {
     if (dragged) {
@@ -2026,23 +2016,15 @@ registerSettingsHook('monitor', {
   }),
   setNick: value => {
     if (!myName) return false;
-    const all = nicks();
-    const cleaned = String(value ?? '').trim().slice(0, 24);
-    if (cleaned) all[myName] = cleaned;
-    else delete all[myName];
-    store.set(NICKS_KEY, all);
+    const savedNick = saveNick(myName, value);
     tick();
-    return Boolean(cleaned);
+    return savedNick;
   },
   togglePanel: () => {
     setOpen(body.hidden);
     return !body.hidden;
   },
-  resetPosition: () => {
-    saved = null;
-    try { localStorage.removeItem(POSITION_STORAGE); } catch {}
-    placeBox();
-  },
+  resetPosition: resetMonitorPosition,
 });
 
 tick();

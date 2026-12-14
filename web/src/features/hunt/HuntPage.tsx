@@ -1,8 +1,8 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Sparkles, X } from 'lucide-react';
+import { Search, Sparkles } from 'lucide-react';
 import { Combobox, type ComboOption } from '@/components/combobox';
+import { ActiveFilterChips, type FilterChip } from '@/components/form-controls';
 import { HelpButton, PageTitle } from '@/components/help-block';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -50,12 +50,6 @@ const TARGET_OPTIONS: ComboOption[] = [
   }),
 ];
 
-// What the screenshot reader found (recognizeHuntImage in ocr.js); every field may be missing.
-interface OcrFound {
-  species?: { id: number; name: string }; level?: number; nature?: number; ivs?: number[]; ivChoices?: number[][]; ivSlots?: number[][];
-  shiny?: boolean; byPower?: boolean; power?: number; powerMismatch?: boolean; stats?: number[]; moves?: string[];
-}
-
 function ToolbarSelect({ label, value, onChange, items }: { label: string; value: string; onChange: (value: string) => void; items: [string, string][] }) {
   return (
     <label className="grid min-w-0 flex-1 basis-36 gap-1">
@@ -73,36 +67,19 @@ function AppliedFilters({ form, searchQuery, onClearSearch, update, reset }: {
   form: HuntForm; searchQuery: string; onClearSearch: () => void;
   update: (patch: Partial<HuntForm>) => void; reset: () => void;
 }) {
-  const chips: [string, () => void][] = [];
+  const chips: FilterChip[] = [];
   if (form.targetDex) {
     const targetName = huntTargetByDex.get(form.targetDex)?.name ?? '#' + form.targetDex;
-    chips.push(['Alvo: ' + targetName, () => update({ targetDex: null, targetHunt: '' })]);
+    chips.push({ key: 'target', label: 'Alvo: ' + targetName, remove: () => update({ targetDex: null, targetHunt: '' }) });
   }
-  if (searchQuery.trim()) chips.push(['Busca: ' + searchQuery.trim(), onClearSearch]);
-  if (form.region !== 'all') chips.push([REGIONS[form.region] ?? form.region, () => update({ region: 'all' })]);
-  if (Number.isFinite(form.above)) chips.push([form.above ? 'Até +' + form.above + ' níveis' : 'Até o nível dele', () => update({ above: Infinity })]);
+  if (searchQuery.trim()) chips.push({ key: 'q', label: 'Busca: ' + searchQuery.trim(), remove: onClearSearch });
+  if (form.region !== 'all') chips.push({ key: 'reg', label: REGIONS[form.region] ?? form.region, remove: () => update({ region: 'all' }) });
+  if (Number.isFinite(form.above)) chips.push({ key: 'abv', label: form.above ? 'Até +' + form.above + ' níveis' : 'Até o nível dele', remove: () => update({ above: Infinity }) });
   if (form.maxLoss !== DEFAULT_LOSS) {
-    chips.push([Number.isFinite(form.maxLoss) ? 'Vida até ' + integer.format(form.maxLoss * 100) + '%/min' : 'Até as poções darem conta', () => update({ maxLoss: DEFAULT_LOSS })]);
+    chips.push({ key: 'loss', label: Number.isFinite(form.maxLoss) ? 'Vida até ' + integer.format(form.maxLoss * 100) + '%/min' : 'Até as poções darem conta', remove: () => update({ maxLoss: DEFAULT_LOSS }) });
   }
-  if (form.onlyOk) chips.push(['Só recomendadas', () => update({ onlyOk: false })]);
-  if (!chips.length) return null;
-  return (
-    <div className="-mt-1 flex flex-wrap items-center gap-1.5" role="region" aria-label="Filtros ativos">
-      {chips.map(([label, remove]) => (
-        <Badge key={label} variant="secondary" className="gap-1 py-1 pr-1 pl-2.5 text-xs">
-          {label}
-          <button type="button" onClick={remove} className="rounded-full p-0.5 hover:bg-foreground/10" aria-label={'Remover ' + label}>
-            <X className="size-3" />
-          </button>
-        </Badge>
-      ))}
-      {chips.length > 1 && (
-        <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs text-muted-foreground" onClick={reset}>
-          Limpar filtros
-        </Button>
-      )}
-    </div>
-  );
+  if (form.onlyOk) chips.push({ key: 'ok', label: 'Só recomendadas', remove: () => update({ onlyOk: false }) });
+  return <ActiveFilterChips chips={chips} onClear={reset} className="-mt-1" />;
 }
 
 export function HuntPage({ query }: { query: string }) {
@@ -155,8 +132,8 @@ export function HuntPage({ query }: { query: string }) {
   // Screenshot reader (OCR in the browser, a copy of the old page's code in ocr.js).
   const read = useCallback(async (blob: Blob) => {
     try {
-      const found = (await recognizeHuntImage(blob, setStatus)) as OcrFound;
-      const patch: Partial<HuntForm> = { source: 'print' };
+      const found = await recognizeHuntImage(blob, setStatus);
+      const patch: Partial<HuntForm> = {};
       const done: string[] = [], missing: string[] = [];
       const base = form;
       if (found.species) { patch.species = found.species.name; done.push(found.species.name); } else missing.push('espécie');

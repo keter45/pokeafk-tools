@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUpDown, ChevronDown, Sparkles } from 'lucide-react';
 import { displayLevel } from '../../../../modelo/hunt-sim.mjs';
+import { MetricBar as BaseMetricBar } from '@/components/form-controls';
 import { InfoTip, TipBody } from '@/components/info-tip';
 import { MoveChip } from '@/components/move-chip';
 import { Sprite } from '@/components/sprite';
@@ -8,16 +9,15 @@ import { TierBadge } from '@/components/tier-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { decimal, hoursText, integer } from '@/lib/format';
+import { decimal, hoursText, integer, percent as pct } from '@/lib/format';
 import { shortNumber } from '@/lib/pokemon';
 import { artUrl, iconUrl } from '@/lib/sprites';
 import { cn } from '@/lib/utils';
 import { REGIONS } from '../farms/data';
 import { HUNT, huntMoveByName } from './data';
+import { MoveUsageList } from './MoveUsageList';
 import { MAX_HITS, hitsLines, hitsText, hurtLines, hurtText, moveUseEntries, placeOf, riskWhy, type HuntResult, type Ranked, type ShinyFarm } from './results';
 import type { HuntSort } from './state';
-
-const pct = (value: number) => integer.format(Math.round(value * 100)) + '%';
 
 function ShinyTip({ farm }: { farm: ShinyFarm }) {
   const final = farm.final;
@@ -95,12 +95,7 @@ export function GoldValue({ row, dropBonus, bold }: { row: Ranked; dropBonus: nu
 
 function MetricBar({ value, max, tone }: { value: number; max: number; tone: 'xp' | 'gold' }) {
   if (!(max > 0) || !(value > 0)) return null;
-  const width = Math.max(4, Math.min(100, Math.round(value / max * 100)));
-  return (
-    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
-      <div className={cn('h-full rounded-full', tone === 'gold' ? 'bg-amber-500/80' : 'bg-primary/80')} style={{ width: width + '%' }} />
-    </div>
-  );
+  return <BaseMetricBar ratio={Math.max(0.04, value / max)} className="mt-1" barClassName={tone === 'gold' ? 'bg-amber-500/80' : 'bg-primary/80'} />;
 }
 
 // ---------- Highlights ----------
@@ -209,14 +204,7 @@ function HuntDetails({ row, dropBonus }: { row: Ranked; dropBonus: number }) {
           <div><dt className="text-[10px] text-muted-foreground">Bando</dt><dd className="font-bold">{row.pack}× selv.</dd></div>
         </dl>
         {usesEntries.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {usesEntries.map(entry => (
-              <span key={entry.name} className="inline-flex items-center gap-1">
-                <MoveChip name={entry.name} type={entry.type} className="h-6 text-[11px]" />
-                {entry.share > 0 && <span className="text-[11px] text-muted-foreground tabular-nums">{entry.share}%</span>}
-              </span>
-            ))}
-          </div>
+          <MoveUsageList entries={usesEntries} />
         ) : row.move ? (
           <p className="text-muted-foreground">Melhor golpe: <b className="text-foreground">{row.move}</b></p>
         ) : null}

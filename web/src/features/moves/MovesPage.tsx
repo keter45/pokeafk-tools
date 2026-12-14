@@ -1,14 +1,15 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { ActiveFilterChips, EmptyState, LabeledSelect, SearchInput, type FilterChip } from '@/components/form-controls';
 import { HelpButton, PageTitle } from '@/components/help-block';
 import { MoveChip } from '@/components/move-chip';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { decimal, integer, searchKey } from '@/lib/format';
 import { CATEGORIES, KINDS, TYPE_COLORS, TYPE_NAMES } from '@/lib/pokemon';
+import { readStorage, writeStorage } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { TypeMenu } from '../tierlist/Toolbar';
 import { LIST, type MoveRow, type MoveSet } from '../tierlist/data';
@@ -42,7 +43,7 @@ const ORIGIN_OPTIONS: [Origin, string][] = [['all', 'Qualquer origem'], ['level'
 const TOP_DPS = Math.max(...LIST.moves.map(move => move.dps ?? 0));
 
 function loadFilters(): Filters {
-  try { return { ...DEFAULT, ...JSON.parse(localStorage.getItem(STORE) || '{}'), query: '' }; } catch { return DEFAULT; }
+  return { ...DEFAULT, ...readStorage<Partial<Filters>>(STORE, {}), query: '' };
 }
 const categoryText = (move: MoveRow) => (move.kind === 'damage' ? CATEGORIES[move.category] : KINDS[move.kind] ?? CATEGORIES[move.category]);
 const areaText = (move: MoveRow) => (move.category === 'status' ? '—' : move.tiles + (move.targets > 1 ? ' (' + decimal.format(move.targets) + ' na caça)' : ''));
@@ -82,7 +83,7 @@ export function MovesPage() {
   const set = (patch: Partial<Filters>) => setFilters(current => ({ ...current, ...patch }));
   useEffect(() => {
     const { query: _query, ...kept } = filters;
-    try { localStorage.setItem(STORE, JSON.stringify(kept)); } catch { /* private mode */ }
+    writeStorage(STORE, kept);
   }, [filters]);
   const deferred = useDeferredValue(filters);
 
@@ -108,9 +109,9 @@ export function MovesPage() {
     });
   }, [deferred]);
 
-  const chips: { key: string; label: string; remove: () => void }[] = [];
+  const chips: FilterChip[] = [];
   if (filters.query.trim()) chips.push({ key: 'q', label: 'Busca: ' + filters.query.trim(), remove: () => set({ query: '' }) });
-  for (const type of filters.types) chips.push({ key: type, label: TYPE_NAMES[type], remove: () => set({ types: filters.types.filter(other => other !== type) }) });
+  for (const type of filters.types) chips.push({ key: type, label: TYPE_NAMES[type], type, remove: () => set({ types: filters.types.filter(other => other !== type) }) });
   if (filters.kind !== 'all') chips.push({ key: 'kind', label: KIND_OPTIONS.find(([key]) => key === filters.kind)![1], remove: () => set({ kind: 'all' }) });
   if (filters.origin !== 'all') chips.push({ key: 'origin', label: 'Origem: ' + filters.origin.replace('level', 'nível'), remove: () => set({ origin: 'all' }) });
 
@@ -118,18 +119,10 @@ export function MovesPage() {
     <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-5">
       <PageTitle help={<HelpButton help={LIST.help.moves} />}>Golpes</PageTitle>
       <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2">
-        <label className="relative w-full sm:w-auto sm:max-w-72 sm:min-w-56 sm:flex-1">
-          <span className="sr-only">Buscar golpe ou efeito</span>
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input type="search" value={filters.query} onChange={event => set({ query: event.target.value })} placeholder="Buscar golpe ou efeito" className="pl-8" />
-        </label>
+        <SearchInput label="Buscar golpe ou efeito" value={filters.query} onChange={query => set({ query })} className="sm:min-w-56" />
         <TypeMenu label="Tipo do golpe" title="Tipo do golpe" hint="Mostra os golpes dos tipos marcados." value={filters.types} onChange={types => set({ types })} />
-        {([['kind', 'Categoria do golpe', KIND_OPTIONS], ['origin', 'Origem do golpe', ORIGIN_OPTIONS]] as const).map(([key, label, options]) => (
-          <Select key={key} value={filters[key]} onValueChange={value => set({ [key]: value } as Partial<Filters>)}>
-            <SelectTrigger aria-label={label} className="min-w-0 flex-1 basis-32 sm:w-auto sm:flex-none"><SelectValue /></SelectTrigger>
-            <SelectContent>{(options as readonly [string, string][]).map(([value, text]) => <SelectItem key={value} value={value}>{text}</SelectItem>)}</SelectContent>
-          </Select>
-        ))}
+        <LabeledSelect label="Categoria do golpe" value={filters.kind} onChange={value => set({ kind: value as Kind })} options={KIND_OPTIONS} />
+        <LabeledSelect label="Origem do golpe" value={filters.origin} onChange={value => set({ origin: value as Origin })} options={ORIGIN_OPTIONS} />
         <div className="flex items-center gap-2 sm:ml-auto">
           <span className="text-xs text-muted-foreground">Movesets</span>
           <ToggleGroup type="single" variant="outline" size="sm" value={filters.moveSet} onValueChange={value => value && set({ moveSet: value as MoveSet })}>
@@ -139,23 +132,11 @@ export function MovesPage() {
         </div>
         <SortSelect filters={filters} set={set} />
       </div>
-      {chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {chips.map(chip => (
-            <Button key={chip.key} type="button" variant="secondary" size="sm" className="h-7 gap-1 rounded-full pr-2" onClick={chip.remove} aria-label={'Remover ' + chip.label}>
-              {chip.label}<X className="size-3.5" aria-hidden />
-            </Button>
-          ))}
-          <Button type="button" variant="link" size="sm" className="h-7" onClick={() => setFilters(current => ({ ...DEFAULT, sort: current.sort, dir: current.dir, moveSet: current.moveSet }))}>Limpar filtros</Button>
-        </div>
-      )}
+      <ActiveFilterChips chips={chips} onClear={() => setFilters(current => ({ ...DEFAULT, sort: current.sort, dir: current.dir, moveSet: current.moveSet }))} />
       <p className="text-sm text-muted-foreground tabular-nums">{integer.format(list.length)} golpes · toque num golpe para ver os detalhes</p>
 
       {list.length === 0 ? (
-        <div className="grid justify-items-center gap-3 rounded-xl border border-dashed p-10 text-center">
-          <p className="font-medium">Nenhum golpe com esses filtros.</p>
-          <Button variant="outline" onClick={() => setFilters(current => ({ ...DEFAULT, moveSet: current.moveSet }))}>Limpar filtros</Button>
-        </div>
+        <EmptyState message="Nenhum golpe com esses filtros." onAction={() => setFilters(current => ({ ...DEFAULT, moveSet: current.moveSet }))} />
       ) : (
         <>
           <div className="hidden overflow-x-auto rounded-xl border bg-card md:block">

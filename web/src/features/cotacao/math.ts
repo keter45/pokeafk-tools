@@ -61,14 +61,12 @@ export const DEFAULT_CONFIG: CotacaoConfig = {
 };
 
 /** Price of 1 gem in USDT (official deposit parity: 100 gems = 1 USDT). */
-export const GEM_USDT = 1 / RULES.gemsPerUsdt; // 0.01 USDT
+const GEM_USDT = 1 / RULES.gemsPerUsdt; // 0.01 USDT
 
-export interface EconomyRates {
+interface EconomyRates {
   // 1 Gem
-  gemUsdtGross: number;
   gemUsdtWithdrawNet: number;
   gemBrlGross: number;
-  gemBrlWithdrawNet: number;
   gemGoldGross: number;
   /** ₽ needed to RECEIVE 1 net gem from the market (10% gem fee). */
   goldCostPerNetGem: number;
@@ -77,24 +75,19 @@ export interface EconomyRates {
 
   // 1 Diamond
   diamondBrlPix: number;
-  diamondUsdtPix: number;
   diamondUsdtViaGems: number;
   diamondBrlViaGems: number;
   /** USD/BRL break-even point where Pix == USDT->Gems->Diamonds (Pix / 0.12). */
   pixBreakEvenUsdBrl: number;
   cheaperDiamondCash: 'pix' | 'usdt' | 'tie';
-  diamondSavingsPct: number;
   /** ₽ needed to buy 12 net gems on the market and convert to 1 diamond. */
   diamondGoldViaMarket: number;
 
   // 1,000,000 Gold (1 mi ₽)
   millionGoldGemsGross: number;
   millionGoldGemsNet: number;
-  millionGoldUsdtGross: number;
   millionGoldUsdtWithdrawNet: number;
-  millionGoldBrlGross: number;
   millionGoldBrlWithdrawNet: number;
-  millionGoldDiamondsNet: number;
 }
 
 export function computeRates(cfg: CotacaoConfig): EconomyRates {
@@ -102,60 +95,45 @@ export function computeRates(cfg: CotacaoConfig): EconomyRates {
   const usdBrl = Math.max(0.01, cfg.usdBrl || RULES.defaultUsdBrl);
   const pixBrl = Math.max(0.01, cfg.pixDiamondBrl || RULES.defaultPixDiamondBrl);
 
-  const gemUsdtGross = GEM_USDT;
   const gemUsdtWithdrawNet = GEM_USDT * (1 - RULES.withdrawFee);
-  const gemBrlGross = gemUsdtGross * usdBrl;
-  const gemBrlWithdrawNet = gemUsdtWithdrawNet * usdBrl;
+  const gemBrlGross = GEM_USDT * usdBrl;
 
   const goldCostPerNetGem = gemGold / (1 - RULES.marketGemFee);
   const goldReceivedPerGem = gemGold * (1 - RULES.marketGoldFee);
 
   const diamondUsdtViaGems = RULES.gemsPerDiamond * GEM_USDT; // 0.12 USDT
   const diamondBrlViaGems = diamondUsdtViaGems * usdBrl;
-  const diamondUsdtPix = pixBrl / usdBrl;
   const pixBreakEvenUsdBrl = pixBrl / diamondUsdtViaGems; // 0.60 / 0.12 = R$ 5,00
   const diff = Math.abs(pixBrl - diamondBrlViaGems);
   const cheaperDiamondCash: 'pix' | 'usdt' | 'tie' = diff < 0.0005 ? 'tie' : pixBrl < diamondBrlViaGems ? 'pix' : 'usdt';
-  const expensive = Math.max(pixBrl, diamondBrlViaGems);
-  const diamondSavingsPct = expensive > 0 ? (diff / expensive) * 100 : 0;
 
   const diamondGoldViaMarket = RULES.gemsPerDiamond * goldCostPerNetGem;
 
   const millionGoldGemsGross = 1_000_000 / gemGold;
   const millionGoldGemsNet = (1_000_000 / gemGold) * (1 - RULES.marketGemFee);
-  const millionGoldUsdtGross = millionGoldGemsGross * GEM_USDT;
   const millionGoldUsdtWithdrawNet = millionGoldGemsNet * gemUsdtWithdrawNet;
-  const millionGoldBrlGross = millionGoldUsdtGross * usdBrl;
   const millionGoldBrlWithdrawNet = millionGoldUsdtWithdrawNet * usdBrl;
-  const millionGoldDiamondsNet = millionGoldGemsNet / RULES.gemsPerDiamond;
 
   return {
-    gemUsdtGross,
     gemUsdtWithdrawNet,
     gemBrlGross,
-    gemBrlWithdrawNet,
     gemGoldGross: gemGold,
     goldCostPerNetGem,
     goldReceivedPerGem,
     diamondBrlPix: pixBrl,
-    diamondUsdtPix,
     diamondUsdtViaGems,
     diamondBrlViaGems,
     pixBreakEvenUsdBrl,
     cheaperDiamondCash,
-    diamondSavingsPct,
     diamondGoldViaMarket,
     millionGoldGemsGross,
     millionGoldGemsNet,
-    millionGoldUsdtGross,
     millionGoldUsdtWithdrawNet,
-    millionGoldBrlGross,
     millionGoldBrlWithdrawNet,
-    millionGoldDiamondsNet,
   };
 }
 
-export interface ConvertedValues {
+interface ConvertedValues {
   gold: number;
   gems: number;
   diamonds: number;
@@ -282,13 +260,11 @@ export function convertCurrency(source: CurrencyKey, amount: number, cfg: Cotaca
   };
 }
 
-export interface FarmYield {
+interface FarmYield {
   gemsPerHourNet: number;
-  usdtPerHourNet: number;
   brlPerHourNet: number;
   brlPerDayNet: number;
   usdtPerDayNet: number;
-  diamondsPerHourNet: number;
   hoursPerDiamond: number;
   hoursForGoal: number;
 }
@@ -306,11 +282,9 @@ export function computeFarmYield(cfg: CotacaoConfig): FarmYield {
 
   return {
     gemsPerHourNet,
-    usdtPerHourNet,
     brlPerHourNet,
     brlPerDayNet: brlPerHourNet * hpd,
     usdtPerDayNet: usdtPerHourNet * hpd,
-    diamondsPerHourNet,
     hoursPerDiamond: diamondsPerHourNet > 0 ? 1 / diamondsPerHourNet : Infinity,
     hoursForGoal: diamondsPerHourNet > 0 ? goal / diamondsPerHourNet : Infinity,
   };

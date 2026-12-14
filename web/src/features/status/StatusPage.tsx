@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Check, Copy, Link2 } from 'lucide-react';
-import { Combobox, type ComboOption } from '@/components/combobox';
+import { ArrowLeftRight, Copy } from 'lucide-react';
+import { Combobox } from '@/components/combobox';
+import { CopyLinkButton, NumberInput } from '@/components/form-controls';
 import { HelpButton, PageTitle } from '@/components/help-block';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { iconUrl } from '@/lib/sprites';
 import { cn } from '@/lib/utils';
 import { huntSpecies } from '../hunt/data';
 import { recognizeHuntImage } from '../hunt/ocr.js';
+import { SPECIES_OPTIONS } from '../hunt/species-options';
+import { LIST } from '../tierlist/data';
 import {
   NATURE_NAMES, compareMons,
   type AttackFocus, type MonBuild,
@@ -22,37 +23,6 @@ import {
   type StatusCalcState,
 } from './state';
 
-type HelpPage = { lead: string; summary: string; body: string };
-
-const STATUS_HELP: HelpPage = {
-  lead: 'Compare dois Pokémon lado a lado para medir o impacto real de IVs, Shiny, natureza, Lab Boost e Star Sign.',
-  summary: 'Como o pokeAFK calcula os atributos',
-  body: `
-    <div class="help-topic">
-      <h2>Fórmula oficial dos atributos</h2>
-      <dl class="help-formulas">
-        <div><dt>HP</dt><dd>= ⌊(⌊(2 × Base + IV efetivo) × Nv ÷ 100⌋ + Nv + 10) × Mult⌋</dd></div>
-        <div><dt>Demais atributos</dt><dd>= ⌊⌊(⌊(2 × Base + IV efetivo) × Nv ÷ 100⌋ + 5) × Natureza⌋ × Mult⌋</dd></div>
-        <div><dt>Multiplicador global</dt><dd>= (Shiny + Star Sign) × Bônus de IV</dd></div>
-      </dl>
-      <p><strong>Shedinja</strong> tem HP fixo em 1. O jogo não usa EVs.</p>
-    </div>
-    <div class="help-topic">
-      <h2>Shiny, Natureza e Bônus de IV</h2>
-      <ul>
-        <li><strong>Shiny:</strong> multiplica os 6 atributos por <strong>1,5× (+50%)</strong>. Como HP e Defesas sobem juntos, a sobrevivência sobe ~2,25×.</li>
-        <li><strong>Natureza:</strong> <strong>+10%</strong> em um atributo e <strong>−10%</strong> em outro (ou neutra).</li>
-        <li><strong>Bônus de IV (Tier 1):</strong> só conta pelos <strong>IVs originais</strong>. Soma <strong>186/186 (6×31)</strong> dá <strong>+5%</strong>; de <strong>163 a 185</strong> dá até <strong>+2,5%</strong> lineares.</li>
-        <li><strong>Lab Boost e Star Sign:</strong> Lab soma até +10 IV (Nv. 10) e +0,5 por nível até o Nv. 15 (+12,5 IV), sem alterar o Bônus de IV. Star Sign soma +20%, +50% ou +100% ao multiplicador base.</li>
-      </ul>
-    </div>
-    <div class="help-topic">
-      <h2>DPS efetivo e equivalência de nível</h2>
-      <p>No pokeAFK, <strong>Velocidade</strong> reduz o intervalo entre golpes (GCD, entre 0,7 s e 2,0 s). O <strong>DPS efetivo</strong> combina o ataque principal com a cadência (<code>Ataque ÷ GCD</code>) para mostrar qual Pokémon causa mais dano por segundo.</p>
-      <p>A <strong>equivalência de nível</strong> mostra até que nível o Pokémon mais fraco precisaria upar para alcançar o mesmo DPS do mais forte.</p>
-    </div>`,
-};
-
 const QUICK_LEVELS = [50, 100, 200, 300] as const;
 
 const FOCUS_OPTIONS: [AttackFocus, string][] = [
@@ -62,27 +32,8 @@ const FOCUS_OPTIONS: [AttackFocus, string][] = [
   ['mixed', 'Misto (Atq + Atq. Esp.)'],
 ];
 
-const SPECIES_OPTIONS: ComboOption[] = huntSpecies.map(species => ({
-  value: species.name,
-  label: species.name,
-  search: String(species.baseId ?? species.id) + (species.mega ? ' mega' : ''),
-  icon: <img src={iconUrl(species.id)} alt="" width={40} height={30} loading="lazy" className="pixel -my-1 shrink-0" />,
-  hint: '#' + String(species.baseId ?? species.id).padStart(3, '0') + (species.mega ? ' · Mega' : ''),
-}));
-
-interface OcrFound {
-  species?: { id: number; name: string };
-  level?: number;
-  nature?: number;
-  ivs?: number[];
-  ivSlots?: number[][];
-  shiny?: boolean;
-}
-
 export function StatusPage({ query }: { query: string }) {
   const [state, setState] = useState<StatusCalcState>(() => fromStatusQuery(loadStatusState(), query));
-  const [levelText, setLevelText] = useState(() => String(state.a.level));
-  const [copiedLink, setCopiedLink] = useState(false);
   const [ocrState, setOcrState] = useState<{ a: { busy: boolean; msg: string }; b: { busy: boolean; msg: string } }>({
     a: { busy: false, msg: '' },
     b: { busy: false, msg: '' },
@@ -98,7 +49,6 @@ export function StatusPage({ query }: { query: string }) {
   }, [query]);
 
   useEffect(() => saveStatusState(state), [state]);
-  useEffect(() => setLevelText(String(state.a.level)), [state.a.level]);
 
   const updateSide = useCallback((side: 'a' | 'b', patch: Partial<MonBuild>) => {
     setState(current => {
@@ -138,23 +88,12 @@ export function StatusPage({ query }: { query: string }) {
     }));
   }, []);
 
-  const copyLink = useCallback(async () => {
-    const link = shareStatusLink(state);
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2000);
-    } catch {
-      prompt('Copie o link:', link);
-    }
-  }, [state]);
-
   const readPrintFor = useCallback(async (side: 'a' | 'b', blob: Blob) => {
     setOcrState(prev => ({ ...prev, [side]: { busy: true, msg: 'Lendo print…' } }));
     try {
-      const found = (await recognizeHuntImage(blob, (msg: string) => {
+      const found = await recognizeHuntImage(blob, (msg: string) => {
         setOcrState(prev => ({ ...prev, [side]: { busy: true, msg } }));
-      })) as OcrFound;
+      });
 
       const patch: Partial<MonBuild> = {};
       const parts: string[] = [];
@@ -230,7 +169,7 @@ export function StatusPage({ query }: { query: string }) {
   return (
     <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <PageTitle help={<HelpButton help={STATUS_HELP} />}>Calculadora de status</PageTitle>
+        <PageTitle help={<HelpButton help={LIST.help.status} />}>Calculadora de status</PageTitle>
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
@@ -252,16 +191,7 @@ export function StatusPage({ query }: { query: string }) {
             <Copy className="size-3.5" aria-hidden />
             Copiar A → B
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={copyLink}
-            className="h-8 gap-1.5 text-xs active:scale-[0.96] transition-transform"
-          >
-            {copiedLink ? <Check className="size-3.5 text-ok" aria-hidden /> : <Link2 className="size-3.5" aria-hidden />}
-            {copiedLink ? 'Copiado' : 'Copiar link'}
-          </Button>
+          <CopyLinkButton getLink={() => shareStatusLink(state)} copiedLabel="Copiado" className="h-8 gap-1.5 text-xs" />
         </div>
       </div>
 
@@ -286,21 +216,13 @@ export function StatusPage({ query }: { query: string }) {
               <div className="grid gap-1">
                 <Label htmlFor="status-shared-lv" className="text-xs text-muted-foreground">Nível (A e B)</Label>
                 <div className="flex items-center gap-1.5">
-                  <Input
+                  <NumberInput
                     id="status-shared-lv"
-                    type="number"
-                    inputMode="numeric"
+                    value={state.a.level}
                     min={1}
                     max={1000}
-                    value={levelText}
-                    className="h-9 w-22 bg-card font-semibold tabular-nums"
-                    onChange={event => {
-                      setLevelText(event.target.value);
-                      if (event.target.value === '') return;
-                      const num = Number(event.target.value);
-                      if (Number.isFinite(num)) updateSide('a', { level: Math.max(1, Math.min(1000, Math.round(num))) });
-                    }}
-                    onBlur={() => setLevelText(String(state.a.level))}
+                    inputClassName="w-22 bg-card font-semibold"
+                    onChange={level => updateSide('a', { level })}
                   />
                   <div className="hidden items-center gap-1 sm:flex" role="group" aria-label="Níveis rápidos">
                     {QUICK_LEVELS.map(lv => (

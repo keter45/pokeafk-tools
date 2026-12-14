@@ -2,11 +2,12 @@
 // mercado e bolsa), mas só o PC e a ficha ganham botões. O que foi lido fica guardado
 // por conta no armazenamento do Tampermonkey (o jogo não vê), sobrevive ao recarregar a página e é
 // entregue ao Guia da Liga por src/league-bridge.js, na página do guia.
-const LEAGUE_EXPORT_PC = '.t5-pc [data-pc-zone] .t5-mon.pcx[data-pc]';
-const LEAGUE_STORE_PREFIX = 'liga:';
-const LEAGUE_STORE_PING = 'liga-at';
-const COTACAO_STORE_KEY = 'cotacao';
-const COTACAO_STORE_PING = 'cotacao-at';
+const {
+  LIGA_PREFIX: LEAGUE_STORE_PREFIX,
+  LIGA_PING: LEAGUE_STORE_PING,
+  COTACAO_KEY: COTACAO_STORE_KEY,
+  COTACAO_PING: COTACAO_STORE_PING,
+} = PAFK_BRIDGE_KEYS;
 let lastCotacaoKey = '';
 const leagueStoreReady = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
 const leagueExportCache = new Map();
@@ -17,14 +18,13 @@ const leagueExportInt = value => {
   return digits === undefined ? undefined : Number(digits.replace(/\./g, ''));
 };
 const leagueExportText = (root, selector) => root?.querySelector(selector)?.textContent.trim();
-const leagueExportAccount = hud => leagueExportText(hud, '.hud-trainer-name [translate="no"]')
-  ?? leagueExportText(hud, '.hud-trainer-name');
+const leagueExportAccount = hud => pafkReadAccountName(hud) || undefined;
 const leagueExportXp = node => leagueExportInt(node?.title.match(/XP total:\s*([\d.]+)/i)?.[1]);
 const leagueSameObservedMon = (a, b) => a.dex === b.dex && a.level === b.level && a.shiny === b.shiny;
 
 function leagueExportCard(card) {
-  const asset = card.querySelector('.pcx-spr')?.getAttribute('src') ?? '';
-  const dex = Number(asset.match(/\/assets\/mon\/(?:icon|front)\/(\d+)/)?.[1]);
+  const info = pafkSpriteInfo(card.querySelector('.pcx-spr')?.getAttribute('src'));
+  const dex = info?.dex;
   const level = leagueExportInt(leagueExportText(card, '.pcx-lv'));
   if (!dex || !level) return null;
   const ivs = [...card.querySelectorAll('.pcx-ivc b')].map(node => leagueExportInt(node.textContent));
@@ -107,8 +107,7 @@ function leagueObserveVisible() {
   if (account === undefined || !account) return null;
   const cache = leagueExportCache.get(account) ?? leagueLoadStored(account);
   leagueExportCache.set(account, cache);
-  const trainerNode = hud.querySelector('.hud-trainer-level');
-  const trainer = leagueExportInt(trainerNode?.getAttribute('aria-label') ?? trainerNode?.textContent);
+  const trainer = pafkReadTrainerLevel(hud);
   if (trainer) cache.trainer = trainer;
   const xp = leagueExportXp(hud.querySelector('.hud-trainer-xp'));
   if (xp !== undefined) cache.trainerXp = xp;
@@ -132,7 +131,7 @@ function leagueObserveVisible() {
     const size = leagueExportInt(document.querySelector('.modal.open .t5-pc [data-pc-zone="' + zone + '"] .t5-count')?.textContent);
     if (size !== undefined) cache[zone + 'Size'] = size;
   }
-  for (const card of document.querySelectorAll(LEAGUE_EXPORT_PC)) {
+  for (const card of document.querySelectorAll(POT_CARD)) {
     if (card.closest('.modal') && !card.closest('.modal.open')) continue;
     const mon = leagueExportCard(card);
     if (!mon) continue;
@@ -154,7 +153,7 @@ function leagueObserveVisible() {
     cache.sheets.set(mon.id ?? [mon.dex, mon.level, mon.shiny].join(':'), mon);
   }
   const offers = [...document.querySelectorAll('.modal.open .mk :is(article.mk-offer, article.mk-lr)')]
-    .filter(row => !row.hidden && !row.classList.contains('pafk-filtered')).map(leagueExportOffer).filter(Boolean);
+    .filter(row => !row.hidden && !row.hasAttribute(FILTERED_ATTR)).map(leagueExportOffer).filter(Boolean);
   if (offers.length) cache.offers = offers.slice(0, 60);
   leagueReadProgress(cache);
   observeGemMarketQuote();
@@ -362,9 +361,7 @@ function syncLeagueExport() {
 addEventListener('pagehide', () => { for (const cache of leagueExportCache.values()) leagueSaveStored(cache, true); });
 
 function openLeagueGuideTab() {
-  const url = leagueExportUrl(leagueObserveVisible());
-  if (typeof GM_openInTab === 'function') GM_openInTab(url, { active: true });
-  else window.open(url, '_blank', 'noopener');
+  pafkOpenTab(leagueExportUrl(leagueObserveVisible()));
 }
 
 registerSettingsHook('tiers', { openLeagueGuide: openLeagueGuideTab });
