@@ -16,7 +16,7 @@
 // }
 
 import {
-  HIGH_CRIT, MULTI_HITS as HITS, NATURES, calcStats, clamp, mulberry32 as seeded,
+  HIGH_CRIT, MULTI_HITS as HITS, NATURES, OFF_GCD_SECONDS, calcStats, clamp, mulberry32 as seeded,
 } from './core.mjs';
 
 export { NATURES };
@@ -192,67 +192,150 @@ function reached(move, target, alive) {
       return alive.filter(wild => along(wild) > 0 && along(wild) <= (move.range ?? 8) + 0.5 && across(wild) <= (move.width ?? 1) / 2);
     case 'dash':
       return move.pierce ? alive.filter(wild => along(wild) > 0 && along(wild) <= (move.range ?? 4) + 0.5 && across(wild) <= 0.5) : [target];
+    case 'projectile':
+      return move.pierce ? alive.filter(wild => along(wild) > 0 && along(wild) <= (move.range ?? 5) + 0.5 && across(wild) <= 0.5) : [target];
     default:
       return [target];
   }
 }
+const huntStageMult = stage => {
+  const value = clamp(-6, 6, Math.round(stage));
+  return value >= 0 ? (2 + value) / 2 : 2 / (2 - value);
+};
 // One pack of "size" wild ones of one species: time to clear it, damage taken, hits per knockout.
 function fightPack(data, mon, wild, wildDps, kind, size, seed, moveUses, share) {
   const random = seeded(seed);
   const gcd = gcdMs(data.config, mon.stats.spe, mon.lv) / 1000;
   const moves = mon.moves.map(key => data.moves[key]).filter(DAMAGING).map(move => ({
     move, ready: 0, blows: move.hits ?? HITS[move.effect] ?? 1,
-    busy: Math.max(gcd, (move.cast ?? 0) + (move.hitSpan ?? 0)), cooldown: Math.max(gcd, move.cd ?? 0),
+    // act: how long the Pokémon is busy with the move; turn: the interval it starts (none off the GCD).
+    act: Math.max(OFF_GCD_SECONDS, (move.cast ?? 0) + (move.offGcd ? 0 : move.hitSpan ?? 0)),
+    turn: move.offGcd ? 0 : Math.max(gcd, (move.cast ?? 0) + (move.hitSpan ?? 0)),
+    cooldown: Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.cd ?? 0),
     land: landChance(data, move), crit: critBonus(move),
   }));
   const wilds = layout(kind, size, random).map(spot => ({ ...spot, hp: wild.stats.hp, hits: 0 }));
-  let time = 0, hurt = 0, kills = 0, hitsOnKilled = 0, confused = 0;
+  let time = 0, gcdUntil = 0, busyUntil = 0, hurt = 0, kills = 0, hitsOnKilled = 0, confused = 0;
+  const stages = {};
+  const stageOf = stat => (stages[stat] && stages[stat].until > time ? stages[stat].value : 0);
+  const addStage = (stat, amount, seconds) => {
+    stages[stat] = { value: clamp(-6, 6, stageOf(stat) + amount), until: time + seconds };
+  };
+  const stagedMon = () => {
+    const atkS = stageOf('atk'), spaS = stageOf('spa');
+    if (!atkS && !spaS) return mon;
+    return {
+      ...mon,
+      stats: {
+        ...mon.stats,
+        atk: Math.max(1, Math.round(mon.stats.atk * huntStageMult(atkS))),
+        spa: Math.max(1, Math.round(mon.stats.spa * huntStageMult(spaS))),
+      },
+    };
+  };
+  const incomingMult = () => {
+    const defS = stageOf('def');
+    return defS < 0 ? 0.5 + 0.5 / huntStageMult(defS) : 1;
+  };
   const selfHit = hitDamage(data, { power: PACK.confusionPower, category: 'physical', type: '' }, mon, { ...mon, types: [] });
   while (moves.length && time < PACK.maxS) {
     const alive = wilds.filter(one => one.hp > 0);
     if (!alive.length) break;
     // The AUTO: nearest wild one, ready move with the most damage on it.
     const target = alive.reduce((best, one) => (Math.hypot(one.x, one.y) < Math.hypot(best.x, best.y) ? one : best));
-    const ready = moves.filter(row => row.ready <= time + 1e-9);
+    // Off-GCD moves slot in between the others (only the action in progress holds them back).
+    const freeAt = row => Math.max(row.ready, busyUntil, row.move.offGcd ? 0 : gcdUntil);
+    const ready = moves.filter(row => freeAt(row) <= time + 1e-9);
     if (!ready.length) {
-      const next = Math.min(...moves.map(row => row.ready));
-      hurt += alive.length * wildDps * (next - time);
+      const next = Math.min(...moves.map(freeAt));
+      hurt += alive.length * wildDps * incomingMult() * (next - time);
       time = next;
       continue;
     }
+    const curMon = stagedMon();
     const pick = ready.reduce((best, row) => {
-      const value = row.blows * row.land * hitDamage(data, row.move, mon, wild);
+      const focusFactor = row.move.focus ? Math.max(0, 1 - (row.move.cast ?? 1) / 1.2) ** alive.length : 1;
+      const value = row.blows * row.land * focusFactor * hitDamage(data, row.move, curMon, wild);
       return !best || value > best.value ? { row, value } : best;
     }, null).row;
     pick.ready = time + pick.cooldown;
     if (confused > time && random() < PACK.confusionFail) {
-      hurt += selfHit + alive.length * wildDps * gcd;
-      time += gcd;
+      // The failed move only costs the normal interval (off the GCD, just the action).
+      const step = OFF_GCD_SECONDS;
+      hurt += selfHit + alive.length * wildDps * incomingMult() * step;
+      if (!pick.move.offGcd) gcdUntil = time + gcd;
+      busyUntil = time + step;
+      time += step;
       continue;
     }
-    if (pick.move.selfConf) confused = Math.max(confused, time + pick.busy + pick.move.selfConf);
+    if (pick.move.selfConf) confused = Math.max(confused, time + pick.act + pick.move.selfConf);
     let lock = 0;
-    if (random() < pick.land) {
+    const focusHeld = !pick.move.focus || random() < Math.max(0, 1 - (pick.move.cast ?? 1) / 1.2) ** alive.length;
+    if (focusHeld && random() < pick.land) {
       if (pick.move.effect === 'EFFECT_RECHARGE') lock = PACK.rechargeS;
-      const hit = reached(pick.move, target, alive);
-      if (moveUses && hit.length) {
-        const use = moveUses.get(pick.move.name) ?? { uses: 0, targets: 0 };
-        use.uses += share;
-        use.targets += hit.length * share;
-        moveUses.set(pick.move.name, use);
+      let actualDealt = 0;
+      if (pick.move.shape === 'rampage') {
+        // Rampage (game guide): 3 hits in 2.4 s; in AUTO each hit goes to a nearby wild one at random.
+        const touched = new Set();
+        for (let blow = 0; blow < pick.blows; blow++) {
+          const left = wilds.filter(one => one.hp > 0);
+          if (!left.length) break;
+          const close = left.filter(one => Math.hypot(one.x, one.y) <= 2.5);
+          const pool = close.length ? close : left;
+          const one = pool[Math.floor(random() * pool.length)];
+          touched.add(one);
+          one.hits++;
+          const prev = one.hp;
+          const dealt = hitDamage(data, pick.move, curMon, wild, { targets: 1 }) * (random() < pick.crit ? 2 : 1);
+          one.hp -= dealt;
+          actualDealt += Math.min(prev, dealt);
+          if (one.hp <= 0) { kills++; hitsOnKilled += one.hits; }
+        }
+        if (moveUses && touched.size) {
+          const use = moveUses.get(pick.move.name) ?? { uses: 0, targets: 0 };
+          use.uses += share;
+          use.targets += touched.size * share;
+          moveUses.set(pick.move.name, use);
+        }
+      } else {
+        const hit = reached(pick.move, target, alive);
+        if (moveUses && hit.length) {
+          const use = moveUses.get(pick.move.name) ?? { uses: 0, targets: 0 };
+          use.uses += share;
+          use.targets += hit.length * share;
+          moveUses.set(pick.move.name, use);
+        }
+        const damage = hitDamage(data, pick.move, curMon, wild, { targets: hit.length });
+        for (const one of hit) {
+          one.hits++;
+          for (let blow = 0; blow < pick.blows && one.hp > 0; blow++) {
+            const prev = one.hp;
+            const dealt = damage * (random() < pick.crit ? 2 : 1);
+            one.hp -= dealt;
+            actualDealt += Math.min(prev, dealt);
+          }
+          if (one.hp <= 0) { kills++; hitsOnKilled += one.hits; }
+        }
       }
-      const damage = hitDamage(data, pick.move, mon, wild, { targets: hit.length });
-      for (const one of hit) {
-        one.hits++;
-        for (let blow = 0; blow < pick.blows && one.hp > 0; blow++) one.hp -= damage * (random() < pick.crit ? 2 : 1);
-        if (one.hp <= 0) { kills++; hitsOnKilled += one.hits; }
+      if (pick.move.recoil) hurt += actualDealt * pick.move.recoil;
+      if (pick.move.drain) hurt = Math.max(0, hurt - actualDealt * pick.move.drain);
+      if (pick.move.selfDebuff) {
+        for (const [stat, amount] of Object.entries(pick.move.selfDebuff.stages ?? {})) {
+          addStage(stat, amount, pick.move.selfDebuff.s);
+        }
       }
+    } else if (focusHeld && pick.move.crash) {
+      hurt += mon.stats.hp * pick.move.crash;
     }
+    const step = pick.act + lock;
     // Every wild one standing during the move hits back (the ones that just fell stop).
-    hurt += wilds.filter(one => one.hp > 0).length * wildDps * (pick.busy + lock);
-    time += pick.busy + lock;
+    hurt += wilds.filter(one => one.hp > 0).length * wildDps * incomingMult() * step;
+    busyUntil = time + step;
+    if (!pick.move.offGcd) gcdUntil = time + pick.turn + lock;
+    time += step;
   }
-  return { time, hurt, kills, hits: hitsOnKilled };
+  // The pack ends when the interval of the last move does (the next pack waits for it, as before).
+  return { time: Math.max(time, gcdUntil), hurt, kills, hits: hitsOnKilled };
 }
 // All layouts of one species' pack, summed.
 export function groupFight(data, mon, wild, wildDps, band, moveUses, share) {

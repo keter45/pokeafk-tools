@@ -202,6 +202,7 @@ export function areaTiles(move) {
     case 'circle': case 'field': return discTiles(radius) - 1;
     case 'area': case 'leap': return discTiles(radius);
     case 'beam': return (move.range ?? 6) * (move.width ?? 1);
+    case 'dash': case 'projectile': return move.pierce ? (move.range ?? 4) : 1;
     default: return 1;
   }
 }
@@ -225,14 +226,16 @@ export function moveMetrics(move) {
   const hits = move.hits ?? move.estimatedHits
     ?? (move.effect === 'EFFECT_MULTI_HIT' ? 3 : ['EFFECT_DOUBLE_HIT', 'EFFECT_TWINEEDLE'].includes(move.effect) ? 2 : 1);
   const cast = (move.cast ?? 0) + (move.hitSpan ?? 0);
-  const accuracy = move.alwaysHits || !move.accuracy ? 1 : move.accuracy / 100;
+  const rawAcc = move.alwaysHits || !move.accuracy ? 1 : move.accuracy / 100;
+  const accuracy = move.dodge ? 1 - (1 - rawAcc) * (MODEL.DODGE_SOFTEN ?? 0.5) : rawAcc;
   const fixed = Boolean(FIXED_DAMAGE[move.effect]) || move.effect === 'EFFECT_SUPER_FANG';
   const power = move.combatPower ?? move.power;
   const damaging = move.category !== 'status' && !doesNothing(move);
   const scored = damaging && !fixed && Number.isFinite(power) && power > 1 && !EXCLUDED_EFFECTS.has(move.effect);
   const lock = move.effect === 'EFFECT_RECHARGE' ? MODEL.RECHARGE_SECONDS : 0;
-  // Time the move takes up: never less than the base interval between moves, its cooldown or its cast.
-  const interval = Math.max(MODEL.GCD.base, move.cooldown ?? 0, cast + lock);
+  // Time the move takes up: never less than the base interval between moves (off-GCD moves: just the
+  // action, they slot in between the others), its cooldown or its cast.
+  const interval = Math.max(move.offGcd ? MODEL.OFF_GCD_SECONDS : MODEL.GCD.base, move.cooldown ?? 0, cast + lock);
   const reach = moveReach(move);
   const dodge = dodgeChance(move);
   const targets = damaging ? huntTargets(move) : 1;
@@ -242,21 +245,38 @@ export function moveMetrics(move) {
   };
   if (!scored) return metrics;
   const damage = power * hits;
+  const critFactor = HIGH_CRIT.has(move.effect) ? (1 + 1 / 8) / (1 + 1 / 16) : 1;
   // Thrash, Outrage, Petal Dance: confused for 4 s after the rampage, so the next use fails 33% of the
   // time and each failure costs one interval: p ÷ (1 − p) × 1.2 s more per use (−18 to −20%).
   const fail = MODEL.CONFUSION_FAIL;
   const selfConfusion = (move.effects ?? []).some(effect => effect.kind === 'conf' && effect.on === 'self')
     ? interval / (interval + fail / (1 - fail) * MODEL.GCD.base) : 1;
+  // Self stat drops (Overheat, Leaf Storm, Psycho Boost −2 SpA; Superpower −1 Atk/−1 Def) cut follow-up output.
+  const dropStage = (move.effects ?? []).reduce((worst, effect) => {
+    if (effect.kind !== 'stage' || effect.on !== 'self') return worst;
+    const min = Math.min(0, ...(Object.values(effect.stages ?? {})));
+    return Math.min(worst, min);
+  }, 0);
+  const selfDebuff = dropStage <= -2 ? 0.78 : dropStage === -1 ? 0.86 : 1;
   // Focus Punch fails when hit while concentrating: it lands 1 − cast / 1.2 s of the time (see rank-pokemon.mjs).
   const lands = move.effect === 'EFFECT_FOCUS_PUNCH' ? Math.max(0, 1 - cast / MODEL.WILD_ATTACK_SECONDS) : 1;
-  const dps = damage * accuracy * selfConfusion * lands / interval;
+  const dps = damage * accuracy * critFactor * selfConfusion * selfDebuff * lands / interval;
   // Dream Eater only hits a sleeping target: it depends on another move, so it gets no score.
   if (move.key === 'DREAM_EATER') return { ...metrics, scored: false, damage, dps };
   const kite = 1 + MODEL.KITE_MAX * Math.min(1, Math.max(0, (reach - 2) / 3));
+  const recoilPvp = move.effect === 'EFFECT_DOUBLE_EDGE' ? 0.88
+    : move.effect === 'EFFECT_RECOIL' ? 0.93
+      : move.effect === 'EFFECT_RECOIL_IF_MISS' ? 1 - 0.15 * (1 - accuracy * (1 - dodge)) : 1;
+  const recoilHunt = move.effect === 'EFFECT_DOUBLE_EDGE' ? 0.92 : move.effect === 'EFFECT_RECOIL' ? 0.95 : 1;
+  // Hunt real pace (packs of 3–5): combines sustained area DPS with per-use area burst (clearing in 1–2 hits).
+  const packTargets = huntTargets(move, 4);
+  const packMult = areaMultiplier(packTargets);
+  const burstHunt = damage * accuracy * critFactor * selfConfusion * selfDebuff * lands * packMult / 3.2;
+  const rampageHuntPenalty = move.target === 'rampage' ? 0.65 : 1;
   return {
     ...metrics, damage, dps,
-    hunt: dps * metrics.huntMult,               // the area multiplies the damage in a hunt
-    pvp: dps * (1 - dodge) * kite,              // dodgeable shapes lose what the target dodges; range keeps melee away
+    hunt: (dps * packMult * 0.45 + burstHunt * 0.55) * recoilHunt * rampageHuntPenalty,
+    pvp: dps * (1 - dodge) * kite * recoilPvp,
   };
 }
 

@@ -16,7 +16,9 @@ Gerado por `build-reference.mjs` a partir de `MODEL` em `rank-pokemon.mjs`. O qu
   "DODGE_MIN_CAST": 0.4,
   "DODGE_PER_SECOND": 1.4,
   "DODGE_MAX": 0.7,
+  "DODGE_SOFTEN": 0.5,
   "INCOMING_DODGE": 0.25,
+  "INCOMING_DODGE_MELEE": 0.08,
   "STEP_SECONDS": {
     "normal": 0.267,
     "boosted": 0.133,
@@ -24,13 +26,16 @@ Gerado por `build-reference.mjs` a partir de `MODEL` em `rank-pokemon.mjs`. O qu
   },
   "KITE_MAX": 0.15,
   "KITE_FAST": {
-    "ranged": 0.6,
-    "melee": 0.3
+    "ranged": 0.4,
+    "melee": 0.2
   },
   "PVP_DISTANCE": 3,
+  "PROTECT_RETRY_SECONDS": 10,
+  "PROTECT_RETRY_FAIL": 0.5,
   "CONFUSION_FAIL": 0.33,
   "CONFUSION_SECONDS": 4,
   "CRASH_HP": 0.125,
+  "OFF_GCD_SECONDS": 0.2,
   "MAIN_STAT_RATIO": 1.15,
   "PVP_DUEL_WEIGHT": 0.8,
   "WILD_ATTACK_SECONDS": 1.2,
@@ -96,7 +101,7 @@ Gerado por `build-reference.mjs` a partir de `MODEL` em `rank-pokemon.mjs`. O qu
       "weight": 0.1375
     }
   ],
-  "HUNT_CANDIDATES": 4,
+  "HUNT_CANDIDATES": 6,
   "HUNT_SEARCH_SECONDS": 30,
   "WILD_IV": 15
 }

@@ -6,7 +6,7 @@
 // separate TM list also passes the TMs). Damage moves follow the main attack stat (mainStat).
 // The rules and their sources are summarised in referencia/mecanicas.md.
 import {
-  LEGENDARY_DEX, NATURES as NATURE_LIST, NATURE_STATS, STATS, clamp, mulberry32 as rng, normalizeName,
+  HIGH_CRIT, LEGENDARY_DEX, NATURES as NATURE_LIST, OFF_GCD_SECONDS, NATURE_STATS, STATS, clamp, mulberry32 as rng, normalizeName,
 } from './core.mjs';
 import { buildHuntData } from './hunt-data.mjs';
 import { displayLevel, estimateHunt, gcdMs, huntCeiling, huntTable, makeMon, packSize, spawnRate, statsOf, viable } from './hunt-sim.mjs';
@@ -45,9 +45,14 @@ const HUNT_BANDS = [
   { levels: [100, 125, 150, 175], weight: 0.30 },
   { levels: [225, 250, 275, 300], weight: 0.55 },
 ].flatMap(({ levels, weight }) => levels.map(level => ({ level, weight: weight / levels.length })));
-const HUNT_CANDIDATES = 4;
+const HUNT_CANDIDATES = 6;
 const HUNT_SEARCH_SECONDS = 30;
 const WILD_IV = 15;
+const DODGE_SOFTEN = 0.5;
+const BASE_CRIT = 1 / 16;
+const HIGH_CRIT_CHANCE = 1 / 8;
+const PROTECT_RETRY_SECONDS = 10;
+const PROTECT_RETRY_FAIL = 0.5;
 // A typical hunt wild when no hunts are given: base 80 in every stat, level 95, IVs 15.
 const DEFAULT_WILD = { hp: 271, def: 171, spd: 171 };
 let huntWild = DEFAULT_WILD;
@@ -76,7 +81,9 @@ const DODGE_PER_SECOND = 1.4;
 const DODGE_MAX = 0.7;
 // The reference opponents also throw dodgeable moves: this share of their hits is dodged, except
 // while our Pokémon is casting (it cannot move) or asleep. Long casts are doubly bad in PvP.
+// Melee (physical) reference uses mostly non-telegraphed hits, so incoming dodge applies mainly to special.
 const INCOMING_DODGE = 0.25;
+const INCOMING_DODGE_MELEE = 0.08;
 // Movement (client code, player step): 267 ms per tile, 133 ms with a positive Speed stage
 // (Agility, Dragon Dance…), 445 ms when paralysed. The Speed stat itself only shortens the time
 // between moves. Dodging scales with how fast the Pokémon walks: ×2 boosted, ×0.6 paralysed.
@@ -95,7 +102,7 @@ const KITE_MAX = 0.15;
 // back before the foe closes in; in melee it hits and runs. The foe's extra miss chance then goes from
 // KITE_MAX × range share to KITE_FAST.ranged × range share + KITE_FAST.melee × the rest, in proportion to
 // how much faster it walks (2× or more = all of it; the foe paralysed = 0,67 of it). Estimated, not measured.
-const KITE_FAST = { ranged: 0.6, melee: 0.3 };
+const KITE_FAST = { ranged: 0.4, melee: 0.2 };
 // Typical distance to the target in a duel, in tiles: how far a travelling move (Fire Blast, Megahorn)
 // flies before it lands. Estimated, not measured.
 const PVP_DISTANCE = 3;
@@ -140,7 +147,11 @@ export function huntTargets(move, pack = PACK_SIZE) {
     case 'circle': case 'field': extraTiles = discTiles(radius) - 2; break;       // around the user, minus its tile and the target's
     case 'area': case 'leap': extraTiles = discTiles(radius) - 1; break;          // around the aimed tile
     case 'beam': extraTiles = (move.range ?? 6) * (move.width ?? 1) - 1; break;   // everyone in the strip (Psychic: 3 wide)
-    default: return 1;                                                            // melee, homing, projectile, dash, rampage
+    case 'dash': case 'projectile':
+      if (!move.pierce) return 1;
+      extraTiles = (move.range ?? 4) - 1;                                         // piercing line (Megahorn, Wing Attack, Low Kick, Night Shade)
+      break;
+    default: return 1;                                                            // melee, homing, non-piercing projectile/dash, rampage
   }
   // More wild ones cover more ground: PACK_SPREAD_TILES for a pack of 3, in proportion for more.
   return 1 + (pack - 1) * clamp(0, 1, extraTiles / (PACK_SPREAD_TILES * (pack - 1) / (PACK_SIZE - 1)));
@@ -203,7 +214,7 @@ const OPPONENTS = [
   { name: 'especial', stats: { hp: 95, atk: 60, def: 90, spa: 110, spd: 90, spe: 90 }, category: 'special' },
 ];
 const OPPONENT_POWER = 70;
-// Hunts average a few runs; duels are closer to a coin flip near the end, so they average more.
+// Hunts and Boss average 3 seeds (keeps the full 29-boss build fast); duels average 8.
 const SEEDS = [11, 23, 37];
 const DUEL_SEEDS = [11, 23, 37, 41, 53, 67, 79, 97];
 
@@ -247,6 +258,11 @@ const ABILITY_TIER_OVERRIDES = {
   51: { tier: 'UU', reason: 'sem Arena Trap no jogo' },
   292: { tier: 'ZU', reason: 'sem Wonder Guard no jogo' },
   105: { tier: 'NU', reason: 'sem Thick Club (itens equipados não existem no jogo)' },
+  291: { tier: 'NU', reason: 'sem Speed Boost nem Baton Pass no jogo' },
+  227: { tier: 'UU', reason: 'sem Spikes nem troca no duelo' },
+  242: { tier: 'UU', reason: 'sem Natural Cure nem troca no duelo' },
+  277: { tier: 'NU', reason: 'sem Guts no jogo' },
+  110: { tier: 'UU', reason: 'sem Levitate no jogo' },
 };
 const TIER_POINTS = {
   Uber: 100, OU: 90, UUBL: 80, UU: 72, RUBL: 66, RU: 62, NUBL: 58, NU: 54, PUBL: 50, PU: 46, ZUBL: 43, ZU: 40,
@@ -318,13 +334,16 @@ function helpsInWeather(moves, variant) {
 function classify(move, types, rules = {}) {
   if (!move?.name || move.implemented === false || move.manualOnly || EXCLUDED_EFFECTS.has(move.effect)) return null;
   const key = moveKey(move);
-  const accuracy = move.alwaysHits || !move.accuracy ? 1 : clamp(0, 1, move.accuracy / 100);
+  const rawAcc = move.alwaysHits || !move.accuracy ? 1 : clamp(0, 1, move.accuracy / 100);
+  const accuracy = move.dodge ? 1 - (1 - rawAcc) * DODGE_SOFTEN : rawAcc;
+  const critChance = HIGH_CRIT.has(move.effect) ? HIGH_CRIT_CHANCE : BASE_CRIT;
   const effects = (move.effects ?? []).filter(effect => effect && effect.kind);
   // Thrash, Outrage, Petal Dance: "No fim, o Pokémon fica confuso" (4 s, game text). The confusion
   // starts when the rampage ends, so it is kept apart and applied after the cast (see confuseAfter).
   const selfConfusion = effects.find(effect => effect.kind === 'conf' && effect.on === 'self');
   const base = {
     key, name: move.name, type: typeKey(move.type), category: move.category, accuracy,
+    critChance, critMult: 1 + critChance,
     cooldown: Math.max(0.1, move.cooldown ?? 0), battleCooldown: BATTLE_COOLDOWN[key] ?? Math.max(0.1, move.cooldown ?? 0),
     offGcd: Boolean(move.offGcd), machine: move.machine || false,
     machineCost: move.machineCost ?? (move.machine ? HM_MIN_GAIN : 0),
@@ -403,7 +422,7 @@ function statusStrength(move) {
 function makeFighter(stats, moves, types) {
   return {
     stats, maxHp: stats.hp, hp: stats.hp, types, moves,
-    ready: moves.map(() => 0), stages: {}, major: null, conf: 0, attract: 0, flinch: 0, shield: 0,
+    ready: moves.map(() => 0), stages: {}, major: null, conf: 0, attract: 0, flinch: 0, shield: 0, lastShield: -Infinity,
     reflect: 0, lightScreen: 0, seeded: 0, sleepImmune: 0, freezeImmune: 0, heals: 0, airborne: 0,
     // When each boost move's own effect ends (move key → time). The AUTO casts a boost again only after
     // that, even if another move lowered the stat meanwhile (Leaf Storm after Growth): boosts do not stack.
@@ -492,7 +511,7 @@ function hitDamage(move, user, foe, now, coverage = 1, cap = 6) {
   if (foe.types.length) damage *= effectiveness(move.type, foe.types);
   if (physical && majorActive(user, now)?.kind === 'brn') damage *= STATUS.brn.physMult;
   if ((physical && foe.reflect > now) || (!physical && foe.lightScreen > now)) damage *= 0.5;
-  return damage * move.hits;
+  return damage * move.hits * (move.critMult ?? 1);
 }
 
 // Hunting: continuous damage against packs. Follows the game's AUTO choice (strongest ready move by
@@ -578,23 +597,26 @@ function huntRun(stats, moves, types, random, target = [], {
   let kills = 0;
   const usedStats = new Set(moves.filter(move => move.kind === 'damage').map(move => move.category === 'physical' ? 'atk' : 'spa'));
   let now = 0;
+  let gcdUntil = 0;
+  let busyUntil = 0;
   let total = 0;
   const byCategory = { physical: 0, special: 0 };
   const uses = moves.map(() => 0);
   while (now < seconds) {
     const gcd = gcdFor(user.stats.spe * stageMult(stage(user, 'spe', now)), false, level);
+    // Off-GCD moves (Quick Attack…) slot in between the others: only the action in progress holds them back.
+    const freeAt = (move, index) => Math.max(user.ready[index], busyUntil, move.offGcd ? 0 : gcdUntil);
+    const isReady = (move, index) => freeAt(move, index) <= now + 1e-9;
     let choice = -1;
     let best = -1;
     moves.forEach((base, index) => {
-      if (base.kind !== 'damage' || user.ready[index] > now) return;
+      if (base.kind !== 'damage' || !isReady(base, index)) return;
       const move = underWeather(base, user, now);
-      // The AUTO's estimate against the current target, type effectiveness included (assumption).
-      const value = bareDamage ? hitDamage(move, user, dummy, now) * move.accuracy
-        : move.power * move.stab * move.accuracy * weatherMult(user, move.type, now)
-          * (target.length ? effectiveness(move.type, target) : 1);
+      // The AUTO picks the ready move with highest expected damage (hits, atk/spa, def/spd, stages, type included).
+      const value = hitDamage(move, user, dummy, now) * move.accuracy * (move.land ?? 1);
       if (value > best) { best = value; choice = index; }
     });
-    const buff = moves.findIndex((move, index) => move.kind === 'status' && user.ready[index] <= now
+    const buff = moves.findIndex((move, index) => move.kind === 'status' && isReady(move, index)
       && !boostActive(user, move, now)
       && move.effects.some(effect => (effect.kind === 'stage' && effect.on === 'self'
         && Object.entries(effect.stages ?? {}).some(([stat, amount]) => amount > 0
@@ -605,17 +627,19 @@ function huntRun(stats, moves, types, random, target = [], {
     // A boost that wore off is cast again before the next attack.
     const pick = buff >= 0 ? buff : choice;
     if (pick < 0) {
-      const next = Math.min(...user.ready.filter((ready, index) => moves[index].kind !== 'heal'));
+      const next = Math.min(...moves.map((entry, index) => (entry.kind === 'heal' ? Infinity : freeAt(entry, index))));
       now = Number.isFinite(next) && next > now ? next : now + 0.1;
       continue;
     }
     const move = underWeather(moves[pick], user, now);
     uses[pick]++;
-    user.ready[pick] = now + Math.max(gcd, move.cooldown);
+    user.ready[pick] = now + Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.cooldown);
     // Confused: each move has a 33% chance to fail and hit the Pokémon itself (game rule). The
     // turn is lost; the AUTO tries again after the interval.
     if (user.conf > now && random() < STATUS.conf.selfHit) {
-      now += move.offGcd ? 0.2 : gcd;
+      if (!move.offGcd) gcdUntil = now + gcd;
+      busyUntil = now + OFF_GCD_SECONDS;
+      now = busyUntil;
       continue;
     }
     if (move.kind === 'damage' && wilds) {
@@ -637,23 +661,43 @@ function huntRun(stats, moves, types, random, target = [], {
       total += damage;
       byCategory[move.category] += damage;
     }
-    if (!bareDamage) for (const effect of move.effects) if (effect.on === 'self') applyEffect(effect, user, dummy, now, random, 'pve');
+    if (!bareDamage) {
+      // In deterministic Boss mode, secondary effects of damaging moves only roll when the move would hit.
+      const effectHits = move.kind !== 'damage' || wilds || random() < move.accuracy * (move.land ?? 1);
+      if (effectHits) {
+        for (const effect of move.effects) if (effect.on === 'self') applyEffect(effect, user, dummy, now, random, 'pve');
+      }
+    }
     markBoost(user, move, now);
     if (move.selfConfusion) user.conf = Math.max(user.conf, now + move.cast + move.selfConfusion);
     // Hyper Beam: "Depois de acertar, o seu Pokémon fica 1,5 s sem agir" (only when it hits).
-    now += (move.offGcd ? 0.2 : Math.max(gcd, move.cast)) + (move.lock ?? 0) * move.accuracy;
+    const lock = (move.lock ?? 0) * move.accuracy;
+    // The move keeps the Pokémon busy for its cast (at least the action itself); a normal move also starts
+    // the interval between moves, an off-GCD one does not.
+    busyUntil = now + Math.max(OFF_GCD_SECONDS, move.cast) + lock;
+    if (!move.offGcd) gcdUntil = now + Math.max(gcd, move.cast) + lock;
+    now = busyUntil;
   }
   return { value: total / seconds, byCategory, uses, kills };
 }
 
-function coverageFactor(moves) {
+function coverageFactor(moves, stats) {
   const damaging = moves.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang
     && (!move.needsSleep || hasSleepIn(moves)));
   if (!damaging.length) return 1;
-  const strongest = Math.max(...damaging.map(move => move.power * move.stab));
-  const average = TYPES.reduce((sum, defender) => sum + Math.max(...damaging.map(move =>
-    effectiveness(move.type, [defender]) * move.power * move.stab / strongest)), 0) / TYPES.length;
-  return clamp(0.7, 1.4, average);
+  const gcd = stats ? gcdFor(stats.spe) : GCD.base;
+  const eff = move => {
+    const atk = stats ? stats[move.category === 'physical' ? 'atk' : 'spa'] / 100 : 1;
+    const interval = Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.battleCooldown, move.cast + (move.lock ?? 0));
+    const penalty = (move.focus ? 0.25 : 1) * (move.selfConfusion ? 0.8 : 1) * (move.recoil ? 0.9 : 1);
+    return move.power * move.hits * move.stab * move.accuracy * (1 - move.dodge) * (move.critMult ?? 1) * atk * penalty / interval;
+  };
+  const scores = damaging.map(move => ({ move, value: eff(move) }));
+  const strongest = Math.max(...scores.map(entry => entry.value));
+  if (!(strongest > 0)) return 1;
+  const average = TYPES.reduce((sum, defender) => sum + Math.max(...scores.map(({ move, value }) =>
+    effectiveness(move.type, [defender]) * value / strongest)), 0) / TYPES.length;
+  return clamp(0.8, 1.25, average);
 }
 function defenseFactor(types) {
   return clamp(0.6, 1.4, TYPES.reduce((sum, attack) => sum + effectiveness(attack, types), 0) / TYPES.length);
@@ -665,9 +709,12 @@ function duel(stats, moves, types, opponent, seed) {
   const random = rng(seed);
   const user = makeFighter(stats, moves, types);
   const foe = makeFighter(battleStats(opponent.stats), [], []);
-  const coverage = coverageFactor(moves);
+  const coverage = coverageFactor(moves, stats);
   const incoming = defenseFactor(types);
   let userNext = 0;
+  let userGcdUntil = 0;
+  // busy: the move in progress (off-GCD moves wait only for this); cast: standing still, cannot dodge.
+  let userBusyUntil = 0;
   let castUntil = 0;
   let lastReach = 1;
   let foeNext = 0.5;
@@ -715,7 +762,8 @@ function duel(stats, moves, types, opponent, seed) {
     const paralyzed = majorActive(user, now)?.kind === 'par';
     const gcd = gcdFor(user.stats.spe * stageMult(stage(user, 'spe', now)), paralyzed);
     if (sleeping(user, now) || user.flinch > now) { userNext = Math.max(now + 0.1, user.major?.until ?? 0, user.flinch); return; }
-    const ready = moves.map((move, index) => user.ready[index] <= now ? index : -1).filter(index => index >= 0);
+    const freeAt = index => Math.max(user.ready[index], userBusyUntil, moves[index].offGcd ? 0 : userGcdUntil);
+    const ready = moves.map((move, index) => (freeAt(index) <= now + 1e-9 ? index : -1)).filter(index => index >= 0);
     const foeMajor = majorActive(foe, now);
     const attacking = new Set(moves.filter(move => move.kind === 'damage').map(move => move.category === 'physical' ? 'atk' : 'spa'));
     const relevantFoeStat = { atk: true, spa: true, def: attacking.has('atk'), spd: attacking.has('spa'), spe: true, acc: true };
@@ -724,7 +772,11 @@ function duel(stats, moves, types, opponent, seed) {
       if (move.kind === 'heal') return user.hp < user.maxHp * 0.5 && user.heals < BATTLE_HEALS ? 100 : -1;
       if (move.kind === 'damage') {
         if (move.needsSleep && !sleeping(foe, now)) return -1;
-        return 10 + hitDamage(move, user, foe, now, coverage) * move.accuracy * (1 - move.dodge) / foe.maxHp;
+        const dmg = hitDamage(move, user, foe, now, coverage);
+        const reliability = move.accuracy * (1 - move.dodge);
+        // Prioritize finishing a low-HP opponent over spending a turn on status/debuffs.
+        if (dmg >= foe.hp && reliability >= 0.5) return 110 + dmg * reliability / foe.maxHp;
+        return 10 + dmg * reliability / foe.maxHp;
       }
       if (move.hpCost && user.hp <= user.maxHp * move.hpCost) return -1;
       let score = -1;
@@ -734,7 +786,7 @@ function duel(stats, moves, types, opponent, seed) {
         if (effect.kind === 'seed' && foe.seeded <= now) score = Math.max(score, 40);
         if (effect.kind === 'conf' && effect.on === 'foe' && foe.conf <= now) score = Math.max(score, 30);
         if (effect.kind === 'attract' && foe.attract <= now) score = Math.max(score, 30);
-        if (effect.kind === 'shield') score = Math.max(score, 45);
+        if (effect.kind === 'shield' && !sleeping(foe, now)) score = Math.max(score, 45);
         if (effect.kind === 'aura' && ((effect.variant === 'reflect' && user.reflect <= now && opponent.category === 'physical')
           || (effect.variant === 'lightScreen' && user.lightScreen <= now && opponent.category === 'special'))) score = Math.max(score, 35);
         if (effect.kind === 'weather' && !(user.weather?.until > now)
@@ -764,17 +816,22 @@ function duel(stats, moves, types, opponent, seed) {
       if (value > best) { best = value; pick = index; }
     }
     if (pick < 0) {
-      const pending = user.ready.filter((ready, index) => ready > now && want(index) !== -1);
+      const pending = moves.map((move, index) => (want(index) === -1 ? Infinity : freeAt(index)))
+        .filter(t => Number.isFinite(t) && t > now);
       userNext = pending.length ? Math.min(...pending) : now + 0.5;
       return;
     }
     const move = underWeather(moves[pick], user, now);
     uses[pick]++;
-    user.ready[pick] = now + Math.max(gcd, move.battleCooldown);
-    userNext = now + (move.offGcd ? 0 : Math.max(gcd, move.cast)) + (move.lock ?? 0);
+    user.ready[pick] = now + Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.battleCooldown);
+    // The next decision comes when the move in progress ends: an off-GCD move may slot in then.
+    const scheduleNext = () => { userNext = Math.max(now + 0.05, userBusyUntil); };
+    userBusyUntil = now + Math.max(OFF_GCD_SECONDS, move.cast) + (move.lock ?? 0);
+    // An off-GCD move does not start the interval between moves.
+    if (!move.offGcd) userGcdUntil = now + Math.max(gcd, move.cast) + (move.lock ?? 0);
     // While casting (and during a recharge) the Pokémon stands still and cannot dodge.
-    castUntil = now + (move.offGcd ? 0 : move.cast) + (move.lock ?? 0);
-    if (move.offGcd) userNext = now + 0.05;
+    castUntil = now + move.cast + (move.lock ?? 0);
+    scheduleNext();
     if (move.kind === 'heal') {
       user.heals++;
       user.hp = Math.min(user.maxHp, user.hp + user.maxHp * move.heal);
@@ -784,8 +841,10 @@ function duel(stats, moves, types, opponent, seed) {
     // A move that fails before going off (paralysis, attraction, confusion) only costs the interval,
     // not the cast or the rampage.
     const lost = () => {
-      userNext = now + (move.offGcd ? 0.05 : gcd);
+      if (!move.offGcd) userGcdUntil = now + gcd;
+      userBusyUntil = now + OFF_GCD_SECONDS;
       castUntil = now;
+      scheduleNext();
     };
     const failed = (paralyzed && random() < STATUS.par.fail) || (user.attract > now && random() < STATUS.attract.fail);
     if (failed) { lost(); return; }
@@ -806,7 +865,7 @@ function duel(stats, moves, types, opponent, seed) {
     const hits = random() < move.accuracy * accuracyMult(stage(user, 'acc', now) - stage(foe, 'eva', now)) * (1 - dodged);
     if (!hits) {
       // Hyper Beam only locks the user after a hit; Jump Kick and Hi Jump Kick cost 1/8 of the HP on a miss.
-      if (move.lock) { userNext -= move.lock; castUntil -= move.lock; }
+      if (move.lock) { userGcdUntil -= move.lock; userBusyUntil -= move.lock; castUntil -= move.lock; scheduleNext(); }
       if (move.crash) user.hp -= user.maxHp * move.crash;
       return;
     }
@@ -822,6 +881,12 @@ function duel(stats, moves, types, opponent, seed) {
     if (oneOf.length) effects.push({ ...oneOf[Math.floor(random() * oneOf.length)] });
     for (const effect of effects) {
       if (effect.on === 'foe' && foe.shield > now) continue;
+      if (effect.kind === 'shield') {
+        // Protect/Detect: "de novo em menos de 10 s, pode falhar".
+        const retry = now - user.lastShield < PROTECT_RETRY_SECONDS;
+        user.lastShield = now;
+        if (retry && random() < PROTECT_RETRY_FAIL) continue;
+      }
       applyEffect(effect, user, foe, now, random, 'pvp');
     }
     markBoost(user, move, now);
@@ -835,14 +900,15 @@ function duel(stats, moves, types, opponent, seed) {
     if (sleeping(foe, now)) { foeNext = Math.max(foeNext, foe.major.until); return; }
     if (foe.flinch > now) return;
     if ((paralyzed && random() < STATUS.par.fail) || (foe.attract > now && random() < STATUS.attract.fail)) return;
-    const move = { kind: 'damage', category: opponent.category, power: OPPONENT_POWER, stab: 1.5, hits: 1, type: '' };
+    const move = { kind: 'damage', category: opponent.category, power: OPPONENT_POWER, stab: 1.5, hits: 1, type: '', critMult: 1 + BASE_CRIT };
     if (foe.conf > now && random() < STATUS.conf.selfHit) {
-      damageFoe(hitDamage({ ...move, category: 'physical', power: 40, stab: 1 }, foe, foe, now), 'other');
+      damageFoe(hitDamage({ ...move, category: 'physical', power: 40, stab: 1, critMult: 1 }, foe, foe, now), 'other');
       return;
     }
     if (random() >= accuracyMult(stage(foe, 'acc', now) - stage(user, 'eva', now))) return;
     if (now >= castUntil && !sleeping(user, now)) {
-      if (random() < clamp(0, 1, INCOMING_DODGE * walk(user, now))) return;
+      const baseDodge = opponent.category === 'physical' ? INCOMING_DODGE_MELEE : INCOMING_DODGE;
+      if (random() < clamp(0, 1, baseDodge * walk(user, now))) return;
       if (opponent.category === 'physical' && random() < kiteChance(now)) return;
     }
     if (user.shield > now || user.airborne > now) return;
@@ -915,13 +981,16 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
   const damage = pool.filter(move => move.kind === 'damage' && (mode === 'pvp' || (!move.fixed && !move.superFang && !move.needsSleep)));
   const gcd = gcdFor(stats.spe);
   const versus = move => ((mode === 'pve' || mode === 'boss') && !move.fixed ? targetMult(target, move.type) : 1);
-  const standalone = move => (move.fixed ?? move.power) * move.stab * move.accuracy * move.hits * versus(move)
+  const standalone = move => (move.fixed ?? move.power) * move.stab * move.accuracy * move.hits * (move.critMult ?? 1) * versus(move)
     * (mode === 'pve' ? move.pveMult : mode === 'boss' ? 1 : 1 - move.dodge) * (move.land ?? 1)
     * (move.fixed ? 1 : stats[move.category === 'physical' ? 'atk' : 'spa'] / 100
       / ((move.category === 'physical' ? target.def : target.spd) ?? 100) * 100)
-    / Math.max(gcd, move.cast, mode === 'pvp' ? move.battleCooldown : move.cooldown);
+    / Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.cast, mode === 'pvp' ? move.battleCooldown : move.cooldown);
   const ranked = [...damage].sort((a, b) => standalone(b) - standalone(a));
-  const byPower = [...damage].sort((a, b) => b.power * b.stab * versus(b) - a.power * a.stab * versus(a));
+  const powerScore = move => move.power * move.hits * move.stab * (move.critMult ?? 1) * versus(move)
+    * (move.fixed ? 1 : stats[move.category === 'physical' ? 'atk' : 'spa']
+      / ((move.category === 'physical' ? target.def : target.spd) ?? 100));
+  const byPower = [...damage].sort((a, b) => powerScore(b) - powerScore(a));
   const typeBest = new Map();
   for (const move of ranked) if (!typeBest.has(move.type)) typeBest.set(move.type, move);
   const airborne = damage.filter(move => move.airborne);
@@ -1224,7 +1293,27 @@ function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats
     bands: plan.bands.filter(band => fastLevels.has(band.level))
       .map(band => ({ ...band, hunts: band.hunts.slice(0, 2) })),
   };
-  const searchPlan = fastPlan.bands.length ? fastPlan : plan;
+  let searchPlan = fastPlan.bands.length ? fastPlan : plan;
+  // With the band list, the search is anchored on the hunts that actually decide each band: the exact
+  // winners (XP, ₽, balance) of the current moveset plus the top 2 candidates. The candidates alone are
+  // often all out of reach and turned the search away from the best moves (Hariyama without Earthquake).
+  const exactPlan = huntBandsList ? { bands: huntBandsList, exact: true } : null;
+  const planAround = list => {
+    const keys = list.filter(move => move.kind === 'damage').map(move => move.key);
+    const exact = scoreHunt(data, species, keys, exactPlan);
+    const picked = pickHunts(list, types, neutralStats, huntBandsList);
+    return {
+      score: exact.score,
+      plan: {
+        bands: picked.bands.map((band, idx) => {
+          const won = exact.bands[idx];
+          const winners = [won?.xp?.target, won?.gold?.target, won?.balanced?.target].filter(Boolean);
+          return { ...band, hunts: [...new Map([...winners, ...band.hunts.slice(0, 2)].map(item => [item.hunt.id, item])).values()] };
+        }),
+      },
+    };
+  };
+  const fastOf = full => ({ bands: full.bands.filter(band => fastLevels.has(band.level)) });
   const cache = new Map();
   const evalFast = list => {
     const damage = list.filter(move => move.kind === 'damage');
@@ -1235,14 +1324,17 @@ function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats
   const costOf = list => list.reduce((sum, move) => sum + (move.machineCost ?? 0), 0);
   const gcd = gcdFor(neutralStats.spe);
   const allDamage = pool.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang && !move.needsSleep);
-  const rankScore = move => move.power * move.stab * move.hits * move.accuracy * move.pveMult
-    * neutralStats[move.category === 'physical' ? 'atk' : 'spa'] / Math.max(gcd, move.cast, move.cooldown);
+  const rankScore = move => move.power * move.stab * move.hits * move.accuracy * (move.critMult ?? 1) * move.pveMult
+    * neutralStats[move.category === 'physical' ? 'atk' : 'spa'] / Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.cast, move.cooldown);
   const sorted = [...allDamage].sort((a, b) => rankScore(b) - rankScore(a));
   const areaBest = allDamage.filter(move => move.targets >= 1.5).sort((a, b) => rankScore(b) - rankScore(a));
-  const damagePool = [...new Set([...sorted.slice(0, 12), ...areaBest.slice(0, 4), ...allDamage.filter(move => move.airborne)])];
+  const damagePool = [...new Set([...sorted.slice(0, 12), ...areaBest.slice(0, 6), ...allDamage.filter(move => move.airborne)])];
 
   let current = initialMoves.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang && !move.needsSleep);
   if (!current.length) current = damagePool.slice(0, 1);
+  let around = exactPlan ? planAround(current) : null;
+  let best = around ? { list: current, score: around.score, plan: around.plan } : null;
+  if (around) searchPlan = fastOf(around.plan);
   let bestScore = evalFast(current);
 
   for (let round = 0; round < 3; round++) {
@@ -1273,23 +1365,36 @@ function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats
     if (!improved) break;
     current = improved.list;
     bestScore = improved.score;
+    if (exactPlan) {
+      // Re-anchor on the new moveset's winners; keep the moveset with the best exact score.
+      around = planAround(current);
+      if (around.score > best.score) best = { list: current, score: around.score, plan: around.plan };
+      searchPlan = fastOf(around.plan);
+      cache.clear();
+      bestScore = evalFast(current);
+    }
   }
+  if (best) current = best.list;
 
-  // Verify against the full plan (re-picked for the refined moveset) to drop any hurting move or filler machine.
-  const finalPlan = huntBandsList ? pickHunts(current, types, neutralStats, huntBandsList) : plan;
-  const fullEval = list => scoreHunt(data, species, list.filter(move => move.kind === 'damage').map(move => move.key), finalPlan).score;
-  let fullScore = fullEval(current);
+  // Verify against the winners plan of the chosen moveset (exact winners + top candidates) before the exact final score.
+  const finalPlan = best ? best.plan : plan;
+  const evalOn = huntPlan => list => scoreHunt(data, species, list.filter(move => move.kind === 'damage').map(move => move.key), huntPlan).score;
+  const fullEval = evalOn(finalPlan);
+  // Whether a move (or a machine's 3%) is worth keeping is decided on the exact score when there is one.
+  const dropEval = exactPlan ? evalOn(exactPlan) : fullEval;
+  let dropScore = dropEval(current);
   for (let i = 0; i < current.length; i++) {
     if (current.length <= 1) break;
     const trial = current.filter((_, idx) => idx !== i);
-    const score = fullEval(trial);
-    const dropThreshold = current[i].machine ? fullScore * (1 - (current[i].machineCost ?? HM_MIN_GAIN)) : fullScore * 1.01;
+    const score = dropEval(trial);
+    const dropThreshold = current[i].machine ? dropScore * (1 - (current[i].machineCost ?? HM_MIN_GAIN)) : dropScore * 1.01;
     if (score >= dropThreshold) {
       current = trial;
-      fullScore = score;
+      dropScore = score;
       i = -1;
     }
   }
+  const fullScore = fullEval(current);
 
   // Pad to 4 moves without dropping the refined full-plan scoreHunt result.
   const fullCache = new Map();
@@ -1304,7 +1409,7 @@ function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats
   return { moves: filled.moves, moveObjs: filled.moveObjs, score: filled.value };
 }
 
-// All eligible hunts define each ideal. The quick search models the principal wild Pokémon.
+// All eligible hunts define each ideal. The quick search models the principal wild Pokémon (including bulk and wildStarSign).
 function huntBands(data) {
   const bands = HUNT_BANDS.map(band => ({ ...band, hunts: [], bestXp: 0, bestGold: 0 }));
   for (const hunt of data.hunts) {
@@ -1322,12 +1427,23 @@ function huntBands(data) {
     const spawn = spawnRate(data.config, packSize(hunt.recLv));
     const ceiling = huntCeiling(data, {}, hunt);
     const gold = hunt.goldPerKill;
-    const wild = statsOf(data, species, level, STATS.map(() => WILD_IV));
-    band.hunts.push({ hunt, recLv, dex: species.id, types: species.types, wild, spawn, xp: ceiling / (spawn * 3600), gold });
+    const goldCeiling = gold * spawn * 3600;
+    const wildStar = data.config.wildStarSign?.[hunt.region] ?? 0;
+    const wild = statsOf(data, species, level, STATS.map(() => WILD_IV), 0, false, wildStar);
+    const bulk = data.overrides?.[hunt.id]?.bulk ?? 1;
+    if (bulk !== 1) for (const key of ['hp', 'def', 'spd']) wild[key] = Math.max(1, Math.round(wild[key] * bulk));
+    band.hunts.push({
+      hunt, recLv, dex: species.id, types: species.types, wild, spawn,
+      xp: ceiling / (spawn * 3600), gold, xpCeiling: ceiling, goldCeiling,
+    });
     band.bestXp = Math.max(band.bestXp, ceiling);
-    band.bestGold = Math.max(band.bestGold, gold * spawn * 3600);
+    band.bestGold = Math.max(band.bestGold, goldCeiling);
   }
-  return bands.filter(band => band.hunts.length);
+  return bands.filter(band => band.hunts.length).map(band => ({
+    ...band,
+    byXp: [...band.hunts].sort((a, b) => b.xpCeiling - a.xpCeiling),
+    byGold: [...band.hunts].sort((a, b) => b.goldCeiling - a.goldCeiling),
+  }));
 }
 // Type pairs of the hunts' main wild ones (Mega forms included), the most common first.
 const STRONG_COUNT = 3;
@@ -1386,22 +1502,63 @@ function pickHunts(moves, types, stats, bands) {
   };
 }
 
+// Smooth efficiency ramp for Hunt scoring: full credit up to 2.05 hits/kill, linear taper to 0 at 2.60,
+// and 0 if the Pokémon dies or exceeds maxLoss (100% HP/min). Avoids binary cliff noise around 2.05 hits.
+const HITS_FULL = 2.05;
+const HITS_ZERO = 2.6;
+function huntEfficiency(row) {
+  if (row.dies || row.lossMinute > 1 + 1e-9) return 0;
+  if (row.hits <= HITS_FULL) return 1;
+  if (row.hits >= HITS_ZERO) return 0;
+  return (HITS_ZERO - row.hits) / (HITS_ZERO - HITS_FULL);
+}
+
 function scoreHunt(data, species, moves, plan, trackMoves = false) {
   const form = { id: species.id, base: species.stats, types: species.types.map(typeKey) };
   let value = 0;
   const bands = plan.bands.map(band => {
     const mon = makeMon(data, { dex: form.id, level: band.level, moves, species: form });
-    const rows = band.hunts.map(target => {
+    const evalOne = target => {
       const row = estimateHunt(data, mon, target.hunt, { trackMoves });
-      return { ...row, target, viable: viable(row) };
-    });
-    const valid = rows.filter(row => row.viable);
-    const best = metric => valid.reduce((out, row) => !out || metric(row) > metric(out) ? row : out, null);
-    const mean = row => 0.5 * (row.xpHour / band.bestXp + row.goldHour / band.bestGold);
-    const xp = best(row => row.xpHour);
-    const gold = best(row => row.goldHour);
-    const balanced = best(mean);
-    const fraction = 0.5 * ((xp?.xpHour ?? 0) / band.bestXp + (gold?.goldHour ?? 0) / band.bestGold);
+      const eff = huntEfficiency(row);
+      const effXp = row.xpHour * eff;
+      const effGold = Math.max(0, row.netGoldHour) * eff;
+      const effMean = 0.5 * (effXp / band.bestXp + effGold / band.bestGold);
+      return { ...row, target, viable: viable(row), eff, effXp, effGold, effMean };
+    };
+    let xp = null, gold = null, balanced = null;
+    const rows = [];
+    const consider = row => {
+      rows.push(row);
+      if (!(row.eff > 0)) return;
+      if (!xp || row.effXp > xp.effXp) xp = row;
+      if (!gold || row.effGold > gold.effGold) gold = row;
+      if (!balanced || row.effMean > balanced.effMean) balanced = row;
+    };
+    if (plan.exact && band.byXp && band.byGold) {
+      // Exact branch-and-bound over all eligible hunts in the band (guaranteed optimal XP and net Gold).
+      const evaluated = new Map();
+      const getRow = target => {
+        let row = evaluated.get(target.hunt.id);
+        if (!row) {
+          row = evalOne(target);
+          evaluated.set(target.hunt.id, row);
+          consider(row);
+        }
+        return row;
+      };
+      for (const target of band.byXp) {
+        if (xp && target.xpCeiling <= xp.effXp) break;
+        getRow(target);
+      }
+      for (const target of band.byGold) {
+        if (gold && target.goldCeiling <= gold.effGold) break;
+        getRow(target);
+      }
+    } else {
+      for (const target of band.hunts) consider(evalOne(target));
+    }
+    const fraction = 0.5 * ((xp?.effXp ?? 0) / band.bestXp + (gold?.effGold ?? 0) / band.bestGold);
     value += band.weight * fraction;
     return { lv: band.level, fraction, xp, gold, balanced, rows, gcd: gcdMs(data.config, mon.stats.spe, mon.lv) };
   });
@@ -1559,14 +1716,8 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
       || !Array.isArray(species.types) || !species.types.length || !pool.length) return null;
   const types = species.types.map(typeKey);
   const typeSet = new Set(types);
-  let moves = pool.map(move => classify(move, typeSet, rules)).filter(Boolean);
-  const main = mainStat(species.stats);
-  if (main !== 'mixed') {
-    const follows = moves.filter(move => move.kind !== 'damage' || move.fixed || move.superFang || move.category === main);
-    // Keep the off-stat attacks only when the main stat has nothing to use.
-    if (follows.some(move => move.kind === 'damage' && !move.fixed && !move.superFang)) moves = follows;
-  }
-  const reference = competitiveReference(competitiveDex, pool, competitive);
+  const moves = pool.map(move => classify(move, typeSet, rules)).filter(Boolean);
+  const reference = competitiveDex ? competitiveReference(competitiveDex, pool, competitive) : null;
   if (!moves.some(move => move.kind === 'damage' && !move.fixed && !move.superFang)) {
     // Transform, Sketch, Counter or Present only: nothing the simulators can measure.
     const names = pool.filter(move => move.implemented !== false && !move.manualOnly).map(move => move.name).slice(0, 4);
@@ -1588,7 +1739,7 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
     const refined = refineHuntMoveset(rules.huntData, species, initial, moves, searchPlan, huntStats, types, rules.huntBands);
     pve.moves = refined.moves;
     const shown = refined.moveObjs;
-    plan = pickHunts(shown, types, huntStats, rules.huntBands);
+    plan = { bands: rules.huntBands, exact: true };
     huntResult = scoreHunt(rules.huntData, species, shown.map(move => move.key), plan, true);
     pve.score = huntResult.score;
     pve.levels = huntOptions(huntResult.bands);
@@ -1596,8 +1747,17 @@ function speciesProfile(species, pool, competitiveDex, competitive, rules = {}) 
     for (const band of huntResult.bands) {
       for (const [name, use] of band.balanced?.moveUses ?? []) usesByName.set(name, (usesByName.get(name) ?? 0) + use.uses);
     }
+    // For filler analysis, test the exact winning hunts of each band merged with top 2 picked candidates (fast & accurate).
+    const picked = pickHunts(shown, types, huntStats, rules.huntBands);
+    const fillerPlan = {
+      bands: picked.bands.map((band, idx) => {
+        const winners = [huntResult.bands[idx].xp?.target, huntResult.bands[idx].gold?.target, huntResult.bands[idx].balanced?.target].filter(Boolean);
+        const merged = [...new Map([...winners, ...band.hunts.slice(0, 2)].map(item => [item.hunt.id, item])).values()];
+        return { ...band, hunts: merged };
+      }),
+    };
     const fillerInfo = analyzeFillers('pve', shown, moves,
-      trial => scoreHunt(rules.huntData, species, trial.map(move => move.key), plan).score, usesByName);
+      trial => scoreHunt(rules.huntData, species, trial.map(move => move.key), fillerPlan).score, usesByName);
     if (fillerInfo.fillers.length) pve.fillers = fillerInfo.fillers;
     if (fillerInfo.alts.length) pve.alts = fillerInfo.alts;
   }
@@ -1838,8 +1998,9 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
   const variantsByBase = new Map();
   for (const mega of megaForms) {
     if (only && !only.has(String(mega.id))) continue;
+    // Megas did not exist in Gen 3 Smogon; do not penalize them by inheriting the base form's Gen 3 tier.
     const profile = mega.movesFromBase && byId.has(mega.baseId)
-      && speciesProfile(mega, poolFor(mega.baseId, byId, predecessors), mega.baseId, competitive, rules);
+      && speciesProfile(mega, poolFor(mega.baseId, byId, predecessors), null, competitive, rules);
     if (!profile) {
       missingProfiles.push(mega.id);
       continue;
@@ -1872,9 +2033,10 @@ export const LEAGUE_COMBAT = {
 // Model constants, listed in referencia/ by build-reference.mjs.
 export const MODEL = {
   GCD, RECHARGE_SECONDS, AREA_FACTOR, PACK_SIZE, PACK_SPREAD_TILES,
-  DODGE_MIN_CAST, DODGE_PER_SECOND, DODGE_MAX, INCOMING_DODGE, STEP_SECONDS, KITE_MAX, KITE_FAST, PVP_DISTANCE,
+  DODGE_MIN_CAST, DODGE_PER_SECOND, DODGE_MAX, DODGE_SOFTEN, INCOMING_DODGE, INCOMING_DODGE_MELEE,
+  STEP_SECONDS, KITE_MAX, KITE_FAST, PVP_DISTANCE, PROTECT_RETRY_SECONDS, PROTECT_RETRY_FAIL,
   CONFUSION_FAIL: STATUS.conf.selfHit, CONFUSION_SECONDS: 4, CRASH_HP: 1 / 8,
-  MAIN_STAT_RATIO, PVP_DUEL_WEIGHT, WILD_ATTACK_SECONDS, HM_MIN_GAIN, NEW_TYPE_BONUS,
+  OFF_GCD_SECONDS, MAIN_STAT_RATIO, PVP_DUEL_WEIGHT, WILD_ATTACK_SECONDS, HM_MIN_GAIN, NEW_TYPE_BONUS,
   PVE_SECONDS, DUEL_SECONDS, OPPONENT_POWER, tierShares,
   HUNT_STANDING, SPAWN_PER_SECOND, PACE_SOFT, DAMAGE_ROLL, BOSS_SECONDS, HUNT_BANDS, HUNT_CANDIDATES, HUNT_SEARCH_SECONDS, WILD_IV,
 };

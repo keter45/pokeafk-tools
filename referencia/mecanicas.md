@@ -23,7 +23,7 @@ Cada item diz de onde veio:
 
 ## Atributos
 
-- **Ataque principal** [usuário]: os golpes de dano seguem o maior entre Atq e Atq. Esp. (atributos base). Se a diferença for menor que 15% (`MAIN_STAT_RATIO`), o Pokémon é misto e a simulação escolhe entre os dois tipos de golpe. Golpes de dano fixo (Night Shade, Seismic Toss) valem para todos. Se o principal não tem nenhum golpe de dano na lista de golpes, os do outro atributo ficam (ex.: Blissey sem TMs).
+- **Atq e Atq. Esp.** [usuário, revisto em 2026-12-15]: até 2026-12-15 os golpes de dano seguiam o maior entre Atq e Atq. Esp. (corte de 15%, `MAIN_STAT_RATIO`). Agora todos entram na busca e a simulação escolhe pelos atributos reais: o jogo separa físico e especial por golpe, e o corte tirava golpes que rendiam mais (Earthquake da Mega Camerupt, Surf do Swampert, Shadow Ball do Banette).
 - **Velocidade** [código + jogo]: encurta o intervalo geral entre golpes: `clamp(0,7 s; 2,0 s; 1,2 s × √((1,75·nível + 5) / Vel))` ("+10% de Velocidade, a espera fica cerca de 5% menor"). Paralisia multiplica o intervalo por 1,5.
 - **Velocidade e movimento** [código]: o passo do Pokémon **não** depende do atributo Velocidade. Em `main-*.js`, `stepMs` devolve 445 ms com paralisia, 133 ms (`combat.stepMs.run`) com estágio de Velocidade positivo (Agility, Dragon Dance…) e 267 ms nos outros casos. O guia confirma: a paralisia deixa "o passo mais lento".
   - O usuário partiu da premissa de que Velocidade também é velocidade de movimento. O código mostra que só o estágio de Velocidade conta. O ranking segue o código: esquiva ×2 com estágio positivo, ×0,6 paralisado (`STEP_SECONDS`). A Velocidade base ainda conta pelo intervalo entre golpes. Se o jogo mudar isso, troque `walk()` no duelo.
@@ -38,6 +38,9 @@ Cada golpe tem forma, alcance (ou raio), recarga e preparo. O cartão do golpe n
 - **Alcance** [usuário + estimativa]: quão longe o golpe chega. No PvP, atacar de longe mantém o atacante corpo a corpo afastado (veja "Alcance no PvP"). Corpo a corpo alcança 2 quadrados no MANUAL (`manual.meleeReach`).
 - **Precisão** [código]: contra golpes que marcam o chão, a chance de errar pela precisão cai pela metade (`dodgeSoften: 0.5`).
 - **Corpo a corpo e "segue o alvo"** [jogo]: não marcam o chão e acertam o alvo onde ele estiver, se continuar ao alcance; nunca são esquivados.
+- **Não esperam a vez** [código + jogo, 2026-12-15]: Quick Attack, Mach Punch, ExtremeSpeed, Fake Out, Protect e Detect (`offGcd` na tabela de combate). Texto: "Sai mesmo logo depois de outro golpe (não espera a vez)". Em `main-*.js` o botão desses golpes ignora `gcdUntil` e usá-los não o muda. Os simuladores os põem entre os outros golpes, cada um na própria recarga (1,3 s no Quick Attack), ocupando 0,2 s (`OFF_GCD_SECONDS`, estimativa: investida de 2–5 quadrados a 16 por segundo). Por isso Scizor e Zangoose rendem muito no Boss: Metal Claw ou Slash no intervalo e Quick Attack no meio. Se o AUTO do servidor faz isso não aparece no cliente.
+- **Crítico** [jogo + Gen 3]: o jogo tem crítico ("Um golpe crítico!", "Mais chance de acerto crítico"); a chance e o dano vêm da Gen 3: 1/16, 1/8 nos de crítico alto, dano 2×.
+- **Recuo e dreno** [jogo]: "O seu Pokémon perde 1/3 (1/4) do dano que causar"; os golpes de dreno recuperam metade (Gen 3).
 
 Formas (campo `target` do catálogo): `cone`, `circle` (em volta do usuário), `field`, `area` (no ponto mirado), `leap`, `beam` (linha), `projectile`, `dash` (investida), `melee`, `homing` (segue o alvo), `rampage` (Thrash/Outrage/Petal Dance), `self`, `borrow`, `trap`.
 
@@ -50,7 +53,7 @@ Formas (campo `target` do catálogo): `cone`, `circle` (em volta do usuário), `
   - nossos golpes: `clamp(0; 0,7; (aviso − 0,4 s − (passos para sair − 1) × 0,267 s) × 1,4)`. Passos para sair: o raio numa área centrada no alvo (`area`, `leap`), metade do raio num cone, círculo ou campo (o alvo pode estar em qualquer ponto), 1 nos outros. Assim área grande (Earthquake, Eruption, cones de 4) quase não é desviada, e golpe pequeno com preparo longo (Thunder, Fire Blast, SolarBeam) é. O mínimo subiu de 0,25 s para 0,4 s em 2026-11-28 (lutas gravadas).
   - **aviso** [código, 2026-12-01]: preparo + duração dos acertos + atraso do impacto (`impactDelayMs`: Future Sight 1,5 s) + viagem. A marca no chão dura `cast + distância ÷ speed` nos golpes em área com velocidade (Fire Blast 7, Sludge 5 quadrados/s; função `oT` em `main-*.js`) e nos que atravessam (`pierce`: Wing Attack, Low Kick, Megahorn a 16, Night Shade a 5; função `rT`). Outros projéteis e investidas caem no fim do preparo. A distância no PvP é estimada em 3 quadrados (`PVP_DISTANCE`).
   - **quem pode desviar** [código]: cada golpe da tabela de combate tem `dodge` (verdadeiro em projétil, feixe, investida, cone, círculo, área, salto e armadilha; falso em corpo a corpo, segue o alvo, fúria, campo e próprio). O modelo usa essa marca.
-  - o oponente de referência: 25% (`INCOMING_DODGE`) dos golpes dele erram, menos enquanto o nosso Pokémon prepara um golpe ou dorme;
+  - o oponente de referência: 25% (`INCOMING_DODGE`) dos golpes do especial erram e 8% (`INCOMING_DODGE_MELEE`, estimativa) dos do físico, porque corpo a corpo não marca o chão; menos enquanto o nosso Pokémon prepara um golpe ou dorme;
   - os dois lados: esquiva ×2 com estágio de Velocidade positivo e ×0,6 paralisado (passo de 133 ou 445 ms contra 267 ms).
 
 ## Arena: avisos e ritmo (gravado em 2026-11-27)
@@ -67,14 +70,16 @@ Formas (campo `target` do catálogo): `cone`, `circle` (em volta do usuário), `
 
 [usuário + estimativa] Atacar de longe afasta o atacante corpo a corpo. No duelo, contra o oponente de referência físico (corpo a corpo), cada golpe dele tem uma chance extra de não chegar de `KITE_MAX × clamp((alcance − 2) / 3)`: 0 com alcance de 2 quadrados ou menos, 15% com 5 ou mais. Vale o alcance do último golpe de dano usado e só quando o nosso Pokémon pode se mexer (sem preparo nem sono). O oponente especial (à distância) não é afetado.
 
-**Andar mais rápido (2026-12-06)** [usuário + estimativa]: "no PvP, velocidade de movimento é um status muito poderoso, então Agility é uma skill muito forte: possibilita bater e correr, desviar de golpes e manter a distância, evitando golpes corpo a corpo". Com estágio de Velocidade positivo o passo cai de 267 para 133 ms (código), então o oponente corpo a corpo quase não alcança. A chance extra de ele errar passa a ser `KITE_FAST.ranged` (60%) × fatia do alcance + `KITE_FAST.melee` (30%, bater e correr) × o resto, na proporção de quanto o nosso Pokémon anda mais rápido que ele (`walk` nosso ÷ `walk` dele − 1, até 1: o dobro = tudo; oponente paralisado sem estágio nosso = 67%). Sem vantagem de passo, continua `KITE_MAX`. Soma-se à esquiva, que já dobrava com o estágio (25% → 50%). Com Agility e golpe de longe, ~80% dos golpes do físico não chegam; corpo a corpo, ~65%. Os valores 60% e 30% são estimativas.
+**Andar mais rápido (2026-12-06)** [usuário + estimativa]: "no PvP, velocidade de movimento é um status muito poderoso, então Agility é uma skill muito forte: possibilita bater e correr, desviar de golpes e manter a distância, evitando golpes corpo a corpo". Com estágio de Velocidade positivo o passo cai de 267 para 133 ms (código), então o oponente corpo a corpo quase não alcança. A chance extra de ele errar passa a ser `KITE_FAST.ranged` (40%; 60% até 2026-12-15) × fatia do alcance + `KITE_FAST.melee` (20%; antes 30%, bater e correr) × o resto, na proporção de quanto o nosso Pokémon anda mais rápido que ele (`walk` nosso ÷ `walk` dele − 1, até 1: o dobro = tudo; oponente paralisado sem estágio nosso = 67%). Sem vantagem de passo, continua `KITE_MAX`. Soma-se à esquiva, que já dobrava com o estágio (25% → 50%). Os valores são estimativas. Com 60% e 30% e a esquiva de 25% também contra o físico, ~80% dos golpes dele não chegavam e um Agility valia 30 pontos de duelo (Skarmory); por isso foram reduzidos em 2026-12-15.
 
 ## PvP sem troca
 
 [usuário + jogo] Não dá para trocar de Pokémon quando quiser no meio da luta, e a Ranqueada é automática. O Pokémon precisa ganhar sozinho: quem só aplica debuffs, ou prepara o oponente para outro bater, rende pouco. Por isso:
 
 - o duelo de referência é 1 contra 1 e pesa 80% da nota (`PVP_DUEL_WEIGHT`);
-- a referência da Gen 3 (Smogon/Showdown) pesa 20% (antes 30%), porque premia paredes e suportes que dependem do time.
+- a referência da Gen 3 (Smogon/Showdown) pesa 20% (antes 30%), porque premia paredes e suportes que dependem do time;
+- as Megas não existiam na Gen 3 e usam só o duelo (desde 2026-12-15; antes herdavam o tier da forma base);
+- Protect e Detect: "de novo em menos de 10 s, pode falhar" [jogo]; o modelo falha metade das vezes nesse caso (estimativa).
 
 ## Caça (PvE)
 

@@ -7,6 +7,11 @@ const selfConfusion = move => {
   const effect = (move.effects ?? []).find(item => item.kind === 'conf' && item.on === 'self');
   return effect ? (effect.ms ?? 4000) / 1000 : 0;
 };
+const selfDebuff = move => {
+  const effect = (move.effects ?? []).find(item => item.kind === 'stage' && item.on === 'self'
+    && Object.values(item.stages ?? {}).some(amount => amount < 0));
+  return effect ? { stages: effect.stages, s: (effect.ms ?? 10000) / 1000 } : null;
+};
 
 // Kanto and Johto per-hunt overrides from shared/huntCombatRules.ts (not published in Poképédia).
 // Hoenn, Frontier and Outland overrides are collected dynamically into snapshot.huntOverrides.
@@ -42,9 +47,14 @@ export function buildHuntData(snapshot, chart) {
   const moves = {};
   const addMove = move => {
     if (!move?.key || moves[move.key]) return;
+    const power = move.combatPower ?? move.power;
+    const debuff = selfDebuff(move);
+    const recoil = move.effect === 'EFFECT_DOUBLE_EDGE' ? 1 / 3 : move.effect === 'EFFECT_RECOIL' ? 1 / 4 : 0;
+    const crash = move.effect === 'EFFECT_RECOIL_IF_MISS' ? 1 / 8 : 0;
+    const drain = move.effect === 'EFFECT_ABSORB' || move.effect === 'EFFECT_DREAM_EATER' ? 0.5 : 0;
     moves[move.key] = {
       name: move.name, type: lower(move.type), category: move.category,
-      ...(move.power > 0 ? { power: move.power } : {}),
+      ...(power > 0 ? { power } : {}),
       ...(move.accuracy ? { accuracy: move.accuracy } : {}),
       ...(move.alwaysHits ? { alwaysHits: true } : {}),
       cd: move.cooldown ?? 0, ...(move.cast ? { cast: move.cast } : {}), shape: move.target ?? '',
@@ -52,9 +62,15 @@ export function buildHuntData(snapshot, chart) {
       ...(move.range ? { range: move.range } : {}), ...(move.radius ? { radius: move.radius } : {}),
       ...(move.width ? { width: move.width } : {}), ...(move.pierce ? { pierce: true } : {}),
       ...(move.hits > 1 ? { hits: move.hits } : {}), ...(move.hitSpan ? { hitSpan: move.hitSpan } : {}),
-      ...(move.dodge ? { dodge: true } : {}), ...(move.effect ? { effect: move.effect } : {}),
-      // Thrash, Outrage, Petal Dance: confused at the end (seconds).
+      ...(move.dodge ? { dodge: true } : {}), ...(move.offGcd ? { offGcd: true } : {}),
+      ...(move.effect ? { effect: move.effect } : {}),
+      // Move drawbacks & sustain simulated in fightPack (self-confusion, self-debuff, recoil, crash, drain, focus).
       ...(selfConfusion(move) ? { selfConf: selfConfusion(move) } : {}),
+      ...(debuff ? { selfDebuff: debuff } : {}),
+      ...(recoil ? { recoil } : {}),
+      ...(crash ? { crash } : {}),
+      ...(drain ? { drain } : {}),
+      ...(move.effect === 'EFFECT_FOCUS_PUNCH' ? { focus: true } : {}),
     };
   };
   const species = {};
