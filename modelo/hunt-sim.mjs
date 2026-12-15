@@ -237,6 +237,19 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed, moveUses, share) 
     const defS = stageOf('def');
     return defS < 0 ? 0.5 + 0.5 / huntStageMult(defS) : 1;
   };
+  // Damage of a move only changes with the stage of its attack stat and with one target or more: cached.
+  const damageCache = new Map();
+  const dmgOf = (row, targets) => {
+    const stat = row.move.category === 'special' ? 'spa' : 'atk';
+    const key = ((row.index * 13 + stageOf(stat) + 6) << 1) + (targets >= 2 ? 1 : 0);
+    let value = damageCache.get(key);
+    if (value === undefined) {
+      value = hitDamage(data, row.move, stagedMon(), wild, { targets });
+      damageCache.set(key, value);
+    }
+    return value;
+  };
+  moves.forEach((row, index) => { row.index = index; });
   const selfHit = hitDamage(data, { power: PACK.confusionPower, category: 'physical', type: '' }, mon, { ...mon, types: [] });
   while (moves.length && time < PACK.maxS) {
     const alive = wilds.filter(one => one.hp > 0);
@@ -252,10 +265,9 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed, moveUses, share) 
       time = next;
       continue;
     }
-    const curMon = stagedMon();
     const pick = ready.reduce((best, row) => {
       const focusFactor = row.move.focus ? Math.max(0, 1 - (row.move.cast ?? 1) / 1.2) ** alive.length : 1;
-      const value = row.blows * row.land * focusFactor * hitDamage(data, row.move, curMon, wild);
+      const value = row.blows * row.land * focusFactor * dmgOf(row, 1);
       return !best || value > best.value ? { row, value } : best;
     }, null).row;
     pick.ready = time + pick.cooldown;
@@ -286,7 +298,7 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed, moveUses, share) 
           touched.add(one);
           one.hits++;
           const prev = one.hp;
-          const dealt = hitDamage(data, pick.move, curMon, wild, { targets: 1 }) * (random() < pick.crit ? 2 : 1);
+          const dealt = dmgOf(pick, 1) * (random() < pick.crit ? 2 : 1);
           one.hp -= dealt;
           actualDealt += Math.min(prev, dealt);
           if (one.hp <= 0) { kills++; hitsOnKilled += one.hits; }
@@ -305,7 +317,7 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed, moveUses, share) 
           use.targets += hit.length * share;
           moveUses.set(pick.move.name, use);
         }
-        const damage = hitDamage(data, pick.move, curMon, wild, { targets: hit.length });
+        const damage = dmgOf(pick, hit.length);
         for (const one of hit) {
           one.hits++;
           for (let blow = 0; blow < pick.blows && one.hp > 0; blow++) {

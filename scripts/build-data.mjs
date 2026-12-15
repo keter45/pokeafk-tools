@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { cheapMachinesOf } from '../modelo/core.mjs';
-import { buildGuide } from '../modelo/rank-pokemon.mjs';
+import { buildGuideParallel } from './guide-parallel.mjs';
 import { captureMargin, captureRules, meanCaptureBalls } from '../modelo/capture.mjs';
 import { formatTable, writeAtomic } from './io.mjs';
 
@@ -21,7 +21,7 @@ if (!Array.isArray(rows) || rows.length === 0) {
 const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
 // HMs (Celadon Store) and cheap Mini TMs (Mini TM Box) count in the base list; rare TM Box TMs stay in the TM list.
 const cheapMachines = cheapMachinesOf(snapshot);
-const guide = buildGuide(rows, { megaForms: snapshot.megaForms ?? [], competitive, machines: cheapMachines, snapshot });
+const guide = await buildGuideParallel(rows, { megaForms: snapshot.megaForms ?? [], competitive, machines: cheapMachines, snapshot });
 const profiles = Object.values(guide.profiles);
 if (profiles.length === 0
   || Object.values(guide.species).some(species => species.finals.some(id => !guide.profiles[id]))) {

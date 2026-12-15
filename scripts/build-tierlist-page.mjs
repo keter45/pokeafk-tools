@@ -5,7 +5,8 @@
 // list that also counts the TMs (they only drop at random from the TM Box, so the original list leaves them out).
 import { readFile, writeFile } from 'node:fs/promises';
 import { LEGENDARY_DEX as LEGENDARY, POKEAPI_MEGA, POKEAPI_SPRITES as SPRITES, cheapMachinesOf } from '../modelo/core.mjs';
-import { buildGuide, INTERNALS } from '../modelo/rank-pokemon.mjs';
+import { INTERNALS } from '../modelo/rank-pokemon.mjs';
+import { buildGuides } from './guide-parallel.mjs';
 import { buildFarms, REGION_NAMES, SHINY_PER_HOUR } from '../modelo/farms.mjs';
 import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
@@ -36,10 +37,12 @@ const leagueData = buildLeagueData(snapshot);
 const bossTargetDex = [...new Set([...(snapshot.bosses ?? []).map(boss => boss.dex), ...(snapshot.invasion?.dex ?? []),
   ...(snapshot.gigantamax ?? []).map(entry => entry.dex)])];
 const bosses = bossTargetDex.length ? bossTargetDex.map(dex => ({ id: String(dex), dex })) : null;
-const cheapMachines = cheapMachinesOf(snapshot);
-const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines: cheapMachines, snapshot, huntData, bosses });
-const tmGuide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, snapshot, huntData, bosses,
-  machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true });
+// Both lists at once, in parallel worker threads (guide-parallel.mjs).
+const pageOptions = { megaForms: snapshot.megaForms, competitive, snapshot, huntData, bosses };
+const [guide, tmGuide] = await buildGuides([
+  { rows: snapshot.species, options: { ...pageOptions, machines: cheapMachinesOf(snapshot) } },
+  { rows: snapshot.species, options: { ...pageOptions, machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true } },
+]);
 
 const byId = new Map(snapshot.species.map(species => [species.id, species]));
 const hmNames = new Set((snapshot.hms ?? []).map(hm => hm.move.name));

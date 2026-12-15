@@ -600,30 +600,52 @@ function huntRun(stats, moves, types, random, target = [], {
   let gcdUntil = 0;
   let busyUntil = 0;
   let total = 0;
+  // Off-GCD moves (Quick Attack…) slot in between the others: only the action in progress holds them back.
+  const freeAt = (move, index) => Math.max(user.ready[index], busyUntil, move.offGcd ? 0 : gcdUntil);
+  // The dummy never changes and the user is never burned here, so a move's damage only depends on the
+  // weather and the stage of its attack stat: cached.
+  const damageCache = new Map();
+  const weatherCodes = new Map([['', 0]]);
+  const damageOf = index => {
+    const base = moves[index];
+    const weather = user.weather && user.weather.until > now ? user.weather.variant : '';
+    if (!weatherCodes.has(weather)) weatherCodes.set(weather, weatherCodes.size);
+    const key = (index * 13 + stage(user, base.category === 'physical' ? 'atk' : 'spa', now) + 6) * 16 + weatherCodes.get(weather);
+    let entry = damageCache.get(key);
+    if (!entry) {
+      const move = underWeather(base, user, now);
+      entry = { move, damage: hitDamage(move, user, dummy, now) };
+      damageCache.set(key, entry);
+    }
+    return entry;
+  };
+  // Status moves that can be a boost worth casting (the rest of the test depends on the moment).
+  const buffMoves = moves.map((move, index) => ({ move, index })).filter(({ move }) => move.kind === 'status'
+    && move.effects.some(effect => (effect.kind === 'stage' && effect.on === 'self'
+      && Object.entries(effect.stages ?? {}).some(([stat, amount]) => amount > 0 && (usedStats.has(stat) || stat === 'spe')))
+      || (effect.kind === 'weather' && helpsInWeather(moves, effect.variant))));
   const byCategory = { physical: 0, special: 0 };
   const uses = moves.map(() => 0);
   while (now < seconds) {
     const gcd = gcdFor(user.stats.spe * stageMult(stage(user, 'spe', now)), false, level);
-    // Off-GCD moves (Quick Attack…) slot in between the others: only the action in progress holds them back.
-    const freeAt = (move, index) => Math.max(user.ready[index], busyUntil, move.offGcd ? 0 : gcdUntil);
     const isReady = (move, index) => freeAt(move, index) <= now + 1e-9;
     let choice = -1;
     let best = -1;
     moves.forEach((base, index) => {
       if (base.kind !== 'damage' || !isReady(base, index)) return;
-      const move = underWeather(base, user, now);
       // The AUTO picks the ready move with highest expected damage (hits, atk/spa, def/spd, stages, type included).
-      const value = hitDamage(move, user, dummy, now) * move.accuracy * (move.land ?? 1);
+      const { move, damage } = damageOf(index);
+      const value = damage * move.accuracy * (move.land ?? 1);
       if (value > best) { best = value; choice = index; }
     });
-    const buff = moves.findIndex((move, index) => move.kind === 'status' && isReady(move, index)
+    const buff = buffMoves.find(({ move, index }) => isReady(move, index)
       && !boostActive(user, move, now)
       && move.effects.some(effect => (effect.kind === 'stage' && effect.on === 'self'
         && Object.entries(effect.stages ?? {}).some(([stat, amount]) => amount > 0
           && (usedStats.has(stat) || stat === 'spe')
           && stage(user, stat, now) <= 0))
         || (effect.kind === 'weather' && !(user.weather?.until > now)
-          && helpsInWeather(moves, effect.variant))));
+          && helpsInWeather(moves, effect.variant))))?.index ?? -1;
     // A boost that wore off is cast again before the next attack.
     const pick = buff >= 0 ? buff : choice;
     if (pick < 0) {
@@ -632,6 +654,7 @@ function huntRun(stats, moves, types, random, target = [], {
       continue;
     }
     const move = underWeather(moves[pick], user, now);
+    const pickDamage = move.kind === 'damage' ? damageOf(pick).damage : 0;
     uses[pick]++;
     user.ready[pick] = now + Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.cooldown);
     // Confused: each move has a 33% chance to fail and hit the Pokémon itself (game rule). The
@@ -647,7 +670,7 @@ function huntRun(stats, moves, types, random, target = [], {
       // with 2 or more), the one in front first; a knocked-out one is replaced at full HP.
       if (random() < move.accuracy * (move.land ?? 1)) {
         const reach = Math.min(wilds.length, move.huntHits);
-        const each = hitDamage(move, user, dummy, now) * (reach >= 2 ? AREA_FACTOR : 1) * DAMAGE_ROLL;
+        const each = pickDamage * (reach >= 2 ? AREA_FACTOR : 1) * DAMAGE_ROLL;
         for (let index = 0; index < reach; index++) wilds[index] -= each;
         total += each * reach;
         byCategory[move.category] += each * reach;
@@ -657,7 +680,7 @@ function huntRun(stats, moves, types, random, target = [], {
         wilds.sort((a, b) => a - b);
       }
     } else if (move.kind === 'damage') {
-      const damage = hitDamage(move, user, dummy, now) * move.accuracy * (boss ? 1 : move.pveMult) * (move.land ?? 1);
+      const damage = pickDamage * move.accuracy * (boss ? 1 : move.pveMult) * (move.land ?? 1);
       total += damage;
       byCategory[move.category] += damage;
     }
@@ -676,7 +699,10 @@ function huntRun(stats, moves, types, random, target = [], {
     // the interval between moves, an off-GCD one does not.
     busyUntil = now + Math.max(OFF_GCD_SECONDS, move.cast) + lock;
     if (!move.offGcd) gcdUntil = now + Math.max(gcd, move.cast) + lock;
-    now = busyUntil;
+    // Jump straight to the next moment a move is free (the loop would only find nothing to do before it).
+    let next = Infinity;
+    for (let index = 0; index < moves.length; index++) if (moves[index].kind !== 'heal') next = Math.min(next, freeAt(moves[index], index));
+    now = next > busyUntil + 1e-9 ? next : busyUntil;
   }
   return { value: total / seconds, byCategory, uses, kills };
 }
@@ -1939,7 +1965,8 @@ export function typicalWild(rows, hunts) {
 
 // bosses: the legendary bosses (snapshot.bosses, { id, dex }); each profile gets boss.vs[id] (moveset,
 // damage per second, score and tier against that boss). Only the page uses it (slow: one search per boss).
-export function buildGuide(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false, exclude = null, only = null, keepPools = false, snapshot = null, hunts = snapshot?.hunts ?? null, huntData = snapshot ? buildHuntData(snapshot, CHART) : null, bosses = null } = {}) {
+// Everything one species profile needs (rules, move pools). Sets huntWild, the wild one of the quick search.
+function guideSetup(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false, exclude = null, keepPools = false, snapshot = null, hunts = snapshot?.hunts ?? null, huntData = snapshot ? buildHuntData(snapshot, CHART) : null, bosses = null } = {}) {
   const rules = { focusPunchFails, keepPools, huntData, huntBands: huntData ? huntBands(huntData) : null,
     huntCombos: hunts ? huntCombos(rows, hunts, megaForms) : null,
     bosses: bosses ? bosses.map(boss => ({ id: boss.id, target: bossTarget(rows.find(row => row.id === boss.dex)) })) : null };
@@ -1950,15 +1977,8 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
       machine: entry.mini ? 'mini' : (entry.item?.startsWith('hm-') ? 'hm' : 'tm'),
       machineCost: entry.mini ? MINI_TM_MIN_GAIN : HM_MIN_GAIN,
     }));
-  const poolFor = (dex, byIdMap, predecessorMap) => {
-    const pool = lineageMoves(dex, byIdMap, predecessorMap);
-    const known = new Set(pool.map(move => move.key));
-    const all = [...pool, ...machineMoves(dex).filter(move => !known.has(move.key))];
-    return exclude ? all.filter(move => !exclude.has(move.key)) : all;
-  };
   const byId = new Map(rows.map(row => [row.id, row]));
   if (byId.size !== rows.length) throw new Error('A Poképédia retornou números de Pokédex duplicados.');
-
   const predecessors = new Map();
   for (const species of rows) {
     for (const evolution of species.evolutions ?? []) {
@@ -1967,7 +1987,25 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
       predecessors.set(evolution, parents);
     }
   }
+  const poolFor = dex => {
+    const pool = lineageMoves(dex, byId, predecessors);
+    const known = new Set(pool.map(move => move.key));
+    const all = [...pool, ...machineMoves(dex).filter(move => !known.has(move.key))];
+    return exclude ? all.filter(move => !exclude.has(move.key)) : all;
+  };
+  const normalProfile = id => {
+    const row = byId.get(id);
+    return (row && speciesProfile(row, poolFor(id), id, competitive, rules)) || null;
+  };
+  // Megas did not exist in Gen 3 Smogon; do not penalize them by inheriting the base form's Gen 3 tier.
+  const megaProfile = mega => (mega.movesFromBase && byId.has(mega.baseId)
+    && speciesProfile(mega, poolFor(mega.baseId), null, competitive, rules)) || null;
+  return { byId, normalProfile, megaProfile };
+}
 
+// Final species of each line (what the lists rank), in Pokédex order of the rows.
+function finalSpecies(rows) {
+  const byId = new Map(rows.map(row => [row.id, row]));
   const memo = new Map();
   const path = new Set();
   function finalIds(id) {
@@ -1982,15 +2020,39 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
     memo.set(id, finals);
     return finals;
   }
-
   const species = Object.fromEntries(rows.map(row => [row.id, { name: row.name, finals: finalIds(row.id) }]));
-  const finalDex = new Set(Object.values(species).flatMap(row => row.finals));
+  return { species, finalDex: new Set(Object.values(species).flatMap(row => row.finals)) };
+}
+
+// Ids buildGuide profiles (final species, then Megas), for splitting the work (scripts/guide-parallel.mjs).
+export function guideProfileIds(rows, { megaForms = [] } = {}) {
+  return [...finalSpecies(rows).finalDex].map(String).concat(megaForms.map(mega => String(mega.id)));
+}
+
+// Profiles of chosen ids, not finished (no scores or tiers); buildGuide's precomputed takes them back.
+// Returns a function, so a worker prepares the rules once and profiles one id at a time.
+export function guideProfiler(rows, options) {
+  const setup = guideSetup(rows, options);
+  const megas = new Map((options.megaForms ?? []).map(mega => [String(mega.id), mega]));
+  return ids => {
+    const out = {};
+    for (const id of ids) out[id] = megas.has(String(id)) ? setup.megaProfile(megas.get(String(id))) : setup.normalProfile(Number(id));
+    return out;
+  };
+}
+
+// precomputed: {id: profile or null} from guideProfiler (other processes); the rest is computed here.
+export function buildGuide(rows, options = {}) {
+  const { megaForms = [], competitive = null, only = null, precomputed = null } = options;
+  const setup = guideSetup(rows, options);
+  const fromCache = id => (precomputed && id in precomputed ? precomputed[id] : undefined);
+  const { species, finalDex } = finalSpecies(rows);
   const profiles = {};
   const missingProfiles = [];
   for (const id of finalDex) {
     if (only && !only.has(String(id))) continue;
-    const row = byId.get(id);
-    const profile = row && speciesProfile(row, poolFor(id, byId, predecessors), id, competitive, rules);
+    const cached = fromCache(String(id));
+    const profile = cached !== undefined ? cached : setup.normalProfile(id);
     if (profile) profiles[id] = profile;
     else missingProfiles.push(id);
   }
@@ -1998,9 +2060,8 @@ export function buildGuide(rows, { megaForms = [], competitive = null, machines 
   const variantsByBase = new Map();
   for (const mega of megaForms) {
     if (only && !only.has(String(mega.id))) continue;
-    // Megas did not exist in Gen 3 Smogon; do not penalize them by inheriting the base form's Gen 3 tier.
-    const profile = mega.movesFromBase && byId.has(mega.baseId)
-      && speciesProfile(mega, poolFor(mega.baseId, byId, predecessors), null, competitive, rules);
+    const cached = fromCache(String(mega.id));
+    const profile = cached !== undefined ? cached : setup.megaProfile(mega);
     if (!profile) {
       missingProfiles.push(mega.id);
       continue;

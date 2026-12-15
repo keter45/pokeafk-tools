@@ -5,9 +5,10 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { cheapMachinesOf } from '../modelo/core.mjs';
 import {
   MODEL, areaMultiplier, battleStats, dodgeChance, escapeTiles, gcdFor, huntTargets, mainStat, moveReach,
-  buildGuide, warningSeconds,
+  warningSeconds,
 } from '../modelo/rank-pokemon.mjs';
 import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
+import { buildGuides } from './guide-parallel.mjs';
 
 const root = new URL('../referencia/', import.meta.url);
 const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
@@ -150,7 +151,11 @@ const constantes = [
 const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data.json', import.meta.url), 'utf8'));
 const cheapMachines = cheapMachinesOf(snapshot);
 const guideOptions = { megaForms: snapshot.megaForms ?? [], competitive, machines: cheapMachines, snapshot };
-const guide = buildGuide(snapshot.species, { ...guideOptions, keepPools: true });
+// Both lists at once, in parallel worker threads (guide-parallel.mjs).
+const [guide, tmGuide] = await buildGuides([
+  { rows: snapshot.species, options: { ...guideOptions, keepPools: true } },
+  { rows: snapshot.species, options: { ...guideOptions, machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true } },
+]);
 const pickBuild = build => ({ tier: build.tier, score: build.score, moves: build.moves, natures: build.natures, priority: build.priority });
 const tierTable = profiles => Object.fromEntries(Object.values(profiles).map(profile => [profile.id, {
   name: profile.name,
@@ -159,9 +164,7 @@ const tierTable = profiles => Object.fromEntries(Object.values(profiles).map(pro
 }]));
 const tiers = tierTable(guide.profiles);
 // The TM list of the page too (tiers-tm.json), so a change that only shows there is reported.
-const tmTiers = tierTable(buildGuide(snapshot.species, {
-  ...guideOptions, machines: [...(snapshot.hms ?? []), ...(snapshot.tms ?? [])], focusPunchFails: true,
-}).profiles);
+const tmTiers = tierTable(tmGuide.profiles);
 const tierJson = table => '{\n' + Object.entries(table)
   .map(([id, entry]) => `  ${JSON.stringify(id)}: ${JSON.stringify(entry)}`).join(',\n') + '\n}\n';
 
@@ -200,7 +203,9 @@ const desvio = [
 // Moves with a drawback (pedido do usuário, 2026-12-02): what each one costs and how much it is worth.
 // Price = the same Pokémon rebuilt without the move (the model picks the best replacement): the loss
 // in damage per second (PvE) and in the reference duel (PvP).
-function drawbackReport() {
+// without(key, users): the list without that move, for the species that use it. The report runs twice:
+// once to collect what it needs (then computed in parallel), once to write.
+function drawbackReport(without) {
   const confuses = move => (move.effects ?? []).some(effect => effect.kind === 'conf' && effect.on === 'self');
   const statDrop = move => (move.effects ?? []).some(effect => effect.kind === 'stage' && effect.on === 'self'
     && Object.values(effect.stages ?? {}).some(amount => amount < 0));
@@ -255,10 +260,10 @@ function drawbackReport() {
       if (!users.length && !learners.length) continue;
       lines.push(`### ${row.name}`, '');
       if (users.length) {
-        const without = buildGuide(snapshot.species, { ...guideOptions, exclude: new Set([key]), only: new Set(users.map(profile => String(profile.id))) });
+        const withoutGuide = without(key, users);
         lines.push('| Pokémon | Lista | Com | Sem | Vale | Substituto |', '|---|---|---:|---:|---:|---|');
         for (const profile of users) {
-          const other = without.profiles[profile.id];
+          const other = withoutGuide.profiles[profile.id];
           for (const mode of ['pve', 'pvp', 'boss']) {
             if (!profile[mode].moves.includes(row.name) || !other) continue;
             const field = { pve: 'score', pvp: 'duel', boss: 'dps' }[mode];
@@ -279,7 +284,15 @@ function drawbackReport() {
 
 await mkdir(root, { recursive: true });
 await writeFile(new URL('desvio.md', root), desvio.join('\n'), 'utf8');
-await writeFile(new URL('contrapartidas.md', root), drawbackReport().join('\n'), 'utf8');
+const drawbackJobs = [];
+drawbackReport((key, users) => {
+  drawbackJobs.push({ key, rows: snapshot.species,
+    options: { ...guideOptions, exclude: new Set([key]), only: new Set(users.map(profile => String(profile.id))) } });
+  return { profiles: {} };
+});
+const drawbackGuides = await buildGuides(drawbackJobs, { label: 'Contrapartidas' });
+const withoutByKey = new Map(drawbackJobs.map((job, index) => [job.key, drawbackGuides[index]]));
+await writeFile(new URL('contrapartidas.md', root), drawbackReport(key => withoutByKey.get(key)).join('\n'), 'utf8');
 await writeFile(new URL('tiers.json', root), tierJson(tiers), 'utf8');
 await writeFile(new URL('tiers-tm.json', root), tierJson(tmTiers), 'utf8');
 await writeFile(new URL('golpes.md', root), golpes.join('\n'), 'utf8');
