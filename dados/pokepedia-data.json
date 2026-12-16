@@ -1,9 +1,9 @@
 {
   "sourceUrl": "https://pokeafk.io/pokepedia/",
   "assets": [
-    "https://pokeafk.io/assets/selectStyle-BuWHfF18.js"
+    "https://pokeafk.io/assets/selectStyle-CGW_aM8T.js"
   ],
-  "sha256": "851754ed23561b9155c7810e7f677f1718fd3d609c9d88b98a78ba4dcbacff95",
+  "sha256": "a289587003fda3e2f3173725c038182fa4f3a5c106b3dce7e3fb5c4c95d60e9e",
   "schema": {
     "combatFields": [
       "cast",
@@ -1408,6 +1408,7 @@
     "mystery-egg": {"category":"misc","sell":0},
     "shiny-incubator": {"category":"misc","sell":0},
     "exp-share": {"category":"misc","sell":0},
+    "sensei-sash": {"category":"misc","sell":0},
     "special-key": {"category":"misc","sell":0},
     "diamante": {"category":"misc","sell":0},
     "venusaurite": {"category":"misc","sell":0},
