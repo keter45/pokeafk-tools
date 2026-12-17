@@ -12,6 +12,9 @@ const STATS = [
 ];
 const STAT_KEYS = new Map(STATS.map(([stat, , label]) => [label, stat]));
 const STAT_LABELS = new Map(STATS.map(([stat, label]) => [stat, label]));
+function statKeyFromLabel(text) {
+  return STAT_KEYS.get(String(text ?? '').toUpperCase().replace(/[^A-Z.]+/g, ''));
+}
 // Nature chart: rows are the raised stat, columns the lowered one; the diagonal is neutral.
 const NATURE_STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
 const NATURE_CHART = [

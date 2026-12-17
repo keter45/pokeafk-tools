@@ -70,9 +70,8 @@ function readOffer(row) {
 function readIVs(grid) {
   const ivs = {};
   for (const stat of grid?.children ?? []) {
-    const label = stat.querySelector('small')?.textContent.trim().toUpperCase();
     const value = stat.querySelector('b')?.textContent.trim();
-    const key = STAT_KEYS.get(label);
+    const key = statKeyFromLabel(stat.querySelector('small')?.textContent);
     if (key && /^\d{1,2}$/.test(value)) ivs[key] = Number(value);
   }
   return ivs;

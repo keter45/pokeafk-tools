@@ -20,7 +20,6 @@ const POT_RULE_FIELDS = [
 const POT_ATTR = 'data-pafk-pot';
 const POT_CARD = '.t5-pc [data-pc-zone] .t5-mon.pcx[data-pc]';
 const POT_BOX_CARD = '.t5-pc [data-pc-zone="box"] .t5-mon.pcx[data-pc]';
-const POT_IV_LABELS = Object.fromEntries(STATS.filter(([stat]) => ['hp', 'atk', 'spa', 'spe'].includes(stat)));
 
 let potStylesInstalled = false;
 
@@ -70,7 +69,7 @@ function mainAttackStat(profile, mode) {
 function readPcCard(card) {
   const ivs = {};
   for (const cell of card.querySelectorAll('.pcx-ivc')) {
-    const stat = STAT_KEYS.get(cell.querySelector('small')?.textContent.trim());
+    const stat = statKeyFromLabel(cell.querySelector('small')?.textContent);
     const value = Number(cell.querySelector('b')?.textContent.trim());
     if (stat && Number.isFinite(value)) ivs[stat] = value;
   }
@@ -138,9 +137,9 @@ function applyPotentialDecoration(container, mode, { result, ivCells, natureCell
   }
   // Pedido do usuário: em todos os cartões/ofertas, os 3 IVs que contam têm borda verde (atinge o mínimo)
   // ou vermelha (abaixo do mínimo), e o motivo vai no title.
-  const wanted = new Map(resolved.checks.map(check => [POT_IV_LABELS[check.stat], check]));
+  const wanted = new Map(resolved.checks.map(check => [check.stat, check]));
   for (const cell of ivCells) {
-    const check = wanted.get(cell.querySelector('small')?.textContent.trim().toUpperCase());
+    const check = wanted.get(statKeyFromLabel(cell.querySelector('small')?.textContent));
     if (check) cell.classList.add('pafk-pot-iv', ...(check.ok ? [] : ['is-low']));
   }
   container.title = [container.getAttribute('data-pafk-title'), potTitle(resolved, mode)].filter(Boolean).join(' · ');

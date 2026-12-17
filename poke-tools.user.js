@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.12.5
+// @version      2.12.6
 // @description  Ferramentas para o pokeAFK só de leitura: filtros no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -32,7 +32,7 @@
   'use strict';
 
   // Metadados lidos de src/meta.js no build.
-  const SCRIPT_VERSION = "2.12.5";
+  const SCRIPT_VERSION = "2.12.6";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js";
 
@@ -1863,6 +1863,9 @@
     ];
     const STAT_KEYS = new Map(STATS.map(([stat, , label]) => [label, stat]));
     const STAT_LABELS = new Map(STATS.map(([stat, label]) => [stat, label]));
+    function statKeyFromLabel(text) {
+      return STAT_KEYS.get(String(text ?? '').toUpperCase().replace(/[^A-Z.]+/g, ''));
+    }
     // Nature chart: rows are the raised stat, columns the lowered one; the diagonal is neutral.
     const NATURE_STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
     const NATURE_CHART = [
@@ -2463,9 +2466,8 @@
     function readIVs(grid) {
       const ivs = {};
       for (const stat of grid?.children ?? []) {
-        const label = stat.querySelector('small')?.textContent.trim().toUpperCase();
         const value = stat.querySelector('b')?.textContent.trim();
-        const key = STAT_KEYS.get(label);
+        const key = statKeyFromLabel(stat.querySelector('small')?.textContent);
         if (key && /^\d{1,2}$/.test(value)) ivs[key] = Number(value);
       }
       return ivs;
@@ -3660,24 +3662,6 @@
       stylesInstalled = true;
     }
 
-    // ==== src/tiers/nature-tips.js ====
-    // Pedido do usuário: o nome da natureza nos cartões do jogo (PC `.pcx-nat`, troca `.t5-mini-nat`,
-    // bolsa `.bag-nat`) tem só title="Natureza". O title passa a dizer o que ela faz.
-    // Each element is handled once: the new title no longer matches the selector.
-    function natureTip(nature) {
-      const effect = NATURE_EFFECTS.get(nature);
-      if (!effect) return '';
-      if (effect.up === effect.down) return `Natureza ${nature}: neutra, não muda nenhum atributo`;
-      return `Natureza ${nature}: +10% ${STAT_LABELS.get(effect.up)}, −10% ${STAT_LABELS.get(effect.down)}`;
-    }
-
-    function decorateNatures() {
-      for (const element of document.querySelectorAll('[title="Natureza"]')) {
-        const tip = natureTip(element.textContent.trim());
-        if (tip) element.title = tip;
-      }
-    }
-
     // ==== src/tiers/pc-potential.js ====
     // Pedido do usuário (2026-11-23): o PC do jogo só filtra por IV total, e achar Pokémon com
     // potencial na caixa é difícil. Cada cartão do PC (`.t5-mon.pcx[data-pc]`) é lido do DOM e
@@ -3701,7 +3685,6 @@
     const POT_ATTR = 'data-pafk-pot';
     const POT_CARD = '.t5-pc [data-pc-zone] .t5-mon.pcx[data-pc]';
     const POT_BOX_CARD = '.t5-pc [data-pc-zone="box"] .t5-mon.pcx[data-pc]';
-    const POT_IV_LABELS = Object.fromEntries(STATS.filter(([stat]) => ['hp', 'atk', 'spa', 'spe'].includes(stat)));
 
     let potStylesInstalled = false;
 
@@ -3751,7 +3734,7 @@
     function readPcCard(card) {
       const ivs = {};
       for (const cell of card.querySelectorAll('.pcx-ivc')) {
-        const stat = STAT_KEYS.get(cell.querySelector('small')?.textContent.trim());
+        const stat = statKeyFromLabel(cell.querySelector('small')?.textContent);
         const value = Number(cell.querySelector('b')?.textContent.trim());
         if (stat && Number.isFinite(value)) ivs[stat] = value;
       }
@@ -3819,9 +3802,9 @@
       }
       // Pedido do usuário: em todos os cartões/ofertas, os 3 IVs que contam têm borda verde (atinge o mínimo)
       // ou vermelha (abaixo do mínimo), e o motivo vai no title.
-      const wanted = new Map(resolved.checks.map(check => [POT_IV_LABELS[check.stat], check]));
+      const wanted = new Map(resolved.checks.map(check => [check.stat, check]));
       for (const cell of ivCells) {
-        const check = wanted.get(cell.querySelector('small')?.textContent.trim().toUpperCase());
+        const check = wanted.get(statKeyFromLabel(cell.querySelector('small')?.textContent));
         if (check) cell.classList.add('pafk-pot-iv', ...(check.ok ? [] : ['is-low']));
       }
       container.title = [container.getAttribute('data-pafk-title'), potTitle(resolved, mode)].filter(Boolean).join(' · ');
@@ -4818,7 +4801,6 @@
       if (document.querySelector('.mk, .modal .mx-row, .modal .mx-card, .mc-hunts, .mc-kept, .mc-capxs, .lab[data-lab-dex], .t5-pc')) ensureStyles();
       decorateMap();
       decorateSheet();
-      decorateNatures();
       decoratePc();
       syncLeagueExport();
       decorateHuntGuide();

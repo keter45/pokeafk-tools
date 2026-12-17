@@ -3,7 +3,6 @@ function syncAll() {
   if (document.querySelector('.mk, .modal .mx-row, .modal .mx-card, .mc-hunts, .mc-kept, .mc-capxs, .lab[data-lab-dex], .t5-pc')) ensureStyles();
   decorateMap();
   decorateSheet();
-  decorateNatures();
   decoratePc();
   syncLeagueExport();
   decorateHuntGuide();
