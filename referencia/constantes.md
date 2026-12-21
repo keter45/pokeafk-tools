@@ -51,6 +51,10 @@ Gerado por `build-reference.mjs` a partir de `MODEL` em `rank-pokemon.mjs`. O qu
     "C": 0.8
   },
   "HUNT_STANDING": 5,
+  "HUNT_HEADROOM": {
+    "weight": 0.1,
+    "full": 6
+  },
   "SPAWN_PER_SECOND": 0.8333333333333334,
   "PACE_SOFT": 4,
   "DAMAGE_ROLL": 0.925,

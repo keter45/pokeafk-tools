@@ -30,14 +30,14 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Megahorn | Investida | 120 | 0,5 s | 0,19 s | 0,69 s | 1 | 40% | C | 2 |
 | Aeroblast | Feixe | 100 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
 | Fire Spin | Área no ponto mirado | 15 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
-| Hydro Pump | Feixe | 120 | 0,6 s | — | 0,6 s | 1 | 28% | D | 9 |
+| Hydro Pump | Feixe | 120 | 0,6 s | — | 0,6 s | 1 | 28% | D | 8 |
 | Hyper Beam | Feixe | 150 | 0,6 s | — | 0,6 s | 1 | 28% | C | 2 |
 | Present | Área no ponto mirado | — | 0,6 s | — | 0,6 s | 1 | 28% | — | — |
 | Rock Slide | Área no ponto mirado | 75 | 0,6 s | — | 0,6 s | 1 | 28% | C | 4 |
 | Rock Tomb | Área no ponto mirado | 50 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
 | Sand Tomb | Área no ponto mirado | 15 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
 | Seed Bomb | Área no ponto mirado | 80 | 0,6 s | — | 0,6 s | 1 | 28% | C | 2 |
-| Sludge Bomb | Área no ponto mirado | 90 | 0,6 s | — | 0,6 s | 1 | 28% | C | 3 |
+| Sludge Bomb | Área no ponto mirado | 90 | 0,6 s | — | 0,6 s | 1 | 28% | C | 2 |
 | Water Pulse | Área no ponto mirado | 60 | 0,6 s | — | 0,6 s | 1 | 28% | C | — |
 | Whirlpool | Área no ponto mirado | 15 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
 | Blizzard | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | 4 |
@@ -48,7 +48,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Whirlwind | Cone | 30 | 0,9 s | — | 0,9 s | 3 | — | D | 1 |
 | Earthquake | Círculo em volta do usuário | 100 | 0,6 s | — | 0,6 s | 2 | — | C | 10 |
 | Eruption | Círculo em volta do usuário | — | 0,6 s | — | 0,6 s | 2 | — | — | — |
-| Psychic | Círculo em volta do usuário | 90 | 0,6 s | — | 0,6 s | 2 | — | C | 16 |
+| Psychic | Círculo em volta do usuário | 90 | 0,6 s | — | 0,6 s | 2 | — | C | 17 |
 | Water Spout | Círculo em volta do usuário | — | 0,6 s | — | 0,6 s | 2 | — | — | — |
 | Cross Chop | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | D | 2 |
 | Heat Wave | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | C | 1 |
@@ -58,8 +58,8 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Bide | Círculo em volta do usuário | 60 | 0,4 s | — | 0,4 s | 1 | — | — | — |
 | BubbleBeam | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 3 |
 | Comet Punch | Feixe | 18×3 | 0,4 s | — | 0,4 s | 1 | — | C | — |
-| Dark Pulse | Feixe | 80 | 0,4 s | — | 0,4 s | 1 | — | B | 1 |
-| Dazzling Gleam | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 1 |
+| Dark Pulse | Feixe | 80 | 0,4 s | — | 0,4 s | 1 | — | B | 2 |
+| Dazzling Gleam | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 2 |
 | Discharge | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 1 | — | C | 10 |
 | Dragon Rage | Feixe | — | 0,4 s | — | 0,4 s | 1 | — | — | — |
 | Ice Beam | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | C | 7 |
@@ -98,7 +98,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Silver Wind | Cone | 60 | 0,3 s | — | 0,3 s | 2 | — | D | 5 |
 | Snore | Cone | 40 | 0,3 s | — | 0,3 s | 1 | — | — | — |
 | Surf | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | B | 36 |
-| Take Down | Investida | 90 | 0,3 s | — | 0,3 s | 1 | — | S | 8 |
+| Take Down | Investida | 90 | 0,3 s | — | 0,3 s | 1 | — | S | 9 |
 | Thunder | Área no ponto mirado | 120 | 0,3 s | — | 0,3 s | 1 | — | B | 6 |
 | Twister | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | C | 2 |
 | Uproar | Cone | 50 | 0,3 s | — | 0,3 s | 2 | — | D | — |
@@ -113,9 +113,9 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Hidden Power | Projétil | — | 0,2 s | — | 0,2 s | 1 | — | — | 1 |
 | Luster Purge | Projétil | 70 | 0,2 s | — | 0,2 s | 1 | — | C | 1 |
 | Mist Ball | Projétil | 70 | 0,2 s | — | 0,2 s | 1 | — | C | — |
-| Moonblast | Projétil | 95 | 0,2 s | — | 0,2 s | 1 | — | S | 6 |
+| Moonblast | Projétil | 95 | 0,2 s | — | 0,2 s | 1 | — | S | 5 |
 | Mud Shot | Projétil | 55 | 0,2 s | — | 0,2 s | 1 | — | B | 3 |
-| Mud-Slap | Projétil | 20 | 0,2 s | — | 0,2 s | 1 | — | D | 34 |
+| Mud-Slap | Projétil | 20 | 0,2 s | — | 0,2 s | 1 | — | D | 33 |
 | Octazooka | Projétil | 65 | 0,2 s | — | 0,2 s | 1 | — | C | — |
 | Pay Day | Projétil | 40 | 0,2 s | — | 0,2 s | 1 | — | B | — |
 | Poison Sting | Projétil | 15 | 0,2 s | — | 0,2 s | 1 | — | C | 1 |

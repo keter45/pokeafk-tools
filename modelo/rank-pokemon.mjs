@@ -349,6 +349,7 @@ function classify(move, types, rules = {}) {
     machineCost: move.machineCost ?? (move.machine ? HM_MIN_GAIN : 0),
     cast: (move.cast ?? 0) + (move.hitSpan ?? 0),
     effects: effects.filter(effect => effect !== selfConfusion),
+    sleep: effects.some(effect => effect.kind === 'slp' && effect.on === 'foe'),
     dodge: dodgeChance(move), reach: moveReach(move),
     ...(selfConfusion ? { selfConfusion: (selfConfusion.ms ?? 4000) / 1000 } : {}),
     // Dig, Fly, Dive, Bounce: "No meio do salto, quase nenhum golpe acerta o seu Pokémon".
@@ -416,7 +417,8 @@ function statusStrength(move) {
       strength += (effect.chance ?? 100) / 100 * Math.min(1, duration / move.battleCooldown);
     }
   }
-  return strength * move.accuracy;
+  // Arena sureSleep: sleep moves never miss on accuracy; prefer harder-to-dodge ones (Spore > Sleep Powder).
+  return strength * (move.sleep ? 1 - move.dodge : move.accuracy);
 }
 
 function makeFighter(stats, moves, types) {
@@ -888,7 +890,9 @@ function duel(stats, moves, types, opponent, seed) {
     if (move.selfConfusion) user.conf = Math.max(user.conf, now + move.cast + move.selfConfusion);
     if (move.kind === 'damage') lastReach = move.reach;
     const dodged = clamp(0, 1, move.dodge * walk(foe, now));
-    const hits = random() < move.accuracy * accuracyMult(stage(user, 'acc', now) - stage(foe, 'eva', now)) * (1 - dodged);
+    // arena.sureSleep (Poképédia): sleep moves never miss on accuracy; only dodging, Protect or sleep immunity stop them.
+    const accuracy = move.sleep ? 1 : move.accuracy * accuracyMult(stage(user, 'acc', now) - stage(foe, 'eva', now));
+    const hits = random() < accuracy * (1 - dodged);
     if (!hits) {
       // Hyper Beam only locks the user after a hit; Jump Kick and Hi Jump Kick cost 1/8 of the HP on a miss.
       if (move.lock) { userGcdUntil -= move.lock; userBusyUntil -= move.lock; castUntil -= move.lock; scheduleNext(); }
@@ -1532,11 +1536,21 @@ function pickHunts(moves, types, stats, bands) {
 // and 0 if the Pokémon dies or exceeds maxLoss (100% HP/min). Avoids binary cliff noise around 2.05 hits.
 const HITS_FULL = 2.05;
 const HITS_ZERO = 2.6;
+// Headroom above the spawn cap (pedido do usuário, 2026-12-15: elétricos fracos como Plusle empatavam
+// com Raikou, porque acima do ritmo de aparição a força a mais não contava). capacity ÷ spawn on a log
+// scale: 1× (just keeps up) costs `weight` of the hunt's value, `full`× or more costs nothing. Estimated.
+const HUNT_HEADROOM = { weight: 0.1, full: 6 };
+function huntHeadroom(row) {
+  const ratio = row.spawnHour > 0 ? row.capacityHour / row.spawnHour : 0;
+  const share = clamp(0, 1, Math.log(Math.max(1, ratio)) / Math.log(HUNT_HEADROOM.full));
+  return 1 - HUNT_HEADROOM.weight * (1 - share);
+}
 function huntEfficiency(row) {
   if (row.dies || row.lossMinute > 1 + 1e-9) return 0;
-  if (row.hits <= HITS_FULL) return 1;
+  const headroom = huntHeadroom(row);
+  if (row.hits <= HITS_FULL) return headroom;
   if (row.hits >= HITS_ZERO) return 0;
-  return (HITS_ZERO - row.hits) / (HITS_ZERO - HITS_FULL);
+  return headroom * (HITS_ZERO - row.hits) / (HITS_ZERO - HITS_FULL);
 }
 
 function scoreHunt(data, species, moves, plan, trackMoves = false) {
@@ -2099,5 +2113,5 @@ export const MODEL = {
   CONFUSION_FAIL: STATUS.conf.selfHit, CONFUSION_SECONDS: 4, CRASH_HP: 1 / 8,
   OFF_GCD_SECONDS, MAIN_STAT_RATIO, PVP_DUEL_WEIGHT, WILD_ATTACK_SECONDS, HM_MIN_GAIN, NEW_TYPE_BONUS,
   PVE_SECONDS, DUEL_SECONDS, OPPONENT_POWER, tierShares,
-  HUNT_STANDING, SPAWN_PER_SECOND, PACE_SOFT, DAMAGE_ROLL, BOSS_SECONDS, HUNT_BANDS, HUNT_CANDIDATES, HUNT_SEARCH_SECONDS, WILD_IV,
+  HUNT_STANDING, HUNT_HEADROOM, SPAWN_PER_SECOND, PACE_SOFT, DAMAGE_ROLL, BOSS_SECONDS, HUNT_BANDS, HUNT_CANDIDATES, HUNT_SEARCH_SECONDS, WILD_IV,
 };

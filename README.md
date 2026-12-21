@@ -58,7 +58,7 @@ O que ele acrescenta:
 - **PC:** os 3 IVs que contam para a build de cada Pokémon com contorno verde ou vermelho e a tag **POT** em quem passa nos mínimos que você escolhe.
 - **MAPA:** selos Hunt, Boss e Competitivo e média de Ultra Balls para capturar o Pokémon principal de cada hunt, com VIP e sem bônus.
 - **Ficha do Pokémon:** selo de tier, seção **Moveset recomendado** (hunt, boss e competitivo, com avisos como o custo do Belly Drum) e o link **Simular hunts deste Pokémon ↗**.
-- **Monitor de contas** (para quem joga com várias abas): título e ícone de cada aba com a conta, o estado e as bolas e poções; painel **Contas** com todas as contas abertas (HP, XP por hora, o selvagem caçado, bolas, poções, dinheiro), os diários de cada conta (Liga Indigo, raid da guilda e doação, voto no TopIdle) e um aviso sonoro 5 min antes da raid. Funciona entre contêineres do Firefox.
+- **Monitor de contas** (para quem joga com várias abas): título e ícone de cada aba com a conta, o estado e as bolas e poções; painel **Contas** com todas as contas abertas (HP, XP por hora, o selvagem caçado, bolas, poções, dinheiro), os diários de cada conta (Liga Indigo, raid da guilda e doação, voto no TopIdle), selo da Invasão Lendária (semanal e extra) no resumo e aviso sonoro 5 min antes das raids (guilda e Invasão Lendária). Funciona entre contêineres do Firefox.
 
 No menu do Tampermonkey, **⚙ Configurações** abre o painel para ligar/desligar **Tiers, filtros do mercado e ficha**, **Monitor de contas** e **Widget do OBS (live)**, configurar apelido da conta e OBS, e verificar atualizações. Quando houver versão nova, aparece também o botão **⬆ Atualizar para vX.Y.Z** direto no menu.
 

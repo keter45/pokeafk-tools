@@ -232,12 +232,13 @@ function collectConfig(config) {
   // max(wildsPerPlayer, band + quotaPlus) wild ones standing; from packSpawn.from on they come in groups of
   // packSpawn.size every packSpawn.everyMs, before that one every wildSpawnEveryMs; dodge[band] of the
   // moves they see coming.
-  const { root: packSpawn } = readTable(config, /\bpackSpawn\s*:\s*(?=\{)/, 'bandos da caça');
-  const { root: wildDodge } = readTable(config, /\bpackSpawn\s*:\s*\{[^}]*\}\s*,\s*dodge\s*:\s*(?=\{)/, 'esquiva dos selvagens');
+  const { root: combat } = readTable(config, /\bcombat\s*:\s*(?=\{\s*dmgScale\s*:)/, 'regras de combate');
+  const packSpawn = combat.packSpawn;
+  const wildDodge = combat.dodge;
   const wildSpawnEveryMs = readNumber(config.match(/\bwildSpawnEveryMs\s*:\s*([\d.e+\-/]+)/)?.[1]);
   const wildsPerPlayer = readNumber(config.match(/\binstanceWildsPerPlayer\s*:\s*([\d.e+\-/]+)/)?.[1]);
-  const quotaPlus = readNumber(config.match(/\bquotaPlus\s*:\s*([\d.e+\-/]+)/)?.[1]);
-  if (!wildSpawnEveryMs || !wildsPerPlayer || !quotaPlus || !packSpawn?.everyMs) throw new Error('Ritmo de aparição dos selvagens não encontrado na configuração do jogo.');
+  const quotaPlus = combat.quotaPlus;
+  if (!wildSpawnEveryMs || !wildsPerPlayer || !quotaPlus || !packSpawn?.everyMs || !wildDodge) throw new Error('Ritmo de aparição dos selvagens não encontrado na configuração do jogo.');
   const spawn = { packFrom: packSpawn.from, packSize: packSpawn.size, packEveryMs: packSpawn.everyMs, everyMs: wildSpawnEveryMs, wildsPerPlayer, quotaPlus, dodge: wildDodge };
   const regenPerSec = readNumber(config.match(/\bregenPerSec\s*:\s*([\d.e+\-/]+)/)?.[1]) ?? 0.01;
   const cooldownMs = readNumber(config.match(/\bhealCooldownMs\s*:\s*([\d.e+\-/]+)/)?.[1]) ?? 7000;
@@ -532,18 +533,30 @@ function readShopPrices(catalog, config) {
   const declaration = pattern.exec(config);
   if (!declaration) throw new Error('Tabela da Poképédia não encontrada: preços da loja.');
   const start = declaration.index + declaration[0].length;
-  const source = config.slice(start, config.indexOf('}', start) + 1);
-  // The sacred items use computed keys and prices from the literal Outland config.
-  // Expand those references without evaluating JavaScript from the published module.
-  const reference = /\[([\w$]+)\.outland\.sacred\.(\w+)\.key\]:\1\.outland\.sacred\.\2\.price/g;
+  const closeBrace = readBalancedCall(config, start, '{', '}');
+  if (closeBrace < 0) throw new Error('Tabela da Poképédia inválida (preços da loja).');
+  const source = config.slice(start, closeBrace + 1);
+  // The sacred items use computed keys and prices from the literal Outland config, optionally gated
+  // by `outland.sacred.shop === "mart"`. Expand those references without evaluating published JS.
   let sacred;
-  const prices = source.replace(reference, (_, name, item) => {
+  const readSacred = name => {
+    if (sacred) return sacred;
     const configBinding = name.replaceAll('$', '\\$');
     const configPattern = new RegExp('(?:^|[,; ]|\\b(?:const|let|var)\\s+)' + configBinding + '\\s*=\\s*(?=\\{)');
     const gameConfig = configPattern.exec(config);
     if (!gameConfig) throw new Error('Configuração dos itens sagrados não encontrada.');
-    sacred ??= readTable(config.slice(gameConfig.index), /\bsacred\s*:\s*(?=\{)/, 'itens sagrados').root;
-    const { key, price } = sacred[item] ?? {};
+    sacred = readTable(config.slice(gameConfig.index), /\bsacred\s*:\s*(?=\{)/, 'itens sagrados').root;
+    return sacred;
+  };
+  const conditionalSpread = /(?:,\s*)?\.\.\.([\w$]+)\.outland\.sacred\.shop\s*===\s*"([^"]+)"\s*\?\s*\{([^{}]*)\}\s*:\s*\{\s*\}/g;
+  const unwrapped = source.replace(conditionalSpread, (match, name, expected, inner) => {
+    const enabled = readSacred(name).shop === expected;
+    if (!enabled || !inner.trim()) return '';
+    return (match.startsWith(',') ? ',' : '') + inner;
+  }).replace(/\{\s*,/, '{');
+  const reference = /\[([\w$]+)\.outland\.sacred\.(\w+)\.key\]:\1\.outland\.sacred\.\2\.price/g;
+  const prices = unwrapped.replace(reference, (_, name, item) => {
+    const { key, price } = readSacred(name)[item] ?? {};
     if (typeof key !== 'string' || !Number.isFinite(price)) throw new Error('Preço do item sagrado não encontrado: ' + item + '.');
     return JSON.stringify(key) + ':' + price;
   });
@@ -551,7 +564,7 @@ function readShopPrices(catalog, config) {
 }
 
 // Parses huntCut:Object.fromEntries(<term>[.concat(<term>, ...)]) without evaluating JS.
-function readBalancedCall(source, openParen) {
+function readBalancedCall(source, openParen, open = '(', close = ')') {
   let depth = 0;
   for (let i = openParen; i < source.length; i++) {
     const ch = source[i];
@@ -563,8 +576,8 @@ function readBalancedCall(source, openParen) {
       }
       continue;
     }
-    if (ch === '(') depth++;
-    else if (ch === ')' && --depth === 0) return i;
+    if (ch === open) depth++;
+    else if (ch === close && --depth === 0) return i;
   }
   return -1;
 }

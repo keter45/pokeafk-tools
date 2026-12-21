@@ -301,7 +301,7 @@ export function leagueFight(team, enemy, arena, dodge, seed) {
   const random = C.rng(seed);
   const limit = arena.limitMs / 1000;
   const guard = arena.guardMs / 1000;
-  const swapEvery = arena.swapEveryMs / 1000;
+  const swapEvery = (arena.swapEveryMs ?? 10000) / 1000;
   const pick = arena.pickMs / 1000;
   const sides = [team, enemy].map((party, side) => ({
     active: 0, swapAt: swapEvery, dodge: side === 0 ? 0 : dodge,

@@ -471,6 +471,171 @@ function readChecks(name) {
   return checks;
 }
 
+// ---- Invasão Lendária (semanal fixa às quartas 20:00 BRT + invasões extras no HUD/janelas) ----
+const INVASION_KEY = 'invasion';
+const INVASION_ANCHOR = Date.UTC(2026, 10, 25, 23); // 2026-11-25 20:00 Brasília (UTC-3)
+const INVASION_WEEK = 7 * 24 * 3600 * 1000;
+const INVASION_FIGHT_MS = 30 * 60 * 1000;
+const INVASION_DAYS_SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+let sawExtraBubble = false;
+
+function nextWeeklyInvasion(now) {
+  const k = Math.floor((now - INVASION_ANCHOR) / INVASION_WEEK);
+  const cur = INVASION_ANCHOR + k * INVASION_WEEK;
+  return now < cur + INVASION_FIGHT_MS ? cur : cur + INVASION_WEEK;
+}
+
+function isWeeklyInvasion(at) {
+  return Number.isFinite(at) && (((at - INVASION_ANCHOR) % INVASION_WEEK) + INVASION_WEEK) % INVASION_WEEK === 0;
+}
+
+function brtClock(ms) {
+  const d = new Date(ms - 3 * 3600 * 1000);
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+function brtDayShort(ms) {
+  return INVASION_DAYS_SHORT[new Date(ms - 3 * 3600 * 1000).getUTCDay()];
+}
+
+function parseShortDuration(raw) {
+  if (!raw) return null;
+  const hm = raw.match(/(\d+)\s*h\s*(\d+)/i);
+  if (hm) return (Number(hm[1]) * 60 + Number(hm[2])) * 60 * 1000;
+  const h = raw.match(/(\d+)\s*h\b/i);
+  if (h) return Number(h[1]) * 3600 * 1000;
+  const m = raw.match(/(\d+)\s*m\b/i);
+  if (m) return Number(m[1]) * 60 * 1000;
+  return null;
+}
+
+// Snaps an approximate timestamp (from the bubble's rounded countdown) to the exact HH:MM in Brasília.
+function snapBrtTime(approxMs, hh, mm) {
+  const hhStr = String(hh).padStart(2, '0');
+  const mmStr = String(mm).padStart(2, '0');
+  const baseDay = gameDay(approxMs);
+  const baseMid = Date.parse(`${baseDay}T00:00:00-03:00`);
+  let best = null;
+  let bestDiff = Infinity;
+  for (const offset of [-1, 0, 1]) {
+    const day = gameDay(baseMid + offset * 24 * 3600 * 1000);
+    const candidate = Date.parse(`${day}T${hhStr}:${mmStr}:00-03:00`);
+    const diff = Math.abs(candidate - approxMs);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = candidate;
+    }
+  }
+  return bestDiff <= 2 * 3600 * 1000 ? best : null;
+}
+
+function saveInvasionIfChanged(next, prev) {
+  if (!next || !Number.isFinite(next.at)) return;
+  const same = prev
+    && prev.at === next.at
+    && Boolean(prev.extra) === Boolean(next.extra)
+    && prev.phase === next.phase
+    && (prev.boss || '') === (next.boss || '')
+    && (prev.name || '') === (next.name || '')
+    && Math.abs((prev.deadline ?? 0) - (next.deadline ?? 0)) < 60 * 1000;
+  if (!same) store.set(INVASION_KEY, next);
+}
+
+// Reads Invasão Lendária from BOSSES → RAIDS (.mr-event), EVENTOS ([data-ev-id="invasion"]) and
+// the live HUD bubble (#world-buff [data-event="raidExtra"]) for extra invasions.
+function readInvasion(now = Date.now()) {
+  const saved = store.get(INVASION_KEY, null);
+  let observed = null;
+
+  const mr = $('.mr-event');
+  if (mr) {
+    if (mr.classList.contains('is-soon')) {
+      const at = Number($('[data-mr-count]', mr)?.dataset.mrCount);
+      if (Number.isFinite(at) && at > 0) {
+        const extra = !isWeeklyInvasion(at) || /invas[ãa]o extra/i.test(text(mr));
+        observed = { at, extra, phase: 'soon', boss: '', name: saved?.at === at ? (saved.name ?? '') : '', deadline: null, seen: now };
+      }
+    } else if (mr.classList.contains('is-live')) {
+      const rawDeadline = Number($('.mr-live-clock [data-mr-count]')?.dataset.mrCount);
+      const deadline = Number.isFinite(rawDeadline) && rawDeadline > 0 ? rawDeadline : null;
+      const boss = text($('.mrb-title', mr));
+      const weeklyAt = nextWeeklyInvasion(now);
+      const at = deadline
+        ? deadline - INVASION_FIGHT_MS
+        : (saved?.at && now >= saved.at && now < saved.at + INVASION_FIGHT_MS ? saved.at : weeklyAt);
+      observed = { at, extra: !isWeeklyInvasion(at), phase: 'live', boss, name: saved?.at === at ? (saved.name ?? '') : '', deadline, seen: now };
+    } else if (mr.classList.contains('is-over')) {
+      const weeklyAt = nextWeeklyInvasion(now);
+      const overAt = saved?.at && now >= saved.at && now < (saved.deadline ?? saved.at + INVASION_FIGHT_MS)
+        ? saved.at
+        : (now >= weeklyAt && now < weeklyAt + INVASION_FIGHT_MS ? weeklyAt : null);
+      if (overAt) {
+        observed = { at: overAt, extra: !isWeeklyInvasion(overAt), phase: 'over', boss: '', name: '', deadline: null, seen: now };
+      }
+    }
+  }
+
+  if (!observed) {
+    const ev = $('[data-ev-id="invasion"][data-invasion-at]');
+    if (ev) {
+      const at = Number(ev.dataset.invasionAt);
+      if (Number.isFinite(at) && at > 0) {
+        const extra = !isWeeklyInvasion(at) || /extra/i.test(text($('.ev-eyebrow', ev)));
+        const rawTitle = ev.getAttribute('aria-label')?.trim() || '';
+        const name = extra && !/^invas[ãa]o lend[áa]ria$/i.test(rawTitle) ? rawTitle : '';
+        const phase = now >= at && now < at + INVASION_FIGHT_MS ? 'live' : 'soon';
+        observed = { at, extra, phase, boss: saved?.at === at ? (saved.boss ?? '') : '', name, deadline: saved?.at === at ? (saved.deadline ?? null) : null, seen: now };
+      }
+    }
+  }
+
+  const bubble = $('#world-buff [data-event="raidExtra"]');
+  if (bubble) {
+    sawExtraBubble = true;
+    if (!observed) {
+      const label = bubble.getAttribute('aria-label') || text($('.wb-more', bubble));
+      const coreTime = text($('.wb-core span', bubble));
+      const name = label.match(/^(.+?):\s*Invas[ãa]o Lend[áa]ria extra/i)?.[1]?.trim() || '';
+      if (/acontecendo agora/i.test(label)) {
+        const leftMs = parseShortDuration(label.match(/termina em\s+([^,.\s]+)/i)?.[1] || coreTime);
+        const deadline = leftMs !== null ? now + leftMs : now + INVASION_FIGHT_MS;
+        const prevAt = saved?.extra && Number.isFinite(saved.at) && Math.abs(saved.at + INVASION_FIGHT_MS - deadline) < 5 * 60 * 1000
+          ? saved.at : null;
+        const at = prevAt ?? Math.round((deadline - INVASION_FIGHT_MS) / 60000) * 60000;
+        observed = { at, extra: true, phase: 'live', boss: saved?.at === at ? (saved.boss ?? '') : '', name, deadline, seen: now };
+      } else if (/come[çc]a em/i.test(label)) {
+        const leftMs = parseShortDuration(label.match(/come[çc]a em\s+([^,.\s]+)/i)?.[1] || coreTime);
+        const hm = label.match(/[àa]s\s+(\d{1,2}):(\d{2})/i);
+        const at = leftMs !== null && hm
+          ? snapBrtTime(now + leftMs, Number(hm[1]), Number(hm[2]))
+          : (leftMs !== null ? Math.round((now + leftMs) / 60000) * 60000 : null);
+        if (at) observed = { at, extra: true, phase: 'soon', boss: '', name, deadline: null, seen: now };
+      }
+    }
+  } else if (!observed && sawExtraBubble && saved?.extra && saved.phase === 'live' && now >= saved.at + 15000 && now < (saved.deadline ?? saved.at + INVASION_FIGHT_MS)) {
+    sawExtraBubble = false;
+    observed = { ...saved, phase: 'over', seen: now };
+  }
+
+  if (observed) saveInvasionIfChanged(observed, saved);
+}
+
+function currentInvasion(now = Date.now()) {
+  const weeklyAt = nextWeeklyInvasion(now);
+  const saved = store.get(INVASION_KEY, null);
+  let inv = { at: weeklyAt, extra: false, name: '', boss: '', phase: 'soon', deadline: null };
+  if (saved && Number.isFinite(saved.at)) {
+    const savedEnd = saved.deadline ?? saved.at + INVASION_FIGHT_MS;
+    if (now < savedEnd) {
+      if (saved.extra && saved.at <= weeklyAt) inv = { ...inv, ...saved };
+      else if (!saved.extra && saved.at === weeklyAt) inv = { ...inv, ...saved };
+    }
+  }
+  const endAt = inv.deadline ?? inv.at + INVASION_FIGHT_MS;
+  const status = inv.phase === 'over' ? 'over' : (now >= inv.at && now < endAt ? 'live' : 'soon');
+  return { ...inv, endAt, status };
+}
+
 // ---- XP per hour ----
 // Like the game's hunt analyzer ("ritmo atual"): XP gained over the last 10 minutes. Samples
 // stay in sessionStorage, so a reload of the tab does not start over.
@@ -764,6 +929,7 @@ function tick() {
       stateSince = Date.now();
     }
     record.checks = readChecks(record.name);
+    readInvasion();
     trackXp(record);
     trackSupply(record);
     me = record;
@@ -857,7 +1023,25 @@ function playAlarm() {
   return true;
 }
 
-// Raid times (Brasília) still ahead today, from every account's record.
+function alarmClaimed(key, now) {
+  const saved = store.get(ALARM_KEY, null);
+  if (!saved) return false;
+  if (saved.key === key) return true;
+  const ts = saved.keys?.[key];
+  return Number.isFinite(ts) && now - ts < 24 * 3600 * 1000;
+}
+
+function claimAlarm(key, now) {
+  const saved = store.get(ALARM_KEY, null);
+  const keys = {};
+  for (const [k, ts] of Object.entries(saved?.keys ?? {})) {
+    if (Number.isFinite(ts) && now - ts < 24 * 3600 * 1000) keys[k] = ts;
+  }
+  keys[key] = now;
+  store.set(ALARM_KEY, { key, keys, at: now });
+}
+
+// Raid times (Brasília) still ahead today: guild raids from every account + global Invasão Lendária.
 function raidAlarm() {
   if (!soundOn() || !audio || audio.state !== 'running') return;
   const now = Date.now();
@@ -868,10 +1052,18 @@ function raidAlarm() {
     const at = Date.parse(`${day}T${raid.time.padStart(5, '0')}:00-03:00`);
     if (now < at - RAID_WARN || now >= at) continue;
     const key = `${day} ${raid.time}`;
-    if (store.get(ALARM_KEY, null)?.key === key) return;
-    store.set(ALARM_KEY, { key, at: now });
+    if (alarmClaimed(key, now)) continue;
+    claimAlarm(key, now);
     playAlarm();
     return;
+  }
+  const inv = currentInvasion(now);
+  if (inv.status === 'soon' && now >= inv.at - RAID_WARN && now < inv.at) {
+    const key = `invasion:${inv.at}`;
+    if (!alarmClaimed(key, now)) {
+      claimAlarm(key, now);
+      playAlarm();
+    }
   }
 }
 
@@ -1025,6 +1217,7 @@ style.textContent = `
     display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; height: 17px;
     border-radius: 4px; background: #fff; border: 1px solid #cfd9ec; color: ${NAVY}; font-weight: 600;
   }
+  #pafk-monitor .pafk-mon-sum-tag[data-t="info"] { color: #2459aa; border-color: #b7cef0; background: #eef4ff; }
   #pafk-monitor .pafk-mon-sum-tag[data-t="warn"] { color: #b75b00; border-color: #f0c36d; background: #fff7e6; }
   #pafk-monitor .pafk-mon-sum-tag[data-t="crit"] { color: #c92a2a; border-color: #f0b4ae; background: #fff0f0; }
   #pafk-monitor .pafk-mon-gen { flex: none; display: inline-flex; align-items: center; }
@@ -1625,8 +1818,41 @@ function checksHtml(record, now, compact) {
   return compact ? daily : daily + extraChecksHtml(record);
 }
 
+function invasionTagHtml(now) {
+  const inv = currentInvasion(now);
+  if (inv.status === 'over') return '';
+  const day = gameDay(now);
+  const invDay = gameDay(inv.at);
+  const sameDay = invDay === day;
+  if (!sameDay && !inv.extra) return '';
+
+  const time = brtClock(inv.at);
+  const kind = inv.extra ? 'Invasão Lendária extra' : 'Invasão Lendária';
+  const titleName = inv.boss || inv.name;
+  const named = titleName ? ` (${titleName})` : '';
+
+  if (inv.status === 'live') {
+    const left = leftText(Math.max(0, inv.endAt - now));
+    const label = inv.boss ? `★ ${inv.boss} agora` : (inv.extra ? '★ Invasão extra agora' : '★ Invasão agora');
+    const tip = `${kind}${named}: acontecendo agora!${left ? ` Termina em ${left}.` : ''}\nAbra BOSSES → RAIDS para entrar ou assistir.`;
+    return `<span class="pafk-mon-sum-tag" data-t="crit" title="${esc(tip)}">${esc(label)}</span>`;
+  }
+
+  const until = inv.at - now;
+  const left = leftText(until);
+  const soon = until <= 30 * 60 * 1000;
+  const tone = soon ? 'crit' : 'info';
+  const label = sameDay
+    ? `${soon ? '★ ' : ''}${inv.extra ? 'Invasão extra' : 'Invasão'} ${time}`
+    : `Invasão extra ${brtDayShort(inv.at)} ${time}`;
+  const when = sameDay ? `hoje às ${time}` : `${brtDayShort(inv.at)} às ${time}`;
+  const tip = `${kind}${named}: ${when} (Brasília)${left ? ` · falta ${left}` : ''}.\nAlerta sonoro 5 min antes (se o som estiver ligado).`;
+  return `<span class="pafk-mon-sum-tag" data-t="${tone}" title="${esc(tip)}">${esc(label)}</span>`;
+}
+
 function summaryHtml(all, now) {
-  if (!all.length) return '<span>Sem contas abertas</span>';
+  const invasion = invasionTagHtml(now);
+  if (!all.length) return invasion || '<span>Sem contas abertas</span>';
   const day = gameDay(now);
   let active = 0;
   let idle = 0;
@@ -1650,6 +1876,7 @@ function summaryHtml(all, now) {
   if (warnSupply > 0) parts.push(`<span class="pafk-mon-sum-tag" data-t="crit" title="Contas com suprimento baixo/crítico ou reservas desmaiados">⚠ ${warnSupply}</span>`);
   if (idle > 0) parts.push(`<span class="pafk-mon-sum-tag" data-t="warn" title="Contas paradas">${idle} parada${idle > 1 ? 's' : ''}</span>`);
   if (todoDaily > 0) parts.push(`<span class="pafk-mon-sum-tag" data-t="warn" title="Contas que ainda não venceram a Liga hoje">Liga: ${todoDaily}</span>`);
+  if (invasion) parts.push(invasion);
   return parts.join('');
 }
 
@@ -1807,7 +2034,8 @@ genSelect.addEventListener('change', () => {
 const soundButton = $('[data-mon-sound]', box);
 function showSound() {
   const on = soundOn();
-  soundButton.textContent = on ? '🔔 Som 5 min antes da raid: ligado' : '🔕 Som 5 min antes da raid: desligado';
+  soundButton.textContent = on ? '🔔 Som 5 min antes das raids: ligado' : '🔕 Som 5 min antes das raids: desligado';
+  soundButton.title = 'Toca um aviso sonoro 5 min antes da Raid da Guilda e da Invasão Lendária (semanal e extra)';
   soundButton.setAttribute('aria-pressed', String(on));
 }
 soundButton.addEventListener('click', () => {
