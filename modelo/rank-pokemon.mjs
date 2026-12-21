@@ -258,6 +258,7 @@ const ABILITY_TIER_OVERRIDES = {
   51: { tier: 'UU', reason: 'sem Arena Trap no jogo' },
   292: { tier: 'ZU', reason: 'sem Wonder Guard no jogo' },
   105: { tier: 'NU', reason: 'sem Thick Club (itens equipados não existem no jogo)' },
+  486: { tier: 'Uber', reason: 'sem Slow Start no jogo' },
   291: { tier: 'NU', reason: 'sem Speed Boost nem Baton Pass no jogo' },
   227: { tier: 'UU', reason: 'sem Spikes nem troca no duelo' },
   242: { tier: 'UU', reason: 'sem Natural Cure nem troca no duelo' },
@@ -1726,7 +1727,7 @@ function competitiveReference(dex, pool, competitive) {
   for (const set of entry.sets ?? []) {
     const covered = set.slots.filter(options => options.some(option => available.has(option))).length;
     const coverage = covered / set.slots.length;
-    const priority = set.generation === 3 ? 1 : 0.9;
+    const priority = set.generation >= 3 ? 1 : 0.9;
     if (!bestSet || coverage * priority > bestSet.coverage * bestSet.priority) {
       bestSet = { ...set, covered, coverage, priority };
     }
@@ -1869,10 +1870,10 @@ function quantile(sorted, share) {
   return sorted[index];
 }
 
-function finishScores(profiles) {
+function finishScores(profiles, baseline = null) {
   const normal = profiles.filter(profile => !profile.isMega && !LEGENDARY_DEX.has(Number(profile.id)));
-  const topKph = Math.max(1, ...normal.map(profile => profile.pve.kph ?? 0));
-  const topBoss = Math.max(...normal.map(profile => profile.boss.dps));
+  const topKph = baseline?.topKph ?? Math.max(1, ...normal.map(profile => profile.pve.kph ?? 0));
+  const topBoss = baseline?.topBoss ?? Math.max(...normal.map(profile => profile.boss.dps));
   for (const profile of profiles) {
     profile.pve.score ??= Math.round(1000 * (profile.pve.kph ?? 0) / topKph) / 10;
     profile.boss.score = Math.round(1000 * profile.boss.dps / topBoss) / 10;
@@ -1883,18 +1884,23 @@ function finishScores(profiles) {
     profile.general = { score: Math.round((profile.pve.score + profile.boss.score + profile.pvp.score) / 3 * 10) / 10 };
   }
   const thresholds = {};
+  const topBossVs = {};
   // Each legendary boss: 100 = the normal species with the most damage against it; tiers by percentile.
-  const bossIds = Object.keys(normal.find(profile => profile.boss.vs)?.boss.vs ?? {});
+  const bossIds = Object.keys((baseline ? profiles : normal).find(profile => profile.boss.vs)?.boss.vs ?? {});
   if (bossIds.length) thresholds.bossVs = {};
   for (const id of bossIds) {
-    const top = Math.max(...normal.map(profile => profile.boss.vs?.[id]?.dps ?? 0));
+    const top = baseline?.topBossVs?.[id] ?? Math.max(...normal.map(profile => profile.boss.vs?.[id]?.dps ?? 0));
+    topBossVs[id] = top;
     for (const profile of profiles) {
       const versus = profile.boss.vs?.[id];
       if (versus) versus.score = Math.round(1000 * versus.dps / top) / 10;
     }
-    const scores = normal.map(profile => profile.boss.vs?.[id]?.score ?? 0).sort((a, b) => b - a);
-    const cut = Object.fromEntries(Object.entries(tierShares).map(([tier, share]) => [tier, quantile(scores, share)]));
-    cut.D = 0;
+    const cut = baseline?.thresholds?.bossVs?.[id] ?? (() => {
+      const scores = normal.map(profile => profile.boss.vs?.[id]?.score ?? 0).sort((a, b) => b - a);
+      const next = Object.fromEntries(Object.entries(tierShares).map(([tier, share]) => [tier, quantile(scores, share)]));
+      next.D = 0;
+      return next;
+    })();
     thresholds.bossVs[id] = cut;
     for (const profile of profiles) {
       const versus = profile.boss.vs?.[id];
@@ -1905,10 +1911,14 @@ function finishScores(profiles) {
     }
   }
   for (const mode of ['pve', 'pvp', 'boss', 'general']) {
-    const scores = normal.map(profile => profile[mode].score).sort((a, b) => b - a);
-    thresholds[mode] = Object.fromEntries(Object.entries(tierShares)
-      .map(([tier, share]) => [tier, quantile(scores, share)]));
-    thresholds[mode].D = 0;
+    if (baseline?.thresholds?.[mode]) {
+      thresholds[mode] = baseline.thresholds[mode];
+    } else {
+      const scores = normal.map(profile => profile[mode].score).sort((a, b) => b - a);
+      thresholds[mode] = Object.fromEntries(Object.entries(tierShares)
+        .map(([tier, share]) => [tier, quantile(scores, share)]));
+      thresholds[mode].D = 0;
+    }
     for (const profile of profiles) {
       const score = profile[mode].score;
       profile[mode].tier = ['S', 'A', 'B', 'C'].find(tier => score >= thresholds[mode][tier]) ?? 'D';
@@ -1938,7 +1948,8 @@ function finishScores(profiles) {
     const smogon = pvp.smogon;
     let note = `Duelo de referência: ${pvp.duel.toLocaleString('pt-BR')}/100 (perfil ${ROLE_NAMES[pvp.role]}).`;
     if (smogon) {
-      note += ` Gen 3: ${smogon.tier ?? 'sem tier'}${smogon.tierNote ? ` (${smogon.tierNote})` : ''}`;
+      const genLabel = smogon.generation ? `Gen ${smogon.generation}` : 'Gen 3';
+      note += ` ${genLabel}: ${smogon.tier ?? 'sem tier'}${smogon.tierNote ? ` (${smogon.tierNote})` : ''}`;
       if (smogon.set) {
         note += `; set "${smogon.set}" com ${smogon.covered}/${smogon.slots} golpes por nível`
           + (smogon.missing.length ? ` (faltam ${smogon.missing.join(', ')})` : '');
@@ -1950,7 +1961,7 @@ function finishScores(profiles) {
       delete mode.value;
     }
   }
-  return thresholds;
+  return { thresholds, scaling: { topKph, topBoss, topBossVs } };
 }
 
 // machines: optional HM/TM entries ({ move, dex }) whose moves join the pool of compatible species.
@@ -2057,7 +2068,7 @@ export function guideProfiler(rows, options) {
 
 // precomputed: {id: profile or null} from guideProfiler (other processes); the rest is computed here.
 export function buildGuide(rows, options = {}) {
-  const { megaForms = [], competitive = null, only = null, precomputed = null } = options;
+  const { megaForms = [], competitive = null, only = null, precomputed = null, baseline = null } = options;
   const setup = guideSetup(rows, options);
   const fromCache = id => (precomputed && id in precomputed ? precomputed[id] : undefined);
   const { species, finalDex } = finalSpecies(rows);
@@ -2090,10 +2101,10 @@ export function buildGuide(rows, options = {}) {
     const variants = row.finals.flatMap(id => variantsByBase.get(id) ?? []);
     if (variants.length) row.variants = variants;
   }
-  const tierThresholds = finishScores(Object.values(profiles));
+  const { thresholds: tierThresholds, scaling } = finishScores(Object.values(profiles), baseline);
   return {
     sourceUrl, competitiveSources: competitive?.sources ?? null,
-    tierThresholds, species, profiles, missingProfiles, huntWild,
+    tierThresholds, scaling, species, profiles, missingProfiles, huntWild,
   };
 }
 

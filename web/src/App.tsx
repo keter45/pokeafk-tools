@@ -6,6 +6,8 @@ import { FarmsPage } from '@/features/farms/FarmsPage';
 import { HuntPage } from '@/features/hunt/HuntPage';
 import { LeaguePage } from '@/features/league/LeaguePage';
 import { MovesPage } from '@/features/moves/MovesPage';
+import { SINNOH } from '@/features/sinnoh/data';
+import { SinnohPage } from '@/features/sinnoh/SinnohPage';
 import { StatusPage } from '@/features/status/StatusPage';
 import { LIST } from '@/features/tierlist/data';
 import { TierListPage } from '@/features/tierlist/TierListPage';
@@ -14,8 +16,9 @@ import { cn } from '@/lib/utils';
 
 // tierlist.html (React + shadcn/ui; pedido do usuário, 2026-12-08: the old page, rebuilt in five phases,
 // replaced it in the sixth). One tab per hash route.
-const NAV: { label: string; href: string; page?: Route['page'] }[] = [
+const NAV: { label: string; href: string; page?: Route['page']; badge?: string }[] = [
   { label: 'Tier list', href: '#tier/general', page: 'tier' },
+  ...(SINNOH.active ? [{ label: 'Sinnoh', href: '#sinnoh/general', page: 'sinnoh' as const, badge: 'Prévia' }] : []),
   { label: 'Farms de shiny', href: '#farms', page: 'farms' },
   { label: 'Sugestão de hunt', href: '#hunt', page: 'hunt' },
   { label: 'Guia da Liga', href: '#liga', page: 'liga' },
@@ -71,8 +74,16 @@ export function App() {
                 return (
                   <li key={item.label}>
                     <a href={item.href} aria-current={current ? 'page' : undefined}
-                      className={cn('inline-flex h-9 items-center rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-colors',
-                        current ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}>{item.label}</a>
+                      className={cn('inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-colors',
+                        current ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}>
+                      {item.label}
+                      {item.badge && (
+                        <span className={cn('rounded px-1.5 py-0 text-[10px] leading-4 font-bold uppercase',
+                          current ? 'bg-primary-foreground/20 text-primary-foreground' : 'border border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300')}>
+                          {item.badge}
+                        </span>
+                      )}
+                    </a>
                   </li>
                 );
               })}
@@ -82,6 +93,7 @@ export function App() {
       </header>
       <main>
         {route.page === 'tier' && <TierListPage mode={route.mode} />}
+        {route.page === 'sinnoh' && <SinnohPage mode={route.mode} />}
         {route.page === 'farms' && <FarmsPage />}
         {route.page === 'hunt' && <HuntPage query={route.query} />}
         {route.page === 'moves' && <MovesPage />}

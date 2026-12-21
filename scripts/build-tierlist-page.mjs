@@ -11,6 +11,7 @@ import { buildFarms, REGION_NAMES, SHINY_PER_HOUR } from '../modelo/farms.mjs';
 import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
 import { buildLeagueData } from '../modelo/league-data.mjs';
+import { buildSinnohPreview } from './build-sinnoh-preview.mjs';
 import { helpPages } from './tierlist-help.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
@@ -182,6 +183,7 @@ const clans = {
 
 const listData = {
   generated: new Date().toISOString().slice(0, 10), thresholds: guide.tierThresholds, tmThresholds: tmGuide.tierThresholds,
+  scaling: guide.scaling, tmScaling: tmGuide.scaling,
   hms: [...hmNames], miniTms: [...miniTmNames], tms: [...tmNames], entries, moves: moveRows, bosses: bossRows, bossGroups,
 };
 
@@ -190,8 +192,10 @@ const pageMeta = {
   generated: listData.generated, sprites: SPRITES, pokeapiMega: POKEAPI_MEGA, regions: REGION_NAMES,
   shinyPerHour: SHINY_PER_HOUR, afkValue: snapshot.capture?.balls?.afk ?? 260,
 };
+const tierlistPayload = { ...listData, clans, help: helpPages(REPO, helpOptions), regions: REGION_NAMES, lastUpdate, repo: REPO, assets: snapshot.assets?.[0]?.split('/').pop() ?? '?' };
 await writeFile(new URL('../web/src/data/farms.json', import.meta.url), JSON.stringify({ meta: pageMeta, farms }), 'utf8');
-await writeFile(new URL('../web/src/data/tierlist.json', import.meta.url), JSON.stringify({ ...listData, clans, help: helpPages(REPO, helpOptions), regions: REGION_NAMES, lastUpdate, repo: REPO, assets: snapshot.assets?.[0]?.split('/').pop() ?? '?' }), 'utf8');
+await writeFile(new URL('../web/src/data/tierlist.json', import.meta.url), JSON.stringify(tierlistPayload), 'utf8');
 await writeFile(new URL('../web/src/data/hunt.json', import.meta.url), JSON.stringify(huntData), 'utf8');
 await writeFile(new URL('../web/src/data/league.json', import.meta.url), JSON.stringify(leagueData), 'utf8');
+await buildSinnohPreview({ snapshot, baseGuide: guide, tmGuide, tierlistData: tierlistPayload });
 console.log(`Dados da página gravados em web/src/data/ com ${entries.length} Pokémon (sem TMs e com TMs) e ${farms.length} linhas para shiny (${farms.reduce((sum, line) => sum + line.hunts.length, 0)} hunts). Monte tierlist.html com npm run build --prefix web.`);

@@ -17,6 +17,7 @@ export const LEGENDARY_DEX = new Set([
   144, 145, 146, 150, 151,
   243, 244, 245, 249, 250, 251,
   377, 378, 379, 380, 381, 382, 383, 384, 385, 386,
+  480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493,
 ]);
 
 export const MULTI_HITS = { EFFECT_MULTI_HIT: 3, EFFECT_DOUBLE_HIT: 2, EFFECT_TWINEEDLE: 2, EFFECT_TRIPLE_KICK: 3 };
@@ -39,6 +40,7 @@ export const POKEAPI_MEGA = {
   '248-mega': 10049, '254-mega': 10065, '257-mega': 10050, '260-mega': 10064, '282-mega': 10051, '302-mega': 10066,
   '303-mega': 10052, '306-mega': 10053, '308-mega': 10054, '310-mega': 10055, '319-mega': 10070, '323-mega': 10087,
   '334-mega': 10067, '354-mega': 10056, '359-mega': 10057, '362-mega': 10074, '373-mega': 10089, '376-mega': 10076,
+  '428-mega': 10088, '445-mega': 10058, '448-mega': 10059, '460-mega': 10060, '475-mega': 10068,
 };
 
 export const clamp = (min, max, value) => Math.max(min, Math.min(max, value));
