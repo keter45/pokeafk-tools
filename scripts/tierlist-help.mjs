@@ -47,11 +47,11 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
         </ul>`) + rules,
     },
     pvp: {
-      lead: 'A lista Competitivo combina duelos 1 contra 1 no pokeAFK com uma referência da Gen 3.',
+      lead: 'A lista Competitivo combina duelos 1 contra 1 no pokeAFK com uma referência da Smogon (Gen 3; Gen 4 nas espécies de Sinnoh).',
       summary: 'Como a nota de Competitivo é calculada',
       body: topic('Peso de cada referência',
-        formulas(['Nota de Competitivo', '80% × nota do duelo + 20% × referência da Gen 3']),
-        '<p>A referência da Gen 3 leva em conta a tier da Smogon e os golpes daquele set que a espécie consegue aprender. Sem referência disponível, vale a nota do duelo.</p>')
+        formulas(['Nota de Competitivo', '80% × nota do duelo + 20% × referência da Smogon']),
+        '<p>A referência usa a Gen 3 e, nas espécies de Sinnoh, a Gen 4. Ela leva em conta a tier da Smogon e os golpes daquele set que a espécie consegue aprender. Sem referência disponível, vale a nota do duelo.</p>')
         + topic('Como o duelo funciona', `<ul>
           <li>O Pokémon enfrenta separadamente um atacante físico e um especial, em lutas de até 180 s sem troca.</li>
           <li>A nota considera quem venceu e a vida que sobrou. Alcance, mobilidade, preparo e chance de desvio influenciam o resultado.</li>
@@ -67,7 +67,7 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
         + topic('Caça e PvP pesam coisas diferentes',
           formulas(['Caça', 'poder/s × multiplicador de área'], ['PvP', 'poder/s × (1 − chance de desvio) × bônus de alcance']),
           '<p>A área estima quantos alvos o golpe alcança. O alcance premia golpes que mantêm o Pokémon longe de atacantes corpo a corpo.</p>',
-          '<p>Nota 100 indica o melhor golpe em cada coluna. A comparação usa os golpes por si só. Golpes de status, dano fixo ou poder variável ficam sem nota de dano.</p>')
+          '<p>Nota 100 indica o melhor golpe em cada coluna. A comparação usa os golpes por si só. Golpes de status, dano fixo ou poder variável ficam sem nota de dano. Payback, Punishment e outros golpes de poder condicional entram com um poder médio estimado.</p>')
         + reference('golpes.md', 'Descrição e métricas dos golpes'),
     },
     farm: {

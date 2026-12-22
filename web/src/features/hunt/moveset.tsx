@@ -84,7 +84,7 @@ function originText(search: Search, moveKey: string) {
   const origin = search.origins.get(moveKey) ?? '';
   const machine = HUNT.machines[moveKey];
   if (origin === 'HM') return machine?.price ? '₽' + shortNumber(machine.price) + ' na Loja de Celadon' : 'Loja de Celadon';
-  return origin === 'TM' ? 'TM Box (rara)' : origin === 'Mini TM' ? 'Mini TM Box' : origin;
+  return origin === 'TM' ? (machine?.box === 'sinnoh' ? 'Sinnoh TM Box' : 'TM Box (rara)') : origin === 'Mini TM' ? 'Mini TM Box' : origin;
 }
 
 export function MovesetCard({ search, form, bestXp, bestGold, targetRow, onUse }: {

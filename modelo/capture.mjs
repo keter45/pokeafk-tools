@@ -6,6 +6,8 @@
 // discrete ball-by-ball curve (rule 2: start = 0.289, power = 1.5). Common Pokémon use the current
 // profitSchedule margin (5%); shinies and rare IVs use profitSchedule.from (Gs(0) = 10%).
 
+import { LAST_OLD_DEX } from './core.mjs';
+
 const RULE2_START = 0.289;
 const RULE2_POWER = 1.5;
 const EXACT_BALL_LIMIT = 1e5;
@@ -224,11 +226,13 @@ export function captureRules(snapshot) {
     return capture.first.includes(dex) ? capture.groups.first : capture.groups[tier];
   };
   // [stage in the line, length of the line], counting pre-evolutions from other generations.
+  // Species up to 386 do not see the relatives of Sinnoh (inheritsFrom in core.mjs), in either direction.
   const stageOf = dex => {
+    const inLine = other => dex > LAST_OLD_DEX || other <= LAST_OLD_DEX;
     let root = dex;
     let stage = 1;
-    for (const seen = new Set(); parent.has(root) && !seen.has(root);) { seen.add(root); root = parent.get(root); stage++; }
-    const depth = (id, left) => (left > 0 ? 1 + Math.max(0, ...(children.get(id) ?? []).map(next => depth(next, left - 1))) : 1);
+    for (const seen = new Set(); inLine(parent.get(root) ?? Infinity) && parent.has(root) && !seen.has(root);) { seen.add(root); root = parent.get(root); stage++; }
+    const depth = (id, left) => (left > 0 ? 1 + Math.max(0, ...(children.get(id) ?? []).filter(inLine).map(next => depth(next, left - 1))) : 1);
     return [stage, depth(root, 5)];
   };
   // Level the Pokémon arrives at: Johto/Hoenn by stage, other regions fixed, Kanto 70–80% of the wild one.

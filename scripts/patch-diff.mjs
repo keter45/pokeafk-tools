@@ -4,15 +4,18 @@
 //   node scripts/patch-diff.mjs antes.json depois.json [tiers-antes.json tiers-depois.json]
 
 import { readFile } from 'node:fs/promises';
+import { KNOWN_PATTERNS } from '../modelo/patterns.mjs';
 
 // What the ranking already reads or deliberately ignores, reviewed by hand on 2026-12-01. A patch that
 // brings anything outside these lists may change the fights in a way the model does not see yet: the
 // report flags it and the automatic update does not publish until someone reviews the model.
 export const KNOWN_SCHEMA = {
-  // length (= range of dashes and beams), multi (homing hits), pattern (cone shape), impactWall: read
-  // by the game, ignored by the model on purpose (see referencia/regras.md).
-  combatFields: ['cast', 'cd', 'dodge', 'effect', 'hits', 'impactDelayMs', 'impactWall', 'key', 'length', 'multi',
-    'offGcd', 'pattern', 'pierce', 'power', 'radius', 'range', 'shape', 'span', 'speed', 'width'],
+  // length (= range of dashes and beams), multi (homing hits), impactWall, charge (drawing only), back,
+  // follow and push (where someone ends up): read by the game, ignored by the model on purpose (see
+  // referencia/regras.md). pattern, volley, spin, rain, ripple and stick came with Sinnoh (patterns.mjs).
+  combatFields: ['back', 'cast', 'cd', 'charge', 'dodge', 'effect', 'follow', 'hits', 'impactDelayMs', 'impactWall', 'key',
+    'length', 'multi', 'offGcd', 'pattern', 'pierce', 'power', 'push', 'radius', 'rain', 'range', 'ripple', 'shape',
+    'span', 'speed', 'spin', 'stick', 'volley', 'width'],
   shapes: ['area', 'beam', 'borrow', 'circle', 'cone', 'dash', 'field', 'homing', 'leap', 'melee', 'projectile',
     'rampage', 'self', 'trap'],
   // Kinds the model simulates or knowingly skips (disable, encore, endure, imprison, root, sub, taunt,
@@ -41,6 +44,8 @@ const MOVE_FIELDS = {
   speed: 'velocidade', pierce: 'atravessa', impactDelay: 'atraso do impacto', dodge: 'dá para desviar',
   hits: 'acertos', hitSpan: 'duração dos acertos', offGcd: 'fora do intervalo', effect: 'efeito (Gen 3)',
   effectChance: 'chance do efeito', effects: 'efeitos', implemented: 'implementado',
+  pattern: 'desenho', volley: 'pedras por uso', spin: 'giros', rain: 'ondas', ripple: 'anéis', stick: 'gruda no alvo',
+  follow: 'segue o alvo', back: 'volta ao lugar', push: 'empurra',
 };
 const STAT_LABEL = { hp: 'PS', atk: 'Atq', def: 'Def', spa: 'Atq. Esp.', spd: 'Def. Esp.', spe: 'Vel' };
 
@@ -62,6 +67,12 @@ function collectedFields(moves) {
   const fields = new Set();
   for (const move of moves.values()) for (const key of Object.keys(move)) fields.add(key);
   return fields;
+}
+
+// A drawing the model has no tiles for would count as a plain cone or disc.
+export function patternWarnings(snapshot) {
+  const unknown = [...new Set([...allMoves(snapshot).values()].map(move => move.pattern).filter(name => name && !KNOWN_PATTERNS.includes(name)))];
+  return unknown.map(name => `desenho de golpe novo (tabela de modelo/patterns.mjs): \`${name}\``);
 }
 
 export function schemaWarnings(schema) {

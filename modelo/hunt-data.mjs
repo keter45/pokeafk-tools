@@ -1,6 +1,7 @@
 // Data for the hunt suggestion (hunt-sim.mjs), from pokepedia-data.json. Used by
 // build-tierlist-page.mjs (written to web/src/data/hunt.json for the page) and by tests in Node.
 import { lootRules } from './loot.mjs';
+import { modeledPower } from './patterns.mjs';
 
 const lower = value => String(value ?? '').toLowerCase();
 const selfConfusion = move => {
@@ -47,7 +48,7 @@ export function buildHuntData(snapshot, chart) {
   const moves = {};
   const addMove = move => {
     if (!move?.key || moves[move.key]) return;
-    const power = move.combatPower ?? move.power;
+    const power = modeledPower(move);
     const debuff = selfDebuff(move);
     const recoil = move.effect === 'EFFECT_DOUBLE_EDGE' ? 1 / 3 : move.effect === 'EFFECT_RECOIL' ? 1 / 4 : 0;
     const crash = move.effect === 'EFFECT_RECOIL_IF_MISS' ? 1 / 8 : 0;
@@ -59,7 +60,8 @@ export function buildHuntData(snapshot, chart) {
       ...(move.alwaysHits ? { alwaysHits: true } : {}),
       cd: move.cooldown ?? 0, ...(move.cast ? { cast: move.cast } : {}), shape: move.target ?? '',
       // Geometry for the pack fight (groupFight in hunt-sim.mjs).
-      ...(move.range ? { range: move.range } : {}), ...(move.radius ? { radius: move.radius } : {}),
+      ...(move.range ? { range: move.range } : {}), ...(move.radius !== undefined && move.radius !== null ? { radius: move.radius } : {}),
+      ...(move.pattern ? { pattern: move.pattern } : {}), ...(move.volley ? { volley: move.volley } : {}),
       ...(move.width ? { width: move.width } : {}), ...(move.pierce ? { pierce: true } : {}),
       ...(move.hits > 1 ? { hits: move.hits } : {}), ...(move.hitSpan ? { hitSpan: move.hitSpan } : {}),
       ...(move.dodge ? { dodge: true } : {}), ...(move.offGcd ? { offGcd: true } : {}),
@@ -97,7 +99,7 @@ export function buildHuntData(snapshot, chart) {
       addMove(machine.move);
       // mini: from the Mini TM Box (cheap); price: HMs at the Celadon Store.
       machines[machine.move.key] = {
-        kind, dex: machine.dex, ...(machine.mini ? { mini: true } : {}), ...(machine.price ? { price: machine.price } : {}),
+        kind, dex: machine.dex, ...(machine.mini ? { mini: true } : {}), ...(machine.box ? { box: machine.box } : {}), ...(machine.price ? { price: machine.price } : {}),
       };
     }
   }
@@ -120,12 +122,12 @@ export function buildHuntData(snapshot, chart) {
       ...(loot ? { loot: { beginnerEnd: loot.beginnerEnd, ballValue: loot.ballValue, margin: loot.margin } } : {}),
       // Healing during the hunt (configuration module socialLinks-*.js and the Poképédia guide "Itens e
       // bolsa"): out of a fight the Pokémon regains regenPerSec of its HP per second; potions share a wait
-      // of healCooldownMs; Hiperpoção heals 200 HP (₽1.200), Poção Sagrada heals 600 HP (₽720, Outland/Frontier
-      // Nv. 200+), Poção da Névoa heals 1.000 HP (₽1.500, Outland/Frontier Nv. 300+).
+      // of healCooldownMs; Hiperpoção heals 200 HP (₽1.200), Poção Sagrada heals 600 HP (₽720, Outland/Frontier/
+      // Sinnoh Nv. 200+), Poção da Névoa heals 1.000 HP (₽1.500, same regions, Nv. 300+).
       heal: hunting.heal ?? {
         regenPerSec: 0.01, cooldownMs: 7000, potionHp: 200, potionPrice: 1200,
-        sacred: { hp: 600, price: 720, monLv: 200, regions: ['outland', 'frontier'] },
-        mist: { hp: 1000, price: 1500, monLv: 300, regions: ['outland', 'frontier'] },
+        sacred: { hp: 600, price: 720, monLv: 200, regions: ['outland', 'frontier', 'boreal'] },
+        mist: { hp: 1000, price: 1500, monLv: 300, regions: ['outland', 'frontier', 'boreal'] },
       },
       wildStarSign: hunting.wildStarSign ?? { outland: 1 },
     },

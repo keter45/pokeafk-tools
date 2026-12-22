@@ -157,7 +157,7 @@ function leagueMoveScore(move, user, foe, at, dodge) {
     if ((move.needsSleep && !leagueSleeping(foe, at)) || C.effectiveness(move.type, foe.types) === 0) return 0;
     return 8 + C.hitDamage(move, user, foe, at) / foe.maxHp * move.accuracy * (1 - leagueDodge(move, foe, at, dodge));
   }
-  if (move.kind === 'heal') return user.hp < user.maxHp * 0.5 && user.heals < user.maxHeals ? 30 : 0;
+  if (move.kind === 'heal') return user.hp < user.maxHp * 0.5 && (!move.counted || user.heals < user.maxHeals) ? 30 : 0;
   if (move.hpCost && user.hp <= user.maxHp * (move.hpCost + 0.25)) return 0;
   if (C.isBoost(move) && !C.boostActive(user, move, at)) return 12;
   if (move.sleep && !C.majorActive(foe, at) && !foe.pendingSleep && foe.sleepImmune <= at) return 12;
@@ -184,7 +184,7 @@ function leagueBestMove(user, foe, at, dodge) {
 function leagueApply(move, user, foe, at, random, dodge) {
   const C = LEAGUE_COMBAT;
   if (move.kind === 'heal') {
-    user.heals++;
+    if (move.counted) user.heals++;
     user.hp = Math.min(user.maxHp, user.hp + user.maxHp * move.heal);
     if (move.restSleep) user.major = { kind: 'slp', until: at + move.restSleep, ticks: 0 };
     return;

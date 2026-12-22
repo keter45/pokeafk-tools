@@ -1,4 +1,5 @@
 import huntData from '@/data/hunt.json';
+import { inheritsFrom } from '../../../../modelo/core.mjs';
 import { huntTable } from '../../../../modelo/hunt-sim.mjs';
 import { searchKey } from '@/lib/format';
 
@@ -8,7 +9,7 @@ export interface HuntSpecies {
   types: string[]; base: Record<string, number>; expYield: number; learn: [number, string][]; evolutions: number[];
 }
 export interface HuntMove { name: string; type: string; category: string; power?: number; accuracy?: number; cd?: number; shape?: string; range?: number; effect?: string }
-export interface HuntMachine { kind: string; dex: number[]; price?: number; mini?: boolean }
+export interface HuntMachine { kind: string; dex: number[]; price?: number; mini?: boolean; box?: string }
 export interface HuntSpot { id: string; region: string; name: string; recLv: number; main: number; badge: number; slots: { dex: number; lv: number[]; w: number; on: string }[] }
 export interface HuntData {
   species: Record<string, HuntSpecies>; moves: Record<string, HuntMove>; machines: Record<string, HuntMachine>; hunts: HuntSpot[];
@@ -25,7 +26,7 @@ export const huntMoveByUpper = new Map(Object.entries(HUNT.moves).map(([moveKey,
 const parent = new Map<number, number>();
 for (const species of huntSpecies) {
   if (species.mega) continue;
-  for (const into of species.evolutions) if (!parent.has(into)) parent.set(into, Number(species.id));
+  for (const into of species.evolutions) if (!parent.has(into) && inheritsFrom(into, Number(species.id))) parent.set(into, Number(species.id));
 }
 
 /** Moves the Pokémon can use: level-up moves of its line up to its level, and compatible HMs and TMs (Megas use their base species). */

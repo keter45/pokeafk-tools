@@ -1,4 +1,3 @@
-import { FlaskConical } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { TierBadge } from '@/components/tier-badge';
 import { TypeBadge } from '@/components/type-badge';
@@ -57,25 +56,15 @@ function Users({ move, moveSet }: { move: MoveRow; moveSet: MoveSet }) {
   );
 }
 
-export function MoveDialog({ name, moveSet, onClose, extraMoves }: {
-  name: string | null; moveSet: MoveSet; onClose: () => void; extraMoves?: Map<string, MoveRow & { estimated?: boolean }>;
-}) {
-  const move = name ? (MOVES.get(name) ?? extraMoves?.get(name)) : undefined;
-  const isEstimated = Boolean((move as (MoveRow & { estimated?: boolean }) | undefined)?.estimated);
+export function MoveDialog({ name, moveSet, onClose }: { name: string | null; moveSet: MoveSet; onClose: () => void }) {
+  const move = name ? MOVES.get(name) : undefined;
   return (
     <Dialog open={!!move} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         {move && (
           <>
             <DialogHeader className="text-left">
-              <DialogTitle className="flex flex-wrap items-center gap-2 text-xl">
-                {move.name}
-                {isEstimated && (
-                  <Badge variant="outline" className="gap-1 border-amber-500/50 bg-amber-500/10 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                    <FlaskConical className="size-3" aria-hidden />Previsto (Gen 4)
-                  </Badge>
-                )}
-              </DialogTitle>
+              <DialogTitle className="text-xl">{move.name}</DialogTitle>
               <div className="flex flex-wrap gap-1">
                 <TypeBadge type={move.type} />
                 <Badge variant="secondary">{CATEGORIES[move.category] ?? move.category}</Badge>
@@ -86,12 +75,7 @@ export function MoveDialog({ name, moveSet, onClose, extraMoves }: {
                 {move.desc || (move.category === 'status' ? shapeText(move) + '.' : 'Só causa dano, sem efeito extra.')}
               </DialogDescription>
             </DialogHeader>
-            {isEstimated && (
-              <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
-                <b>Golpe ainda não existe no pokeAFK.</b> Poder, tipo e categoria vêm da Gen 4; recarga, forma, preparo e alcance foram estimados a partir de golpes equivalentes já presentes no jogo.
-              </p>
-            )}
-            {move.category !== 'status' && !isEstimated && (
+            {move.category !== 'status' && (
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Para caçar</p><p className="text-lg font-bold"><MoveScore tier={move.huntTier} value={move.hunt} /></p></div>
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">No PvP</p><p className="text-lg font-bold"><MoveScore tier={move.pvpTier} value={move.pvp} /></p></div>
@@ -110,14 +94,12 @@ export function MoveDialog({ name, moveSet, onClose, extraMoves }: {
                   {move.dps ? <Fact label="Poder por segundo">{decimal.format(move.dps)}</Fact> : null}
                 </>
               )}
-              <Fact label="Origem">{isEstimated ? 'Gen 4 (previsão de Sinnoh)' : (originText(move) || '—')}</Fact>
+              <Fact label="Origem">{originText(move) || '—'}</Fact>
             </dl>
-            {!isEstimated && (
-              <div className="grid gap-2 rounded-lg bg-muted/40 p-3">
-                <p className="text-sm font-semibold">Nos movesets recomendados {moveSet === 'tm' ? '(com TMs)' : '(sem TMs)'}</p>
-                <Users move={move} moveSet={moveSet} />
-              </div>
-            )}
+            <div className="grid gap-2 rounded-lg bg-muted/40 p-3">
+              <p className="text-sm font-semibold">Nos movesets recomendados {moveSet === 'tm' ? '(com TMs)' : '(sem TMs)'}</p>
+              <Users move={move} moveSet={moveSet} />
+            </div>
           </>
         )}
       </DialogContent>

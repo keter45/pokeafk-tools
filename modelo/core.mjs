@@ -103,6 +103,12 @@ export const cheapMachinesOf = snapshot => [
   ...(snapshot.tms ?? []).filter(tm => tm.mini),
 ];
 
+// Since the Sinnoh patch the game counts lines in two ways (Xn in selectStyle-*.js): a species of the first
+// 386 ignores pre-evolutions that came later (Mr. Mime does not learn Mime Jr.'s moves), and the later ones
+// inherit from their whole line (Magnezone learns Magneton's). It holds for moves and for the capture stage.
+export const LAST_OLD_DEX = 386;
+export const inheritsFrom = (dex, parent) => dex > LAST_OLD_DEX || parent <= LAST_OLD_DEX;
+
 // Direct parent lookup (child dex -> first parent dex) from Poképédia species list.
 export function evolutionParents(speciesList) {
   const parent = new Map();

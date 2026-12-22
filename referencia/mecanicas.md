@@ -9,7 +9,7 @@ Cada item diz de onde veio:
 - **[usuário]**: premissa ou decisão do usuário.
 - **[estimativa]**: número nosso, sem medição; ajuste em `rank-pokemon.mjs` se o jogo mostrar outra coisa.
 
-Última revisão: 2026-12-01 (cliente baixado em 2026-11-29). As regras do ranking passo a passo estão em `regras.md`.
+Última revisão: 2026-12-22 (cliente com Sinnoh, baixado no mesmo dia). As regras do ranking passo a passo estão em `regras.md`.
 
 ## Onde procurar no cliente
 
@@ -32,9 +32,11 @@ Cada item diz de onde veio:
 
 Cada golpe tem forma, alcance (ou raio), recarga e preparo. O cartão do golpe no jogo mostra os três primeiros [jogo].
 
-- **Recarga** [código + jogo]: a espera real é o maior entre a recarga do golpe, o intervalo do Pokémon e o preparo. Em batalha (treinadores, duelos), curas têm recarga 30 s (Rest 45 s) e golpes de sono 20 s (`arena.battleCd`); no máximo 4 curas (`arena.battleHeals`). Hyper Beam e similares travam o usuário 1,5 s depois (`combat.rechargeMs`). O dano por segundo da simulação já usa isso.
+- **Recarga** [código + jogo]: a espera real é o maior entre a recarga do golpe, o intervalo do Pokémon e o preparo. Em batalha (treinadores, duelos), curas têm recarga 30 s (Rest 45 s) e golpes de sono 20 s (`arena.battleCd`); no máximo 4 curas (`arena.battleHeals`; Roost, Heal Order, Aqua Ring e Wish não estão nessa lista e não contam no limite). Hyper Beam e similares travam o usuário 1,5 s depois (`combat.rechargeMs`). O dano por segundo da simulação já usa isso.
 - **Preparo (cast)** [jogo + usuário]: golpes com preparo marcam no chão onde vão acertar. Na caça não atrapalha a mira (selvagens não desviam, premissa do usuário), só ocupa o tempo. No PvP, dá tempo para o alvo sair.
 - **Área** [código + usuário]: forma e raio. Na caça, mais alvos do bando de 3 (`PACK_SIZE`); com 2 ou mais alvos cada um leva 75% (`combat.areaFactor`). No PvP, área maior é mais difícil de desviar: sair dela custa passos (veja "Esquiva").
+  - **Quadrados exatos** [código, 2026-12-22; `modelo/patterns.mjs`]: o disco de raio r cobre os quadrados com d² ≤ r² + r (raio 1 = 9, raio 2 = 21, raio 3 = 37); o cone de 90° cobre (r + 1)² − 1 (raio 2 = 8, raio 3 = 15, raio 4 = 24). A regra já existia no cliente anterior; o modelo usava um quarto de disco e contava quadrados a menos.
+  - **Desenhos próprios** (`pattern`): cruz, X, meia-lua, martelo do Dragon Rush e outros têm os quadrados copiados do cliente. Um desenho desconhecido vira aviso no relatório do patch (`patternWarnings`).
 - **Alcance** [usuário + estimativa]: quão longe o golpe chega. No PvP, atacar de longe mantém o atacante corpo a corpo afastado (veja "Alcance no PvP"). Corpo a corpo alcança 2 quadrados no MANUAL (`manual.meleeReach`).
 - **Precisão** [código]: contra golpes que marcam o chão, a chance de errar pela precisão cai pela metade (`dodgeSoften: 0.5`). Em batalhas de arena (`arena.sureSleep: true`, Poképédia), golpes de sono nunca erram pela precisão: só esquiva, Protect ou imunidade ao sono os param.
 - **Corpo a corpo e "segue o alvo"** [jogo]: não marcam o chão e acertam o alvo onde ele estiver, se continuar ao alcance; nunca são esquivados.
@@ -92,6 +94,8 @@ Formas (campo `target` do catálogo): `cone`, `circle` (em volta do usuário), `
 - **Fúria, recarga, recuo, erro, salto** [jogo, 2026-12-02]: textos de `describeMove` (`selectStyle-*.js`) e do guia "O combate" (`shell-*.js`): fúria "No fim, o Pokémon fica confuso" (4 s, `conf.ms`); "Na confusão, cada golpe tem 33% de chance de falhar e acertar o próprio Pokémon" (`conf.selfHitChance`); "Depois de acertar, o seu Pokémon fica 1,5 s sem agir" (`rechargeMs`); "Se errar, o seu Pokémon perde 1/8 da vida"; "No meio do salto, quase nenhum golpe acerta o seu Pokémon" (exceto Gust, Twister, Thunder e Sky Uppercut). Uma falha por confusão gasta o intervalo normal entre golpes (GCD) do Pokémon [usuário, 2026-12-02]; é o que o modelo usa. Detalhes em `regras.md` (6b) e o preço de cada golpe em `contrapartidas.md`.
 - **Focus Punch** [jogo]: "falha se o seu Pokémon levar um golpe enquanto se concentra" (1 s). Modelado só na lista com TMs (decisão do usuário; veja `AGENTS.md`).
 - **TMs** [jogo]: "usado num Pokémon compatível… é consumido". Saem ao acaso da TM Box. HMs são vendidas na Loja de Celadon e também são de uso único. Uma HM ou TM só entra no moveset se valer mais de 3% (`HM_MIN_GAIN`).
+- **Golpes em ondas (Sinnoh)** [código, 2026-12-22]: `volley` (Ice Shard e parecidos: n pedras, 1 por segundo, a última com o dobro do poder), `spin` (Gyro Ball: n acertos de 1/n do poder), `rain` (ondas em quadrados diferentes; quem fica parado leva 1), `ripple` (anéis ou fileiras; cada alvo leva 1 vez), `stick` (gruda e explode depois). `back`, `follow` e `push` só mudam onde cada um termina e ficam fora do modelo.
+- **Poder condicional** [código + estimativa, 2026-12-22]: o cliente dá as regras (Payback dobra se o alvo bateu no seu Pokémon em 3 s, Assurance se o alvo levou golpe em 2 s, Metal Burst ×1,5 se levou golpe em 3 s, Punishment 60 + 20 por aumento, Crush Grip e Wring Out de 60 a 120 pela vida do alvo, Trump Card 40/50/60/80/200, Fling 40/60/80). A simulação usa um poder médio fixo para cada um (`MODEL_POWER` em `patterns.mjs`): o de Trump Card (86) é a média do próprio jogo, os outros são estimativas nossas.
 - Habilidades não existem no jogo (tiers da Smogon ajustados em `ABILITY_TIER_OVERRIDES`).
 
 ## Como atualizar

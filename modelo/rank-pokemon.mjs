@@ -6,8 +6,9 @@
 // separate TM list also passes the TMs). Damage moves follow the main attack stat (mainStat).
 // The rules and their sources are summarised in referencia/mecanicas.md.
 import {
-  HIGH_CRIT, LEGENDARY_DEX, NATURES as NATURE_LIST, OFF_GCD_SECONDS, NATURE_STATS, STATS, clamp, mulberry32 as rng, normalizeName,
+  HIGH_CRIT, LEGENDARY_DEX, NATURES as NATURE_LIST, OFF_GCD_SECONDS, NATURE_STATS, STATS, LAST_OLD_DEX, clamp, inheritsFrom, mulberry32 as rng, normalizeName,
 } from './core.mjs';
+import { discTiles, modeledPower, moveHits, moveTiles, patternOf } from './patterns.mjs';
 import { buildHuntData } from './hunt-data.mjs';
 import { displayLevel, estimateHunt, gcdMs, huntCeiling, huntTable, makeMon, packSize, spawnRate, statsOf, viable } from './hunt-sim.mjs';
 
@@ -119,9 +120,12 @@ const PVP_DUEL_WEIGHT = 0.8;
 const WILD_ATTACK_SECONDS = 1.2;
 const BATTLE_COOLDOWN = {
   RECOVER: 30, SOFT_BOILED: 30, MILK_DRINK: 30, SLACK_OFF: 30, MOONLIGHT: 30, MORNING_SUN: 30,
-  SYNTHESIS: 30, REST: 45, HYPNOSIS: 20, SLEEP_POWDER: 20, SPORE: 20, SING: 20, LOVELY_KISS: 20, GRASS_WHISTLE: 20,
+  SYNTHESIS: 30, REST: 45, HYPNOSIS: 20, SLEEP_POWDER: 20, SPORE: 20, SING: 20, LOVELY_KISS: 20, GRASS_WHISTLE: 20, DARK_VOID: 20,
 };
 const BATTLE_HEALS = 4;
+// Heals that count toward that limit (arena.battleHeals.moves). The game leaves Roost, Heal Order, Aqua
+// Ring and Wish out of the list: they are only held back by their own cooldown.
+const COUNTED_HEALS = new Set(['RECOVER', 'SOFT_BOILED', 'MILK_DRINK', 'SLACK_OFF', 'MOONLIGHT', 'MORNING_SUN', 'SYNTHESIS', 'REST', 'SWALLOW', 'LIFE_DEW']);
 const STATUS = {
   par: { gcdMult: 1.5, fail: 0.25 }, brn: { tick: 1 / 16, physMult: 0.5 }, psn: { tick: 1 / 16 },
   tox: { tick: 1 / 32, rampMax: 5 }, conf: { selfHit: 0.33 }, attract: { fail: 0.25 }, immuneSeconds: 8,
@@ -132,27 +136,11 @@ const PVE_SECONDS = 60;
 // AUTO (hunting and Ranked duels) casts a boost or a foe debuff once and only casts it again after it
 // wears off, so stages never stack past what a single use gives (Swords Dance +2, Howl +1).
 const HEAL_EFFECTS = new Set(['EFFECT_RESTORE_HP', 'EFFECT_SOFTBOILED', 'EFFECT_MORNING_SUN', 'EFFECT_SYNTHESIS', 'EFFECT_MOONLIGHT', 'EFFECT_WISH']);
-// Tiles of a disc of this radius (the game's circles, fields, areas and leaps).
-export function discTiles(radius) {
-  let tiles = 0;
-  for (let dx = -radius; dx <= radius; dx++) for (let dy = -radius; dy <= radius; dy++) if (dx * dx + dy * dy <= radius * radius) tiles++;
-  return tiles;
-}
 // Expected wild Pokémon hit by one use during a hunt, from the move's shape and size.
 export function huntTargets(move, pack = PACK_SIZE) {
-  const radius = Math.max(1, Math.round(move.radius ?? 1));
-  let extraTiles;
-  switch (move.target) {
-    case 'cone': extraTiles = Math.round(Math.PI * radius * radius / 4); break;   // a quarter disc in front
-    case 'circle': case 'field': extraTiles = discTiles(radius) - 2; break;       // around the user, minus its tile and the target's
-    case 'area': case 'leap': extraTiles = discTiles(radius) - 1; break;          // around the aimed tile
-    case 'beam': extraTiles = (move.range ?? 6) * (move.width ?? 1) - 1; break;   // everyone in the strip (Psychic: 3 wide)
-    case 'dash': case 'projectile':
-      if (!move.pierce) return 1;
-      extraTiles = (move.range ?? 4) - 1;                                         // piercing line (Megahorn, Wing Attack, Low Kick, Night Shade)
-      break;
-    default: return 1;                                                            // melee, homing, non-piercing projectile/dash, rampage
-  }
+  // The game's own tiles (patterns.mjs): cones, discs, beams, piercing lines and the drawings of Sinnoh.
+  const extraTiles = moveTiles(move) - 1;
+  if (extraTiles <= 0) return 1;   // melee, homing, non-piercing projectile or dash, rampage, leaps of radius 0
   // More wild ones cover more ground: PACK_SPREAD_TILES for a pack of 3, in proportion for more.
   return 1 + (pack - 1) * clamp(0, 1, extraTiles / (PACK_SPREAD_TILES * (pack - 1) / (PACK_SIZE - 1)));
 }
@@ -161,6 +149,14 @@ export function areaMultiplier(targets) {
   return targets <= 2 ? 1 + (targets - 1) * (2 * AREA_FACTOR - 1) : targets * AREA_FACTOR;
 }
 export function escapeTiles(move) {
+  // A drawing of its own has gaps (Cross Chop's X, Seed Bomb's checkerboard) or ends early: the steps of a
+  // disc with as many tiles, capped by the plain shape's.
+  const pattern = patternOf(move);
+  if (pattern) {
+    let size = 1;
+    while (discTiles(size) < pattern.tiles.length) size++;
+    return pattern.at === 'target' ? size : Math.max(1, Math.round(size / 2));
+  }
   const radius = Math.max(1, Math.round(move.radius ?? 1));
   if (move.target === 'area' || move.target === 'leap') return radius;
   if (move.target === 'cone' || move.target === 'circle' || move.target === 'field') return Math.max(1, Math.round(radius / 2));
@@ -180,6 +176,9 @@ export function dodgeChance(move) {
   // The game flags each move as dodgeable or not; older snapshots fall back to the shape.
   const dodgeable = typeof move.dodge === 'boolean' ? move.dodge : TELEGRAPH_SHAPES.has(move.target);
   if (!dodgeable || move.target === 'melee' || move.target === 'homing') return 0;
+  // Ice Shard: five stones, one per second, in a straight line from the user. Whoever moves out of the line
+  // avoids the next ones (estimated as the reference opponents' own dodging).
+  if (move.volley) return INCOMING_DODGE;
   return clamp(0, DODGE_MAX, (warningSeconds(move) - DODGE_MIN_CAST - (escapeTiles(move) - 1) * STEP_SECONDS.normal) * DODGE_PER_SECOND);
 }
 // How far the move reaches from the user, in tiles (melee and self moves: 1).
@@ -264,9 +263,14 @@ const ABILITY_TIER_OVERRIDES = {
   242: { tier: 'UU', reason: 'sem Natural Cure nem troca no duelo' },
   277: { tier: 'NU', reason: 'sem Guts no jogo' },
   110: { tier: 'UU', reason: 'sem Levitate no jogo' },
+  // Sinnoh (Gen 4 tiers), same criteria.
+  437: { tier: 'UU', reason: 'sem Levitate no jogo' },
+  469: { tier: 'UU', reason: 'sem Speed Boost nem Tinted Lens no jogo' },
+  474: { tier: 'UU', reason: 'sem Adaptability no jogo' },
 };
 const TIER_POINTS = {
-  Uber: 100, OU: 90, UUBL: 80, UU: 72, RUBL: 66, RU: 62, NUBL: 58, NU: 54, PUBL: 50, PU: 46, ZUBL: 43, ZU: 40,
+  AG: 100, Uber: 100, OU: 90, '(OU)': 80,   // (OU): too strong for UU, too little used for OU
+  UUBL: 80, UU: 72, RUBL: 66, RU: 62, NUBL: 58, NU: 54, PUBL: 50, PU: 46, ZUBL: 43, ZU: 40,
 };
 
 export const tierShares = { S: 0.08, A: 0.25, B: 0.5, C: 0.8 };
@@ -359,11 +363,10 @@ function classify(move, types, rules = {}) {
   if (move.category === 'physical' || move.category === 'special') {
     const fixed = FIXED_DAMAGE[move.effect];
     const superFang = move.effect === 'EFFECT_SUPER_FANG';
-    const power = move.combatPower ?? move.power;
+    const power = modeledPower(move);
     if (!fixed && !superFang && !(Number.isFinite(power) && power > 0)) return null;
     if (!Number.isFinite(move.cooldown) || move.cooldown <= 0) return null;
-    const hits = move.hits ?? move.estimatedHits ?? (move.effect === 'EFFECT_MULTI_HIT' ? 3
-      : ['EFFECT_DOUBLE_HIT', 'EFFECT_TWINEEDLE'].includes(move.effect) ? 2 : 1);
+    const hits = moveHits(move);
     return {
       ...base, kind: 'damage', power: power ?? 0, hits,
       fixed: fixed ? fixed() : null, levelDamage: move.effect === 'EFFECT_LEVEL_DAMAGE', superFang,
@@ -384,8 +387,8 @@ function classify(move, types, rules = {}) {
     };
   }
   if (move.category !== 'status') return null;
-  if (HEAL_EFFECTS.has(move.effect)) return { ...base, kind: 'heal', heal: 0.5 };
-  if (move.effect === 'EFFECT_REST') return { ...base, kind: 'heal', heal: 1, restSleep: 3 };
+  if (HEAL_EFFECTS.has(move.effect)) return { ...base, kind: 'heal', heal: 0.5, counted: COUNTED_HEALS.has(key) };
+  if (move.effect === 'EFFECT_REST') return { ...base, kind: 'heal', heal: 1, restSleep: 3, counted: true };
   if (!base.effects.some(modeledEffect)) return null;
   // Belly Drum costs half of the maximum HP, as in Gen 3.
   return { ...base, kind: 'status', hpCost: move.effect === 'EFFECT_BELLY_DRUM' ? 0.5 : 0 };
@@ -798,7 +801,7 @@ function duel(stats, moves, types, opponent, seed) {
     const relevantFoeStat = { atk: true, spa: true, def: attacking.has('atk'), spd: attacking.has('spa'), spe: true, acc: true };
     const want = index => {
       const move = underWeather(moves[index], user, now);
-      if (move.kind === 'heal') return user.hp < user.maxHp * 0.5 && user.heals < BATTLE_HEALS ? 100 : -1;
+      if (move.kind === 'heal') return user.hp < user.maxHp * 0.5 && (!move.counted || user.heals < BATTLE_HEALS) ? 100 : -1;
       if (move.kind === 'damage') {
         if (move.needsSleep && !sleeping(foe, now)) return -1;
         const dmg = hitDamage(move, user, foe, now, coverage);
@@ -862,7 +865,7 @@ function duel(stats, moves, types, opponent, seed) {
     castUntil = now + move.cast + (move.lock ?? 0);
     scheduleNext();
     if (move.kind === 'heal') {
-      user.heals++;
+      if (move.counted) user.heals++;
       user.hp = Math.min(user.maxHp, user.hp + user.maxHp * move.heal);
       if (move.restSleep) user.major = { kind: 'slp', until: now + move.restSleep, ticks: 0 };
       return;
@@ -1710,7 +1713,7 @@ function lineageMoves(id, byId, predecessors) {
       const key = moveKey(move);
       if (!moves.has(key)) moves.set(key, move);
     }
-    for (const parent of predecessors.get(dex) ?? []) visit(parent);
+    for (const parent of predecessors.get(dex) ?? []) if (inheritsFrom(dex, parent)) visit(parent);
   }
   visit(id);
   return Array.from(moves.values());
@@ -1870,10 +1873,10 @@ function quantile(sorted, share) {
   return sorted[index];
 }
 
-function finishScores(profiles, baseline = null) {
+function finishScores(profiles) {
   const normal = profiles.filter(profile => !profile.isMega && !LEGENDARY_DEX.has(Number(profile.id)));
-  const topKph = baseline?.topKph ?? Math.max(1, ...normal.map(profile => profile.pve.kph ?? 0));
-  const topBoss = baseline?.topBoss ?? Math.max(...normal.map(profile => profile.boss.dps));
+  const topKph = Math.max(1, ...normal.map(profile => profile.pve.kph ?? 0));
+  const topBoss = Math.max(...normal.map(profile => profile.boss.dps));
   for (const profile of profiles) {
     profile.pve.score ??= Math.round(1000 * (profile.pve.kph ?? 0) / topKph) / 10;
     profile.boss.score = Math.round(1000 * profile.boss.dps / topBoss) / 10;
@@ -1884,23 +1887,18 @@ function finishScores(profiles, baseline = null) {
     profile.general = { score: Math.round((profile.pve.score + profile.boss.score + profile.pvp.score) / 3 * 10) / 10 };
   }
   const thresholds = {};
-  const topBossVs = {};
   // Each legendary boss: 100 = the normal species with the most damage against it; tiers by percentile.
-  const bossIds = Object.keys((baseline ? profiles : normal).find(profile => profile.boss.vs)?.boss.vs ?? {});
+  const bossIds = Object.keys(normal.find(profile => profile.boss.vs)?.boss.vs ?? {});
   if (bossIds.length) thresholds.bossVs = {};
   for (const id of bossIds) {
-    const top = baseline?.topBossVs?.[id] ?? Math.max(...normal.map(profile => profile.boss.vs?.[id]?.dps ?? 0));
-    topBossVs[id] = top;
+    const top = Math.max(...normal.map(profile => profile.boss.vs?.[id]?.dps ?? 0));
     for (const profile of profiles) {
       const versus = profile.boss.vs?.[id];
       if (versus) versus.score = Math.round(1000 * versus.dps / top) / 10;
     }
-    const cut = baseline?.thresholds?.bossVs?.[id] ?? (() => {
-      const scores = normal.map(profile => profile.boss.vs?.[id]?.score ?? 0).sort((a, b) => b - a);
-      const next = Object.fromEntries(Object.entries(tierShares).map(([tier, share]) => [tier, quantile(scores, share)]));
-      next.D = 0;
-      return next;
-    })();
+    const scores = normal.map(profile => profile.boss.vs?.[id]?.score ?? 0).sort((a, b) => b - a);
+    const cut = Object.fromEntries(Object.entries(tierShares).map(([tier, share]) => [tier, quantile(scores, share)]));
+    cut.D = 0;
     thresholds.bossVs[id] = cut;
     for (const profile of profiles) {
       const versus = profile.boss.vs?.[id];
@@ -1911,14 +1909,10 @@ function finishScores(profiles, baseline = null) {
     }
   }
   for (const mode of ['pve', 'pvp', 'boss', 'general']) {
-    if (baseline?.thresholds?.[mode]) {
-      thresholds[mode] = baseline.thresholds[mode];
-    } else {
-      const scores = normal.map(profile => profile[mode].score).sort((a, b) => b - a);
-      thresholds[mode] = Object.fromEntries(Object.entries(tierShares)
-        .map(([tier, share]) => [tier, quantile(scores, share)]));
-      thresholds[mode].D = 0;
-    }
+    const scores = normal.map(profile => profile[mode].score).sort((a, b) => b - a);
+    thresholds[mode] = Object.fromEntries(Object.entries(tierShares)
+      .map(([tier, share]) => [tier, quantile(scores, share)]));
+    thresholds[mode].D = 0;
     for (const profile of profiles) {
       const score = profile[mode].score;
       profile[mode].tier = ['S', 'A', 'B', 'C'].find(tier => score >= thresholds[mode][tier]) ?? 'D';
@@ -1948,7 +1942,7 @@ function finishScores(profiles, baseline = null) {
     const smogon = pvp.smogon;
     let note = `Duelo de referência: ${pvp.duel.toLocaleString('pt-BR')}/100 (perfil ${ROLE_NAMES[pvp.role]}).`;
     if (smogon) {
-      const genLabel = smogon.generation ? `Gen ${smogon.generation}` : 'Gen 3';
+      const genLabel = `Gen ${smogon.generation ?? (Number(profile.id) > LAST_OLD_DEX ? 4 : 3)}`;
       note += ` ${genLabel}: ${smogon.tier ?? 'sem tier'}${smogon.tierNote ? ` (${smogon.tierNote})` : ''}`;
       if (smogon.set) {
         note += `; set "${smogon.set}" com ${smogon.covered}/${smogon.slots} golpes por nível`
@@ -1961,7 +1955,7 @@ function finishScores(profiles, baseline = null) {
       delete mode.value;
     }
   }
-  return { thresholds, scaling: { topKph, topBoss, topBossVs } };
+  return thresholds;
 }
 
 // machines: optional HM/TM entries ({ move, dex }) whose moves join the pool of compatible species.
@@ -2068,7 +2062,7 @@ export function guideProfiler(rows, options) {
 
 // precomputed: {id: profile or null} from guideProfiler (other processes); the rest is computed here.
 export function buildGuide(rows, options = {}) {
-  const { megaForms = [], competitive = null, only = null, precomputed = null, baseline = null } = options;
+  const { megaForms = [], competitive = null, only = null, precomputed = null } = options;
   const setup = guideSetup(rows, options);
   const fromCache = id => (precomputed && id in precomputed ? precomputed[id] : undefined);
   const { species, finalDex } = finalSpecies(rows);
@@ -2101,10 +2095,10 @@ export function buildGuide(rows, options = {}) {
     const variants = row.finals.flatMap(id => variantsByBase.get(id) ?? []);
     if (variants.length) row.variants = variants;
   }
-  const { thresholds: tierThresholds, scaling } = finishScores(Object.values(profiles), baseline);
+  const tierThresholds = finishScores(Object.values(profiles));
   return {
     sourceUrl, competitiveSources: competitive?.sources ?? null,
-    tierThresholds, scaling, species, profiles, missingProfiles, huntWild,
+    tierThresholds, species, profiles, missingProfiles, huntWild,
   };
 }
 

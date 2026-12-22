@@ -42,10 +42,11 @@ const ROLES = {
 const RANK_PAGE_SIZE = 10;
 const PRIORITY_IV = 28;
 const TIERS = ['S', 'A', 'B', 'C', 'D'];
-// Legendary and mythical Pokémon from generations 1–3.
+// Legendary and mythical Pokémon from generations 1–4.
 const LEGENDARY_DEX = new Set([
   144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251,
   377, 378, 379, 380, 381, 382, 383, 384, 385, 386,
+  480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493,
 ]);
 const CATEGORIES = { normal: 'Espécies normais', special: 'Lendários e Megas', all: 'Todas' };
 function profileCategory(profile) {

@@ -2,6 +2,7 @@
 // move, the ball values and the capture price of each species in each hunt. Used by build-tierlist-page.mjs,
 // which embeds it in tierlist.html and writes web/src/data/league.json for the beta page.
 import { captureMargin, captureRules } from './capture.mjs';
+import { inheritsFrom } from './core.mjs';
 
 export function buildLeagueData(snapshot) {
   if (!snapshot.league) return null;
@@ -19,7 +20,7 @@ export function buildLeagueData(snapshot) {
   for (const line of Object.values(data.parents)) {
     const next = line[0];
     for (const [parent, details] of Object.entries(data.pokemon)) {
-      if (details.evolutions.some(rule => rule.into === next)) line.push(Number(parent));
+      if (inheritsFrom(next, Number(parent)) && details.evolutions.some(rule => rule.into === next)) line.push(Number(parent));
     }
   }
   for (const line of Object.values(data.parents)) {

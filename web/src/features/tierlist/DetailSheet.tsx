@@ -65,7 +65,7 @@ function Detail({ entry, mode, moveSet, bossId }: { entry: Entry; mode: ListMode
           <ScoreBox label="Geral" tier={list.general.tier} score={list.general.score} />
           {(['pve', 'boss', 'pvp'] as const).map(key => <ScoreBox key={key} label={LIST_NAMES[key]} tier={list[key].tier} score={list[key].score} icon={key} />)}
         </div>
-        {moveSet === 'tm' && <p className="text-xs text-muted-foreground">Lista com TMs: inclui também as TMs raras da TM Box (HMs e Mini TMs já entram na lista sem TMs).</p>}
+        {moveSet === 'tm' && <p className="text-xs text-muted-foreground">Lista com TMs: inclui também as TMs raras da TM Box e da Sinnoh TM Box (HMs e Mini TMs já entram na lista sem TMs).</p>}
       </SheetHeader>
       <Tabs defaultValue={first} className="gap-4 p-4">
         <TabsList className="w-full">
@@ -113,7 +113,7 @@ function BuildDetail({ build, kind }: { build: Build; kind: ListKey }) {
         <ul className="grid gap-0.5 text-sm text-muted-foreground">
           {/* The Hunt note is the same sentence for every Pokémon (what the list measures): it lives in the help. */}
           {kind !== 'pve' && build.note && noteLines(build.note).filter(Boolean).map(line => <li key={line}><MoveText text={line} onOpen={openMove} /></li>)}
-          {kind === 'pvp' && build.gen3 && <li>Gen 3: {build.gen3}{build.slots ? ` · ${build.covered}/${build.slots} golpes do set` : ''}</li>}
+          {kind === 'pvp' && build.gen3 && <li>Smogon (Gen {build.gen ?? 3}): {build.gen3}{build.slots ? ` · ${build.covered}/${build.slots} golpes do set` : ''}</li>}
         </ul>
       </div>
       {build.warn?.length ? (

@@ -12,7 +12,7 @@ export interface Build {
   tier: Tier; score: number; role: string; moves: string[]; machine: string[]; fillers?: string[]; alts?: MoveAlt[];
   natures: string[]; priority: string[]; note?: string;
   warn?: string[]; levels?: { lv: number; options: HuntOption[] }[]; why?: string[]; strong?: string[][];
-  gen3?: string; covered?: number; slots?: number;
+  gen3?: string; gen?: number; covered?: number; slots?: number;
   /** Against each boss, packed: [score, tier, move indexes in moves, HM/TM mask, damage per second]. */
   vs?: Record<string, [number, Tier, number[], number, number]>;
 }
@@ -26,7 +26,7 @@ export interface MoveRow {
   name: string; type: string; category: string; power: number | null; hits: number; accuracy: number | null; cooldown: number | null;
   cast: number | null; shape: string; range: number | null; radius: number | null; reach: number; damage: number | null; tiles: number; targets: number; huntMult: number;
   dodge: number; dps: number | null; hunt: number | null; pvp: number | null; kind: string; fixed: boolean; variable: boolean;
-  learn: number; machine: string | null; desc: string; huntTier: Tier | null; pvpTier: Tier | null;
+  learn: number; machine: string | null; box?: string; desc: string; huntTier: Tier | null; pvpTier: Tier | null;
 }
 export interface Boss { id: string; dex: number; name: string; types: string[]; def: number; spd: number }
 export interface BossGroup { key: string; name: string; lead: string; items: { id: string; level?: number | null; hp?: number | null }[] }

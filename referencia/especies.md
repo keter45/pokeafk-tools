@@ -4,7 +4,7 @@ Gerado por `build-reference.mjs`. Ataque principal pelos atributos base: Atq ou 
 Os golpes de dano recomendados seguem o principal (o misto usa os dois). Intervalo = espera mínima entre golpes no nível 100, IV 31, natureza neutra.
 A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocidade e paralisia (veja `mecanicas.md`).
 
-## Físico (Atq) (179)
+## Físico (Atq) (222)
 
 | # | Espécie | Tipos | PS | Atq | Def | Atq. Esp. | Def. Esp. | Vel | Total | Intervalo | Evolui |
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -59,7 +59,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 106 | Hitmonlee | fighting | 50 | 120 | 53 | 35 | 110 | 87 | 455 | 1,11 s | — |
 | 107 | Hitmonchan | fighting | 50 | 105 | 79 | 35 | 110 | 76 | 455 | 1,17 s | — |
 | 111 | Rhyhorn | ground/rock | 80 | 85 | 95 | 30 | 30 | 25 | 345 | 1,74 s | sim |
-| 112 | Rhydon | ground/rock | 105 | 130 | 120 | 45 | 45 | 40 | 485 | 1,49 s | — |
+| 112 | Rhydon | ground/rock | 105 | 130 | 120 | 45 | 45 | 40 | 485 | 1,49 s | sim |
 | 115 | Kangaskhan | normal | 105 | 95 | 80 | 40 | 80 | 90 | 490 | 1,1 s | — |
 | 115-mega | Mega Kangaskhan | normal | 105 | 125 | 100 | 60 | 100 | 100 | 590 | 1,05 s | — |
 | 118 | Goldeen | water | 45 | 67 | 60 | 35 | 50 | 63 | 320 | 1,26 s | sim |
@@ -89,12 +89,12 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 168 | Ariados | bug/poison | 70 | 90 | 70 | 60 | 60 | 40 | 390 | 1,49 s | — |
 | 169 | Crobat | poison/flying | 85 | 90 | 80 | 70 | 80 | 130 | 535 | 0,94 s | — |
 | 185 | Sudowoodo | rock | 70 | 100 | 115 | 30 | 65 | 30 | 410 | 1,64 s | — |
-| 190 | Aipom | normal | 55 | 70 | 55 | 40 | 55 | 85 | 360 | 1,12 s | — |
+| 190 | Aipom | normal | 55 | 70 | 55 | 40 | 55 | 85 | 360 | 1,12 s | sim |
 | 194 | Wooper | water/ground | 55 | 45 | 45 | 25 | 25 | 15 | 210 | 1,98 s | sim |
 | 195 | Quagsire | water/ground | 95 | 85 | 85 | 65 | 65 | 35 | 430 | 1,56 s | — |
 | 204 | Pineco | bug | 50 | 65 | 90 | 35 | 35 | 15 | 290 | 1,98 s | sim |
 | 205 | Forretress | bug/steel | 75 | 90 | 140 | 60 | 60 | 40 | 465 | 1,49 s | — |
-| 207 | Gligar | ground/flying | 65 | 75 | 105 | 35 | 65 | 85 | 430 | 1,12 s | — |
+| 207 | Gligar | ground/flying | 65 | 75 | 105 | 35 | 65 | 85 | 430 | 1,12 s | sim |
 | 208 | Steelix | steel/ground | 75 | 85 | 200 | 55 | 65 | 30 | 510 | 1,64 s | — |
 | 208-mega | Mega Steelix | steel/ground | 75 | 125 | 230 | 55 | 95 | 30 | 610 | 1,64 s | — |
 | 209 | Snubbull | fairy | 60 | 80 | 50 | 40 | 40 | 30 | 300 | 1,64 s | sim |
@@ -104,11 +104,11 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 212-mega | Mega Scizor | bug/steel | 70 | 150 | 140 | 65 | 100 | 75 | 600 | 1,18 s | — |
 | 214 | Heracross | bug/fighting | 80 | 125 | 75 | 40 | 95 | 85 | 500 | 1,12 s | — |
 | 214-mega | Mega Heracross | bug/fighting | 80 | 185 | 115 | 40 | 105 | 75 | 600 | 1,18 s | — |
-| 215 | Sneasel | dark/ice | 55 | 95 | 55 | 35 | 75 | 115 | 430 | 0,99 s | — |
+| 215 | Sneasel | dark/ice | 55 | 95 | 55 | 35 | 75 | 115 | 430 | 0,99 s | sim |
 | 216 | Teddiursa | normal | 60 | 80 | 50 | 50 | 50 | 40 | 330 | 1,49 s | sim |
 | 217 | Ursaring | normal | 90 | 130 | 75 | 75 | 75 | 55 | 500 | 1,33 s | — |
 | 220 | Swinub | ice/ground | 50 | 50 | 40 | 30 | 30 | 50 | 250 | 1,38 s | sim |
-| 221 | Piloswine | ice/ground | 100 | 100 | 80 | 60 | 60 | 50 | 450 | 1,38 s | — |
+| 221 | Piloswine | ice/ground | 100 | 100 | 80 | 60 | 60 | 50 | 450 | 1,38 s | sim |
 | 227 | Skarmory | steel/flying | 65 | 80 | 140 | 40 | 70 | 70 | 465 | 1,21 s | — |
 | 231 | Phanpy | ground | 90 | 60 | 60 | 40 | 40 | 40 | 330 | 1,49 s | sim |
 | 232 | Donphan | ground | 90 | 120 | 120 | 60 | 60 | 50 | 500 | 1,38 s | — |
@@ -173,7 +173,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 354 | Banette | ghost | 64 | 115 | 65 | 83 | 63 | 65 | 455 | 1,25 s | — |
 | 354-mega | Mega Banette | ghost | 64 | 165 | 75 | 93 | 83 | 75 | 555 | 1,18 s | — |
 | 355 | Duskull | ghost | 20 | 40 | 90 | 30 | 90 | 25 | 295 | 1,74 s | sim |
-| 356 | Dusclops | ghost | 40 | 70 | 130 | 60 | 130 | 25 | 455 | 1,74 s | — |
+| 356 | Dusclops | ghost | 40 | 70 | 130 | 60 | 130 | 25 | 455 | 1,74 s | sim |
 | 359 | Absol | dark | 65 | 130 | 60 | 75 | 60 | 75 | 465 | 1,18 s | — |
 | 359-mega | Mega Absol | dark | 65 | 150 | 60 | 115 | 60 | 115 | 565 | 0,99 s | — |
 | 369 | Relicanth | water/rock | 100 | 90 | 130 | 45 | 65 | 55 | 485 | 1,33 s | — |
@@ -187,8 +187,51 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 376-mega | Mega Metagross | steel/psychic | 80 | 145 | 150 | 105 | 110 | 110 | 700 | 1,01 s | — |
 | 377 | Regirock | rock | 80 | 100 | 200 | 50 | 100 | 50 | 580 | 1,38 s | — |
 | 383 | Groudon | ground | 100 | 150 | 140 | 100 | 90 | 90 | 670 | 1,1 s | — |
+| 387 | Turtwig | grass | 55 | 68 | 64 | 45 | 55 | 31 | 318 | 1,63 s | sim |
+| 388 | Grotle | grass | 75 | 89 | 85 | 55 | 65 | 36 | 405 | 1,55 s | sim |
+| 389 | Torterra | grass/ground | 95 | 109 | 105 | 75 | 85 | 56 | 525 | 1,32 s | — |
+| 396 | Starly | normal/flying | 40 | 55 | 30 | 30 | 30 | 60 | 245 | 1,29 s | sim |
+| 397 | Staravia | normal/flying | 55 | 75 | 50 | 40 | 40 | 80 | 340 | 1,15 s | sim |
+| 398 | Staraptor | normal/flying | 85 | 120 | 70 | 50 | 50 | 100 | 475 | 1,05 s | — |
+| 399 | Bidoof | normal | 59 | 45 | 40 | 35 | 40 | 31 | 250 | 1,63 s | sim |
+| 400 | Bibarel | normal/water | 79 | 85 | 60 | 55 | 60 | 71 | 410 | 1,21 s | — |
+| 402 | Kricketune | bug | 77 | 85 | 51 | 55 | 51 | 65 | 384 | 1,25 s | — |
+| 403 | Shinx | electric | 45 | 65 | 34 | 40 | 34 | 45 | 263 | 1,43 s | sim |
+| 404 | Luxio | electric | 60 | 85 | 49 | 60 | 49 | 60 | 363 | 1,29 s | sim |
+| 405 | Luxray | electric | 80 | 120 | 79 | 95 | 79 | 70 | 523 | 1,21 s | — |
+| 408 | Cranidos | rock | 67 | 125 | 40 | 30 | 30 | 58 | 350 | 1,31 s | sim |
+| 409 | Rampardos | rock | 97 | 165 | 60 | 65 | 50 | 58 | 495 | 1,31 s | — |
+| 419 | Floatzel | water | 85 | 105 | 55 | 85 | 50 | 115 | 495 | 0,99 s | — |
+| 424 | Ambipom | normal | 75 | 100 | 66 | 60 | 66 | 115 | 482 | 0,99 s | — |
+| 427 | Buneary | normal | 55 | 66 | 44 | 44 | 56 | 85 | 350 | 1,12 s | sim |
+| 428 | Lopunny | normal | 65 | 76 | 84 | 54 | 96 | 105 | 480 | 1,03 s | — |
+| 430 | Honchkrow | dark/flying | 100 | 125 | 52 | 105 | 52 | 71 | 505 | 1,21 s | — |
+| 431 | Glameow | normal | 49 | 55 | 42 | 42 | 37 | 85 | 310 | 1,12 s | sim |
+| 432 | Purugly | normal | 71 | 82 | 64 | 64 | 59 | 112 | 452 | 1 s | — |
+| 434 | Stunky | poison/dark | 63 | 63 | 47 | 41 | 41 | 74 | 329 | 1,19 s | sim |
+| 435 | Skuntank | poison/dark | 103 | 93 | 67 | 71 | 61 | 84 | 479 | 1,13 s | — |
+| 438 | Bonsly | rock | 50 | 80 | 95 | 10 | 45 | 10 | 290 | 2 s | sim |
+| 443 | Gible | dragon/ground | 58 | 70 | 45 | 40 | 45 | 42 | 300 | 1,47 s | sim |
+| 444 | Gabite | dragon/ground | 68 | 90 | 65 | 50 | 55 | 82 | 410 | 1,14 s | sim |
+| 445 | Garchomp | dragon/ground | 108 | 130 | 95 | 80 | 85 | 102 | 600 | 1,04 s | — |
+| 446 | Munchlax | normal | 135 | 85 | 40 | 40 | 85 | 5 | 390 | 2 s | sim |
+| 447 | Riolu | fighting | 40 | 70 | 40 | 35 | 40 | 60 | 285 | 1,29 s | sim |
+| 449 | Hippopotas | ground | 68 | 72 | 78 | 38 | 42 | 32 | 330 | 1,61 s | sim |
+| 450 | Hippowdon | ground | 108 | 112 | 118 | 68 | 72 | 47 | 525 | 1,41 s | — |
+| 451 | Skorupi | poison/bug | 40 | 50 | 90 | 30 | 55 | 65 | 330 | 1,25 s | sim |
+| 452 | Drapion | poison/dark | 70 | 90 | 110 | 60 | 75 | 95 | 500 | 1,07 s | — |
+| 454 | Toxicroak | poison/fighting | 83 | 106 | 65 | 86 | 65 | 85 | 490 | 1,12 s | — |
+| 461 | Weavile | dark/ice | 70 | 120 | 65 | 45 | 85 | 125 | 510 | 0,95 s | — |
+| 464 | Rhyperior | ground/rock | 115 | 140 | 130 | 55 | 55 | 40 | 535 | 1,49 s | — |
+| 466 | Electivire | electric | 75 | 123 | 67 | 95 | 85 | 95 | 540 | 1,07 s | — |
+| 470 | Leafeon | grass | 65 | 110 | 130 | 60 | 65 | 95 | 525 | 1,07 s | — |
+| 472 | Gliscor | ground/flying | 75 | 95 | 125 | 45 | 75 | 95 | 510 | 1,07 s | — |
+| 473 | Mamoswine | ice/ground | 110 | 130 | 80 | 70 | 60 | 80 | 530 | 1,15 s | — |
+| 475 | Gallade | psychic/fighting | 68 | 125 | 65 | 65 | 115 | 80 | 518 | 1,15 s | — |
+| 477 | Dusknoir | ghost | 45 | 100 | 135 | 65 | 135 | 45 | 525 | 1,43 s | — |
+| 486 | Regigigas | normal | 110 | 160 | 110 | 80 | 110 | 100 | 670 | 1,05 s | — |
 
-## Especial (Atq. Esp.) (134)
+## Especial (Atq. Esp.) (162)
 
 | # | Espécie | Tipos | PS | Atq | Def | Atq. Esp. | Def. Esp. | Vel | Total | Intervalo | Evolui |
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -221,7 +264,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 80 | Slowbro | water/psychic | 95 | 75 | 110 | 100 | 80 | 30 | 490 | 1,64 s | — |
 | 80-mega | Mega Slowbro | water/psychic | 95 | 75 | 180 | 130 | 80 | 30 | 590 | 1,64 s | — |
 | 81 | Magnemite | electric/steel | 25 | 35 | 70 | 95 | 55 | 45 | 325 | 1,43 s | sim |
-| 82 | Magneton | electric/steel | 50 | 60 | 95 | 120 | 70 | 70 | 465 | 1,21 s | — |
+| 82 | Magneton | electric/steel | 50 | 60 | 95 | 120 | 70 | 70 | 465 | 1,21 s | sim |
 | 92 | Gastly | ghost/poison | 30 | 35 | 30 | 100 | 35 | 80 | 310 | 1,15 s | sim |
 | 93 | Haunter | ghost/poison | 45 | 50 | 45 | 115 | 55 | 95 | 405 | 1,07 s | sim |
 | 94 | Gengar | ghost/poison | 60 | 65 | 60 | 130 | 75 | 110 | 500 | 1,01 s | — |
@@ -231,7 +274,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 102 | Exeggcute | grass/psychic | 60 | 40 | 80 | 60 | 45 | 40 | 325 | 1,49 s | sim |
 | 103 | Exeggutor | grass/psychic | 95 | 95 | 85 | 125 | 65 | 55 | 520 | 1,33 s | — |
 | 113 | Chansey | normal | 250 | 5 | 5 | 35 | 105 | 50 | 450 | 1,38 s | sim |
-| 114 | Tangela | grass | 65 | 55 | 115 | 100 | 40 | 60 | 435 | 1,29 s | — |
+| 114 | Tangela | grass | 65 | 55 | 115 | 100 | 40 | 60 | 435 | 1,29 s | sim |
 | 116 | Horsea | water | 30 | 40 | 70 | 70 | 25 | 60 | 295 | 1,29 s | sim |
 | 117 | Seadra | water | 55 | 65 | 95 | 95 | 45 | 85 | 440 | 1,12 s | sim |
 | 120 | Staryu | water | 30 | 45 | 55 | 70 | 55 | 85 | 340 | 1,12 s | sim |
@@ -259,7 +302,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 173 | Cleffa | fairy | 50 | 25 | 28 | 45 | 55 | 15 | 218 | 1,98 s | sim |
 | 174 | Igglybuff | normal/fairy | 90 | 30 | 15 | 40 | 20 | 15 | 210 | 1,98 s | sim |
 | 175 | Togepi | fairy | 35 | 20 | 65 | 40 | 65 | 20 | 245 | 1,85 s | sim |
-| 176 | Togetic | fairy/flying | 55 | 40 | 85 | 80 | 105 | 40 | 405 | 1,49 s | — |
+| 176 | Togetic | fairy/flying | 55 | 40 | 85 | 80 | 105 | 40 | 405 | 1,49 s | sim |
 | 177 | Natu | psychic/flying | 40 | 50 | 45 | 70 | 45 | 70 | 320 | 1,21 s | sim |
 | 178 | Xatu | psychic/flying | 65 | 75 | 70 | 95 | 70 | 95 | 470 | 1,07 s | — |
 | 179 | Mareep | electric | 55 | 40 | 40 | 65 | 45 | 35 | 280 | 1,56 s | sim |
@@ -268,10 +311,10 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 181-mega | Mega Ampharos | electric/dragon | 90 | 95 | 105 | 165 | 110 | 45 | 610 | 1,43 s | — |
 | 186 | Politoed | water | 90 | 75 | 75 | 90 | 100 | 70 | 500 | 1,21 s | — |
 | 192 | Sunflora | grass | 75 | 75 | 55 | 105 | 85 | 30 | 425 | 1,64 s | — |
-| 193 | Yanma | bug/flying | 65 | 65 | 45 | 75 | 45 | 95 | 390 | 1,07 s | — |
+| 193 | Yanma | bug/flying | 65 | 65 | 45 | 75 | 45 | 95 | 390 | 1,07 s | sim |
 | 196 | Espeon | psychic | 65 | 65 | 60 | 130 | 95 | 110 | 525 | 1,01 s | — |
 | 199 | Slowking | water/psychic | 95 | 75 | 80 | 100 | 110 | 30 | 490 | 1,64 s | — |
-| 200 | Misdreavus | ghost | 60 | 60 | 60 | 85 | 85 | 85 | 435 | 1,12 s | — |
+| 200 | Misdreavus | ghost | 60 | 60 | 60 | 85 | 85 | 85 | 435 | 1,12 s | sim |
 | 218 | Slugma | fire | 40 | 40 | 40 | 70 | 40 | 20 | 250 | 1,85 s | sim |
 | 219 | Magcargo | fire/rock | 50 | 50 | 120 | 80 | 80 | 30 | 410 | 1,64 s | — |
 | 222 | Corsola | water/rock | 55 | 55 | 85 | 65 | 85 | 35 | 380 | 1,56 s | — |
@@ -280,7 +323,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 228 | Houndour | dark/fire | 45 | 60 | 30 | 80 | 50 | 65 | 330 | 1,25 s | sim |
 | 229 | Houndoom | dark/fire | 75 | 90 | 50 | 110 | 80 | 95 | 500 | 1,07 s | — |
 | 229-mega | Mega Houndoom | dark/fire | 75 | 90 | 90 | 140 | 90 | 115 | 600 | 0,99 s | — |
-| 233 | Porygon2 | normal | 85 | 80 | 90 | 105 | 95 | 60 | 515 | 1,29 s | — |
+| 233 | Porygon2 | normal | 85 | 80 | 90 | 105 | 95 | 60 | 515 | 1,29 s | sim |
 | 238 | Smoochum | ice/psychic | 45 | 30 | 15 | 85 | 65 | 65 | 305 | 1,25 s | sim |
 | 242 | Blissey | normal | 255 | 10 | 10 | 75 | 135 | 55 | 540 | 1,33 s | — |
 | 243 | Raikou | electric | 90 | 85 | 75 | 115 | 100 | 115 | 580 | 0,99 s | — |
@@ -308,7 +351,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 311 | Plusle | electric | 60 | 50 | 40 | 85 | 75 | 95 | 405 | 1,07 s | — |
 | 312 | Minun | electric | 60 | 40 | 50 | 75 | 85 | 95 | 405 | 1,07 s | — |
 | 314 | Illumise | bug | 65 | 47 | 55 | 73 | 75 | 85 | 400 | 1,12 s | — |
-| 315 | Roselia | grass/poison | 50 | 60 | 45 | 100 | 80 | 65 | 400 | 1,25 s | — |
+| 315 | Roselia | grass/poison | 50 | 60 | 45 | 100 | 80 | 65 | 400 | 1,25 s | sim |
 | 323-mega | Mega Camerupt | fire/ground | 70 | 120 | 100 | 145 | 105 | 20 | 560 | 1,85 s | — |
 | 325 | Spoink | psychic | 60 | 25 | 35 | 70 | 80 | 60 | 330 | 1,29 s | sim |
 | 326 | Grumpig | psychic | 80 | 45 | 65 | 90 | 110 | 80 | 470 | 1,15 s | — |
@@ -326,8 +369,36 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 380 | Latias | dragon/psychic | 80 | 80 | 90 | 110 | 130 | 110 | 600 | 1,01 s | — |
 | 381 | Latios | dragon/psychic | 80 | 90 | 80 | 130 | 110 | 110 | 600 | 1,01 s | — |
 | 382 | Kyogre | water | 100 | 100 | 90 | 150 | 140 | 90 | 670 | 1,1 s | — |
+| 393 | Piplup | water | 53 | 51 | 53 | 61 | 56 | 40 | 314 | 1,49 s | sim |
+| 394 | Prinplup | water | 64 | 66 | 68 | 81 | 76 | 50 | 405 | 1,38 s | sim |
+| 395 | Empoleon | water/steel | 84 | 86 | 88 | 111 | 101 | 60 | 530 | 1,29 s | — |
+| 406 | Budew | grass/poison | 40 | 30 | 35 | 50 | 70 | 55 | 280 | 1,33 s | sim |
+| 407 | Roserade | grass/poison | 60 | 70 | 55 | 125 | 105 | 90 | 505 | 1,1 s | — |
+| 413 | Wormadam | bug/grass | 60 | 59 | 85 | 79 | 105 | 36 | 424 | 1,55 s | — |
+| 420 | Cherubi | grass | 45 | 35 | 45 | 62 | 53 | 35 | 275 | 1,56 s | sim |
+| 421 | Cherrim | grass | 70 | 60 | 70 | 87 | 78 | 85 | 450 | 1,12 s | — |
+| 422 | Shellos | water | 76 | 48 | 48 | 57 | 62 | 34 | 325 | 1,58 s | sim |
+| 425 | Drifloon | ghost/flying | 90 | 50 | 34 | 60 | 44 | 70 | 348 | 1,21 s | sim |
+| 429 | Mismagius | ghost | 60 | 60 | 60 | 105 | 105 | 105 | 495 | 1,03 s | — |
+| 433 | Chingling | psychic | 45 | 30 | 50 | 65 | 50 | 45 | 285 | 1,43 s | sim |
+| 439 | Mime Jr. | psychic/fairy | 20 | 25 | 45 | 70 | 90 | 60 | 310 | 1,29 s | sim |
+| 440 | Happiny | normal | 100 | 5 | 5 | 15 | 65 | 30 | 220 | 1,64 s | sim |
+| 441 | Chatot | normal/flying | 76 | 65 | 45 | 92 | 42 | 91 | 411 | 1,09 s | — |
+| 458 | Mantyke | water/flying | 45 | 20 | 50 | 60 | 120 | 50 | 345 | 1,38 s | sim |
+| 462 | Magnezone | electric/steel | 70 | 70 | 115 | 130 | 90 | 60 | 535 | 1,29 s | — |
+| 467 | Magmortar | fire | 75 | 95 | 67 | 125 | 95 | 83 | 540 | 1,13 s | — |
+| 468 | Togekiss | fairy/flying | 85 | 50 | 95 | 120 | 115 | 80 | 545 | 1,15 s | — |
+| 469 | Yanmega | bug/flying | 86 | 76 | 86 | 116 | 56 | 95 | 515 | 1,07 s | — |
+| 471 | Glaceon | ice | 65 | 60 | 110 | 130 | 95 | 65 | 525 | 1,25 s | — |
+| 474 | Porygon-Z | normal | 85 | 80 | 70 | 135 | 75 | 90 | 535 | 1,1 s | — |
+| 476 | Probopass | rock/steel | 60 | 55 | 145 | 75 | 150 | 40 | 525 | 1,49 s | — |
+| 479 | Rotom | electric/ghost | 50 | 50 | 77 | 95 | 77 | 91 | 440 | 1,09 s | — |
+| 483 | Dialga | steel/dragon | 100 | 120 | 120 | 150 | 100 | 90 | 680 | 1,1 s | — |
+| 484 | Palkia | water/dragon | 90 | 120 | 100 | 150 | 120 | 100 | 680 | 1,05 s | — |
+| 485 | Heatran | fire/steel | 91 | 90 | 106 | 130 | 106 | 77 | 600 | 1,17 s | — |
+| 491 | Darkrai | dark | 70 | 90 | 90 | 135 | 90 | 125 | 600 | 0,95 s | — |
 
-## Misto (109)
+## Misto (145)
 
 | # | Espécie | Tipos | PS | Atq | Def | Atq. Esp. | Def. Esp. | Vel | Total | Intervalo | Evolui |
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -359,11 +430,11 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 91 | Cloyster | water/ice | 50 | 95 | 180 | 85 | 45 | 70 | 525 | 1,21 s | — |
 | 96 | Drowzee | psychic | 60 | 48 | 45 | 43 | 90 | 42 | 328 | 1,47 s | sim |
 | 97 | Hypno | psychic | 85 | 73 | 70 | 73 | 115 | 67 | 483 | 1,23 s | — |
-| 108 | Lickitung | normal | 90 | 55 | 75 | 60 | 75 | 30 | 385 | 1,64 s | — |
+| 108 | Lickitung | normal | 90 | 55 | 75 | 60 | 75 | 30 | 385 | 1,64 s | sim |
 | 109 | Koffing | poison | 40 | 65 | 95 | 60 | 45 | 35 | 340 | 1,56 s | sim |
 | 110 | Weezing | poison | 65 | 90 | 120 | 85 | 70 | 60 | 490 | 1,29 s | — |
-| 125 | Electabuzz | electric | 65 | 83 | 57 | 95 | 85 | 105 | 490 | 1,03 s | — |
-| 126 | Magmar | fire | 65 | 95 | 57 | 100 | 85 | 93 | 495 | 1,08 s | — |
+| 125 | Electabuzz | electric | 65 | 83 | 57 | 95 | 85 | 105 | 490 | 1,03 s | sim |
+| 126 | Magmar | fire | 65 | 95 | 57 | 100 | 85 | 93 | 495 | 1,08 s | sim |
 | 131 | Lapras | water/ice | 130 | 85 | 80 | 85 | 95 | 60 | 535 | 1,29 s | — |
 | 132 | Ditto | normal | 48 | 48 | 48 | 48 | 48 | 48 | 288 | 1,4 s | — |
 | 144 | Articuno | ice/flying | 90 | 85 | 100 | 95 | 125 | 85 | 580 | 1,12 s | — |
@@ -380,7 +451,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 189 | Jumpluff | grass/flying | 75 | 55 | 70 | 55 | 85 | 110 | 450 | 1,01 s | — |
 | 191 | Sunkern | grass | 30 | 30 | 30 | 30 | 30 | 30 | 180 | 1,64 s | sim |
 | 197 | Umbreon | dark | 95 | 65 | 110 | 60 | 130 | 65 | 525 | 1,25 s | — |
-| 198 | Murkrow | dark/flying | 60 | 85 | 42 | 85 | 42 | 91 | 405 | 1,09 s | — |
+| 198 | Murkrow | dark/flying | 60 | 85 | 42 | 85 | 42 | 91 | 405 | 1,09 s | sim |
 | 201 | Unown | psychic | 48 | 72 | 48 | 72 | 48 | 48 | 336 | 1,4 s | — |
 | 202 | Wobbuffet | psychic | 190 | 33 | 58 | 33 | 58 | 33 | 405 | 1,59 s | — |
 | 203 | Girafarig | normal/psychic | 70 | 80 | 65 | 90 | 65 | 85 | 455 | 1,12 s | — |
@@ -406,7 +477,7 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 294 | Loudred | normal | 84 | 71 | 43 | 71 | 43 | 48 | 360 | 1,4 s | sim |
 | 295 | Exploud | normal | 104 | 91 | 63 | 91 | 63 | 68 | 480 | 1,23 s | — |
 | 298 | Azurill | normal/fairy | 50 | 20 | 40 | 20 | 40 | 20 | 190 | 1,85 s | sim |
-| 299 | Nosepass | rock | 30 | 45 | 135 | 45 | 90 | 30 | 375 | 1,64 s | — |
+| 299 | Nosepass | rock | 30 | 45 | 135 | 45 | 90 | 30 | 375 | 1,64 s | sim |
 | 302-mega | Mega Sableye | dark/ghost | 50 | 85 | 125 | 85 | 115 | 20 | 480 | 1,85 s | — |
 | 307 | Meditite | fighting/psychic | 30 | 40 | 55 | 40 | 55 | 60 | 280 | 1,29 s | sim |
 | 308 | Medicham | fighting/psychic | 60 | 60 | 75 | 60 | 75 | 80 | 410 | 1,15 s | — |
@@ -440,3 +511,39 @@ A Velocidade só muda o intervalo; o passo (267 ms) muda com estágio de Velocid
 | 384 | Rayquaza | dragon/flying | 105 | 150 | 90 | 150 | 90 | 95 | 680 | 1,07 s | — |
 | 385 | Jirachi | steel/psychic | 100 | 100 | 100 | 100 | 100 | 100 | 600 | 1,05 s | — |
 | 386 | Deoxys | psychic | 50 | 150 | 50 | 150 | 50 | 150 | 600 | 0,88 s | — |
+| 390 | Chimchar | fire | 44 | 58 | 44 | 58 | 44 | 61 | 309 | 1,28 s | sim |
+| 391 | Monferno | fire/fighting | 64 | 78 | 52 | 78 | 52 | 81 | 405 | 1,14 s | sim |
+| 392 | Infernape | fire/fighting | 76 | 104 | 71 | 104 | 71 | 108 | 534 | 1,01 s | — |
+| 401 | Kricketot | bug | 37 | 25 | 41 | 25 | 41 | 25 | 194 | 1,74 s | sim |
+| 410 | Shieldon | rock/steel | 30 | 42 | 118 | 42 | 88 | 30 | 350 | 1,64 s | sim |
+| 411 | Bastiodon | rock/steel | 60 | 52 | 168 | 47 | 138 | 30 | 495 | 1,64 s | — |
+| 412 | Burmy | bug | 40 | 29 | 45 | 29 | 45 | 36 | 224 | 1,55 s | sim |
+| 414 | Mothim | bug/flying | 70 | 94 | 50 | 94 | 50 | 66 | 424 | 1,24 s | — |
+| 415 | Combee | bug/flying | 30 | 30 | 42 | 30 | 42 | 70 | 244 | 1,21 s | sim |
+| 416 | Vespiquen | bug/flying | 70 | 80 | 102 | 80 | 102 | 40 | 474 | 1,49 s | — |
+| 417 | Pachirisu | electric | 60 | 45 | 70 | 45 | 90 | 95 | 405 | 1,07 s | — |
+| 418 | Buizel | water | 55 | 65 | 35 | 60 | 30 | 85 | 330 | 1,12 s | sim |
+| 423 | Gastrodon | water/ground | 111 | 83 | 68 | 92 | 82 | 39 | 475 | 1,51 s | — |
+| 426 | Drifblim | ghost/flying | 150 | 80 | 44 | 90 | 54 | 80 | 498 | 1,15 s | — |
+| 436 | Bronzor | steel/psychic | 57 | 24 | 86 | 24 | 86 | 23 | 300 | 1,78 s | sim |
+| 437 | Bronzong | steel/psychic | 67 | 89 | 116 | 79 | 116 | 33 | 500 | 1,59 s | — |
+| 442 | Spiritomb | ghost/dark | 50 | 92 | 108 | 92 | 108 | 35 | 485 | 1,56 s | — |
+| 448 | Lucario | fighting/steel | 70 | 110 | 70 | 115 | 70 | 90 | 525 | 1,1 s | — |
+| 453 | Croagunk | poison/fighting | 48 | 61 | 40 | 61 | 40 | 50 | 300 | 1,38 s | sim |
+| 455 | Carnivine | grass | 74 | 100 | 72 | 90 | 72 | 46 | 454 | 1,42 s | — |
+| 456 | Finneon | water | 49 | 49 | 56 | 49 | 61 | 66 | 330 | 1,24 s | sim |
+| 457 | Lumineon | water | 69 | 69 | 76 | 69 | 86 | 91 | 460 | 1,09 s | — |
+| 459 | Snover | grass/ice | 60 | 62 | 50 | 62 | 60 | 40 | 334 | 1,49 s | sim |
+| 460 | Abomasnow | grass/ice | 90 | 92 | 75 | 92 | 85 | 60 | 494 | 1,29 s | — |
+| 463 | Lickilicky | normal | 110 | 85 | 95 | 80 | 95 | 50 | 515 | 1,38 s | — |
+| 465 | Tangrowth | grass | 100 | 100 | 125 | 110 | 50 | 50 | 535 | 1,38 s | — |
+| 478 | Froslass | ice/ghost | 70 | 80 | 70 | 80 | 70 | 110 | 480 | 1,01 s | — |
+| 480 | Uxie | psychic | 75 | 75 | 130 | 75 | 130 | 95 | 580 | 1,07 s | — |
+| 481 | Mesprit | psychic | 80 | 105 | 105 | 105 | 105 | 80 | 580 | 1,15 s | — |
+| 482 | Azelf | psychic | 75 | 125 | 70 | 125 | 70 | 115 | 580 | 0,99 s | — |
+| 487 | Giratina | ghost/dragon | 150 | 100 | 120 | 100 | 120 | 90 | 680 | 1,1 s | — |
+| 488 | Cresselia | psychic | 120 | 70 | 120 | 75 | 130 | 85 | 600 | 1,12 s | — |
+| 489 | Phione | water | 80 | 80 | 80 | 80 | 80 | 80 | 480 | 1,15 s | — |
+| 490 | Manaphy | water | 100 | 100 | 100 | 100 | 100 | 100 | 600 | 1,05 s | — |
+| 492 | Shaymin | grass | 100 | 100 | 100 | 100 | 100 | 100 | 600 | 1,05 s | — |
+| 493 | Arceus | normal | 120 | 120 | 120 | 120 | 120 | 120 | 720 | 0,97 s | — |

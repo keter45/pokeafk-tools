@@ -5,9 +5,14 @@
 // card in the game. moveMetrics measures each move for the "Golpes" ranking: damage, DPS, area,
 // reach and two judgements, hunting and PvP, scored with the same rules as rank-pokemon.mjs.
 import { HIGH_CRIT } from './core.mjs';
+import { modeledPower, moveHits, moveTiles } from './patterns.mjs';
 import {
-  EXCLUDED_EFFECTS, FIXED_DAMAGE, MODEL, areaMultiplier, discTiles, dodgeChance, huntTargets, moveReach, tierShares,
+  EXCLUDED_EFFECTS, FIXED_DAMAGE, MODEL, areaMultiplier, dodgeChance, huntTargets, moveReach, tierShares,
 } from './rank-pokemon.mjs';
+
+// The rules in numbers (Wo and ge in selectStyle-*.js, 2026-12-22).
+const RULES = { grip: [120, 60], punish: [20, 60, 120], cards: [40, 50, 60, 80, 200], cardsMs: 15000, fling: [40, 60, 80],
+  paybackMs: 3000, assuranceMs: 2000, burstMs: 3000, ringHeal: 10, ringTotal: 50, ringMs: 2000, tailwindRadius: 3 };
 
 // ---------- Description (port of the game's text) ----------
 const seconds = ms => `${(ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
@@ -32,7 +37,19 @@ const POWER_RULES = {
   SUPER_FANG: 'Tira metade da vida que o alvo tem (de um chefe ou de um treinador, no máximo 10%)',
   ENDEAVOR: 'Deixa a vida do alvo igual à do seu Pokémon (de um chefe ou de um treinador, tira no máximo 10%)',
   GUILLOTINE: 'Derruba de uma vez um selvagem do nível do seu Pokémon ou menor (acerta 30% mais a diferença de nível); de um chefe ou de um treinador, tira 1/4 da vida',
+  CRUSH_GRIP: `Mais forte quanto mais vida o alvo tem: de ${RULES.grip[0]}, com a vida cheia, a ${RULES.grip[1]}`,
+  PUNISHMENT: `Cada aumento de atributo do alvo soma ${RULES.punish[0]} de poder (de ${RULES.punish[1]} a ${RULES.punish[2]})`,
+  TRUMP_CARD: `Cada uso é uma carta: poder ${RULES.cards.slice(0, -1).join(', ')} e, na quinta, ${RULES.cards.at(-1)}. Depois dela, ou de ${seconds(RULES.cardsMs)} sem usar, volta à primeira`,
+  FLING: `Arremessa um objeto ao acaso: ovo (poder ${RULES.fling[0]}), osso (${RULES.fling[1]}) ou bola de ferro (${RULES.fling[2]})`,
+  PAYBACK: `Poder em dobro se o alvo bateu no seu Pokémon nos últimos ${seconds(RULES.paybackMs)}`,
+  ASSURANCE: `Poder em dobro se o alvo levou algum golpe nos últimos ${seconds(RULES.assuranceMs)}`,
+  WAKE_UP_SLAP: 'Poder em dobro num alvo dormindo, que acorda com o tapa',
+  LAST_RESORT: 'Bate 1,5 vez mais forte (poder 195) quando todos os outros golpes do seu Pokémon estão em recarga',
+  METAL_BURST: `Bate 1,5 vez mais forte (poder 90) se o seu Pokémon levou um golpe nos últimos ${seconds(RULES.burstMs)}`,
+  SUCKER_PUNCH: 'Corta o golpe que o alvo estiver preparando',
+  FEINT: 'Quebra o Protect ou o Detect do alvo e acerta mesmo assim',
 };
+POWER_RULES.WRING_OUT = POWER_RULES.CRUSH_GRIP;
 POWER_RULES.REVERSAL = POWER_RULES.FLAIL;
 POWER_RULES.WATER_SPOUT = POWER_RULES.ERUPTION;
 POWER_RULES.DRAGON_RAGE = POWER_RULES.SONIC_BOOM;
@@ -60,7 +77,7 @@ const AURA_TEXT = {
   mudSport: 'golpes ELÉTRICOS em quem estiver perto do seu Pokémon têm metade do poder',
   waterSport: 'golpes de FOGO em quem estiver perto do seu Pokémon têm metade do poder',
 };
-const RECHARGE_MS = MODEL.rechargeSeconds * 1000;      // combat.rechargeMs
+const RECHARGE_MS = MODEL.RECHARGE_SECONDS * 1000;      // combat.rechargeMs
 const THUNDER_RAIN_MS = 300;   // combat.thunderRainMs
 
 // One effect as text: inf (after "chance de") and pres (a sentence of its own). Port of Ar.
@@ -98,8 +115,8 @@ function effectText(effect) {
     case 'root': return onFoe ? pair('impedir', 'Impede', `o alvo de andar por ${time}`)
       : pair('enraizar', 'Enraíza', `o seu Pokémon por ${time}: não anda, mas recupera vida aos poucos`);
     case 'seed': return pair('plantar', 'Planta', `uma semente no alvo por ${time}: ela tira vida dele e cura o seu Pokémon`);
-    case 'shield': return pair('proteger', 'Protege', `o seu Pokémon de todo golpe por ${time}; de novo em menos de 10 s, pode falhar`);
-    case 'endure': return pair('aguentar', 'Aguenta', `por ${time}: nenhum golpe deixa o seu Pokémon com menos de 1 de vida`);
+    case 'shield': return pair('proteger', 'Protege', `o seu Pokémon de todo golpe, menos o Feint, por ${time}; de novo em menos de 10 s, pode falhar`);
+    case 'endure': return pair('aguentar', 'Aguenta', `por ${time}: o primeiro golpe que derrubaria o seu Pokémon deixa ele com 1 de vida. Numa batalha, só 1 vez`);
     case 'sub': return pair('gastar', 'Gasta', `1/4 da vida num boneco que leva os golpes no lugar do seu Pokémon, por até ${time}`);
     case 'aura': {
       const text = AURA_TEXT[effect.variant ?? ''];
@@ -155,6 +172,8 @@ export function doesNothing(move) {
 export function describeMove(move) {
   const effect = move.effect;
   const key = move.key;
+  if (key === 'ROAR') return 'Reduz a DEFESA de um único alvo em 1 estágio por 10 s, como Leer. Alcance de 3 casas. Não causa dano, empurra ou força troca. Recarga de 6 s.';
+  if (key === 'WHIRLWIND') return 'Atinge inimigos em um cone de 90° com alcance de 3 casas. Dano físico NORMAL de poder 30. Empurra cada alvo 5 casas para longe (quem está preso fica). Recarga de 8 s.';
   if (effect === 'EFFECT_ROAR' || effect === 'EFFECT_BATON_PASS') return 'Não troca Pokémon: durante o combate, o próximo só entra após um desmaio';
   if (doesNothing(move)) return 'Ainda não faz nada neste jogo: usá-lo só gasta a recarga.';
   if (move.id === 194) return 'Somente no manual: aura azul por 4 s, recarga de 20 s. Devolve ao agressor 50% do HP perdido em cada golpe direto ao qual sobreviver, sem reduzir o dano recebido. Golpes fatais, veneno, recuo e outros reflexos não ativam o efeito. Não funciona contra lendários nem bosses.';
@@ -172,7 +191,8 @@ export function describeMove(move) {
   if (effect === 'EFFECT_MULTI_HIT') lines.push('Acerta de 2 a 5 vezes seguidas');
   if (effect === 'EFFECT_DOUBLE_HIT' || effect === 'EFFECT_TWINEEDLE') lines.push('Acerta 2 vezes seguidas');
   if (effect === 'EFFECT_TRIPLE_KICK') lines.push('Acerta 3 vezes seguidas');
-  if (HEAL.has(effect)) lines.push('Recupera metade da vida do seu Pokémon');
+  if (key === 'AQUA_RING') lines.push(`Recupera ${RULES.ringHeal}% da vida na hora e mais ${RULES.ringHeal}% a cada ${seconds(RULES.ringMs)}, até somar ${RULES.ringTotal}%. O seu Pokémon continua andando e lutando`);
+  else if (HEAL.has(effect)) lines.push('Recupera metade da vida do seu Pokémon');
   if (effect === 'EFFECT_REST') {
     const sleep = (move.effects ?? []).find(item => item.kind === 'slp');
     lines.push(`Recupera toda a vida e cura o estado, mas o seu Pokémon dorme ${seconds(sleep?.ms ?? 3000)}`);
@@ -186,26 +206,29 @@ export function describeMove(move) {
   if (key === 'WEATHER_BALL') lines.push('No clima, vira ÁGUA, FOGO, PEDRA ou GELO, com poder 100');
   if (HITS_MIDAIR.has(key)) lines.push('Acerta até quem está no meio de um salto');
   if (move.target === 'leap') lines.push('No meio do salto, quase nenhum golpe acerta o seu Pokémon');
+  if (move.back) lines.push('Volta para onde estava logo depois de bater');
+  if (move.push && move.target === 'dash') lines.push(`Quem leva o golpe é arremessado ${move.push} quadrados para longe`);
+  if (move.pattern === 'dragonHammer') lines.push('Corre pelo cabo do martelo e para antes da cabeça: quem está no cabo toma metade do dano; a cabeça, no fim, dá o dano todo');
+  if (move.volley) lines.push(`Dispara ${move.volley} pedras, 1 por segundo, para onde o Pokémon está olhando. A última bate com o dobro do poder`);
+  if (move.spin) lines.push(`Gira por ${(move.spin * 0.5).toLocaleString('pt-BR')} s: acerta ${move.spin} vezes quem fica perto, cada vez com 1/${move.spin} do poder`);
+  if (move.rain) lines.push(`Chove na área: ${move.rain} ondas, 1 por segundo, cada uma em quadrados diferentes. Quem fica parado leva só 1`);
+  if (move.ripple) {
+    lines.push(move.target === 'cone' ? `A neve desce em ${move.ripple} fileiras, uma depois da outra. Cada inimigo só leva a avalanche uma vez`
+      : `Explode em ${move.ripple} anéis, um depois do outro, de dentro para fora. Cada inimigo só leva a explosão uma vez`);
+  }
+  if (move.stick) lines.push(`Gruda no alvo e explode ${seconds((move.impactDelay ?? 0) * 1000)} depois, onde ele estiver`);
+  if (key === 'DARK_VOID') lines.push(`O buraco se fecha ${seconds((move.impactDelay ?? 0) * 1000)} depois: quem sair dele a tempo escapa`);
   if (HIGH_CRIT.has(effect)) lines.push('Mais chance de acerto crítico');
   if (move.offGcd) lines.push('Sai mesmo logo depois de outro golpe (não espera a vez)');
   if (effect !== 'EFFECT_REST' && key !== 'BELLY_DRUM') lines.push(...effectsText(move));
+  if (key === 'TAILWIND') lines.push(`Os aliados a até ${RULES.tailwindRadius} passos recebem o mesmo`);
   if ((move.cast ?? 0) >= 1) lines.push(`Demora ${seconds(move.cast * 1000)} para sair${key === 'SOLAR_BEAM' ? '; no sol, sai na hora' : ''}`);
   return lines.length ? lines.join('. ') + '.' : '';
 }
 
 // ---------- Ranking metrics ----------
-// Tiles a shape covers, the target's included (the same shapes as huntTargets in rank-pokemon.mjs).
-export function areaTiles(move) {
-  const radius = Math.max(1, Math.round(move.radius ?? 1));
-  switch (move.target) {
-    case 'cone': return 1 + Math.round(Math.PI * radius * radius / 4);
-    case 'circle': case 'field': return discTiles(radius) - 1;
-    case 'area': case 'leap': return discTiles(radius);
-    case 'beam': return (move.range ?? 6) * (move.width ?? 1);
-    case 'dash': case 'projectile': return move.pierce ? (move.range ?? 4) : 1;
-    default: return 1;
-  }
-}
+// Tiles a shape covers, the target's included (patterns.mjs, the same as huntTargets in rank-pokemon.mjs).
+export const areaTiles = moveTiles;
 
 // Kind of a status move, for the list filter.
 export function statusKind(move) {
@@ -223,13 +246,12 @@ export function statusKind(move) {
 
 // Numbers of one move. Scores use no species stats or STAB: they compare moves, not Pokémon.
 export function moveMetrics(move) {
-  const hits = move.hits ?? move.estimatedHits
-    ?? (move.effect === 'EFFECT_MULTI_HIT' ? 3 : ['EFFECT_DOUBLE_HIT', 'EFFECT_TWINEEDLE'].includes(move.effect) ? 2 : 1);
+  const hits = moveHits(move);
   const cast = (move.cast ?? 0) + (move.hitSpan ?? 0);
   const rawAcc = move.alwaysHits || !move.accuracy ? 1 : move.accuracy / 100;
   const accuracy = move.dodge ? 1 - (1 - rawAcc) * (MODEL.DODGE_SOFTEN ?? 0.5) : rawAcc;
   const fixed = Boolean(FIXED_DAMAGE[move.effect]) || move.effect === 'EFFECT_SUPER_FANG';
-  const power = move.combatPower ?? move.power;
+  const power = modeledPower(move);
   const damaging = move.category !== 'status' && !doesNothing(move);
   const scored = damaging && !fixed && Number.isFinite(power) && power > 1 && !EXCLUDED_EFFECTS.has(move.effect);
   const lock = move.effect === 'EFFECT_RECHARGE' ? MODEL.RECHARGE_SECONDS : 0;

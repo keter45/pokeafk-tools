@@ -19,8 +19,8 @@ O menu **Tier list** reúne Geral, Hunt, Boss e Competitivo.
 | **Geral** | A média das três listas abaixo; o cartão mostra a tier de cada uma. |
 | **Hunt (XP e ₽/h)** | XP e ₽ por hora nas hunts viáveis até o Nv. 300. A simulação considera área, recarga, Velocidade e dano recebido. Cada Pokémon mostra o moveset, a natureza, os IVs prioritários e até três opções por faixa em **Caçar contra**. |
 | **Boss** | Dano por segundo contra um alvo só com muita vida (raid Gigantamax, Invasão Lendária). |
-| **Competitivo** | Duelos 1 contra 1 com desvio (golpes com preparo longo erram mais), somados à referência da Gen 3 (Smogon). |
-| **Sem TMs / Com TMs** | A lista base usa golpes por nível, as HMs da Loja de Celadon e as Mini TMs (Mini TM Box); a lista "Com TMs" também inclui as TMs raras da TM Box. |
+| **Competitivo** | Duelos 1 contra 1 com desvio (golpes com preparo longo erram mais), somados à referência da Smogon (Gen 3, ou Gen 4 nas espécies de Sinnoh). |
+| **Sem TMs / Com TMs** | A lista base usa golpes por nível, as HMs da Loja de Celadon e as Mini TMs (Mini TM Box); a lista "Com TMs" também inclui as TMs raras da TM Box e da Sinnoh TM Box. |
 | **Farms de shiny** | A melhor hunt por região para linhas que chegam a tier S ou A, com nível recomendado, frequência de cada forma, AFK Balls e tempo médio de captura com VIP. |
 | **Golpes** | Todos os golpes do jogo com a descrição do jogo, poder por segundo, área, preparo, chance de desvio e nota para caça e PvP. |
 | **Sugestão de hunt** | Simula o **seu** Pokémon contra todas as hunts (veja abaixo). |

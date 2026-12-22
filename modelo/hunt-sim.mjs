@@ -18,6 +18,7 @@
 import {
   HIGH_CRIT, MULTI_HITS as HITS, NATURES, OFF_GCD_SECONDS, calcStats, clamp, mulberry32 as seeded,
 } from './core.mjs';
+import { patternCovers, patternOf } from './patterns.mjs';
 
 export { NATURES };
 // The game's constants of the estimate (wc and SN in main-*.js).
@@ -97,6 +98,8 @@ function landChance(data, move) {
   const accuracy = move.accuracy / 100;
   return clamp(0, 1, move.dodge ? 1 - (1 - accuracy) * data.config.dodgeSoften : accuracy);
 }
+// Hits of one use; a volley's last stone counts twice (Ice Shard: 5 stones, 6 hits' worth).
+const blowsOf = move => (move.volley ? move.volley + 1 : move.hits ?? HITS[move.effect] ?? 1);
 const critBonus = move => 1 / (HIGH_CRIT.has(move.effect) ? 8 : 16);
 
 // Sustained damage per second (G3): the strongest move as often as its cooldown lets it, the next one in
@@ -108,7 +111,7 @@ export function sustainedDps(data, attacker, defender, moveKeys, { pack = 1, are
     .map(move => ({
       move,
       damage: hitDamage(data, move, attacker, defender, { pack, targets: area ? 2 : 1 }) * landChance(data, move)
-        * (1 + critBonus(move)) * (blows ? HITS[move.effect] ?? 1 : 1),
+        * (1 + critBonus(move)) * (blows ? move.volley ? blowsOf(move) : HITS[move.effect] ?? 1 : 1),
       cooldown: Math.max(gcd, Math.round((move.cd ?? 0) * 1000)),
     }))
     .sort((a, b) => b.damage - a.damage);
@@ -172,19 +175,28 @@ function layout(kind, size, random) {
   });
   return out;
 }
-// Wild ones a move reaches when aimed at "target" (positions in tiles, half a tile of tolerance).
+// Wild ones a move reaches when aimed at "target" (positions in tiles, half a tile of tolerance). Moves
+// with a drawing of their own (patterns.mjs) hit exactly its tiles; the target always counts, because the
+// AUTO steps to where the move lands on it.
 function reached(move, target, alive) {
   const radius = (move.radius ?? 1) + 0.5;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const len = Math.hypot(target.x, target.y) || 1;
   const ux = target.x / len, uy = target.y / len;
   const along = wild => wild.x * ux + wild.y * uy;
-  const across = wild => Math.abs(-wild.x * uy + wild.y * ux);
+  const side = wild => -wild.x * uy + wild.y * ux;
+  const across = wild => Math.abs(side(wild));
+  const pattern = patternOf(move);
+  if (pattern) {
+    return alive.filter(wild => wild === target || (pattern.at === 'target'
+      ? patternCovers(pattern, wild.x - target.x, wild.y - target.y) : patternCovers(pattern, along(wild), side(wild))));
+  }
   switch (move.shape) {
     case 'circle': case 'field':
       return alive.filter(wild => (move.shape === 'field' && !move.radius) || Math.hypot(wild.x, wild.y) <= radius);
     case 'cone':
-      return alive.filter(wild => Math.hypot(wild.x, wild.y) <= radius
+      // 90° in front, cut by a straight line and not by an arc (coneTiles in patterns.mjs).
+      return alive.filter(wild => along(wild) <= radius
         && Math.acos(clamp(-1, 1, along(wild) / (Math.hypot(wild.x, wild.y) || 1))) <= PACK.coneHalf + 1e-9);
     case 'area': case 'leap':
       return alive.filter(wild => dist(wild, target) <= radius);
@@ -207,7 +219,7 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed, moveUses, share) 
   const random = seeded(seed);
   const gcd = gcdMs(data.config, mon.stats.spe, mon.lv) / 1000;
   const moves = mon.moves.map(key => data.moves[key]).filter(DAMAGING).map(move => ({
-    move, ready: 0, blows: move.hits ?? HITS[move.effect] ?? 1,
+    move, ready: 0, blows: blowsOf(move),
     // act: how long the Pokémon is busy with the move; turn: the interval it starts (none off the GCD).
     act: Math.max(OFF_GCD_SECONDS, (move.cast ?? 0) + (move.offGcd ? 0 : move.hitSpan ?? 0)),
     turn: move.offGcd ? 0 : Math.max(gcd, (move.cast ?? 0) + (move.hitSpan ?? 0)),
@@ -286,19 +298,22 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed, moveUses, share) 
     if (focusHeld && random() < pick.land) {
       if (pick.move.effect === 'EFFECT_RECHARGE') lock = PACK.rechargeS;
       let actualDealt = 0;
-      if (pick.move.shape === 'rampage') {
+      if (pick.move.shape === 'rampage' || pick.move.volley) {
         // Rampage (game guide): 3 hits in 2.4 s; in AUTO each hit goes to a nearby wild one at random.
+        // Volley (Ice Shard): one stone per second at the nearest wild one, the last with double power.
         const touched = new Set();
-        for (let blow = 0; blow < pick.blows; blow++) {
+        const count = pick.move.volley ?? pick.blows;
+        for (let blow = 0; blow < count; blow++) {
           const left = wilds.filter(one => one.hp > 0);
           if (!left.length) break;
           const close = left.filter(one => Math.hypot(one.x, one.y) <= 2.5);
           const pool = close.length ? close : left;
-          const one = pool[Math.floor(random() * pool.length)];
+          const one = pick.move.volley ? left.reduce((best, wild) => (Math.hypot(wild.x, wild.y) < Math.hypot(best.x, best.y) ? wild : best))
+            : pool[Math.floor(random() * pool.length)];
           touched.add(one);
           one.hits++;
           const prev = one.hp;
-          const dealt = dmgOf(pick, 1) * (random() < pick.crit ? 2 : 1);
+          const dealt = dmgOf(pick, 1) * (random() < pick.crit ? 2 : 1) * (pick.move.volley && blow === count - 1 ? 2 : 1);
           one.hp -= dealt;
           actualDealt += Math.min(prev, dealt);
           if (one.hp <= 0) { kills++; hitsOnKilled += one.hits; }

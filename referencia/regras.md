@@ -11,14 +11,15 @@ Como a tier list e os movesets recomendados são calculados, passo a passo. Escr
 | Espécies, atributos, tipos, evoluções, golpes por nível | catálogo da Poképédia (`selectStyle-*.js`) | `collect-pokepedia.mjs` |
 | Golpes: poder, precisão, recarga, preparo, forma, alcance, raio, largura, velocidade, desvio, efeitos | tabela de combate do mesmo catálogo | `collect-pokepedia.mjs` |
 | HMs e TMs (e quem é compatível), Megas, hunts, captura | catálogo e configuração (`socialLinks-*.js`) | `collect-pokepedia.mjs` |
-| Tiers e sets da Gen 3 (Smogon, Pokémon Showdown) | data.pkmn.cc | `collect-competitive.mjs` |
+| Tiers e sets da Gen 3 (Gen 4 nas espécies de Sinnoh; Smogon, Pokémon Showdown) | data.pkmn.cc | `collect-competitive.mjs` |
 
 Nada é digitado à mão: um patch do jogo muda o catálogo e `atualizar-tierlist.mjs` refaz tudo (veja a seção 9).
 
 ## 2. Quais golpes cada Pokémon pode usar
 
 - Golpes por nível da **linha evolutiva inteira** (o jogo deixa relembrar golpes das pré-evoluções).
-- **HMs** da Loja de Celadon (Cut, Rock Smash, Strength, Surf, Waterfall, Fly, Dive) e **Mini TMs** da Mini TM Box, só para espécies compatíveis (`cheapMachinesOf`). TMs raras da TM Box entram só na lista "Com TMs" da página.
+- **HMs** da Loja de Celadon (Cut, Rock Smash, Strength, Surf, Waterfall, Fly, Dive) e **Mini TMs** da Mini TM Box, só para espécies compatíveis (`cheapMachinesOf`). TMs raras da TM Box e da Sinnoh TM Box entram só na lista "Com TMs" da página. As 52 TMs que o jogo marca como sem fonte ficam fora das duas (`tmsUnavailable`).
+- **Linha evolutiva desde Sinnoh** [código]: as espécies até 386 não herdam golpes de parentes novos (Snorlax não aprende golpes de Munchlax); as de Sinnoh usam a linha toda (`inheritsFrom` em `modelo/core.mjs`).
 - Ficam de fora: golpes que o jogo marca como não implementados, golpes de poder variável ou que sacrificam o usuário (Explosion, Memento, OHKO, Counter…), e golpes de status sem efeito simulado (Hail, Taunt, Encore…).
 - **Atq e Atq. Esp. (revisão de 2026-12-15):** todos os golpes de dano entram na busca, físicos e especiais; a simulação fica com os que rendem mais com os atributos do próprio Pokémon. Antes, com 15% de diferença (`MAIN_STAT_RATIO`), os golpes do atributo menor saíam antes da simulação (Mega Camerupt perdia o Earthquake, Swampert o Surf). `MAIN_STAT_RATIO` ficou só para a coluna "principal" de `especies.md`. Dano fixo (Night Shade, Seismic Toss) vale sempre.
 - Pré-evoluções usam a evolução final como referência. Megas e lendários têm categoria própria e não entram no cálculo dos percentis.
@@ -50,7 +51,7 @@ Nível 100, IV 31 em tudo, sem EV, natureza neutra para escolher o moveset (a na
 ## 6. Competitivo (PvP): ganhar sozinho, com desvio
 
 - **Duelo de referência:** 1 contra 1, até 180 s, contra um atacante físico (corpo a corpo) e um especial (à distância), de tipo neutro, PS 95, ataque principal 110, defesas e Velocidade 90, golpes de poder 70, média de 8 sementes por oponente. Nota do duelo: 50 + 50 × vida que sobrou se venceu; 50 × vida tirada do oponente se perdeu; no empate por tempo, 50 + 25 × (vida tirada − vida perdida).
-- **Nota PvP** = 80% duelo + 20% referência da Gen 3 (`PVP_DUEL_WEIGHT`): tier da Smogon × quanto do set competitivo a espécie aprende. Tiers corrigidos para quem depende de habilidade, item equipado ou troca, que o jogo não tem (Slaking, Medicham, Azumarill, Wobbuffet, Dugtrio, Shedinja; Marowak sem Thick Club; desde 2026-12-15 Ninjask, Skarmory, Blissey, Heracross e Weezing). Megas não existiam na Gen 3: usam só o duelo (antes herdavam o tier da forma base).
+- **Nota PvP** = 80% duelo + 20% referência da Gen 3, ou da Gen 4 nas espécies de Sinnoh (`PVP_DUEL_WEIGHT`): tier da Smogon × quanto do set competitivo a espécie aprende. Tiers corrigidos para quem depende de habilidade, item equipado ou troca, que o jogo não tem (Slaking, Medicham, Azumarill, Wobbuffet, Dugtrio, Shedinja; Marowak sem Thick Club; desde 2026-12-15 Ninjask, Skarmory, Blissey, Heracross e Weezing). Megas não existiam na Gen 3: usam só o duelo (antes herdavam o tier da forma base).
 - Não há troca de Pokémon no meio da luta: quem só enfraquece o oponente para outro bater rende pouco.
 
 ### Desvio (o que decide se o golpe acerta)
@@ -147,7 +148,7 @@ No GitHub, o workflow **Atualizar tier list** (`.github/workflows/atualizar-tier
 
 ## 10. O que o modelo ignora de propósito
 
-- `length` (comprimento de feixes e investidas; igual ao alcance), `multi` (golpes que seguem o alvo com vários projéteis), `pattern` (formato de cone em cruz ou meia-lua), `impactWall` (Sludge para na parede).
+- `length` (comprimento de feixes e investidas; igual ao alcance), `multi` (golpes que seguem o alvo com vários projéteis), `charge` (só desenho), `back`, `follow` e `push` (onde cada um termina), `impactWall` (Sludge para na parede).
 - Esquiva dos selvagens nas faixas 4–6 da caça (premissa do usuário: não desviam).
 - Efeitos `disable`, `encore`, `endure`, `imprison`, `root`, `sub`, `taunt`, `torment`, `trap`: não mudam o duelo simulado.
 - Life Dew (cura de aliados), tipo `crystal` do jogo, bônus de IV 100 e do Tier 1 de IV (o modelo já supõe IV 31).

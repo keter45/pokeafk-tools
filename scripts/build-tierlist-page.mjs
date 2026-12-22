@@ -4,14 +4,13 @@
 // tierlist.html from them. Two move sets: the original one (level-up moves + Celadon HMs) and a separate
 // list that also counts the TMs (they only drop at random from the TM Box, so the original list leaves them out).
 import { readFile, writeFile } from 'node:fs/promises';
-import { LEGENDARY_DEX as LEGENDARY, POKEAPI_MEGA, POKEAPI_SPRITES as SPRITES, cheapMachinesOf } from '../modelo/core.mjs';
+import { LAST_OLD_DEX, LEGENDARY_DEX as LEGENDARY, POKEAPI_MEGA, POKEAPI_SPRITES as SPRITES, cheapMachinesOf } from '../modelo/core.mjs';
 import { INTERNALS } from '../modelo/rank-pokemon.mjs';
 import { buildGuides } from './guide-parallel.mjs';
 import { buildFarms, REGION_NAMES, SHINY_PER_HOUR } from '../modelo/farms.mjs';
 import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
 import { buildLeagueData } from '../modelo/league-data.mjs';
-import { buildSinnohPreview } from './build-sinnoh-preview.mjs';
 import { helpPages } from './tierlist-help.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('../dados/pokepedia-data.json', import.meta.url), 'utf8'));
@@ -81,7 +80,7 @@ const entries = Object.values(guide.profiles).map(profile => {
     ...(build.levels ? { levels: trimLevels(build.levels) } : {}),
     ...(build.why ? { why: build.why } : {}),
     ...(build.strong?.length ? { strong: build.strong } : {}),
-    ...(build.smogon ? { gen3: build.smogon.tier, covered: build.smogon.covered, slots: build.smogon.slots } : {}),
+    ...(build.smogon ? { gen3: build.smogon.tier, ...(dex > LAST_OLD_DEX ? { gen: 4 } : {}), covered: build.smogon.covered, slots: build.smogon.slots } : {}),
     ...(build.vs ? { vs: build.vs } : {}),
   });
   return {
@@ -99,10 +98,11 @@ const farms = buildFarms(snapshot, guide).map(line => ({
 }));
 // Every move of the game once: level-up (how many species learn it), HM or TM.
 const moveSources = new Map();
-const addMove = (move, { species, machine }) => {
+const addMove = (move, { species, machine, box }) => {
   const entry = moveSources.get(move.key) ?? { move, learn: new Set(), machine: null };
   if (species) entry.learn.add(species);
   if (machine) entry.machine = machine;
+  if (box) entry.box = box;
   moveSources.set(move.key, entry);
 };
 for (const species of snapshot.species) {
@@ -112,9 +112,9 @@ for (const species of snapshot.species) {
   }
 }
 for (const hm of snapshot.hms ?? []) addMove(hm.move, { machine: 'HM' });
-for (const tm of snapshot.tms ?? []) addMove(tm.move, { machine: 'TM' });
+for (const tm of snapshot.tms ?? []) addMove(tm.move, { machine: 'TM', box: tm.box });
 const round = (value, digits = 2) => (Number.isFinite(value) ? Math.round(value * 10 ** digits) / 10 ** digits : null);
-const moveRows = [...moveSources.values()].map(({ move, learn, machine }) => {
+const moveRows = [...moveSources.values()].map(({ move, learn, machine, box }) => {
   const metrics = moveMetrics(move);
   return {
     name: move.name, type: move.type, category: move.category, power: move.power ?? null, hits: metrics.hits,
@@ -123,7 +123,7 @@ const moveRows = [...moveSources.values()].map(({ move, learn, machine }) => {
     tiles: metrics.tiles, targets: round(metrics.targets), huntMult: round(metrics.huntMult), dodge: round(metrics.dodge),
     damage: metrics.damage ?? null, dps: round(metrics.dps, 1), hunt: metrics.hunt ?? null, pvp: metrics.pvp ?? null,
     kind: metrics.kind, fixed: metrics.fixed, variable: move.powerMode === 'variable',
-    learn: learn.size, machine, desc: describeMove(move),
+    learn: learn.size, machine, ...(box ? { box } : {}), desc: describeMove(move),
   };
 });
 // Hunt and PvP: tier letter by percentile and a note where 100 = the best move.
@@ -183,7 +183,6 @@ const clans = {
 
 const listData = {
   generated: new Date().toISOString().slice(0, 10), thresholds: guide.tierThresholds, tmThresholds: tmGuide.tierThresholds,
-  scaling: guide.scaling, tmScaling: tmGuide.scaling,
   hms: [...hmNames], miniTms: [...miniTmNames], tms: [...tmNames], entries, moves: moveRows, bosses: bossRows, bossGroups,
 };
 
@@ -192,10 +191,8 @@ const pageMeta = {
   generated: listData.generated, sprites: SPRITES, pokeapiMega: POKEAPI_MEGA, regions: REGION_NAMES,
   shinyPerHour: SHINY_PER_HOUR, afkValue: snapshot.capture?.balls?.afk ?? 260,
 };
-const tierlistPayload = { ...listData, clans, help: helpPages(REPO, helpOptions), regions: REGION_NAMES, lastUpdate, repo: REPO, assets: snapshot.assets?.[0]?.split('/').pop() ?? '?' };
 await writeFile(new URL('../web/src/data/farms.json', import.meta.url), JSON.stringify({ meta: pageMeta, farms }), 'utf8');
-await writeFile(new URL('../web/src/data/tierlist.json', import.meta.url), JSON.stringify(tierlistPayload), 'utf8');
+await writeFile(new URL('../web/src/data/tierlist.json', import.meta.url), JSON.stringify({ ...listData, clans, help: helpPages(REPO, helpOptions), regions: REGION_NAMES, lastUpdate, repo: REPO, assets: snapshot.assets?.[0]?.split('/').pop() ?? '?' }), 'utf8');
 await writeFile(new URL('../web/src/data/hunt.json', import.meta.url), JSON.stringify(huntData), 'utf8');
 await writeFile(new URL('../web/src/data/league.json', import.meta.url), JSON.stringify(leagueData), 'utf8');
-await buildSinnohPreview({ snapshot, baseGuide: guide, tmGuide, tierlistData: tierlistPayload });
 console.log(`Dados da página gravados em web/src/data/ com ${entries.length} Pokémon (sem TMs e com TMs) e ${farms.length} linhas para shiny (${farms.reduce((sum, line) => sum + line.hunts.length, 0)} hunts). Monte tierlist.html com npm run build --prefix web.`);

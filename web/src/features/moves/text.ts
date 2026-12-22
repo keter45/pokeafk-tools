@@ -32,5 +32,5 @@ export function damageText(move: MoveRow) {
 }
 /** "nível (12 espécies) + HM". */
 export function originText(move: MoveRow) {
-  return [move.learn ? 'nível (' + integer.format(move.learn) + (move.learn === 1 ? ' espécie' : ' espécies') + ')' : '', move.machine || ''].filter(Boolean).join(' + ');
+  return [move.learn ? 'nível (' + integer.format(move.learn) + (move.learn === 1 ? ' espécie' : ' espécies') + ')' : '', move.box === 'sinnoh' ? 'TM (Sinnoh TM Box)' : move.machine || ''].filter(Boolean).join(' + ');
 }

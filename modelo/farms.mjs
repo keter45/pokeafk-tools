@@ -23,7 +23,7 @@ export const SHINY_PER_HOUR = 1.4;
 const GOOD = new Set(['S', 'A']);
 const faster = (a, b) => (a.catchHours ?? Infinity) - (b.catchHours ?? Infinity);
 export const REGION_NAMES = {
-  kanto: 'Kanto', johto: 'Johto', hoenn: 'Hoenn', outland: 'Outland', frontier: 'Fronteira', orre: 'Orre', nightmare: 'Nightmare', castelo: 'Castelo',
+  kanto: 'Kanto', johto: 'Johto', hoenn: 'Hoenn', boreal: 'Sinnoh', outland: 'Outland', frontier: 'Fronteira', orre: 'Orre', nightmare: 'Nightmare', castelo: 'Castelo',
 };
 
 export function buildFarms(snapshot, guide) {

@@ -11,7 +11,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { diffCatalog, diffTiers, schemaWarnings } from './patch-diff.mjs';
+import { diffCatalog, diffTiers, patternWarnings, schemaWarnings } from './patch-diff.mjs';
 
 const args = new Set(process.argv.slice(2));
 const force = args.has('--forcar');
@@ -73,7 +73,7 @@ if (!catalogChanged && !force) {
 }
 
 const { lines: catalogLines, notes: collectorNotes } = diffCatalog(before, after);
-const warnings = schemaWarnings(after.schema);
+const warnings = [...schemaWarnings(after.schema), ...patternWarnings(after)];
 
 // Rebuild. The userscript version goes up when its data changed (once per commit).
 run('scripts/build-data.mjs');
