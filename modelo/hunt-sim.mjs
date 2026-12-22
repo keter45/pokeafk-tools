@@ -388,8 +388,9 @@ export const STREAM = {
   tick: 0.1,              // tickMs
   step: 0.267,            // stepMs.walk, both sides
   radius: 6,              // estimate from the video: the grass patch is smaller than huntRadius (9)
-  away: 5, near: 2,       // spawnAway from the Pokémon; packSpawn.near between the ones of a pack
+  away: 5, near: 1,       // spawnAway from the Pokémon; a pack appears on neighbouring tiles (video; packSpawn.near is 2)
   sight: 6, assist: 5,    // a wild one joins the fight when it sees the Pokémon or a neighbour is fighting
+  dodgeFrom: 0.517,       // dodgeReactMs (250 ms) + one step: the shortest warning a wild one can walk out of
   look: 5,                // an idle one looks around every 5 ticks (idleAiMs 500 ms)
   healBelow: 0.7,         // "Usar Poção abaixo de" of the AUTO (25, 50, 70 or 90%; off by default)
   // Status effects (table Ag of selectStyle-*.js); durations come with each move.
@@ -399,8 +400,6 @@ export const STREAM = {
   best: 0.85, buffAbove: 0.5, foeAbove: 0.6, basicGcds: 2, selfKoBelow: 0.5,
   reviveFrac: 0.5,        // Reviver: back with half the HP (an automation, off by default; here at once and free)
   // Estimates.
-  dodgeFrom: 0.4,         // shortest warning that leaves time for one step (as DODGE_MIN_CAST, measured)
-  firstHit: 1,            // turns between reaching the Pokémon and the first move (from the hits counted in a 40 s video)
   meleeReach: 1.5,        // next to the target, diagonals included
   warmupS: 30,            // the field fills up before counting
   seconds: 240,           // counted time (against 6.000 s: ~2% off in knockouts, 1 hunt in 87 changes sides)
@@ -430,13 +429,13 @@ function wildAttacks(data, kind, mon) {
   const rows = kind.moves.map(key => data.moves[key]).filter(Boolean).map((move, index) => ({
     move, index, damage: DAMAGING(move) ? hitDamage(data, move, wild, mon, { pack: scale }) : 0, blows: blowsOf(move),
     land: landChance(data, move), crit: critBonus(move), reach: moveReachOf(move), special: move.category === 'special',
-    act: (move.cast ?? 0) + (move.hitSpan ?? 0), cooldown: Math.max(gcd, move.cd ?? 0), fx: move.fx ?? [],
+    act: (move.cast ?? 0) + (move.hitSpan ?? 0), fall: move.impactDelay ?? 0, cooldown: Math.max(gcd, move.cd ?? 0), fx: move.fx ?? [],
     sleeper: move.effect === 'EFFECT_DREAM_EATER', bomb: move.effect === 'EFFECT_EXPLOSION',
   })).filter(row => row.damage > 0 || (!DAMAGING(row.move) && row.fx.some(fx => fx.k !== 'stage' || fx.st)))
     .sort((a, b) => b.damage * b.blows * b.land - a.damage * a.blows * a.land);
   const basic = { move: BASIC, index: 4, damage: hitDamage(data, BASIC, { ...wild, types: [] }, mon, { pack: scale }), blows: 1, land: 1, crit: 1 / 16,
     reach: STREAM.meleeReach, special: false, act: 0, cooldown: gcd * STREAM.basicGcds, fx: [] };
-  return { gcd, rows, basic, reach: Math.max(STREAM.meleeReach, ...rows.map(row => row.reach)) };
+  return { gcd, rows, basic };
 }
 // kinds: [{share, wild:{lv, types, stats}, moves, scale, index}] of the hunt's table. heal: {hp, mistHp, cooldownS, regen}.
 export function streamFight(data, mon, kinds, band, { heal, moveUses = null, seconds = STREAM.seconds, seed = 11 } = {}) {
@@ -452,11 +451,13 @@ export function streamFight(data, mon, kinds, band, { heal, moveUses = null, sec
   const maxHp = mon.stats.hp;
   const moves = mon.moves.map(key => data.moves[key]).filter(DAMAGING).map((move, index) => ({
     move, index, ready: 0, blows: blowsOf(move), reach: moveReachOf(move),
-    act: Math.max(OFF_GCD_SECONDS, (move.cast ?? 0) + (move.offGcd ? 0 : move.hitSpan ?? 0)),
-    cooldown: Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.cd ?? 0),
+    act: Math.max(OFF_GCD_SECONDS, (move.cast ?? 0) + (move.hitSpan ?? 0)),
     land: landChance(data, move), crit: critBonus(move),
   }));
-  const out = { kills: 0, hits: 0, hurt: 0, regen: 0, healed: 0, potions: 0, mists: 0, faints: 0, blows: 0, standing: 0, seconds, byKind: kinds.map(() => ({ kills: 0, hits: 0 })) };
+  // The AUTO makes one action per turn: Quick Attack, Bullet Punch… also take one (seen in the video of 2026-12-22,
+  // 8 actions in a row 1.0 to 1.4 s apart). With every move recharging it hits with a basic attack, worth two turns.
+  const basic = { move: BASIC, index: 7, ready: 0, blows: 1, reach: STREAM.meleeReach, act: OFF_GCD_SECONDS, land: 1, crit: 1 / 16 };
+  const out = { kills: 0, hits: 0, hurt: 0, regen: 0, healed: 0, potions: 0, mists: 0, faints: 0, blows: 0, dodged: 0, standing: 0, seconds, byKind: kinds.map(() => ({ kills: 0, hits: 0 })) };
   if (!moves.length || !kinds.length) return out;
   const boosts = mon.moves.map(key => data.moves[key]).filter(move => move && !DAMAGING(move) && move.fx?.some(fx => fx.self && fx.k === 'stage'))
     .map(move => ({ move, ready: 0, until: 0, fx: move.fx.find(fx => fx.self && fx.k === 'stage'), act: Math.max(OFF_GCD_SECONDS, move.cast ?? 0) }));
@@ -475,13 +476,15 @@ export function streamFight(data, mon, kinds, band, { heal, moveUses = null, sec
     let value = cache.get(key);
     if (value === undefined) {
       const mult = huntStageMult(stage);
-      const who = stage ? { ...mon, stats: { ...mon.stats, atk: Math.round(mon.stats.atk * mult), spa: Math.round(mon.stats.spa * mult) } } : mon;
+      const who = row === basic ? { ...mon, types: [], stats: { ...mon.stats, atk: Math.round(mon.stats.atk * mult) } } : stage ? { ...mon, stats: { ...mon.stats, atk: Math.round(mon.stats.atk * mult), spa: Math.round(mon.stats.spa * mult) } } : mon;
       value = hitDamage(data, row.move, who, kind.wild, { targets: many ? 2 : 1 });
       cache.set(key, value);
     }
     return row.move.category === 'physical' && has('brn') ? Math.max(1, Math.round(value * STREAM.burnAttack)) : value;
   };
   const selfHit = hitDamage(data, { power: PACK.confusionPower, category: 'physical', type: '' }, mon, { ...mon, types: [] });
+  // Damage varies from 85 to 100% (hitDamage uses the average): without it a move that leaves 1% of the HP never knocks out.
+  const roll = () => (85 + random() * 15) / ESTIMATE.rand;
   // The Pokémon stays at (0, 0): when it walks, everything else shifts.
   let wilds = [];
   const home = { x: 0, y: 0 };
@@ -522,13 +525,13 @@ export function streamFight(data, mon, kinds, band, { heal, moveUses = null, sec
     const warning = (move.cast ?? 0) + (move.hitSpan ?? 0) + (move.impactDelay ?? 0)
       + (move.speed && (move.shape === 'area' || move.pierce) ? Math.hypot(goal.x, goal.y) / move.speed : 0);
     const steps = move.dodge && warning >= STREAM.dodgeFrom ? 1 + Math.floor((warning - STREAM.dodgeFrom) / STREAM.step) : 0;
-    const escapes = wild => steps > 0 && evade > 0 && random() < evade && steps >= stepsToLeave(move, wild, goal);
+    const escapes = wild => steps > 0 && evade > 0 && !wild.move && random() < evade && steps >= stepsToLeave(move, wild, goal);
     let dealtAll = 0;
     const hit = (wild, damage, blows) => {
       wild.hits++;
       wild.awake = true;
       for (let blow = 0; blow < blows && wild.hp > 0; blow++) {
-        const dealt = Math.min(wild.hp, damage * (random() < row.crit ? 2 : 1));
+        const dealt = Math.min(wild.hp, damage * roll() * (random() < row.crit ? 2 : 1));
         wild.hp -= dealt; dealtAll += dealt;
       }
     };
@@ -563,7 +566,9 @@ export function streamFight(data, mon, kinds, band, { heal, moveUses = null, sec
     // A dash or a leap leaves the Pokémon next to the target.
     if (move.shape === 'dash' || move.shape === 'leap') {
       const far = Math.hypot(goal.x, goal.y);
-      if (far > STREAM.meleeReach) shift(goal.x * (far - 1) / far, goal.y * (far - 1) / far);
+      // Wing Attack and the like go through the wild ones and end on a free tile, up to their range.
+      const along = move.pierce && move.shape === 'dash' ? move.range ?? far : far > STREAM.meleeReach ? far - 1 : 0;
+      if (along && far > 0.01) shift(goal.x * along / far, goal.y * along / far);
     }
     if (dealtAll > 0) {
       wilds = wilds.filter(wild => {
@@ -593,34 +598,38 @@ export function streamFight(data, mon, kinds, band, { heal, moveUses = null, sec
   // A status move is worth a turn: the Pokémon above 60% of its HP and without the effect yet; own boosts once.
   const worth = (row, wild) => (row.damage > 0 ? !(row.sleeper && !has('slp')) && !(row.bomb && wild.hp > wild.kind.wild.stats.hp * STREAM.selfKoBelow)
     : row.fx.some(fx => (fx.self ? fx.k === 'stage' && wild.boostUntil <= time && wild.hp >= wild.kind.wild.stats.hp * STREAM.buffAbove
-      : hp > maxHp * STREAM.foeAbove && (fx.k === 'stage' ? Object.keys(fx.st).every(stat => stageOf(stat) >= 0) : fx.k === 'conf' ? confused <= time
+      : hp > maxHp * STREAM.foeAbove && (fx.k === 'stage' ? Object.keys(fx.st).some(stat => stageOf(stat) > -6) : fx.k === 'conf' ? confused <= time
         : fx.k === 'trap' ? trapImmune <= time : fx.k === 'seed' ? !(seeded_?.until > time) : fx.k === 'root' ? rooted <= time : !(major && major.until > time)
           && !((fx.k === 'slp' || fx.k === 'frz') && sleepImmune > time) && !STATUS_IMMUNE[fx.k]?.some(type => mon.types.includes(type))))));
   // A wild one acts: a useful status move first, else its best damaging move (85%) or another ready one.
   const wildActs = (wild, far) => {
     const { gcd: wildGcd, rows, basic } = attacks[wild.kind.index];
-    let first = null, second = null, status = null, later = false;
+    let first = null, second = null, status = null;
     for (const row of rows) {
-      if (!worth(row, wild)) continue;
-      if (row.reach + 1e-9 < far) { later = true; continue; }
-      if ((wild.ready[row.index] ?? 0) > time + 1e-9) { later = true; continue; }
+      if (!worth(row, wild) || (wild.spent[row.index] ?? 0) > time) continue;
+      if (row.reach + 1e-9 < far || (wild.ready[row.index] ?? 0) > time + 1e-9) continue;
       if (!row.damage) status ??= row; else if (!first) first = row; else second ??= row;
     }
-    const pick = status ?? (first && second && random() >= STREAM.best ? second : first) ?? (!later && far <= STREAM.meleeReach ? basic : null);
+    const pick = status ?? (first && second && random() >= STREAM.best ? second : first) ?? (far <= STREAM.meleeReach ? basic : null);
     if (!pick) return false;
     wild.ready[pick.index] = time + pick.cooldown;
+    // A drop on the Pokémon is not repeated by the same wild one while it lasts; those of others add up.
+    if (!pick.damage) for (const fx of pick.fx) if (fx.k === 'stage' && !fx.self) wild.spent[pick.index] = time + fx.s;
     wild.next = time + Math.max(pick === basic ? pick.cooldown : wildGcd, pick.act);
-    wild.hitAt = time + pick.act; wild.move = pick;
+    wild.hitAt = time + pick.act + (pick.fall ?? 0); wild.move = pick; wild.aim = [home.x, home.y];
     return true;
   };
   const wildHits = wild => {
     const row = wild.move;
     wild.move = null;
+    // A marked move falls where the Pokémon was: walking or dashing away meanwhile avoids it ("DESVIOU").
+    if (row.move.dodge && Math.hypot(home.x - wild.aim[0], home.y - wild.aim[1])
+      >= (['area', 'leap', 'circle', 'cone'].includes(row.move.shape) ? (row.move.radius ?? 1) + 0.5 : 1)) { if (time >= STREAM.warmupS) out.dodged++; return; }
     if (random() >= row.land) return;
     if (time >= STREAM.warmupS) out.blows++;
     for (let blow = 0; blow < row.blows && row.damage; blow++) {
       const own = wild.boostUntil > time ? huntStageMult(wild.boost[row.special ? 'spa' : 'atk'] ?? 0) : 1;
-      lose(row.damage * (random() < row.crit ? 2 : 1) * own / huntStageMult(stageOf(row.special ? 'spd' : 'def')));
+      lose(row.damage * roll() * (random() < row.crit ? 2 : 1) * own / huntStageMult(stageOf(row.special ? 'spd' : 'def')));
     }
     if (row.bomb) wild.hp = 0;
     const group = row.fx.filter(fx => fx.one);
@@ -639,7 +648,7 @@ export function streamFight(data, mon, kinds, band, { heal, moveUses = null, sec
       const [x, y] = place();
       for (let i = 0; i < size && wilds.length < quota; i++) {
         const kind = nextKind();
-        wilds.push({ kind, hp: kind.wild.stats.hp, hits: 0, awake: false, slot: -1, ready: [], next: -1, hitAt: 0, move: null, boost: {}, boostUntil: 0,
+        wilds.push({ kind, hp: kind.wild.stats.hp * (1 + (random() * 2 - 1) * (kind.spread ?? 0)), hits: 0, awake: false, slot: -1, ready: [], spent: [], next: 0, hitAt: 0, move: null, boost: {}, boostUntil: 0,
           x: x + (i ? (random() * 2 - 1) * STREAM.near : 0), y: y + (i ? (random() * 2 - 1) * STREAM.near : 0) });
       }
     }
@@ -651,8 +660,7 @@ export function streamFight(data, mon, kinds, band, { heal, moveUses = null, sec
     for (const wild of wilds) {
       const far = Math.sqrt(wild.x * wild.x + wild.y * wild.y);
       if (wild.move) { fighting = true; if (time >= wild.hitAt - 1e-9) wildHits(wild); continue; }
-      if (wild.awake && wild.next < 0 && far <= attacks[wild.kind.index].reach) wild.next = time + attacks[wild.kind.index].gcd * STREAM.firstHit;
-      if (wild.awake && wild.next >= 0 && time >= wild.next - 1e-9 && wildActs(wild, far)) { fighting = true; continue; }
+      if (wild.awake && time >= wild.next - 1e-9 && wildActs(wild, far)) { fighting = true; continue; }
       if (wild.slot >= 0) { fighting = true; continue; }
       if (!wild.awake) {
         if (!look) continue;
@@ -693,7 +701,8 @@ export function streamFight(data, mon, kinds, band, { heal, moveUses = null, sec
     if (counted) out.standing += wilds.length * tick;
     // The AUTO: the nearest wild one its moves can hurt; the strongest ready move that reaches it, or a walk.
     if (!pending && wilds.length && time >= busyUntil - 1e-9 && !asleep()) {
-      const turn = has('par') ? gcd * STREAM.parGcd : gcd;
+      const slow = stageOf('spe');
+      const turn = (slow ? gcdMs(data.config, mon.stats.spe * huntStageMult(slow), mon.lv) / 1000 : gcd) * (has('par') ? STREAM.parGcd : 1);
       if (!target || target.hp <= 0 || target.slot < 0) {
         let gap = Infinity;
         target = null;
@@ -714,22 +723,24 @@ export function streamFight(data, mon, kinds, band, { heal, moveUses = null, sec
         const far = Math.hypot(target.x, target.y);
         let pick = null, best = 0, wait = true;
         for (const row of moves) {
-          if (Math.max(row.ready, row.move.offGcd ? 0 : gcdUntil) > time + 1e-9) continue;
+          if (Math.max(row.ready, gcdUntil) > time + 1e-9) continue;
           const value = row.blows * row.land * damageOf(row, target.kind, false);
           if (value <= 0) continue;
           wait = false;
           if (row.reach + 1e-9 >= far && value > best) { best = value; pick = row; }
         }
+        if (!pick && wait && far <= basic.reach && time >= gcdUntil - 1e-9 && damageOf(basic, target.kind, false) > 0) pick = basic;
         if (pick) {
-          pick.ready = time + pick.cooldown;
+          pick.ready = time + Math.max(turn, pick.move.cd ?? 0);
+          const lock = pick === basic ? turn * STREAM.basicGcds : turn;
           const stuck = has('par') && random() < STREAM.parFail;
           if (stuck || (confused > time && random() < PACK.confusionFail)) {
             if (!stuck) lose(selfHit);
             busyUntil = time + OFF_GCD_SECONDS;
-            if (!pick.move.offGcd) gcdUntil = time + turn;
+            gcdUntil = time + turn;
           } else {
             busyUntil = time + pick.act;
-            if (!pick.move.offGcd) gcdUntil = time + Math.max(turn, pick.act);
+            gcdUntil = time + Math.max(lock, pick.act);
             pending = { row: pick, aim: target, at: busyUntil };
           }
         } else if (far > STREAM.meleeReach && (!wait || far > 2) && rooted <= time) {
@@ -829,7 +840,9 @@ export function estimateHunt(data, mon, hunt, { trackMoves = false, fight: mode 
     const wildDps = offenseOf.dps;
     incoming += share * wildDps;
     if (stream) {
-      kinds.push({ index: kinds.length, share, wild, moves: wildMoves(data, species, level, hunt.id), scale: dmgMult / Math.max(1, pack) });
+      // Levels within the slot: HP and defenses both follow the level, so what it takes to knock out varies twice as much.
+      const spread = (displayLevel(hunt.region, slot.lv[1]) - displayLevel(hunt.region, slot.lv[0])) / Math.max(1, level);
+      kinds.push({ index: kinds.length, share, wild, spread, moves: wildMoves(data, species, level, hunt.id), scale: dmgMult / Math.max(1, pack) });
       bySpecies.push({ dex: species.id, share, level, hits: Infinity });
     } else {
       const fight = groupFight(data, mon, wild, wildDps, pack, moveUses, share);
@@ -914,7 +927,7 @@ export function estimateHunt(data, mon, hunt, { trackMoves = false, fight: mode 
     potionName: potion.name, potionsHour, potionCostHour, dies, hits: hitsPerKill, bySpecies,
     fewHits: hitsPerKill <= PACK.maxHits + 0.05, spawnHour: spawn * 3600, capacityHour: capacity * 3600, gamePerKill, gameHurt, xpKill, xpHour: killsHour * xpKill * (mon.xpBonus ?? 1),
     offense, move: [...bestMoves].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, gap, maxWild,
-    goldKill, goldHour, netGoldHour, moveUses, faintsHour, standing: run?.standing ?? null, blowsHour: run ? run.blows / run.seconds * 3600 : null,
+    goldKill, goldHour, netGoldHour, moveUses, faintsHour, standing: run?.standing ?? null, blowsHour: run ? run.blows / run.seconds * 3600 : null, dodgedHour: run ? run.dodged / run.seconds * 3600 : null,
     // Would the game's own page suggest it? (level, pace and damage limits of qMe)
     gameWouldShow: gap <= ESTIMATE.above
       && maxWild - mon.lv <= -(pack >= data.config.packFrom ? ESTIMATE.mobGap : ESTIMATE.calmGap)

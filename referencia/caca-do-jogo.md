@@ -83,28 +83,36 @@ Pedido do usuário: "a nossa sugestão de hunt está distante do real". O modelo
 | Nascimento | um a cada 1,5 s; do Nv. rec. 36 em diante, bando de 2 ou 3 a cada 3 s | `wildSpawnEveryMs`, `packSpawn` |
 | Lugar | raio de 6 quadrados, a 5 ou mais do Pokémon | `spawnAway`; o raio é **estimativa**: `huntRadius` é 9, mas no vídeo os selvagens só nascem no mato, uma mancha de ~8–13 × 8–10 quadrados |
 | Golpes dos selvagens | os 4 últimos por nível, com recarga, alcance, precisão e efeitos; o melhor em 85% das vezes; dano dividido pelo bando | `combat.ai`, `packDamage`; a ordem (status útil antes do dano) é estimativa |
-| Primeiro golpe | um intervalo depois de alcançar o Pokémon | **estimativa**, escolhida pela contagem do vídeo |
+| Turno do Pokémon | uma ação por intervalo, também Bullet Punch e parecidos; o intervalo segue os estágios de Velocidade; com tudo em recarga, um golpe básico (poder 40) que vale 2 turnos | vídeo de 2026-12-22; `basicGcds` |
+| Nível e dano | a vida de cada selvagem varia com o nível dentro da faixa; o dano varia de 85% a 100% | `levels` da hunt; fórmula do jogo |
 | Status no Pokémon | queimadura e veneno 1/16 da vida a cada 2 s; Toxic de 1/32 a 5/32; sono e congelamento param, com 8 s de imunidade; paralisia: intervalo ×1,5 e 25% de falha; confusão, preso, semente, recuo | tabela `Ag` de `selectStyle-*.js`; queimadura (74 de 1.185) e sono vistos no vídeo |
 | Reforço próprio | Calm Mind, Swords Dance e parecidos gastam um turno, de novo só quando o efeito acaba | premissa do usuário |
 | Quem luta | quem vê o Pokémon a 6 quadrados, ou tem um vizinho lutando a 5 | `sight`, `assist` |
 | Passo | 0,267 s por quadrado, dos dois lados | `stepMs` |
-| Esquiva dos selvagens | 30%, 40% e 50% nas faixas 4, 5 e 6, só contra golpe que marca o chão com aviso de 0,4 s ou mais | chances: `dodge` e guia "Faixas das caças"; 0,4 s: medido no desvio (`DODGE_MIN_CAST`) |
+| Esquiva dos selvagens | 30%, 40% e 50% nas faixas 4, 5 e 6, só contra golpe que marca o chão com aviso de 0,52 s ou mais, e nunca enquanto preparam um golpe | chances: `dodge` e guia "Faixas das caças"; 0,52 s = `dodgeReactMs` (250 ms) + um passo (interpretação nossa) |
 | Poção | abaixo de 70% da vida, uma a cada 7 s | "Usar Poção abaixo de" do usuário, lido no vídeo; `healCooldownMs` |
 | Recuperação | 1% da vida por segundo, só sem selvagem lutando | `regenPerSec` |
 | Desmaio | volta na hora com metade da vida | guia; o Reviver automático começa desligado, e o tempo até voltar não está no cliente |
 
 - **Resultado:** o ritmo é o de abates na simulação, com teto no ritmo de nascimento. `standing` = média de selvagens de pé. `faintsHour` = desmaios por hora; com mais de um a hunt conta como "cai", e a página mostra em quanto tempo.
-- **Medições (2026-12-22):** Analisador do usuário (sessões de 79 h, 45 h e 6,8 h, sem Reviver) contra o modelo com os atributos e golpes exatos das fichas (6.000 s simulados):
+- **Medições (2026-12-22):** Analisador do usuário (79 h, 45 h, 6,8 h e 52 min, sem Reviver) contra o modelo com os atributos e golpes exatos das fichas (6.000 s simulados). Na página são 240 s, e os números variam alguns por cento:
 
   | Caça | Abates/h medido → modelo | Poções/h medido → modelo |
   |---|---|---|
-  | Tyranitar Nv. 281 · Kirlia, Safari Zone | 2.967 → 2.998 | 0 → 0 |
-  | Dragonite Nv. 261 · Combusken, Rota 113 | 2.983 → 2.995 | 122 → 207 |
-  | Gardevoir Nv. 250 · Bagon, Meteor Falls | 2.967 → 3.000 | 190 → **0** |
+  | Tyranitar Nv. 281 · Kirlia, Safari Zone | 2.967 → 2.994 | 0 → 0 |
+  | Dragonite Nv. 261 · Combusken, Rota 113 | 2.983 → 2.963 | 122 → **325** |
+  | Gardevoir Nv. 250 · Bagon, Meteor Falls | 2.967 → 2.968 | 190 → 226 |
+  | Scizor Nv. 200 · Ralts, Rota 102 (Poção abaixo de 50%) | 2.595 → **2.922** | 37 → 26 |
 
-  O Gardevoir está errado e sem explicação: no modelo ele derruba tudo em 1 golpe antes de apanhar. O limite da Poção dele e o nível no começo da sessão são desconhecidos. Falta um vídeo dessa caça.
-- **Vídeo (40,7 s, contado quadro a quadro):** Dragonite: ~20 a 24 golpes recebidos (0,5–0,6/s), 222 PS de dano direto e 3 a 4 queimaduras de 74, 2 poções, ~2,2 selvagens de pé em média (modelo: 0,76/s e 3,3). Tyranitar: ~14 a 17 golpes (0,35–0,42/s), 17 PS, ~2,9 de pé (modelo: 0,30/s e 2,3). O raio e a espera do primeiro golpe foram escolhidos olhando estas duas caças, então elas não servem de prova independente; são 40 s só.
-- **Sem a espera do primeiro golpe** o modelo dava 1,8 golpe/s no Dragonite e 473 poções/h, e 217 no Gardevoir. A espera acerta a frequência do vídeo e piora o Gardevoir.
+  Antes desta revisão o modelo dava 207, 0 e 0 poções/h no Dragonite, no Gardevoir e no Scizor, e 3.000 abates/h no Scizor. O Dragonite piorou (o modelo já exagerava) e os outros dois melhoraram. O Scizor ainda sai 13% rápido demais.
+- **Vídeos (40,7 s de Tyranitar e Dragonite; 63,5 s de Scizor e Gardevoir), contados quadro a quadro:**
+  - **Uma ação por turno.** O Bullet Punch do Scizor gasta o turno inteiro no AUTO: 8 ações seguidas com 1,0 a 1,4 s entre elas (intervalo calculado: 1,03 s), embora o jogo o descreva como golpe que "não espera a vez". O modelo o intercalava de graça. A tier list e a Liga ainda intercalam.
+  - **Golpe básico.** Com tudo em recarga, o Gardevoir dá um golpe fraco (65 a 86 de dano; a fórmula com poder 40 físico dá ~83) e perde ~2 turnos.
+  - **Velocidade.** O Scary Face dos Bagon acumula e o intervalo dele vai de 0,93 s para 1,3 a 1,8 s.
+  - **Esquiva do jogador.** Aparece "DESVIOU" sobre o Dragonite. No modelo, um golpe que marca o chão erra se o Pokémon já saiu dali andando ou na investida.
+  - **Os selvagens batem demais no modelo.** Golpes recebidos por segundo, vídeo → modelo: Tyranitar ~0,4 → 0,9; Dragonite ~0,55 → 1,4; Gardevoir ~0,8 → 1,3; Scizor ~0,7 → 1,0. A causa não foi achada. Esperar um turno antes do primeiro golpe (regra anterior) ou alongar o intervalo deles aproxima o Dragonite e zera ou derruba as poções dos outros, então a espera saiu.
+  - No Scizor e no Gardevoir havia outro jogador na mesma área. O modelo supõe que o Pokémon caça sozinho.
+- **O que foi escolhido olhando estas caças:** o raio de 6 e o bando em quadrados vizinhos. Por isso elas não servem de prova independente. Nenhum valor muda de hunt para hunt.
 - **Comparação anterior:** no Magby da Burned Tower o usuário mediu 2.929 abates/h, com ~5 selvagens de pé. O modelo dá 3.000 abates/h e ~2 de pé. O ritmo bate; os 5 de pé podem ser o pico, como no vídeo (até 5 ou 6, média de 2 a 3).
 - **Efeito (versão de antes dos status):** o dano recebido sobe muito onde os selvagens se acumulam. Tyranitar no Magcargo: 2.992 → 2.610 abates/h e vida de 0% para 48% por minuto. Dragonite no Volbeat: vida de 90% para 229% por minuto.
 - **Precisão do sorteio:** contra 6.000 s simulados, 240 s erram ~1,4% a 3,3% nos abates (mediana), e nenhuma hunt mudou de lado entre recomendada e não recomendada em dois Pokémon testados.
