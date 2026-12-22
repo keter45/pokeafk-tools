@@ -62,47 +62,63 @@ Gerado por `build-reference.mjs` a partir de `MODEL` em `rank-pokemon.mjs`. O qu
   "HUNT_BANDS": [
     {
       "level": 25,
-      "weight": 0.049999999999999996
+      "weight": 0.03333333333333333
     },
     {
       "level": 50,
-      "weight": 0.049999999999999996
+      "weight": 0.03333333333333333
     },
     {
       "level": 75,
-      "weight": 0.049999999999999996
+      "weight": 0.03333333333333333
     },
     {
       "level": 100,
-      "weight": 0.075
+      "weight": 0.05
     },
     {
       "level": 125,
-      "weight": 0.075
+      "weight": 0.05
     },
     {
       "level": 150,
-      "weight": 0.075
+      "weight": 0.05
     },
     {
       "level": 175,
-      "weight": 0.075
+      "weight": 0.05
     },
     {
       "level": 225,
-      "weight": 0.1375
+      "weight": 0.0875
     },
     {
       "level": 250,
-      "weight": 0.1375
+      "weight": 0.0875
     },
     {
       "level": 275,
-      "weight": 0.1375
+      "weight": 0.0875
     },
     {
       "level": 300,
-      "weight": 0.1375
+      "weight": 0.0875
+    },
+    {
+      "level": 425,
+      "weight": 0.0875
+    },
+    {
+      "level": 450,
+      "weight": 0.0875
+    },
+    {
+      "level": 475,
+      "weight": 0.0875
+    },
+    {
+      "level": 500,
+      "weight": 0.0875
     }
   ],
   "HUNT_CANDIDATES": 6,

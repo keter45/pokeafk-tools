@@ -1,4 +1,4 @@
-import { MoveChip } from '@/components/move-chip';
+import { MoveChip, NewTag } from '@/components/move-chip';
 import { Sprite } from '@/components/sprite';
 import { TierBadge } from '@/components/tier-badge';
 import { TypeBadge } from '@/components/type-badge';
@@ -6,7 +6,8 @@ import { decimal } from '@/lib/format';
 import { ROLES, STATS, typeNames } from '@/lib/pokemon';
 import type { ListMode } from '@/lib/router';
 import { artUrl } from '@/lib/sprites';
-import { MOVES, bestAgainst, machineOf, pickBuild, type Entry, type MoveSet } from './data';
+import { cn } from '@/lib/utils';
+import { MOVES, bestAgainst, machineOf, newMovesOf, pickBuild, type Entry, type MoveSet } from './data';
 import { LIST_ICONS, LIST_SHORT } from './icons';
 
 /**
@@ -20,6 +21,7 @@ export function EntryCard({ entry, mode, moveSet, bossId, vs, onOpen }: {
   const build = mode === 'general' ? null : pickBuild(entry, mode, moveSet, bossId);
   const score = build ? build.score : list.general.score;
   const original = build && moveSet === 'tm' && mode !== 'general' ? pickBuild(entry, mode, 'base', bossId) : null;
+  const fresh = mode === 'general' ? {} : newMovesOf(entry, mode, moveSet, bossId);
   const hit = vs.length ? bestAgainst(entry, vs, mode, moveSet, bossId) : 0;
   return (
     <button type="button" onClick={onOpen} aria-haspopup="dialog"
@@ -47,21 +49,23 @@ export function EntryCard({ entry, mode, moveSet, bossId, vs, onOpen }: {
         <div className="grid grid-cols-3 gap-1.5">
           {(['pve', 'boss', 'pvp'] as const).map(key => {
             const Icon = LIST_ICONS[key];
+            const hasNew = Object.keys(newMovesOf(entry, key, moveSet)).length > 0;
             return (
-              <span key={key} className="flex items-center justify-center gap-1.5 rounded-md bg-muted/70 py-1 text-xs font-medium text-muted-foreground">
+              <span key={key} className="relative flex items-center justify-center gap-1.5 rounded-md bg-muted/70 py-1 text-xs font-medium text-muted-foreground">
                 <Icon className="size-3.5" aria-hidden />{LIST_SHORT[key]} <TierBadge tier={list[key].tier} className="h-4 px-1" />
+                {hasNew && <NewTag className="absolute -top-2.5 left-1" />}
               </span>
             );
           })}
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-1">
+          <div className={cn('grid grid-cols-2 gap-1', Object.keys(fresh).length > 0 && 'gap-y-3 pt-1.5')}>
             {build!.moves.map(name => {
               const isFiller = build!.fillers?.includes(name);
               return (
                 <MoveChip key={name} name={name} type={MOVES.get(name)?.type} machine={machineOf(build!, name)}
-                  filler={isFiller} title={isFiller ? 'Golpe opcional (filler) — abra o cartão para ver alternativas' : undefined} />
+                  filler={isFiller} isNew={!!fresh[name]} title={isFiller ? 'Golpe opcional (filler) — abra o cartão para ver alternativas' : undefined} />
               );
             })}
           </div>

@@ -1,6 +1,6 @@
 import { createContext, useContext, useState } from 'react';
 import { AlertTriangle, ExternalLink, Gauge } from 'lucide-react';
-import { MoveChip } from '@/components/move-chip';
+import { MoveChip, NewTag } from '@/components/move-chip';
 import { MoveText } from '@/components/move-text';
 import { Sprite } from '@/components/sprite';
 import { TierBadge } from '@/components/tier-badge';
@@ -11,7 +11,7 @@ import { decimal, integer } from '@/lib/format';
 import { CATEGORIES, KINDS, ROLES, STATS, TYPE_NAMES, shortNumber, typeNames } from '@/lib/pokemon';
 import type { ListMode } from '@/lib/router';
 import { artUrl, iconUrl } from '@/lib/sprites';
-import { LIST, MOVES, machineOf, noteLines, pickBuild, type Build, type Entry, type MoveSet } from './data';
+import { LIST, MOVES, machineOf, newMovesOf, noteLines, pickBuild, type Build, type Entry, type MoveSet } from './data';
 import { LIST_ICONS } from './icons';
 import { huntMoveByName } from '../hunt/data';
 import { MoveDialog } from '../moves/MoveDialog';
@@ -75,7 +75,7 @@ function Detail({ entry, mode, moveSet, bossId }: { entry: Entry; mode: ListMode
           })}
         </TabsList>
         {(['pve', 'boss', 'pvp'] as const).map(key => (
-          <TabsContent key={key} value={key}><BuildDetail build={pickBuild(entry, key, moveSet, bossId)} kind={key} /></TabsContent>
+          <TabsContent key={key} value={key}><BuildDetail build={pickBuild(entry, key, moveSet, bossId)} kind={key} fresh={newMovesOf(entry, key, moveSet, bossId)} /></TabsContent>
         ))}
       </Tabs>
     </>
@@ -101,7 +101,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function BuildDetail({ build, kind }: { build: Build; kind: ListKey }) {
+function BuildDetail({ build, kind, fresh }: { build: Build; kind: ListKey; fresh: Record<string, string> }) {
   const openMove = useContext(OpenMove);
   return (
     <div className="grid gap-5">
@@ -138,6 +138,7 @@ function BuildDetail({ build, kind }: { build: Build; kind: ListKey }) {
                         {TYPE_NAMES[move.type] ?? move.type} · {CATEGORIES[move.category] ?? move.category}
                         {move.category === 'status' ? ' · ' + (KINDS[move.kind] ?? move.kind) : move.power ? ' · poder ' + move.power + (move.hits > 1 ? '×' + decimal.format(move.hits) : '') : ''}
                       </span>
+                      {fresh[name] && <NewTag className="px-1.5 text-[10px] leading-4 normal-case">Novo desde {fresh[name].slice(8)}/{fresh[name].slice(5, 7)}</NewTag>}
                       {isFiller && <span className="rounded border border-dashed border-muted-foreground/50 px-1.5 py-0 text-[10px] font-semibold text-muted-foreground">Opcional</span>}
                     </span>
                     {move.desc && <span className="text-muted-foreground">{move.desc}</span>}

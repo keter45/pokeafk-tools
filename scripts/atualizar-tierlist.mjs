@@ -88,6 +88,7 @@ if (dataChanged && versionAfter === versionBefore) {
 run('scripts/build-userscript.mjs');
 run('--check', 'poke-tools.user.js');
 run('scripts/build-reference.mjs');
+run('scripts/movesets-novos.mjs');
 
 const tiersAfter = await readJson('referencia/tiers.json');
 const tiers = tiersBefore ? diffTiers(tiersBefore, tiersAfter) : { lines: ['Sem tiers no último commit: nada para comparar.', ''], count: 0 };

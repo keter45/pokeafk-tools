@@ -1,4 +1,5 @@
 import listData from '@/data/tierlist.json';
+import newMoves from '@/data/new-moves.json';
 import type { Tier } from '@/components/tier-badge';
 import { decimal } from '@/lib/format';
 import type { ListMode } from '@/lib/router';
@@ -62,6 +63,20 @@ export function pickBuild(entry: Entry, mode: Exclude<ListMode, 'general'>, move
     ...build, score: versus[0], tier: versus[1], moves, machine: moves.filter((_, index) => versus[3] >> index & 1),
     note: 'Contra ' + boss.name + ': ' + decimal.format(versus[4]) + ' de dano por segundo',
   };
+}
+
+type NewMarks = Record<string, Partial<Record<Exclude<ListMode, 'general'>, Record<string, string>>>>;
+const NEW_MOVES = newMoves as unknown as { days: number } & Record<MoveSet, NewMarks>;
+export const NEW_DAYS = NEW_MOVES.days;
+const today = new Date();
+const isRecent = (date: string) => (today.getTime() - new Date(date + 'T00:00:00-03:00').getTime()) / 86400000 < NEW_DAYS;
+
+/** Moves that entered this suggested moveset lately (move → date), only in tiers S and A (scripts/movesets-novos.mjs). */
+export function newMovesOf(entry: Entry, mode: Exclude<ListMode, 'general'>, moveSet: MoveSet, bossId = ''): Record<string, string> {
+  // The movesets against a picked boss have no history.
+  if (mode === 'boss' && bossId) return {};
+  if (!['S', 'A'].includes((moveSet === 'tm' ? entry.tm : entry)[mode].tier)) return {};
+  return Object.fromEntries(Object.entries(NEW_MOVES[moveSet][entry.id]?.[mode] ?? {}).filter(([, date]) => isRecent(date)));
 }
 
 /** "HM", "Mini" (Mini TM Box), "TM" (rare TM Box) or nothing: only moves this species gets from a machine. */

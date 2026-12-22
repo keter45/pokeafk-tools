@@ -15,7 +15,7 @@ function createTierDialog(trigger) {
       <p>Cada forma final usa até 4 golpes entre os aprendidos por nível na linha evolutiva e as HMs vendidas na Loja de Celadon. TMs ficam de fora porque só saem, ao acaso, da TM Box. Lendários, míticos e Megas ficam numa categoria separada. <a href="https://pokeafk.io/pokepedia/" target="_blank" rel="noopener noreferrer">Dados da Poképédia</a></p>
       <details data-rank-help="pve">
         <summary>Como a nota da hunt é calculada</summary>
-        <p>A nota Hunt combina XP e ₽ por hora nas hunts até o Nv. 300, em 11 faixas de 25 níveis. A simulação considera área, recarga, Velocidade e dano recebido. Hunts que passam dos limites de golpes por abate ou perda de vida valem zero. Cada faixa compara os melhores rendimentos viáveis de XP e ₽ com o que seria possível no ritmo máximo de aparição. Os ₽ incluem loot e lucro das capturas vendidas ao balconista. “Caçar contra” mostra os tipos de alvos das melhores hunts. O selo “Geral” é a média das notas de Hunt, Boss e Competitivo.</p>
+        <p>A nota Hunt combina XP e ₽ por hora nas hunts de Kanto a Sinnoh, em 15 faixas de 25 níveis. A simulação considera área, recarga, Velocidade e dano recebido. Hunts que passam dos limites de golpes por abate ou perda de vida valem zero. Cada faixa compara os melhores rendimentos viáveis de XP e ₽ com o que seria possível no ritmo máximo de aparição. Os ₽ incluem loot e lucro das capturas vendidas ao balconista. “Caçar contra” mostra os tipos de alvos das melhores hunts. O selo “Geral” é a média das notas de Hunt, Boss e Competitivo.</p>
       </details>
       <details data-rank-help="boss" hidden>
         <summary>Como a nota de boss é calculada</summary>

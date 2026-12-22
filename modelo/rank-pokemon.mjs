@@ -1,5 +1,5 @@
 // Ranks every final evolution (and Mega) in two modes:
-// - pve: viable XP and vendor profit per hour across real hunts up to level 300.
+// - pve: viable XP and vendor profit per hour across real hunts, Sinnoh's included (up to level 500).
 // - pvp: an event-driven 1v1 against reference opponents using the documented combat rules
 //   (stages, statuses, battle cooldowns, heals), blended with Smogon's Gen 3 references.
 // Moves: level-up moves of the evolution line plus the machines passed to buildGuide (HMs; the
@@ -39,12 +39,14 @@ const HUNT_STANDING = 5;
 const SPAWN_PER_SECOND = 2.5 / 3;
 const PACE_SOFT = 4;
 const DAMAGE_ROLL = 0.925;
-// Almost every Pokémon can clear the early hunts. Most sustained farming happens in Hoenn and Outland.
-const HUNT_REGIONS = new Set(['kanto', 'johto', 'hoenn', 'outland']);
+// Almost every Pokémon can clear the early hunts. Most sustained farming happens in Hoenn and Sinnoh
+// (boreal, levels 401–491; pedido do usuário, 2026-12-22). No eligible hunts between 300 and 400.
+const HUNT_REGIONS = new Set(['kanto', 'johto', 'hoenn', 'outland', 'boreal']);
 const HUNT_BANDS = [
-  { levels: [25, 50, 75], weight: 0.15 },
-  { levels: [100, 125, 150, 175], weight: 0.30 },
-  { levels: [225, 250, 275, 300], weight: 0.55 },
+  { levels: [25, 50, 75], weight: 0.10 },
+  { levels: [100, 125, 150, 175], weight: 0.20 },
+  { levels: [225, 250, 275, 300], weight: 0.35 },
+  { levels: [425, 450, 475, 500], weight: 0.35 },
 ].flatMap(({ levels, weight }) => levels.map(level => ({ level, weight: weight / levels.length })));
 const HUNT_CANDIDATES = 6;
 const HUNT_SEARCH_SECONDS = 30;
@@ -1322,7 +1324,7 @@ function analyzeFillers(mode, shownMoves, pool, rawEval, usesByName = null) {
 // Refines a Hunt moveset directly against the real scoreHunt simulation (groupFight), covering both
 // early bands (critical for C/D Pokémon) and late bands (S/A/B), with memoization.
 function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats, types, huntBandsList = null) {
-  const fastLevels = new Set([50, 100, 150, 225, 275, 300]);
+  const fastLevels = new Set([50, 100, 150, 225, 275, 300, 450, 500]);
   const fastPlan = {
     bands: plan.bands.filter(band => fastLevels.has(band.level))
       .map(band => ({ ...band, hunts: band.hunts.slice(0, 2) })),
@@ -1930,7 +1932,7 @@ function finishScores(profiles) {
       continue;
     }
     if (pve.levels) {
-      pve.note = 'XP e ₽ por hora em hunts viáveis até o Nv. 300, em faixas de 25 níveis.';
+      pve.note = 'XP e ₽ por hora em hunts viáveis de Kanto a Sinnoh, em faixas de 25 níveis.';
       if (['S', 'A', 'B'].includes(pve.tier)) pve.why = huntWhy(pve.huntResult.bands, pve.tier);
     } else pve.note = `Abates estimados por hora na caça: ${pve.kph.toLocaleString('pt-BR')} (no máximo ${Math.round(SPAWN_PER_SECOND * 3600).toLocaleString('pt-BR')}, o ritmo em que os selvagens aparecem)`
       + (pve.status ? ', com golpe de reforço mantido ativo.' : '.')

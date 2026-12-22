@@ -17,7 +17,7 @@ O menu **Tier list** reúne Geral, Hunt, Boss e Competitivo.
 | Aba | O que mostra |
 |---|---|
 | **Geral** | A média das três listas abaixo; o cartão mostra a tier de cada uma. |
-| **Hunt (XP e ₽/h)** | XP e ₽ por hora nas hunts viáveis até o Nv. 300. A simulação considera área, recarga, Velocidade e dano recebido. Cada Pokémon mostra o moveset, a natureza, os IVs prioritários e até três opções por faixa em **Caçar contra**. |
+| **Hunt (XP e ₽/h)** | XP e ₽ por hora nas hunts viáveis de Kanto a Sinnoh. A simulação considera área, recarga, Velocidade e dano recebido. Cada Pokémon mostra o moveset, a natureza, os IVs prioritários e até três opções por faixa em **Caçar contra**. |
 | **Boss** | Dano por segundo contra um alvo só com muita vida (raid Gigantamax, Invasão Lendária). |
 | **Competitivo** | Duelos 1 contra 1 com desvio (golpes com preparo longo erram mais), somados à referência da Smogon (Gen 3, ou Gen 4 nas espécies de Sinnoh). |
 | **Sem TMs / Com TMs** | A lista base usa golpes por nível, as HMs da Loja de Celadon e as Mini TMs (Mini TM Box); a lista "Com TMs" também inclui as TMs raras da TM Box e da Sinnoh TM Box. |

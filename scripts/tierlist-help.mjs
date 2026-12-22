@@ -23,11 +23,11 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
         + rules,
     },
     pve: {
-      lead: 'A lista Hunt compara XP e ₽ por hora nas hunts até o Nv. 300, em 11 faixas de 25 níveis.',
+      lead: 'A lista Hunt compara XP e ₽ por hora nas hunts de Kanto a Sinnoh, em 15 faixas de 25 níveis.',
       summary: 'Como a nota de Hunt é calculada',
       body: topic('Peso de cada faixa',
         formulas(['Resultado na faixa', '50% × fração do XP/h ideal + 50% × fração do ₽/h ideal']),
-        '<p>As faixas até o Nv. 75 somam 15%. Do Nv. 100 ao 175 somam 30%. Do Nv. 225 ao 300 somam 55%. A nota vai de 0 a 100 e as letras seguem os percentis.</p>')
+        '<p>As faixas até o Nv. 75 (Kanto) somam 10%. Do Nv. 100 ao 175 (Johto) somam 20%. Do Nv. 225 ao 300 (Hoenn) somam 35%. Do Nv. 425 ao 500 (Sinnoh) somam 35%. A nota vai de 0 a 100 e as letras seguem os percentis.</p>')
         + topic('O que rende XP e ₽ por hora', `<ul>
           <li>O mesmo moveset é avaliado em cada faixa, com área, recarga, velocidade, dano recebido e cura.</li>
           <li>O ideal derruba todos os selvagens no ritmo em que aparecem. Hunts acima dos limites de golpes por abate ou de perda de vida não pontuam.</li>
@@ -91,7 +91,7 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
       summary: 'Como a simulação funciona',
       body: topic('Quando uma hunt é recomendada', `<ul>
           <li>Até <strong>2 golpes por abate</strong> e perda de vida dentro do limite que você escolheu. O padrão é 100% dos PS por minuto.</li>
-          <li>A caça precisa caber na cura das poções (1 uso a cada 7 s): Hiperpoção (200 PS · ₽1.200) em geral; na Outland e na Frontier, Poção Sagrada (600 PS · ₽720, Nv. 200+) e Poção da Névoa (1.000 PS · ₽1.500, Nv. 300+).</li>
+          <li>A caça precisa caber na cura das poções (1 uso a cada 7 s): Hiperpoção (200 PS · ₽1.200) em geral; na Outland, na Frontier e em Sinnoh, Poção Sagrada (600 PS · ₽720, Nv. 200+) e Poção da Névoa (1.000 PS · ₽1.500, Nv. 300+).</li>
           <li>O selo <strong>jogo sugere</strong> usa os critérios da aba Caças do jogo, que também considera a diferença de nível dos selvagens.</li>
         </ul>`)
         + topic('Como calculamos XP, ₽ e vida perdida',

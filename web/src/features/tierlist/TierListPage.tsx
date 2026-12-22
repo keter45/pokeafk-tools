@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { HelpButton, PageTitle } from '@/components/help-block';
 import { EmptyState } from '@/components/form-controls';
+import { NewTag } from '@/components/move-chip';
 import { TIER_BG } from '@/components/tier-badge';
 import { decimal, integer, searchKey } from '@/lib/format';
 import type { ListMode } from '@/lib/router';
@@ -10,7 +11,7 @@ import { BossPicker } from './BossPicker';
 import { DetailSheet } from './DetailSheet';
 import { EntryCard } from './EntryCard';
 import { AppliedFilters, DEFAULT_LIST_FILTERS, ListToolbar, type ListFilters } from './Toolbar';
-import { LIST, MODE_NAMES, TIERS, bestAgainst, pickBuild, type Entry } from './data';
+import { LIST, MODE_NAMES, NEW_DAYS, TIERS, bestAgainst, newMovesOf, pickBuild, type Entry } from './data';
 import { LIST_ICONS } from './icons';
 
 const STORE = 'pafk-beta-tier';
@@ -48,6 +49,8 @@ export function TierListPage({ mode }: { mode: ListMode }) {
     }).sort((a, b) => score(b).score - score(a).score || a.name.localeCompare(b.name, 'pt-BR'));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deferred, mode, bossId]);
+  const hasNew = list.some(entry => (mode === 'general' ? (['pve', 'boss', 'pvp'] as const) : [mode])
+    .some(key => Object.keys(newMovesOf(entry, key, deferred.moveSet, bossId)).length > 0));
   const all = deferred.moveSet === 'tm' ? LIST.tmThresholds : LIST.thresholds;
   const thresholds = mode === 'boss' && bossId ? all.bossVs[bossId] : all[mode];
 
@@ -80,6 +83,11 @@ export function TierListPage({ mode }: { mode: ListMode }) {
       {filters.moveSet === 'tm' && (
         <p className="rounded-lg border border-emerald-600/30 bg-emerald-600/10 px-3 py-2 text-sm">
           <b>Lista com TMs.</b> Inclui também as TMs raras da TM Box e da Sinnoh TM Box (selo verde). HMs (azul) e Mini TMs da Mini TM Box (verde-azulado) já entram na lista “Sem TMs”. O selo “sem TMs” mostra a tier original quando ela muda.
+        </p>
+      )}
+      {hasNew && (
+        <p className="text-sm text-muted-foreground">
+          <NewTag className="mr-1.5 inline-block align-[0.1em]" />{mode === 'general' ? 'Lista com golpe novo no moveset' : 'Golpe que entrou no moveset'} nos últimos {NEW_DAYS} dias, nas tiers S e A.
         </p>
       )}
       {list.length === 0 ? (
