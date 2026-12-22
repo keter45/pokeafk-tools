@@ -8,6 +8,7 @@ import { CATEGORIES, KINDS, machineBadgeClass } from '@/lib/pokemon';
 import { iconUrl } from '@/lib/sprites';
 import type { MoveSet } from '../tierlist/data';
 import { LIST, MOVES, type MoveRow } from '../tierlist/data';
+import { MovePreview } from './MovePreview';
 import { damageText, originText, percent, seconds, shapeText } from './text';
 
 const MODES = [['pve', 'Hunt'], ['boss', 'Boss'], ['pvp', 'Competitivo']] as const;
@@ -81,6 +82,7 @@ export function MoveDialog({ name, moveSet, onClose }: { name: string | null; mo
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">No PvP</p><p className="text-lg font-bold"><MoveScore tier={move.pvpTier} value={move.pvp} /></p></div>
               </div>
             )}
+            <MovePreview move={move} />
             <dl>
               <Fact label="Poder">{damageText(move)}</Fact>
               <Fact label="Precisão">{move.accuracy ? move.accuracy + '%' : 'sempre acerta'}</Fact>

@@ -28,6 +28,8 @@ export interface MoveRow {
   cast: number | null; shape: string; range: number | null; radius: number | null; reach: number; damage: number | null; tiles: number; targets: number; huntMult: number;
   dodge: number; dps: number | null; hunt: number | null; pvp: number | null; kind: string; fixed: boolean; variable: boolean;
   learn: number; machine: string | null; box?: string; desc: string; huntTier: Tier | null; pvpTier: Tier | null;
+  /** What the drawing of the move needs besides shape, range and radius (drawFields in modelo/move-preview.mjs). */
+  draw: Record<string, number | string | boolean>;
 }
 export interface Boss { id: string; dex: number; name: string; types: string[]; def: number; spd: number }
 export interface BossGroup { key: string; name: string; lead: string; items: { id: string; level?: number | null; hp?: number | null }[] }

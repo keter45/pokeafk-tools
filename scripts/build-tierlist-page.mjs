@@ -9,6 +9,7 @@ import { INTERNALS } from '../modelo/rank-pokemon.mjs';
 import { buildGuides } from './guide-parallel.mjs';
 import { buildFarms, REGION_NAMES, SHINY_PER_HOUR } from '../modelo/farms.mjs';
 import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
+import { drawFields } from '../modelo/move-preview.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
 import { buildLeagueData } from '../modelo/league-data.mjs';
 import { helpPages } from './tierlist-help.mjs';
@@ -119,7 +120,7 @@ const moveRows = [...moveSources.values()].map(({ move, learn, machine, box }) =
   return {
     name: move.name, type: move.type, category: move.category, power: move.power ?? null, hits: metrics.hits,
     accuracy: move.alwaysHits || !move.accuracy ? null : move.accuracy, cooldown: move.cooldown ?? null, cast: round(metrics.cast),
-    shape: move.target, range: move.range ?? null, radius: move.radius ?? null, reach: metrics.reach,
+    shape: move.target, range: move.range ?? null, radius: move.radius ?? null, reach: metrics.reach, draw: drawFields(move),
     tiles: metrics.tiles, targets: round(metrics.targets), huntMult: round(metrics.huntMult), dodge: round(metrics.dodge),
     damage: metrics.damage ?? null, dps: round(metrics.dps, 1), hunt: metrics.hunt ?? null, pvp: metrics.pvp ?? null,
     kind: metrics.kind, fixed: metrics.fixed, variable: move.powerMode === 'variable',
