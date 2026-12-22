@@ -60,7 +60,7 @@ const lossTone = (row: Ranked, maxLoss: number) => (row.dies || !(row.lossMinute
 
 export function HitsValue({ row }: { row: Ranked }) {
   return (
-    <InfoTip content={<TipBody title="Golpes até cair" lines={[...hitsLines(row), 'Contra o bando de 3 a 5']} />}>
+    <InfoTip content={<TipBody title="Golpes até cair" lines={[...hitsLines(row), 'Com selvagens chegando sem parar']} />}>
       <button type="button" className={cn('font-semibold tabular-nums underline decoration-dotted underline-offset-4', !row.fewHits && 'text-destructive')}>{hitsText(row)}</button>
     </InfoTip>
   );
@@ -201,7 +201,7 @@ function HuntDetails({ row, dropBonus }: { row: Ranked; dropBonus: number }) {
         <dl className="grid grid-cols-3 gap-2 rounded-md bg-background/60 p-2 tabular-nums">
           <div><dt className="text-[10px] text-muted-foreground">Abates/h</dt><dd className="font-bold">~{shortNumber(row.killsHour)}</dd></div>
           <div><dt className="text-[10px] text-muted-foreground">Por abate</dt><dd className="font-bold">{decimal.format(Math.round(row.perKill * 10) / 10)} s</dd></div>
-          <div><dt className="text-[10px] text-muted-foreground">Bando</dt><dd className="font-bold">{row.pack}× selv.</dd></div>
+          <div><dt className="text-[10px] text-muted-foreground">De pé juntos</dt><dd className="font-bold">~{Math.round(row.standing ?? row.pack)} selv.</dd></div>
         </dl>
         {usesEntries.length > 0 ? (
           <MoveUsageList entries={usesEntries} />

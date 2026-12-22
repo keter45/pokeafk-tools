@@ -51,6 +51,7 @@ export function useMovesetSearch(species: HuntSpecies | undefined, form: HuntFor
       costs[moveKey] = origin === 'Mini TM' ? MOVESET_COST.mini : MOVESET_COST.bought;
     }
     const steps = searchMovesetSteps(HUNT, huntMon(species, form), pool.map(([moveKey]) => moveKey), {
+      fight: 'stream',
       maxAbove: targetHunt ? Infinity : form.above,
       hunts,
       start: form.moves,

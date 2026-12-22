@@ -71,6 +71,31 @@ Efeito, Dragonite shiny Nv. 131 Impish (Wing Attack, Fly, Strength, Slam): Berry
 
 Estimativas: os pontos de nascimento reais, o caminho até o bando, o tempo de virar para o alvo e a cura (poções, Leftovers) não entram.
 
+**Desde 2026-12-22 este modelo (`fight: 'pack'`) vale só para a nota Hunt da tier list e para o Guia da Liga.** A Sugestão de hunt usa a caça contínua, abaixo.
+
+## Caça contínua (2026-12-22)
+
+Pedido do usuário: "a nossa sugestão de hunt está distante do real". O modelo do bando luta com um grupo por vez, com o Pokémon parado e cheio de vida. No jogo os selvagens chegam sem parar e se acumulam. `streamFight` (`modelo/hunt-sim.mjs`, `estimateHunt(..., { fight: 'stream' })`) joga 240 s da hunt em passos de 0,1 s, depois de 30 s de aquecimento.
+
+| Regra | Valor | Fonte |
+|---|---|---|
+| Selvagens de pé por jogador | o maior entre 4 e faixa + 3 (9 na faixa 6) | `instanceWildsPerPlayer`, `quotaPlus` |
+| Nascimento | um a cada 1,5 s; do Nv. rec. 36 em diante, bando de 2 ou 3 a cada 3 s | `wildSpawnEveryMs`, `packSpawn` |
+| Lugar | raio de 9 quadrados, a 5 ou mais do Pokémon | `huntRadius`, `spawnAway` |
+| Quem luta | quem vê o Pokémon a 6 quadrados, ou tem um vizinho lutando a 5 | `sight`, `assist` |
+| Passo | 0,267 s por quadrado, dos dois lados | `stepMs` |
+| Esquiva dos selvagens | 30%, 40% e 50% nas faixas 4, 5 e 6, só contra golpe que marca o chão com aviso de 0,4 s ou mais | chances: `dodge` e guia "Faixas das caças"; 0,4 s: medido no desvio (`DODGE_MIN_CAST`) |
+| Poção | com 50% da vida ou menos, uma a cada 7 s | `healDangerFrac`, `healCooldownMs` |
+| Recuperação | 1% da vida por segundo, só sem selvagem lutando | `regenPerSec` |
+| Desmaio | volta na hora com metade da vida | guia; o Reviver automático começa desligado, e o tempo até voltar não está no cliente |
+
+- **Resultado:** o ritmo é o de abates na simulação, com teto no ritmo de nascimento. `standing` = média de selvagens de pé. `faintsHour` = desmaios por hora; com mais de um a hunt conta como "cai", e a página mostra em quanto tempo.
+- **Comparação:** no Magby da Burned Tower o usuário mediu 2.929 abates/h, com ~5 selvagens de pé. O modelo dá 3.000 abates/h e ~2 de pé. O ritmo bate; os 5 de pé **ainda não têm explicação**. É a única medição até agora.
+- **Efeito:** o dano recebido sobe muito onde os selvagens se acumulam. Tyranitar no Magcargo: 2.992 → 2.610 abates/h e vida de 0% para 48% por minuto. Dragonite no Volbeat: vida de 90% para 229% por minuto.
+- **Precisão do sorteio:** contra 6.000 s simulados, 240 s erram ~1,4% a 3,3% nos abates (mediana), e nenhuma hunt mudou de lado entre recomendada e não recomendada em dois Pokémon testados.
+- **Estimativas:** o AUTO anda até o selvagem mais próximo e usa o melhor golpe pronto que alcança; o selvagem ataca só colado. Falta calibrar com caças reais (botão COPIAR do Analisador).
+- **Na página** (`web/src/features/hunt/simulation.ts`) as 693 hunts rodam em fatias de ~15 ms, com "Simulando… N%". Filtros e ordem não simulam de novo. A busca do melhor moveset usa o mesmo motor e pula a hunt em que nem o golpe mais forte derruba em 2 golpes.
+
 ## O que a Sugestão de hunt faz
 
 - O usuário informa espécie, nível, natureza, IVs, shiny e até 4 golpes (por nível na linha evolutiva, HM e TM compatíveis), o nível do treinador e o bônus de XP ativo.
@@ -121,5 +146,7 @@ A coluna ₽/h multiplica os abates estimados por hora pela soma do loot médio 
 
 ## Ainda falta (próximas fases)
 
+- **Calibrar a caça contínua** com medições do usuário e mostrar a margem de erro; depois, trocar a nota Hunt da tier list e o Guia da Liga para ela.
+- **Bônus de XP**: começa em 0% na aba e o link da ficha não o leva.
 - **Golpes especiais** no dano (Return, Low Kick, Hidden Power, Weather Ball…) usam só o poder base.
 - **Automatizar**: ler o Pokémon direto da ficha do jogo no userscript (só leitura) e mostrar a sugestão ali.

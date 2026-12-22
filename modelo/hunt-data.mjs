@@ -64,6 +64,7 @@ export function buildHuntData(snapshot, chart) {
       ...(move.pattern ? { pattern: move.pattern } : {}), ...(move.volley ? { volley: move.volley } : {}),
       ...(move.width ? { width: move.width } : {}), ...(move.pierce ? { pierce: true } : {}),
       ...(move.hits > 1 ? { hits: move.hits } : {}), ...(move.hitSpan ? { hitSpan: move.hitSpan } : {}),
+      ...(move.speed ? { speed: move.speed } : {}), ...(move.impactDelay ? { impactDelay: move.impactDelay } : {}),
       ...(move.dodge ? { dodge: true } : {}), ...(move.offGcd ? { offGcd: true } : {}),
       ...(move.effect ? { effect: move.effect } : {}),
       // Move drawbacks & sustain simulated in fightPack (self-confusion, self-debuff, recoil, crash, drain, focus).

@@ -97,8 +97,8 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
         + topic('Como calculamos XP, ₽ e vida perdida',
           formulas(['XP/h', 'abates por hora × XP médio por abate × multiplicador total de XP'],
             ['₽/h líquido', 'abates por hora × (loot médio × bônus de Drop + lucro estimado da captura) − custo de poções/h'],
-            ['Vida perdida por minuto', 'dano recebido por minuto − recuperação entre bandos (mínimo de zero)']),
-          '<p>Os abates dependem do ritmo de aparição e de quantos selvagens o Pokémon consegue derrubar. O AUTO escolhe o melhor golpe pronto contra o selvagem mais próximo. Em Outland, os selvagens incluem +20% de Star Sign e os ajustes de vida/dano de cada hunt.</p>',
+            ['Vida perdida por minuto', 'dano recebido por minuto − recuperação quando nenhum selvagem luta com ele (mínimo de zero)']),
+          '<p>Cada hunt é uma caça contínua simulada: os selvagens nascem a 5 quadrados ou mais, chegam sem parar até o limite da faixa (4 a 9 de pé), andam até o Pokémon e, do Nv. rec. 36 em diante, podem desviar dos golpes que marcam o chão. O AUTO anda até o selvagem mais próximo e escolhe o melhor golpe pronto que alcança. Poções, recuperação e desmaios entram na conta. Ainda é uma estimativa, comparada com uma única caça medida. Em Outland, os selvagens incluem +20% de Star Sign e os ajustes de vida/dano de cada hunt.</p>',
           '<p>O bônus informado entra no multiplicador de XP e o Bônus de Drop multiplica o loot. O bônus de veterano acrescenta 10% a cada 10 níveis que o treinador tem acima do Pokémon, até 200%. Também é possível simular formas Mega.</p>')
         + topic('Achar o melhor moveset',
           '<p>Testa a troca de um golpe por vez para aumentar o XP/h (ou ₽/h líquido, quando ordenado por ₽/h) das hunts recomendadas. Um golpe novo de HM ou TM rara precisa render mais de 3% de ganho. Uma Mini TM precisa render mais de 1%.</p>')

@@ -17,6 +17,8 @@ import { HuntTable, Picks } from './HuntResults';
 import { MovesetCard, useMovesetSearch } from './moveset';
 import { recognizeHuntImage } from './ocr.js';
 import { DEFAULT_LOSS, huntResult, targetHuntRows } from './results';
+import { useHuntSimulation } from './simulation';
+import { cn } from '@/lib/utils';
 import { HUNT_IVS, NATURE_NAMES, fromQuery, loadForm, saveForm, speciesOf, withMoves, type HuntForm, type HuntSort } from './state';
 import { TargetCompareCard } from './TargetCompareCard';
 
@@ -117,11 +119,11 @@ export function HuntPage({ query }: { query: string }) {
   const species = speciesOf(form);
   const deferred = useDeferredValue(form);
   const deferredQuery = useDeferredValue(searchQuery);
-  const deferredSpecies = speciesOf(deferred);
-  const result = useMemo(() => (deferredSpecies && deferred.moves.length ? huntResult(deferredSpecies, deferred, deferredQuery) : null), [deferredSpecies, deferred, deferredQuery]);
+  const { simulation, running, progress } = useHuntSimulation(species, form);
+  const result = useMemo(() => (simulation ? huntResult(simulation.rows, deferred, deferredQuery) : null), [simulation, deferred, deferredQuery]);
   const targetRows = useMemo(
-    () => (deferredSpecies && deferred.moves.length && deferred.targetDex ? targetHuntRows(deferredSpecies, deferred, deferred.targetDex) : []),
-    [deferredSpecies, deferred],
+    () => (simulation && deferred.targetDex ? targetHuntRows(simulation.rows, deferred, deferred.targetDex) : []),
+    [simulation, deferred],
   );
   const targetRow = useMemo(
     () => (targetRows.length ? targetRows.find(row => row.hunt.id === deferred.targetHunt) ?? targetRows[0] : null),
@@ -228,8 +230,9 @@ export function HuntPage({ query }: { query: string }) {
 
           {!species ? <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Escolha um Pokémon.</p>
             : !form.moves.length ? <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Escolha pelo menos um golpe.</p>
-            : result && (
-              <>
+            : !result ? <p role="status" className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground tabular-nums">Simulando as hunts… {Math.round(progress * 100)}%</p>
+            : (
+              <div aria-busy={running} className={cn('grid min-w-0 gap-4 transition-opacity', running && 'opacity-60')}>
                 {deferred.targetDex && targetRow && (
                   <TargetCompareCard
                     targetDex={deferred.targetDex}
@@ -255,7 +258,8 @@ export function HuntPage({ query }: { query: string }) {
                     onUse={moves => update({ moves })}
                   />
                 )}
-                <p className="text-sm text-muted-foreground tabular-nums">
+                <p role="status" className="text-sm text-muted-foreground tabular-nums">
+                  {running && <><b className="text-primary">Simulando… {Math.round(progress * 100)}%</b> · antes: </>}
                   <b className="text-foreground">{integer.format(result.recommended)}</b> recomendadas de {integer.format(result.total)} hunts
                   {form.region !== 'all' && ' em ' + REGIONS[form.region]}
                   {form.onlyOk && result.total > result.recommended && ' (ocultando ' + integer.format(result.total - result.recommended) + ' não recomendadas)'}
@@ -265,7 +269,7 @@ export function HuntPage({ query }: { query: string }) {
                   <HuntTable result={result} shown={deferred.shown} maxLoss={deferred.maxLoss} dropBonus={deferred.dropBonus ?? 0}
                     sort={form.sort} highlightHuntId={targetRow?.hunt.id} onSort={sort => update({ sort })} onMore={() => update({ shown: form.shown + 30 })} />
                 )}
-              </>
+              </div>
             )}
         </section>
       </div>
