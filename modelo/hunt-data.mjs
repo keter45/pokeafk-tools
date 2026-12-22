@@ -44,6 +44,14 @@ const STATIC_HUNT_OVERRIDES = {
   'johto-qwilfish': { xp: { 211: 1.8 } },
 };
 
+// Status effects of a move, for the continuous hunt (streamFight): k kind, c chance, s seconds, self, st stages.
+const FX_KINDS = new Set(['brn', 'psn', 'tox', 'par', 'slp', 'frz', 'conf', 'flinch', 'trap', 'seed', 'root', 'stage']);
+const effectsOf = move => (move.effects ?? []).filter(item => FX_KINDS.has(item.kind)
+  && !(item.kind === 'conf' && item.on === 'self') && !(item.kind === 'slp' && item.on === 'self')
+  && !(item.kind === 'stage' && item.on === 'self' && move.power > 0)) // own drops of damaging moves are in selfDebuff
+  .map(item => ({ k: item.kind, c: (item.chance ?? 100) / 100, s: (item.ms ?? 0) / 1000,
+    ...(item.on === 'self' ? { self: true } : {}), ...(item.stages ? { st: item.stages } : {}), ...(item.oneOf ? { one: true } : {}) }));
+
 export function buildHuntData(snapshot, chart) {
   const moves = {};
   const addMove = move => {
@@ -67,6 +75,7 @@ export function buildHuntData(snapshot, chart) {
       ...(move.speed ? { speed: move.speed } : {}), ...(move.impactDelay ? { impactDelay: move.impactDelay } : {}),
       ...(move.dodge ? { dodge: true } : {}), ...(move.offGcd ? { offGcd: true } : {}),
       ...(move.effect ? { effect: move.effect } : {}),
+      ...(effectsOf(move).length ? { fx: effectsOf(move) } : {}), ...(move.effect === 'EFFECT_BELLY_DRUM' ? { hpCost: 0.5 } : {}),
       // Move drawbacks & sustain simulated in fightPack (self-confusion, self-debuff, recoil, crash, drain, focus).
       ...(selfConfusion(move) ? { selfConf: selfConfusion(move) } : {}),
       ...(debuff ? { selfDebuff: debuff } : {}),
