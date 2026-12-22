@@ -8,12 +8,13 @@ import { TypeBadge } from '@/components/type-badge';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { decimal, integer } from '@/lib/format';
-import { CATEGORIES, KINDS, ROLES, STATS, TYPE_NAMES, shortNumber, typeNames } from '@/lib/pokemon';
+import { CATEGORIES, KINDS, ROLES, STATS, STAT_FULL, STAT_KEYS, TYPE_NAMES, shortNumber, typeNames } from '@/lib/pokemon';
 import type { ListMode } from '@/lib/router';
 import { artUrl, iconUrl } from '@/lib/sprites';
+import { cn } from '@/lib/utils';
 import { LIST, MOVES, machineOf, newMovesOf, noteLines, pickBuild, type Build, type Entry, type MoveSet } from './data';
 import { LIST_ICONS } from './icons';
-import { huntMoveByName } from '../hunt/data';
+import { HUNT, huntMoveByName } from '../hunt/data';
 import { MoveDialog } from '../moves/MoveDialog';
 
 // A move of the moveset opens its details (the same window as the Golpes tab).
@@ -65,6 +66,7 @@ function Detail({ entry, mode, moveSet, bossId }: { entry: Entry; mode: ListMode
           <ScoreBox label="Geral" tier={list.general.tier} score={list.general.score} />
           {(['pve', 'boss', 'pvp'] as const).map(key => <ScoreBox key={key} label={LIST_NAMES[key]} tier={list[key].tier} score={list[key].score} icon={key} />)}
         </div>
+        <BaseStats id={entry.id} />
         {moveSet === 'tm' && <p className="text-xs text-muted-foreground">Lista com TMs: inclui também as TMs raras da TM Box e da Sinnoh TM Box (HMs e Mini TMs já entram na lista sem TMs).</p>}
       </SheetHeader>
       <Tabs defaultValue={first} className="gap-4 p-4">
@@ -89,6 +91,40 @@ function ScoreBox({ label, tier, score, icon }: { label: string; tier: Entry['pv
       <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">{Icon && <Icon className="size-3" aria-hidden />}{label}</span>
       <span className="flex items-center gap-1"><TierBadge tier={tier} /><span className="text-sm font-bold tabular-nums">{decimal.format(score)}</span></span>
     </div>
+  );
+}
+
+// Weak to strong, after the bands of Pokémon Database (red, yellow, green, blue).
+const STAT_BANDS = [
+  { from: 120, label: '120+', color: 'bg-peak' }, { from: 90, label: '90+', color: 'bg-ok' },
+  { from: 60, label: '60+', color: 'bg-mid' }, { from: 0, label: 'até 59', color: 'bg-low' },
+];
+const STAT_BAR_MAX = 180; // only a few stats go past it (Blissey's HP, some Megas): their bar is full
+
+/** Base stats as in the Poképédia: the number, and a bar whose length and color say weak or strong. */
+function BaseStats({ id }: { id: string }) {
+  const base = HUNT.species[id]?.base;
+  if (!base) return null;
+  return (
+    <section aria-label="Status base" className="mt-1 grid gap-1.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+        <h3 className="text-xs font-semibold text-foreground">Status base <span className="font-normal text-muted-foreground tabular-nums">· total {STAT_KEYS.reduce((sum, key) => sum + base[key], 0)}</span></h3>
+        <ul className="flex gap-2.5 tabular-nums" aria-label="Cores">
+          {[...STAT_BANDS].reverse().map(band => <li key={band.from} className="inline-flex items-center gap-1"><span className={cn('size-2 rounded-full', band.color)} aria-hidden />{band.label}</li>)}
+        </ul>
+      </div>
+      <dl className="grid grid-flow-col grid-cols-2 grid-rows-3 gap-x-5 gap-y-1">
+        {STAT_KEYS.map(key => (
+          <div key={key} className="grid grid-cols-[3.6rem_1.75rem_1fr] items-center gap-1.5 text-xs">
+            <dt className="text-muted-foreground"><abbr title={STAT_FULL[key]} className="no-underline">{STATS[key]}</abbr></dt>
+            <dd className="text-right text-sm font-bold tabular-nums">{base[key]}</dd>
+            <dd className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+              <span className={cn('block h-full rounded-full', STAT_BANDS.find(band => base[key] >= band.from)!.color)} style={{ width: Math.min(100, 100 * base[key] / STAT_BAR_MAX) + '%' }} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
