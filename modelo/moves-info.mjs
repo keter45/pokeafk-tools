@@ -255,9 +255,8 @@ export function moveMetrics(move) {
   const damaging = move.category !== 'status' && !doesNothing(move);
   const scored = damaging && !fixed && Number.isFinite(power) && power > 1 && !EXCLUDED_EFFECTS.has(move.effect);
   const lock = move.effect === 'EFFECT_RECHARGE' ? MODEL.RECHARGE_SECONDS : 0;
-  // Time the move takes up: never less than the base interval between moves (off-GCD moves: just the
-  // action, they slot in between the others), its cooldown or its cast.
-  const interval = Math.max(move.offGcd ? MODEL.OFF_GCD_SECONDS : MODEL.GCD.base, move.cooldown ?? 0, cast + lock);
+  // Time the move takes up: never less than the base interval between moves, its cooldown or its cast.
+  const interval = Math.max(MODEL.GCD.base, move.cooldown ?? 0, cast + lock);
   const reach = moveReach(move);
   const dodge = dodgeChance(move);
   const targets = damaging ? huntTargets(move) : 1;

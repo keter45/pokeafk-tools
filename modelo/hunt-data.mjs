@@ -73,7 +73,7 @@ export function buildHuntData(snapshot, chart) {
       ...(move.width ? { width: move.width } : {}), ...(move.pierce ? { pierce: true } : {}),
       ...(move.hits > 1 ? { hits: move.hits } : {}), ...(move.hitSpan ? { hitSpan: move.hitSpan } : {}),
       ...(move.speed ? { speed: move.speed } : {}), ...(move.impactDelay ? { impactDelay: move.impactDelay } : {}),
-      ...(move.dodge ? { dodge: true } : {}), ...(move.offGcd ? { offGcd: true } : {}),
+      ...(move.dodge ? { dodge: true } : {}),
       ...(move.effect ? { effect: move.effect } : {}),
       ...(effectsOf(move).length ? { fx: effectsOf(move) } : {}), ...(move.effect === 'EFFECT_BELLY_DRUM' ? { hpCost: 0.5 } : {}),
       // Move drawbacks & sustain simulated in fightPack (self-confusion, self-debuff, recoil, crash, drain, focus).

@@ -22,12 +22,10 @@ export const LEGENDARY_DEX = new Set([
 
 export const MULTI_HITS = { EFFECT_MULTI_HIT: 3, EFFECT_DOUBLE_HIT: 2, EFFECT_TWINEEDLE: 2, EFFECT_TRIPLE_KICK: 3 };
 export const HIGH_CRIT = new Set(['EFFECT_HIGH_CRITICAL', 'EFFECT_RAZOR_WIND', 'EFFECT_SKY_ATTACK', 'EFFECT_BLAZE_KICK', 'EFFECT_POISON_TAIL']);
-// Moves that do not wait their turn (Quick Attack, Mach Punch, ExtremeSpeed, Fake Out, Protect, Detect):
-// "Sai mesmo logo depois de outro golpe (não espera a vez)". The client neither waits for nor starts the
-// interval between moves for them (gcdUntil in main-*.js), so they slot in between the other moves, each on
-// its own cooldown. They only take the time of the action itself: a dash of 2–5 tiles at 16 tiles/s is
-// 0.13–0.31 s. Any move also keeps the Pokémon busy at least this long. Estimated, not measured.
-export const OFF_GCD_SECONDS = 0.2;
+// One action per turn in AUTO, also for Quick Attack, Mach Punch, Bullet Punch… (offGcd in the catalog): the
+// game text says they do not wait their turn, but the video of 2026-12-22 shows the AUTO spending a whole
+// interval on Bullet Punch. Any move keeps the Pokémon busy at least this long (estimated, not measured).
+export const MIN_ACT_SECONDS = 0.2;
 export const STAR_BONUS = [0, 0.2, 0.5, 1, 1, 1];
 export const LAB_BASE_LEVEL = 10;
 export const LAB_MAX_LEVEL = 15;

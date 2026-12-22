@@ -35,7 +35,7 @@ Gerado por `build-reference.mjs` a partir de `MODEL` em `rank-pokemon.mjs`. O qu
   "CONFUSION_FAIL": 0.33,
   "CONFUSION_SECONDS": 4,
   "CRASH_HP": 0.125,
-  "OFF_GCD_SECONDS": 0.2,
+  "MIN_ACT_SECONDS": 0.2,
   "MAIN_STAT_RATIO": 1.15,
   "PVP_DUEL_WEIGHT": 0.8,
   "WILD_ATTACK_SECONDS": 1.2,

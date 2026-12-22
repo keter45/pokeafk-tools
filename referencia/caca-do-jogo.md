@@ -106,7 +106,7 @@ Pedido do usuário: "a nossa sugestão de hunt está distante do real". O modelo
 
   Antes desta revisão o modelo dava 207, 0 e 0 poções/h no Dragonite, no Gardevoir e no Scizor, e 3.000 abates/h no Scizor. O Dragonite piorou (o modelo já exagerava) e os outros dois melhoraram. O Scizor ainda sai 13% rápido demais.
 - **Vídeos (40,7 s de Tyranitar e Dragonite; 63,5 s de Scizor e Gardevoir), contados quadro a quadro:**
-  - **Uma ação por turno.** O Bullet Punch do Scizor gasta o turno inteiro no AUTO: 8 ações seguidas com 1,0 a 1,4 s entre elas (intervalo calculado: 1,03 s), embora o jogo o descreva como golpe que "não espera a vez". O modelo o intercalava de graça. A tier list e a Liga ainda intercalam.
+  - **Uma ação por turno.** O Bullet Punch do Scizor gasta o turno inteiro no AUTO: 8 ações seguidas com 1,0 a 1,4 s entre elas (intervalo calculado: 1,03 s), embora o jogo o descreva como golpe que "não espera a vez". O modelo o intercalava de graça. Desde a v2.14.1 a tier list e a Liga também contam um turno.
   - **Golpe básico.** Com tudo em recarga, o Gardevoir dá um golpe fraco (65 a 86 de dano; a fórmula com poder 40 físico dá ~83) e perde ~2 turnos.
   - **Velocidade.** O Scary Face dos Bagon acumula e o intervalo dele vai de 0,93 s para 1,3 a 1,8 s.
   - **Esquiva do jogador.** Aparece "DESVIOU" sobre o Dragonite. No modelo, um golpe que marca o chão erra se o Pokémon já saiu dali andando ou na investida.

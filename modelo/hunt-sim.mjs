@@ -16,7 +16,7 @@
 // }
 
 import {
-  HIGH_CRIT, MULTI_HITS as HITS, NATURES, OFF_GCD_SECONDS, calcStats, clamp, mulberry32 as seeded,
+  HIGH_CRIT, MULTI_HITS as HITS, NATURES, MIN_ACT_SECONDS, calcStats, clamp, mulberry32 as seeded,
 } from './core.mjs';
 import { patternCovers, patternOf } from './patterns.mjs';
 
@@ -220,10 +220,10 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed, moveUses, share) 
   const gcd = gcdMs(data.config, mon.stats.spe, mon.lv) / 1000;
   const moves = mon.moves.map(key => data.moves[key]).filter(DAMAGING).map(move => ({
     move, ready: 0, blows: blowsOf(move),
-    // act: how long the Pokémon is busy with the move; turn: the interval it starts (none off the GCD).
-    act: Math.max(OFF_GCD_SECONDS, (move.cast ?? 0) + (move.offGcd ? 0 : move.hitSpan ?? 0)),
-    turn: move.offGcd ? 0 : Math.max(gcd, (move.cast ?? 0) + (move.hitSpan ?? 0)),
-    cooldown: Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.cd ?? 0),
+    // act: how long the Pokémon is busy with the move; turn: the interval it starts.
+    act: Math.max(MIN_ACT_SECONDS, (move.cast ?? 0) + (move.hitSpan ?? 0)),
+    turn: Math.max(gcd, (move.cast ?? 0) + (move.hitSpan ?? 0)),
+    cooldown: Math.max(gcd, move.cd ?? 0),
     land: landChance(data, move), crit: critBonus(move),
   }));
   const wilds = layout(kind, size, random).map(spot => ({ ...spot, hp: wild.stats.hp, hits: 0 }));
@@ -268,8 +268,7 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed, moveUses, share) 
     if (!alive.length) break;
     // The AUTO: nearest wild one, ready move with the most damage on it.
     const target = alive.reduce((best, one) => (Math.hypot(one.x, one.y) < Math.hypot(best.x, best.y) ? one : best));
-    // Off-GCD moves slot in between the others (only the action in progress holds them back).
-    const freeAt = row => Math.max(row.ready, busyUntil, row.move.offGcd ? 0 : gcdUntil);
+    const freeAt = row => Math.max(row.ready, busyUntil, gcdUntil);
     const ready = moves.filter(row => freeAt(row) <= time + 1e-9);
     if (!ready.length) {
       const next = Math.min(...moves.map(freeAt));
@@ -284,10 +283,10 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed, moveUses, share) 
     }, null).row;
     pick.ready = time + pick.cooldown;
     if (confused > time && random() < PACK.confusionFail) {
-      // The failed move only costs the normal interval (off the GCD, just the action).
-      const step = OFF_GCD_SECONDS;
+      // The failed move only costs the normal interval.
+      const step = MIN_ACT_SECONDS;
       hurt += selfHit + alive.length * wildDps * incomingMult() * step;
-      if (!pick.move.offGcd) gcdUntil = time + gcd;
+      gcdUntil = time + gcd;
       busyUntil = time + step;
       time += step;
       continue;
@@ -358,7 +357,7 @@ function fightPack(data, mon, wild, wildDps, kind, size, seed, moveUses, share) 
     // Every wild one standing during the move hits back (the ones that just fell stop).
     hurt += wilds.filter(one => one.hp > 0).length * wildDps * incomingMult() * step;
     busyUntil = time + step;
-    if (!pick.move.offGcd) gcdUntil = time + pick.turn + lock;
+    gcdUntil = time + pick.turn + lock;
     time += step;
   }
   // The pack ends when the interval of the last move does (the next pack waits for it, as before).
@@ -451,16 +450,16 @@ export function streamFight(data, mon, kinds, band, { heal, moveUses = null, sec
   const maxHp = mon.stats.hp;
   const moves = mon.moves.map(key => data.moves[key]).filter(DAMAGING).map((move, index) => ({
     move, index, ready: 0, blows: blowsOf(move), reach: moveReachOf(move),
-    act: Math.max(OFF_GCD_SECONDS, (move.cast ?? 0) + (move.hitSpan ?? 0)),
+    act: Math.max(MIN_ACT_SECONDS, (move.cast ?? 0) + (move.hitSpan ?? 0)),
     land: landChance(data, move), crit: critBonus(move),
   }));
   // The AUTO makes one action per turn: Quick Attack, Bullet Punch… also take one (seen in the video of 2026-12-22,
   // 8 actions in a row 1.0 to 1.4 s apart). With every move recharging it hits with a basic attack, worth two turns.
-  const basic = { move: BASIC, index: 7, ready: 0, blows: 1, reach: STREAM.meleeReach, act: OFF_GCD_SECONDS, land: 1, crit: 1 / 16 };
+  const basic = { move: BASIC, index: 7, ready: 0, blows: 1, reach: STREAM.meleeReach, act: MIN_ACT_SECONDS, land: 1, crit: 1 / 16 };
   const out = { kills: 0, hits: 0, hurt: 0, regen: 0, healed: 0, potions: 0, mists: 0, faints: 0, blows: 0, dodged: 0, standing: 0, seconds, byKind: kinds.map(() => ({ kills: 0, hits: 0 })) };
   if (!moves.length || !kinds.length) return out;
   const boosts = mon.moves.map(key => data.moves[key]).filter(move => move && !DAMAGING(move) && move.fx?.some(fx => fx.self && fx.k === 'stage'))
-    .map(move => ({ move, ready: 0, until: 0, fx: move.fx.find(fx => fx.self && fx.k === 'stage'), act: Math.max(OFF_GCD_SECONDS, move.cast ?? 0) }));
+    .map(move => ({ move, ready: 0, until: 0, fx: move.fx.find(fx => fx.self && fx.k === 'stage'), act: Math.max(MIN_ACT_SECONDS, move.cast ?? 0) }));
   const attacks = kinds.map(kind => wildAttacks(data, kind, mon));
   // Status of the Pokémon: one of burn, poison, paralysis, sleep or freeze at a time; trap and leech seed apart.
   let major = null, sleepImmune = 0, trap = null, trapImmune = 0, seeded_ = null, rooted = 0;
@@ -736,7 +735,7 @@ export function streamFight(data, mon, kinds, band, { heal, moveUses = null, sec
           const stuck = has('par') && random() < STREAM.parFail;
           if (stuck || (confused > time && random() < PACK.confusionFail)) {
             if (!stuck) lose(selfHit);
-            busyUntil = time + OFF_GCD_SECONDS;
+            busyUntil = time + MIN_ACT_SECONDS;
             gcdUntil = time + turn;
           } else {
             busyUntil = time + pick.act;

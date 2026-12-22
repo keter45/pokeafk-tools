@@ -6,7 +6,8 @@
 // than alone, a weak species in S or A, a Mega below its base form.
 import { readFile } from 'node:fs/promises';
 import { cheapMachinesOf } from '../modelo/core.mjs';
-import { INTERNALS, battleStats, buildGuide } from '../modelo/rank-pokemon.mjs';
+import { INTERNALS, battleStats } from '../modelo/rank-pokemon.mjs';
+import { buildGuideParallel } from './guide-parallel.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
 
 const { simulatePve, simulatePvp, simulateBoss, scoreHunt, classify, typeKey, CHART } = INTERNALS;
@@ -16,7 +17,7 @@ const competitive = JSON.parse(await readFile(new URL('../dados/competitive-data
 const machines = withTm ? [...snapshot.hms, ...snapshot.tms] : cheapMachinesOf(snapshot);
 const rules = { focusPunchFails: withTm };
 const huntData = buildHuntData(snapshot, CHART);
-const guide = buildGuide(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines, ...rules, snapshot, huntData });
+const guide = await buildGuideParallel(snapshot.species, { megaForms: snapshot.megaForms, competitive, machines, ...rules, snapshot, huntData });
 const byName = new Map();
 for (const species of snapshot.species) for (const move of species.moves) byName.set(move.name, move);
 for (const machine of machines) byName.set(machine.move.name, machine.move);

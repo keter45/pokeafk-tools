@@ -1,4 +1,4 @@
-import { OFF_GCD_SECONDS } from './core.mjs';
+import { MIN_ACT_SECONDS } from './core.mjs';
 import { LEAGUE_COMBAT } from './rank-pokemon.mjs';
 import { displayLevel, estimateHunt, huntTable, makeMon, statsOf, viable } from './hunt-sim.mjs';
 
@@ -173,8 +173,7 @@ function leagueBestMove(user, foe, at, dodge) {
   let score = 0;
   let best = -1;
   for (let i = 0; i < user.moves.length; i++) {
-    // Off-GCD moves (Quick Attack…) slot in between the others; the rest wait for the interval.
-    if (user.ready[i] > at || (!user.moves[i].offGcd && (user.gcdUntil ?? 0) > at)) continue;
+    if (user.ready[i] > at || (user.gcdUntil ?? 0) > at) continue;
     const value = leagueMoveScore(LEAGUE_COMBAT.underWeather(user.moves[i], user, at), user, foe, at, dodge);
     if (value > score) { score = value; best = i; }
   }
@@ -259,15 +258,15 @@ function leagueAttack(user, foe, at, random, dodge) {
   if (user.flinch > at) { user.next = Math.max(user.next, user.flinch); return; }
   const index = leagueBestMove(user, foe, at, dodge);
   if (index < 0) {
-    const free = Math.min(...user.moves.map((move, i) => Math.max(user.ready[i], move.offGcd ? 0 : user.gcdUntil ?? 0)));
+    const free = Math.min(...user.moves.map((move, i) => Math.max(user.ready[i], user.gcdUntil ?? 0)));
     user.next = free > at ? Math.min(at + 0.35, Math.max(at + 0.05, free)) : at + 0.35;
     return;
   }
   const move = C.underWeather(user.moves[index], user, at);
-  // A move that fails only costs the interval (off the GCD, just the action).
+  // A move that fails only costs the interval.
   const lost = () => {
-    if (!move.offGcd) user.gcdUntil = at + gcd;
-    user.next = at + OFF_GCD_SECONDS;
+    user.gcdUntil = at + gcd;
+    user.next = at + MIN_ACT_SECONDS;
   };
   if ((paralyzed && random() < C.STATUS.par.fail) || (user.attract > at && random() < C.STATUS.attract.fail)) { lost(); return; }
   if (user.conf > at && random() < C.STATUS.conf.selfHit) {
@@ -275,11 +274,11 @@ function leagueAttack(user, foe, at, random, dodge) {
     lost();
     return;
   }
-  user.ready[index] = at + Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.battleCooldown);
+  user.ready[index] = at + Math.max(gcd, move.battleCooldown);
   const lock = move.lock ?? 0;
-  // The next decision comes when this move ends; a normal move also starts the interval between moves.
-  if (!move.offGcd) user.gcdUntil = at + Math.max(gcd, move.cast) + lock;
-  user.next = at + Math.max(OFF_GCD_SECONDS, move.cast) + lock;
+  // The next decision comes when this move ends; it also starts the interval between moves.
+  user.gcdUntil = at + Math.max(gcd, move.cast) + lock;
+  user.next = at + Math.max(MIN_ACT_SECONDS, move.cast) + lock;
   user.busy = at + move.cast + lock;
   if (move.airborne) user.airborne = at + move.cast;
   if (move.selfConfusion) user.conf = at + move.cast + move.selfConfusion;

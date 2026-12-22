@@ -6,7 +6,7 @@
 // separate TM list also passes the TMs). Damage moves follow the main attack stat (mainStat).
 // The rules and their sources are summarised in referencia/mecanicas.md.
 import {
-  HIGH_CRIT, LEGENDARY_DEX, NATURES as NATURE_LIST, OFF_GCD_SECONDS, NATURE_STATS, STATS, LAST_OLD_DEX, clamp, inheritsFrom, mulberry32 as rng, normalizeName,
+  HIGH_CRIT, LEGENDARY_DEX, NATURES as NATURE_LIST, MIN_ACT_SECONDS, NATURE_STATS, STATS, LAST_OLD_DEX, clamp, inheritsFrom, mulberry32 as rng, normalizeName,
 } from './core.mjs';
 import { discTiles, modeledPower, moveHits, moveTiles, patternOf } from './patterns.mjs';
 import { buildHuntData } from './hunt-data.mjs';
@@ -352,7 +352,7 @@ function classify(move, types, rules = {}) {
     key, name: move.name, type: typeKey(move.type), category: move.category, accuracy,
     critChance, critMult: 1 + critChance,
     cooldown: Math.max(0.1, move.cooldown ?? 0), battleCooldown: BATTLE_COOLDOWN[key] ?? Math.max(0.1, move.cooldown ?? 0),
-    offGcd: Boolean(move.offGcd), machine: move.machine || false,
+    machine: move.machine || false,
     machineCost: move.machineCost ?? (move.machine ? HM_MIN_GAIN : 0),
     cast: (move.cast ?? 0) + (move.hitSpan ?? 0),
     effects: effects.filter(effect => effect !== selfConfusion),
@@ -608,8 +608,7 @@ function huntRun(stats, moves, types, random, target = [], {
   let gcdUntil = 0;
   let busyUntil = 0;
   let total = 0;
-  // Off-GCD moves (Quick Attack…) slot in between the others: only the action in progress holds them back.
-  const freeAt = (move, index) => Math.max(user.ready[index], busyUntil, move.offGcd ? 0 : gcdUntil);
+  const freeAt = (move, index) => Math.max(user.ready[index], busyUntil, gcdUntil);
   // The dummy never changes and the user is never burned here, so a move's damage only depends on the
   // weather and the stage of its attack stat: cached.
   const damageCache = new Map();
@@ -664,12 +663,12 @@ function huntRun(stats, moves, types, random, target = [], {
     const move = underWeather(moves[pick], user, now);
     const pickDamage = move.kind === 'damage' ? damageOf(pick).damage : 0;
     uses[pick]++;
-    user.ready[pick] = now + Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.cooldown);
+    user.ready[pick] = now + Math.max(gcd, move.cooldown);
     // Confused: each move has a 33% chance to fail and hit the Pokémon itself (game rule). The
     // turn is lost; the AUTO tries again after the interval.
     if (user.conf > now && random() < STATUS.conf.selfHit) {
-      if (!move.offGcd) gcdUntil = now + gcd;
-      busyUntil = now + OFF_GCD_SECONDS;
+      gcdUntil = now + gcd;
+      busyUntil = now + MIN_ACT_SECONDS;
       now = busyUntil;
       continue;
     }
@@ -703,10 +702,9 @@ function huntRun(stats, moves, types, random, target = [], {
     if (move.selfConfusion) user.conf = Math.max(user.conf, now + move.cast + move.selfConfusion);
     // Hyper Beam: "Depois de acertar, o seu Pokémon fica 1,5 s sem agir" (only when it hits).
     const lock = (move.lock ?? 0) * move.accuracy;
-    // The move keeps the Pokémon busy for its cast (at least the action itself); a normal move also starts
-    // the interval between moves, an off-GCD one does not.
-    busyUntil = now + Math.max(OFF_GCD_SECONDS, move.cast) + lock;
-    if (!move.offGcd) gcdUntil = now + Math.max(gcd, move.cast) + lock;
+    // The move keeps the Pokémon busy for its cast (at least the action itself) and starts the interval between moves.
+    busyUntil = now + Math.max(MIN_ACT_SECONDS, move.cast) + lock;
+    gcdUntil = now + Math.max(gcd, move.cast) + lock;
     // Jump straight to the next moment a move is free (the loop would only find nothing to do before it).
     let next = Infinity;
     for (let index = 0; index < moves.length; index++) if (moves[index].kind !== 'heal') next = Math.min(next, freeAt(moves[index], index));
@@ -722,7 +720,7 @@ function coverageFactor(moves, stats) {
   const gcd = stats ? gcdFor(stats.spe) : GCD.base;
   const eff = move => {
     const atk = stats ? stats[move.category === 'physical' ? 'atk' : 'spa'] / 100 : 1;
-    const interval = Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.battleCooldown, move.cast + (move.lock ?? 0));
+    const interval = Math.max(gcd, move.battleCooldown, move.cast + (move.lock ?? 0));
     const penalty = (move.focus ? 0.25 : 1) * (move.selfConfusion ? 0.8 : 1) * (move.recoil ? 0.9 : 1);
     return move.power * move.hits * move.stab * move.accuracy * (1 - move.dodge) * (move.critMult ?? 1) * atk * penalty / interval;
   };
@@ -747,7 +745,7 @@ function duel(stats, moves, types, opponent, seed) {
   const incoming = defenseFactor(types);
   let userNext = 0;
   let userGcdUntil = 0;
-  // busy: the move in progress (off-GCD moves wait only for this); cast: standing still, cannot dodge.
+  // busy: the move in progress; cast: standing still, cannot dodge.
   let userBusyUntil = 0;
   let castUntil = 0;
   let lastReach = 1;
@@ -796,7 +794,7 @@ function duel(stats, moves, types, opponent, seed) {
     const paralyzed = majorActive(user, now)?.kind === 'par';
     const gcd = gcdFor(user.stats.spe * stageMult(stage(user, 'spe', now)), paralyzed);
     if (sleeping(user, now) || user.flinch > now) { userNext = Math.max(now + 0.1, user.major?.until ?? 0, user.flinch); return; }
-    const freeAt = index => Math.max(user.ready[index], userBusyUntil, moves[index].offGcd ? 0 : userGcdUntil);
+    const freeAt = index => Math.max(user.ready[index], userBusyUntil, userGcdUntil);
     const ready = moves.map((move, index) => (freeAt(index) <= now + 1e-9 ? index : -1)).filter(index => index >= 0);
     const foeMajor = majorActive(foe, now);
     const attacking = new Set(moves.filter(move => move.kind === 'damage').map(move => move.category === 'physical' ? 'atk' : 'spa'));
@@ -857,12 +855,11 @@ function duel(stats, moves, types, opponent, seed) {
     }
     const move = underWeather(moves[pick], user, now);
     uses[pick]++;
-    user.ready[pick] = now + Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.battleCooldown);
-    // The next decision comes when the move in progress ends: an off-GCD move may slot in then.
+    user.ready[pick] = now + Math.max(gcd, move.battleCooldown);
+    // The next decision comes when the move in progress ends.
     const scheduleNext = () => { userNext = Math.max(now + 0.05, userBusyUntil); };
-    userBusyUntil = now + Math.max(OFF_GCD_SECONDS, move.cast) + (move.lock ?? 0);
-    // An off-GCD move does not start the interval between moves.
-    if (!move.offGcd) userGcdUntil = now + Math.max(gcd, move.cast) + (move.lock ?? 0);
+    userBusyUntil = now + Math.max(MIN_ACT_SECONDS, move.cast) + (move.lock ?? 0);
+    userGcdUntil = now + Math.max(gcd, move.cast) + (move.lock ?? 0);
     // While casting (and during a recharge) the Pokémon stands still and cannot dodge.
     castUntil = now + move.cast + (move.lock ?? 0);
     scheduleNext();
@@ -875,8 +872,8 @@ function duel(stats, moves, types, opponent, seed) {
     // A move that fails before going off (paralysis, attraction, confusion) only costs the interval,
     // not the cast or the rampage.
     const lost = () => {
-      if (!move.offGcd) userGcdUntil = now + gcd;
-      userBusyUntil = now + OFF_GCD_SECONDS;
+      userGcdUntil = now + gcd;
+      userBusyUntil = now + MIN_ACT_SECONDS;
       castUntil = now;
       scheduleNext();
     };
@@ -1021,7 +1018,7 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
     * (mode === 'pve' ? move.pveMult : mode === 'boss' ? 1 : 1 - move.dodge) * (move.land ?? 1)
     * (move.fixed ? 1 : stats[move.category === 'physical' ? 'atk' : 'spa'] / 100
       / ((move.category === 'physical' ? target.def : target.spd) ?? 100) * 100)
-    / Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.cast, mode === 'pvp' ? move.battleCooldown : move.cooldown);
+    / Math.max(gcd, move.cast, mode === 'pvp' ? move.battleCooldown : move.cooldown);
   const ranked = [...damage].sort((a, b) => standalone(b) - standalone(a));
   const powerScore = move => move.power * move.hits * move.stab * (move.critMult ?? 1) * versus(move)
     * (move.fixed ? 1 : stats[move.category === 'physical' ? 'atk' : 'spa']
@@ -1361,7 +1358,7 @@ function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats
   const gcd = gcdFor(neutralStats.spe);
   const allDamage = pool.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang && !move.needsSleep);
   const rankScore = move => move.power * move.stab * move.hits * move.accuracy * (move.critMult ?? 1) * move.pveMult
-    * neutralStats[move.category === 'physical' ? 'atk' : 'spa'] / Math.max(move.offGcd ? OFF_GCD_SECONDS : gcd, move.cast, move.cooldown);
+    * neutralStats[move.category === 'physical' ? 'atk' : 'spa'] / Math.max(gcd, move.cast, move.cooldown);
   const sorted = [...allDamage].sort((a, b) => rankScore(b) - rankScore(a));
   const areaBest = allDamage.filter(move => move.targets >= 1.5).sort((a, b) => rankScore(b) - rankScore(a));
   const damagePool = [...new Set([...sorted.slice(0, 12), ...areaBest.slice(0, 6), ...allDamage.filter(move => move.airborne)])];
@@ -2118,7 +2115,7 @@ export const MODEL = {
   DODGE_MIN_CAST, DODGE_PER_SECOND, DODGE_MAX, DODGE_SOFTEN, INCOMING_DODGE, INCOMING_DODGE_MELEE,
   STEP_SECONDS, KITE_MAX, KITE_FAST, PVP_DISTANCE, PROTECT_RETRY_SECONDS, PROTECT_RETRY_FAIL,
   CONFUSION_FAIL: STATUS.conf.selfHit, CONFUSION_SECONDS: 4, CRASH_HP: 1 / 8,
-  OFF_GCD_SECONDS, MAIN_STAT_RATIO, PVP_DUEL_WEIGHT, WILD_ATTACK_SECONDS, HM_MIN_GAIN, NEW_TYPE_BONUS,
+  MIN_ACT_SECONDS, MAIN_STAT_RATIO, PVP_DUEL_WEIGHT, WILD_ATTACK_SECONDS, HM_MIN_GAIN, NEW_TYPE_BONUS,
   PVE_SECONDS, DUEL_SECONDS, OPPONENT_POWER, tierShares,
   HUNT_STANDING, HUNT_HEADROOM, SPAWN_PER_SECOND, PACE_SOFT, DAMAGE_ROLL, BOSS_SECONDS, HUNT_BANDS, HUNT_CANDIDATES, HUNT_SEARCH_SECONDS, WILD_IV,
 };
