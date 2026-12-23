@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, RefreshCw } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { CotacaoPage } from '@/features/cotacao/CotacaoPage';
 import { EventsPage } from '@/features/events/EventsPage';
 import { FarmsPage } from '@/features/farms/FarmsPage';
@@ -15,16 +16,50 @@ import { cn } from '@/lib/utils';
 
 // tierlist.html (React + shadcn/ui; pedido do usuário, 2026-12-08: the old page, rebuilt in five phases,
 // replaced it in the sixth). One tab per hash route.
-const NAV: { label: string; href: string; page?: Route['page'] }[] = [
+// The four main ones stay in the bar; the others go under "Mais" (pedido do usuário, 2026-12-23: the menu was too long).
+type NavItem = { label: string; short?: string; href: string; page: Route['page'] };
+const NAV: NavItem[] = [
   { label: 'Tier list', href: '#tier/general', page: 'tier' },
-  { label: 'Farms de shiny', href: '#farms', page: 'farms' },
-  { label: 'Sugestão de hunt', href: '#hunt', page: 'hunt' },
-  { label: 'Guia da Liga', href: '#liga', page: 'liga' },
-  { label: 'Status', href: '#status', page: 'status' },
+  { label: 'Sugestão de hunt', short: 'Hunt', href: '#hunt', page: 'hunt' },
   { label: 'Cotação', href: '#cotacao', page: 'cotacao' },
-  { label: 'Golpes', href: '#moves', page: 'moves' },
   { label: 'Eventos', href: '#eventos', page: 'eventos' },
 ];
+const MORE: NavItem[] = [
+  { label: 'Farms de shiny', short: 'Farms', href: '#farms', page: 'farms' },
+  { label: 'Guia da Liga', short: 'Liga', href: '#liga', page: 'liga' },
+  { label: 'Calculadora de status', short: 'Status', href: '#status', page: 'status' },
+  { label: 'Golpes', href: '#moves', page: 'moves' },
+];
+const navClass = (current: boolean) => cn('inline-flex h-9 items-center rounded-md px-2.5 text-sm font-semibold whitespace-nowrap transition-colors sm:px-3',
+  current ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground');
+
+/** Short name on phones, where the whole bar has to fit in one line. */
+const NavLabel = ({ item }: { item: NavItem }) => item.short
+  ? <><span className="sm:hidden">{item.short}</span><span className="hidden sm:inline">{item.label}</span></>
+  : item.label;
+
+/** The other sections. On one of them, the button takes its name and the highlight, so the bar always shows where the player is. */
+function MoreMenu({ page }: { page: Route['page'] }) {
+  const [open, setOpen] = useState(false);
+  const active = MORE.find(item => item.page === page);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger className={cn(navClass(!!active), 'group cursor-pointer gap-1')} aria-label={active ? `Mais seções, em ${active.label}` : 'Mais seções'}>
+        {active ? <NavLabel item={active} /> : 'Mais'}
+        <ChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none" aria-hidden />
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-56 p-1.5">
+        <ul className="grid gap-0.5">
+          {MORE.map(item => (
+            <li key={item.page}>
+              <a href={item.href} onClick={() => setOpen(false)} aria-current={item === active ? 'page' : undefined} className={cn(navClass(item === active), 'flex h-10 w-full', item !== active && 'text-foreground')}>{item.label}</a>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 /** Where the data comes from, the last balance update and the button that recalculates (GitHub Actions). */
 function Footer() {
@@ -66,18 +101,16 @@ export function App() {
       <header ref={header} className="z-30 border-b bg-card/95 backdrop-blur md:sticky md:top-0">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
           <a href="#tier/general" className="mr-auto text-lg font-extrabold">pokeAFK Tools</a>
-          <nav aria-label="Seções" className="-mx-1 flex max-w-full overflow-x-auto [scrollbar-width:none]">
-            <ul className="flex gap-1 px-1">
-              {NAV.map(item => {
-                const current = item.page === route.page;
-                return (
-                  <li key={item.label}>
-                    <a href={item.href} aria-current={current ? 'page' : undefined}
-                      className={cn('inline-flex h-9 items-center rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-colors',
-                        current ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}>{item.label}</a>
-                  </li>
-                );
-              })}
+          <nav aria-label="Seções" className="-mx-2.5 sm:mx-0">
+            <ul className="flex sm:gap-1">
+              {NAV.map(item => (
+                <li key={item.page}>
+                  <a href={item.href} aria-current={item.page === route.page ? 'page' : undefined} className={navClass(item.page === route.page)}>
+                    <NavLabel item={item} />
+                  </a>
+                </li>
+              ))}
+              <li><MoreMenu page={route.page} /></li>
             </ul>
           </nav>
         </div>
