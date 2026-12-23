@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, Clock, Maximize2 } from 'lucide-react';
+import { Check, ChevronDown, Clock, Maximize2 } from 'lucide-react';
+import { MetricBar } from '@/components/form-controls';
 import { PageTitle } from '@/components/help-block';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { readStorage, writeStorage } from '@/lib/storage';
@@ -9,6 +11,10 @@ import { cn } from '@/lib/utils';
 import { EVENTS, eventStatus, sortEvents, type EventRegion, type EventSpot, type EventStatus, type GameEvent } from './events';
 
 const STORE = 'pafk-eventos';
+/** Pontos já pegos: { [evento]: ['kanto-1', …] }. */
+const DONE_STORE = 'pafk-eventos-pegos';
+const spotKey = (region: EventRegion, spot: EventSpot) => `${region.id}-${spot.n}`;
+const countDone = (region: EventRegion, done: Set<string>) => region.spots.filter(spot => done.has(spotKey(region, spot))).length;
 const dates = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' });
 
 function useNow() {
@@ -61,22 +67,26 @@ function ZoomImage({ src, alt, width, height, className, label }: { src: string;
   );
 }
 
-function SpotCard({ spot }: { spot: EventSpot }) {
+function SpotCard({ spot, done, onToggle }: { spot: EventSpot; done: boolean; onToggle: () => void }) {
   return (
-    <li className="flex flex-col overflow-hidden rounded-xl border bg-card">
-      <ZoomImage src={spot.image} width={840} height={490} alt={`Caminho da entrada até o ponto ${spot.n}, ${spot.place}`} />
-      <div className="flex gap-3 p-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#c81e32] text-base font-bold text-white">{spot.n}</span>
-        <div className="grid gap-0.5">
-          <h3 className="text-sm font-bold">{spot.place}</h3>
-          <p className="text-sm text-muted-foreground">{spot.how}</p>
-        </div>
-      </div>
+    <li className={cn('flex flex-col overflow-hidden rounded-xl border bg-card transition-colors', done && 'border-ok/60')}>
+      <ZoomImage src={spot.image} width={840} height={490} alt={`Caminho da entrada até o ponto ${spot.n}, ${spot.place}`} className={cn('transition-opacity', done && 'opacity-35')} />
+      <label className="flex grow cursor-pointer items-start gap-3 p-3 hover:bg-accent/50">
+        <span className={cn('grid size-8 shrink-0 place-items-center rounded-full text-base font-bold text-white', done ? 'bg-[#1d7a3a]' : 'bg-[#c81e32]')}>{spot.n}</span>
+        <span className="grid grow gap-0.5">
+          <b className="text-sm">{spot.place}</b>
+          <span className="text-sm text-muted-foreground">{spot.how}</span>
+        </span>
+        <span className={cn('flex shrink-0 flex-col items-center gap-1 text-xs font-semibold', done ? 'text-ok' : 'text-muted-foreground')}>
+          <Checkbox checked={done} onCheckedChange={onToggle} className="size-6 border-2 border-muted-foreground data-[state=checked]:border-[#1d7a3a] data-[state=checked]:bg-[#1d7a3a] data-[state=checked]:text-white dark:data-[state=checked]:bg-[#1d7a3a] [&_svg]:size-4.5" />
+          Peguei
+        </span>
+      </label>
     </li>
   );
 }
 
-function RegionPanel({ region, label }: { region: EventRegion; label: string }) {
+function RegionPanel({ region, label, done, onToggle }: { region: EventRegion; label: string; done: Set<string>; onToggle: (key: string) => void }) {
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <div className="overflow-hidden rounded-xl border lg:sticky lg:top-[calc(var(--head-h,0px)+1rem)]">
@@ -84,7 +94,7 @@ function RegionPanel({ region, label }: { region: EventRegion; label: string }) 
           className="lg:max-h-[calc(100vh-var(--head-h,0px)-2rem)] lg:bg-[#1a2036] lg:object-contain" />
       </div>
       <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        {region.spots.map(spot => <SpotCard key={spot.n} spot={spot} />)}
+        {region.spots.map(spot => { const key = spotKey(region, spot); return <SpotCard key={key} spot={spot} done={done.has(key)} onToggle={() => onToggle(key)} />; })}
       </ol>
     </div>
   );
@@ -101,6 +111,16 @@ function EventCard({ event, now }: { event: GameEvent; now: number }) {
     setChoices(next);
     writeStorage(STORE, next);
   };
+  const [done, setDone] = useState(() => new Set(readStorage<Record<string, string[]>>(DONE_STORE, {})[event.id] ?? []));
+  const toggle = (spot: string) => {
+    const next = new Set(done);
+    if (!next.delete(spot)) next.add(spot);
+    setDone(next);
+    writeStorage(DONE_STORE, { ...readStorage<Record<string, string[]>>(DONE_STORE, {}), [event.id]: [...next] });
+  };
+  const total = event.regions?.reduce((sum, region) => sum + region.spots.length, 0) ?? 0;
+  const found = event.regions?.reduce((sum, region) => sum + countDone(region, done), 0) ?? 0;
+  const label = event.spotsLabel ?? 'pontos';
   const lastDay = new Date(Date.parse(event.end) - 1);
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="rounded-2xl border bg-card">
@@ -135,11 +155,29 @@ function EventCard({ event, now }: { event: GameEvent; now: number }) {
               ))}
             </ul>
           )}
+          {total > 0 && (
+            <div className="grid gap-1.5">
+              <p className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="text-muted-foreground">Marque os {label} que você já pegou</span>
+                <b className="text-base whitespace-nowrap tabular-nums" aria-live="polite">{found} de {total}</b>
+              </p>
+              <MetricBar ratio={found / total} className="h-2.5" barClassName="bg-ok" />
+            </div>
+          )}
           {event.regions && (
             <Tabs defaultValue={event.regions[0].id} className="gap-4">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <TabsList aria-label="Região" className="w-full sm:w-fit">
-                  {event.regions.map(region => <TabsTrigger key={region.id} value={region.id} className="sm:px-5">{region.name}</TabsTrigger>)}
+                  {event.regions.map(region => {
+                    const count = countDone(region, done);
+                    const complete = count === region.spots.length;
+                    return (
+                      <TabsTrigger key={region.id} value={region.id} className="sm:px-5">
+                        {region.name}
+                        <span className={cn('inline-flex items-center gap-0.5 text-xs tabular-nums', complete ? 'text-ok' : 'text-muted-foreground')}>{complete && <Check className="size-3.5" aria-hidden />}{count}/{region.spots.length}</span>
+                      </TabsTrigger>
+                    );
+                  })}
                 </TabsList>
                 <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5"><i className="size-3 rounded-full bg-[#28aa5a] ring-2 ring-white" aria-hidden />Entrada</span>
@@ -148,7 +186,7 @@ function EventCard({ event, now }: { event: GameEvent; now: number }) {
                 </p>
               </div>
               {event.regions.map(region => (
-                <TabsContent key={region.id} value={region.id}><RegionPanel region={region} label={event.spotsLabel ?? 'pontos'} /></TabsContent>
+                <TabsContent key={region.id} value={region.id}><RegionPanel region={region} label={label} done={done} onToggle={toggle} /></TabsContent>
               ))}
             </Tabs>
           )}
