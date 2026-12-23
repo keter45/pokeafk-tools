@@ -23,7 +23,7 @@ function ShinyTip({ farm }: { farm: ShinyFarm }) {
   const final = farm.final;
   return (
     <TipBody title={'Shiny de ' + farm.name + ' · linha ' + farm.tier} lines={[
-      final ? [(String(final.id) !== String(farm.dex) ? 'Evolui para ' : '') + final.name, 'Hunt ' + final.pve + ' · Comp ' + final.pvp] : '',
+      final ? [(String(final.id) !== String(farm.dex) ? 'Evolui para ' : '') + final.name, 'Geral ' + final.general + ' · Hunt ' + final.pve + ' · Comp ' + final.pvp] : '',
       ['Aparece', '1 a cada ~' + decimal.format(farm.hours) + ' h (' + decimal.format(farm.share) + '% dos encontros)'],
       farm.catchHours ? ['Captura', hoursText(farm.catchHours) + ' · ~' + integer.format(farm.afk ?? 0) + ' AFK Balls'] : '',
       farm.shinyPrice ? ['Preço do shiny', '₽' + integer.format(farm.shinyPrice) + ' · AFK Ball e VIP'] : '',

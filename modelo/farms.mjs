@@ -1,5 +1,5 @@
 // Shiny farms (pedido do usuário, 2026-11-28): for each evolution line whose best final form is S or
-// A tier (PvE or Competitivo), hunts where a wild form can reach an S/A evolution. Each hunt and
+// A tier (PvE or Competitivo, or only Geral since 2026-12-23, pedido do usuário), hunts where a wild form can reach an S/A evolution. Each hunt and
 // encounter method has its own capture rate, summing the rates of its eligible forms.
 //
 // Pace (decisão do usuário, 2026-12-02): about SHINY_PER_HOUR shinies show up per hour in a hunt, of
@@ -56,7 +56,10 @@ export function buildFarms(snapshot, guide) {
     const finals = (guide.species[root]?.finals ?? [root]).filter(id => guide.profiles[id]).map(id => {
       const pve = tierOf(id, 'pve');
       const pvp = tierOf(id, 'pvp');
-      return { id, name: guide.profiles[id].name, pve, pvp, tier: bestTier([pve, pvp]) };
+      const general = tierOf(id, 'general');
+      const best = bestTier([pve, pvp]);
+      // Geral only lets in who has no S/A in the two lists (Absol, Breloom…): the others keep their tier and weight.
+      return { id, name: guide.profiles[id].name, pve, pvp, general, tier: !GOOD.has(best) && GOOD.has(general) ? general : best };
     }).filter(final => GOOD.has(final.tier)).sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier]);
     const line = species && !LEGENDARY.has(root) && finals.length ? {
       dex: root, name: species.name, types: species.types.map(type => type.toLowerCase()), best: finals[0].tier, finals, hunts: new Map(),

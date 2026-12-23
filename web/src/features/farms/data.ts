@@ -4,9 +4,9 @@ import { searchKey } from '@/lib/format';
 import { LIST, type Entry } from '../tierlist/data';
 
 // Farms de shiny (modelo/farms.mjs, written by build-tierlist-page.mjs): one entry per evolution line whose
-// final form is S or A (Hunt or Comp); each hunt and encounter method is one option with its catch time.
+// final form is S or A (Hunt, Comp or Geral); each hunt and encounter method is one option with its catch time.
 export type Method = 'land' | 'surf' | 'old' | 'good' | 'super';
-export interface FarmFinal { id: number | string; name: string; pve: Tier; pvp: Tier; tier: Tier }
+export interface FarmFinal { id: number | string; name: string; pve: Tier; pvp: Tier; general: Tier; tier: Tier }
 export interface FarmTarget {
   dex: number; name: string; stage: number; final: FarmFinal; levels: number[]; share: number; hours: number;
   shinyPrice: number | null; afk: number | null; catchHours: number | null;
@@ -29,7 +29,7 @@ export const FARM_REGIONS = Object.keys(REGIONS).filter(region => FARMS.some(lin
 // The Geral tier is the one shown, grouped and filtered (pedido do usuário, 2026-12-23); Hunt, Boss and Comp go in its tip.
 const ENTRIES = new Map(LIST.entries.map(entry => [entry.id, entry]));
 export const entryOf = (final: FarmFinal): Entry | undefined => ENTRIES.get(String(final.id));
-export const generalTier = (final: FarmFinal): Tier => entryOf(final)?.general.tier ?? final.tier;
+export const generalTier = (final: FarmFinal): Tier => final.general;
 const TIER_ORDER = 'SABCD';
 const byGeneral = (a: Tier, b: Tier) => TIER_ORDER.indexOf(a) - TIER_ORDER.indexOf(b);
 const LINE_TIERS = new Map(FARMS.map(line => [line.dex, line.finals.map(generalTier).sort(byGeneral)[0]]));

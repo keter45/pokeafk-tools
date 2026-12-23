@@ -71,7 +71,7 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
         + reference('golpes.md', 'Descrição e métricas dos golpes'),
     },
     farm: {
-      lead: 'Veja a hunt mais rápida para capturar um shiny que evolui para S ou A na lista Hunt ou Competitivo. O selo mostra o tier Geral, que pode ser menor.',
+      lead: 'Veja a hunt mais rápida para capturar um shiny que evolui para S ou A na lista Geral, Hunt ou Competitivo. O selo mostra o tier Geral.',
       summary: 'Como estimamos o tempo de captura',
       body: topic('O tempo depende dos encontros e das bolas',
         formulas(['Shinies da forma por hora', `${number.format(shinyPerHour)} × fração dos encontros × bônus da região`],
