@@ -1,10 +1,12 @@
+import type { ReactNode } from 'react';
 import { Fish, Footprints, Medal, Waves } from 'lucide-react';
 import { MetricBar } from '@/components/form-controls';
 import { InfoTip, TipBody } from '@/components/info-tip';
 import { TierBadge } from '@/components/tier-badge';
 import { decimal, hoursText, integer, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { METHODS, REGIONS, stageText, type FarmFinal, type FarmHunt, type FarmTarget, type Method } from './data';
+import { MODE_NAMES } from '../tierlist/data';
+import { METHODS, REGIONS, entryOf, generalTier, stageText, type FarmFinal, type FarmHunt, type FarmTarget, type Method } from './data';
 
 const METHOD_ICONS: Record<Method, typeof Fish> = { land: Footprints, surf: Waves, old: Fish, good: Fish, super: Fish };
 
@@ -19,12 +21,20 @@ export function MethodTag({ on, className }: { on: Method; className?: string })
   );
 }
 
-/** Region, recommended level, method and badges needed, in one quiet line. */
+/** The hunt's recommended level, the first thing the player checks. */
+export function LevelTag({ level }: { level: number }) {
+  return (
+    <span className="inline-flex h-6 shrink-0 items-baseline gap-1 rounded-md border border-muted-foreground/40 bg-secondary px-2 leading-[22px] whitespace-nowrap tabular-nums" title="Nível recomendado da hunt">
+      <span className="text-xs font-medium text-muted-foreground">Nv.</span><b className="text-base leading-[22px]">{integer.format(level)}</b>
+    </span>
+  );
+}
+
+/** Region, method and badges needed, in one quiet line. */
 export function HuntMeta({ hunt, showRegion = true }: { hunt: FarmHunt; showRegion?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
       {showRegion && <span className="font-medium text-foreground/80">{REGIONS[hunt.region] ?? hunt.region}</span>}
-      <span className="tabular-nums">Nv. rec. {integer.format(hunt.recLv)}</span>
       <MethodTag on={hunt.on} />
       {hunt.badge > 0 && (
         <span className="inline-flex items-center gap-1 tabular-nums"><Medal className="size-3.5" aria-hidden />{plural(hunt.badge, 'insígnia', 'insígnias')}</span>
@@ -34,15 +44,39 @@ export function HuntMeta({ hunt, showRegion = true }: { hunt: FarmHunt; showRegi
   );
 }
 
-/** "→ Alakazam" with its Hunt and Comp tiers, the reason the line is on the list. */
+/** The Geral tier of a final form; the tip opens the three lists behind it (tap on touch). */
+function GeneralBadge({ final }: { final: FarmFinal }) {
+  const entry = entryOf(final);
+  const badge = <TierBadge tier={generalTier(final)} label="Geral" />;
+  if (!entry) return badge;
+  return (
+    <InfoTip content={(
+      <div className="grid gap-1.5">
+        <p className="font-semibold">{final.name}</p>
+        <ul className="grid gap-1">
+          {(['pve', 'boss', 'pvp'] as const).map(mode => (
+            <li key={mode} className="flex items-center justify-between gap-4">
+              <span className="text-muted-foreground">{MODE_NAMES[mode]}</span>
+              <span className="flex items-center gap-2 tabular-nums">{decimal.format(entry[mode].score)}<TierBadge tier={entry[mode].tier} className="w-6 justify-center" /></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}>
+      <button type="button" data-tip className="cursor-help rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={`${final.name}: tier Geral ${generalTier(final)}. Ver Hunt, Boss e Competitivo`}>{badge}</button>
+    </InfoTip>
+  );
+}
+
+/** "→ Alakazam" with its Geral tier. */
 export function Finals({ finals, dex }: { finals: FarmFinal[]; dex: number }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {finals.map(final => (
         <span key={final.id} className="inline-flex items-center gap-1.5 text-xs">
           {final.id !== dex && <span className="text-muted-foreground">→ <span className="font-medium text-foreground">{final.name}</span></span>}
-          <TierBadge tier={final.pve} label="Hunt" />
-          <TierBadge tier={final.pvp} label="Comp" />
+          <GeneralBadge final={final} />
         </span>
       ))}
     </div>
@@ -83,14 +117,14 @@ export function TargetFacts({ target, many }: { target: FarmTarget; many: boolea
 export const mainTarget = (hunt: FarmHunt) =>
   [...hunt.targets].sort((a, b) => (a.catchHours ?? Infinity) - (b.catchHours ?? Infinity))[0];
 
-export function TimeHeader() {
+export function TimeTip({ children }: { children: ReactNode }) {
   return (
     <InfoTip content={<TipBody title="Tempo até capturar" lines={[
       ['Base', 'AFK Ball com VIP, Sorte acumulada do zero'],
       ['Shinies', '~1,4 por hora na hunt, divididos pela fatia de encontros da forma'],
       'Sem VIP, a primeira bola custa cerca do dobro.',
     ]} />}>
-      <button type="button" className="cursor-help underline decoration-dotted underline-offset-4">Tempo</button>
+      {children}
     </InfoTip>
   );
 }

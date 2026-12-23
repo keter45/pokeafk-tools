@@ -1,38 +1,56 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Sparkles } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ExternalLink, Sparkles } from 'lucide-react';
 import { ActiveFilterChips, EmptyState, LabeledSelect, SearchInput, type FilterChip } from '@/components/form-controls';
 import { HelpButton, PageTitle } from '@/components/help-block';
 import { Sprite } from '@/components/sprite';
-import { TierBadge, type Tier } from '@/components/tier-badge';
+import { TIER_BG, TierBadge, type Tier } from '@/components/tier-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useFinePointer } from '@/hooks/use-media-query';
 import { hoursText, integer, plural } from '@/lib/format';
 import { artUrl, iconUrl } from '@/lib/sprites';
 import { readStorage, writeStorage } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { LIST } from '../tierlist/data';
 import {
-  DEFAULT_FILTERS, FARM_REGIONS, REGIONS, filterFarms, meta,
+  DEFAULT_FILTERS, FARM_REGIONS, FARM_TIERS, REGIONS, filterFarms, meta,
   type FarmFilters, type FarmHunt, type FarmRow, type MethodFilter, type SortKey,
 } from './data';
-import { Finals, HuntMeta, TargetFacts, TimeBar, TimeHeader, mainTarget } from './parts';
+import { Finals, HuntMeta, LevelTag, TargetFacts, TimeBar, TimeTip, mainTarget } from './parts';
 
 const STORE = 'pafk-beta-farms';
 const LEVELS = [50, 100, 150, 200, 300];
-const SORTS: Record<SortKey, string> = { tier: 'Tier e tempo', time: 'Menor tempo', afk: 'Menos AFK Balls', level: 'Menor nível rec.', name: 'Nome' };
+const SORTS: Record<SortKey, string> = { tier: 'Tier e tempo', level: 'Menor nível', levelDesc: 'Maior nível', time: 'Menor tempo', afk: 'Menos AFK Balls', name: 'Nome' };
 const METHOD_FILTERS: Record<MethodFilter, string> = { all: 'Qualquer método', land: 'Terra', surf: 'Surf', rod: 'Vara (qualquer)' };
 
 function loadFilters(): FarmFilters {
-  return { ...DEFAULT_FILTERS, ...readStorage<Partial<FarmFilters>>(STORE, {}), query: '' };
+  const saved = readStorage<Partial<FarmFilters> & { general?: boolean }>(STORE, {});
+  // Before 2026-12-23 the tiers saved were the best of Hunt and Comp (only S and A); now they are the Geral ones.
+  if (!saved.general) delete saved.tiers;
+  const tiers = saved.tiers?.filter(tier => FARM_TIERS.includes(tier));
+  return { ...DEFAULT_FILTERS, ...saved, tiers: tiers?.length ? tiers : DEFAULT_FILTERS.tiers, query: '' };
+}
+
+/** A click anywhere on the row opens or closes it, except on its own controls, on a tip or while selecting text. */
+function useRowClick() {
+  const fine = useFinePointer();
+  return (toggle: () => void) => (event: MouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    if (!event.currentTarget.contains(target)) return;
+    const control = target.closest<HTMLElement>('a, button');
+    if (control && !(fine && control.dataset.tip !== undefined)) return;
+    if (window.getSelection()?.toString()) return;
+    toggle();
+  };
 }
 
 export function FarmsPage() {
   const [filters, setFilters] = useState(loadFilters);
   const [open, setOpen] = useState<Set<number>>(() => new Set());
-  useEffect(() => writeStorage(STORE, { ...filters, query: '' }), [filters]);
+  useEffect(() => writeStorage(STORE, { ...filters, query: '', general: true }), [filters]);
   const set = <K extends keyof FarmFilters>(key: K, value: FarmFilters[K]) => setFilters(current => ({ ...current, [key]: value }));
   const rows = useMemo(() => filterFarms(filters), [filters]);
   const options = rows.reduce((sum, row) => sum + row.hunts.length, 0);
@@ -62,11 +80,11 @@ export function FarmsPage() {
         <EmptyState message="Nenhuma hunt com esses filtros." onAction={() => setFilters({ ...DEFAULT_FILTERS })} />
       ) : (
         <>
-          <FarmTable rows={rows} grouped={filters.sort === 'tier'} maxHours={maxHours} open={open} toggle={toggle} />
+          <FarmTable rows={rows} sort={filters.sort} setSort={sort => set('sort', sort)} maxHours={maxHours} open={open} toggle={toggle} />
           <div className="grid gap-3 md:hidden">
             {rows.map((row, index) => (
               <Fragment key={row.line.dex}>
-                {filters.sort === 'tier' && row.line.best !== rows[index - 1]?.line.best && <TierHeading tier={row.line.best} count={rows.filter(other => other.line.best === row.line.best).length} />}
+                {filters.sort === 'tier' && row.tier !== rows[index - 1]?.tier && <TierHeading tier={row.tier} count={rows.filter(other => other.tier === row.tier).length} />}
                 <FarmCard row={row} maxHours={maxHours} open={open.has(row.line.dex)} toggle={() => toggle(row.line.dex)} />
               </Fragment>
             ))}
@@ -94,10 +112,10 @@ function Toolbar({ filters, set }: { filters: FarmFilters; set: <K extends keyof
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2">
       <SearchInput label="Buscar Pokémon ou lugar" value={filters.query} onChange={value => set('query', value)} className="sm:min-w-56" />
       <ToggleGroup type="multiple" variant="outline" value={filters.tiers}
-        onValueChange={value => value.length && set('tiers', value as Tier[])} aria-label="Tier da evolução">
-        {(['S', 'A'] as const).map(tier => (
-          <ToggleGroupItem key={tier} value={tier} className="gap-1.5 px-3 font-semibold" aria-label={'Evolui para ' + tier}>
-            <span className={cn('size-2.5 rounded-full', tier === 'S' ? 'bg-tier-s' : 'bg-tier-a')} aria-hidden />{tier}
+        onValueChange={value => value.length && set('tiers', value as Tier[])} aria-label="Tier Geral da evolução">
+        {FARM_TIERS.map(tier => (
+          <ToggleGroupItem key={tier} value={tier} className="gap-1.5 px-3 font-semibold" aria-label={'Geral ' + tier}>
+            <span className={cn('size-2.5 rounded-full', TIER_BG[tier])} aria-hidden />{tier}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
@@ -124,7 +142,7 @@ function Toolbar({ filters, set }: { filters: FarmFilters; set: <K extends keyof
 function Applied({ filters, set, reset }: { filters: FarmFilters; set: <K extends keyof FarmFilters>(key: K, value: FarmFilters[K]) => void; reset: () => void }) {
   const chips: FilterChip[] = [];
   if (filters.query.trim()) chips.push({ key: 'q', label: 'Busca: ' + filters.query.trim(), remove: () => set('query', '') });
-  if (filters.tiers.length === 1) chips.push({ key: 't', label: 'Só tier ' + filters.tiers[0], remove: () => set('tiers', ['S', 'A']) });
+  if (filters.tiers.length < FARM_TIERS.length) chips.push({ key: 't', label: 'Geral ' + FARM_TIERS.filter(tier => filters.tiers.includes(tier)).join(', '), remove: () => set('tiers', FARM_TIERS) });
   if (filters.region !== 'all') chips.push({ key: 'r', label: REGIONS[filters.region], remove: () => set('region', 'all') });
   if (filters.method !== 'all') chips.push({ key: 'm', label: METHOD_FILTERS[filters.method], remove: () => set('method', 'all') });
   if (filters.maxLevel) chips.push({ key: 'lv', label: 'Nv. rec. até ' + filters.maxLevel, remove: () => set('maxLevel', 0) });
@@ -135,7 +153,7 @@ function TierHeading({ tier, count }: { tier: Tier; count: number }) {
   return (
     <div className="flex items-center gap-2 pt-2">
       <TierBadge tier={tier} className="h-7 px-2.5 text-base" />
-      <span className="font-semibold">Evolui para tier {tier}</span>
+      <span className="font-semibold">Geral {tier}</span>
       <span className="text-sm text-muted-foreground tabular-nums">{plural(count, 'linha', 'linhas')}</span>
     </div>
   );
@@ -145,12 +163,9 @@ function LineCell({ row }: { row: FarmRow }) {
   const { line } = row;
   return (
     <div className="flex items-center gap-3">
-      <a href={line.wiki} target="_blank" rel="noopener noreferrer" aria-label={line.name + ' na Poképédia'}
-        className="rounded-lg bg-muted/60 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <Sprite src={artUrl(line.dex, true)} size={52} />
-      </a>
+      <Sprite src={artUrl(line.dex, true)} size={52} className="shrink-0 rounded-lg bg-muted/60" />
       <div className="grid min-w-0 gap-1">
-        <a href={line.wiki} target="_blank" rel="noopener noreferrer" className="w-fit text-[15px] font-bold hover:underline">{line.name}</a>
+        <span className="text-[15px] font-bold">{line.name}</span>
         <Finals finals={line.finals} dex={line.dex} />
       </div>
     </div>
@@ -166,19 +181,41 @@ function OptionsButton({ count, open, toggle, className }: { count: number; open
   );
 }
 
-function FarmTable({ rows, grouped, maxHours, open, toggle }: {
-  rows: FarmRow[]; grouped: boolean; maxHours: number; open: Set<number>; toggle: (dex: number) => void;
+/** Column header that sorts by it; a click on the active one goes to the next order, then back to the tier order. */
+function SortHead({ label, orders, sort, setSort, className, wrap = node => node }: {
+  label: string; orders: SortKey[]; sort: SortKey; setSort: (sort: SortKey) => void; className?: string; wrap?: (node: ReactNode) => ReactNode;
 }) {
+  const at = orders.indexOf(sort);
+  const descending = sort === 'levelDesc';
+  const Icon = at < 0 ? ArrowUpDown : descending ? ArrowDown : ArrowUp;
+  return (
+    <TableHead aria-sort={at < 0 ? 'none' : descending ? 'descending' : 'ascending'} className={className}>
+      {wrap(
+        <button type="button" onClick={() => setSort(orders[at + 1] ?? 'tier')}
+          className={cn('inline-flex h-8 cursor-pointer items-center gap-1 rounded-md outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring', at >= 0 && 'text-primary')}>
+          {label}<Icon className={cn('size-3.5', at < 0 && 'opacity-50')} aria-hidden />
+        </button>,
+      )}
+    </TableHead>
+  );
+}
+
+function FarmTable({ rows, sort, setSort, maxHours, open, toggle }: {
+  rows: FarmRow[]; sort: SortKey; setSort: (sort: SortKey) => void; maxHours: number; open: Set<number>; toggle: (dex: number) => void;
+}) {
+  const rowClick = useRowClick();
+  const grouped = sort === 'tier';
   return (
     <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
       <Table>
         <TableHeader className="bg-muted/50">
           <TableRow>
             <TableHead className="pl-4">Linha shiny</TableHead>
+            <SortHead label="Nível" orders={['level', 'levelDesc']} sort={sort} setSort={setSort} />
             <TableHead>Melhor hunt</TableHead>
-            <TableHead>Forma</TableHead>
-            <TableHead className="w-40"><TimeHeader /></TableHead>
-            <TableHead className="text-right">AFK Balls</TableHead>
+            <TableHead className="hidden lg:table-cell">Forma</TableHead>
+            <SortHead label="Tempo" orders={['time']} sort={sort} setSort={setSort} className="w-40" wrap={node => <TimeTip>{node}</TimeTip>} />
+            <SortHead label="AFK Balls" orders={['afk']} sort={sort} setSort={setSort} className="text-right" />
             <TableHead className="w-32 pr-4 text-right"><span className="sr-only">Opções</span></TableHead>
           </TableRow>
         </TableHeader>
@@ -188,20 +225,21 @@ function FarmTable({ rows, grouped, maxHours, open, toggle }: {
             const isOpen = open.has(row.line.dex);
             return (
               <Fragment key={row.line.dex}>
-                {grouped && row.line.best !== rows[index - 1]?.line.best && (
+                {grouped && row.tier !== rows[index - 1]?.tier && (
                   <TableRow className="bg-muted/30 hover:bg-muted/30">
-                    <TableCell colSpan={6} className="pl-4"><TierHeading tier={row.line.best} count={rows.filter(other => other.line.best === row.line.best).length} /></TableCell>
+                    <TableCell colSpan={7} className="pl-4"><TierHeading tier={row.tier} count={rows.filter(other => other.tier === row.tier).length} /></TableCell>
                   </TableRow>
                 )}
-                <TableRow className={cn(isOpen && 'border-b-0 bg-muted/20')}>
+                <TableRow onClick={rowClick(() => toggle(row.line.dex))} className={cn('cursor-pointer', isOpen && 'border-b-0 bg-muted/20')}>
                   <TableCell className="py-3 pl-4"><LineCell row={row} /></TableCell>
+                  <TableCell><LevelTag level={row.best.recLv} /></TableCell>
                   <TableCell className="whitespace-normal">
                     <div className="grid gap-1">
                       <span className="font-semibold">{row.best.place}</span>
                       <HuntMeta hunt={row.best} />
                     </div>
                   </TableCell>
-                  <TableCell className="text-sm">
+                  <TableCell className="hidden text-sm lg:table-cell">
                     <span className="font-medium">{target.name}</span>
                     {row.best.targets.length > 1 && <span className="text-muted-foreground"> +{row.best.targets.length - 1}</span>}
                     <div className="text-xs text-muted-foreground tabular-nums">{integer.format(target.share)}% dos encontros</div>
@@ -212,7 +250,7 @@ function FarmTable({ rows, grouped, maxHours, open, toggle }: {
                 </TableRow>
                 {isOpen && (
                   <TableRow className="bg-muted/20 hover:bg-muted/20">
-                    <TableCell colSpan={6} className="px-4 pt-0 pb-4 whitespace-normal"><Options hunts={row.hunts} /></TableCell>
+                    <TableCell colSpan={7} className="px-4 pt-0 pb-4 whitespace-normal"><Options row={row} /></TableCell>
                   </TableRow>
                 )}
               </Fragment>
@@ -225,7 +263,18 @@ function FarmTable({ rows, grouped, maxHours, open, toggle }: {
 }
 
 /** Every option of a line, fastest first, with the facts each form adds (visible, not in a tooltip). */
-function Options({ hunts }: { hunts: FarmHunt[] }) {
+function Options({ row }: { row: FarmRow }) {
+  return (
+    <div className="grid gap-3">
+      <HuntOptions hunts={row.hunts} />
+      <a href={row.line.wiki} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline">
+        {row.line.name} na Poképédia<ExternalLink className="size-3.5" aria-hidden />
+      </a>
+    </div>
+  );
+}
+
+function HuntOptions({ hunts }: { hunts: FarmHunt[] }) {
   return (
     <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
       {hunts.map((hunt, index) => {
@@ -236,7 +285,8 @@ function Options({ hunts }: { hunts: FarmHunt[] }) {
               <div className="flex min-w-0 items-center gap-2">
                 <img src={iconUrl(target.dex)} alt="" width={40} height={30} className="pixel shrink-0" loading="lazy" />
                 <div className="grid min-w-0 gap-0.5">
-                  <span className="flex items-center gap-2 font-semibold">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+                    <LevelTag level={hunt.recLv} />
                     {hunt.place}
                     {index === 0 && <Badge className="h-5 px-1.5 text-[10px] uppercase">Mais rápida</Badge>}
                   </span>
@@ -261,12 +311,14 @@ function Options({ hunts }: { hunts: FarmHunt[] }) {
 /** Phones: one card per line, the best option inside and the others behind a button. */
 function FarmCard({ row, maxHours, open, toggle }: { row: FarmRow; maxHours: number; open: boolean; toggle: () => void }) {
   const target = mainTarget(row.best);
+  const rowClick = useRowClick();
   return (
     <article className="grid gap-3 rounded-xl border bg-card p-3">
+      <div className="grid cursor-pointer gap-3" onClick={rowClick(toggle)}>
       <LineCell row={row} />
       <div className="grid grid-cols-[1fr_auto] items-start gap-3 rounded-lg bg-best p-3">
         <div className="grid min-w-0 gap-1">
-          <span className="font-semibold">{row.best.place}</span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold"><LevelTag level={row.best.recLv} />{row.best.place}</span>
           <HuntMeta hunt={row.best} />
           <span className="text-xs text-muted-foreground">
             <span className="font-medium text-foreground">{target.name}</span> · {integer.format(target.share)}% dos encontros
@@ -276,7 +328,8 @@ function FarmCard({ row, maxHours, open, toggle }: { row: FarmRow; maxHours: num
         <TimeBar hours={row.best.catchHours} max={maxHours} className="w-24 text-right" />
       </div>
       <OptionsButton count={row.hunts.length} open={open} toggle={toggle} className="justify-self-start" />
-      {open && <Options hunts={row.hunts} />}
+      </div>
+      {open && <Options row={row} />}
     </article>
   );
 }
