@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { CotacaoPage } from '@/features/cotacao/CotacaoPage';
+import { EventsPage } from '@/features/events/EventsPage';
 import { FarmsPage } from '@/features/farms/FarmsPage';
 import { HuntPage } from '@/features/hunt/HuntPage';
 import { LeaguePage } from '@/features/league/LeaguePage';
@@ -22,6 +23,7 @@ const NAV: { label: string; href: string; page?: Route['page'] }[] = [
   { label: 'Status', href: '#status', page: 'status' },
   { label: 'Cotação', href: '#cotacao', page: 'cotacao' },
   { label: 'Golpes', href: '#moves', page: 'moves' },
+  { label: 'Eventos', href: '#eventos', page: 'eventos' },
 ];
 
 /** Where the data comes from, the last balance update and the button that recalculates (GitHub Actions). */
@@ -88,6 +90,7 @@ export function App() {
         {route.page === 'liga' && <LeaguePage query={route.query} />}
         {route.page === 'status' && <StatusPage query={route.query} />}
         {route.page === 'cotacao' && <CotacaoPage />}
+        {route.page === 'eventos' && <EventsPage />}
       </main>
       <Footer />
     </>
