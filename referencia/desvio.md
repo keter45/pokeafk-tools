@@ -46,7 +46,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Rock Tomb | Área no ponto mirado | 50 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
 | Rock Wrecker | Feixe | 150 | 0,6 s | — | 0,6 s | 1 | 28% | C | 1 |
 | Sand Tomb | Área no ponto mirado | 15 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
-| Sludge Bomb | Área no ponto mirado | 90 | 0,6 s | — | 0,6 s | 1 | 28% | C | 3 |
+| Sludge Bomb | Área no ponto mirado | 90 | 0,6 s | — | 0,6 s | 1 | 28% | C | 1 |
 | Stone Edge | Feixe | 100 | 0,6 s | — | 0,6 s | 1 | 28% | C | 5 |
 | Water Pulse | Área no ponto mirado | 60 | 0,6 s | — | 0,6 s | 1 | 28% | C | 4 |
 | Whirlpool | Área no ponto mirado | 15 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
@@ -77,8 +77,8 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Water Spout | Círculo em volta do usuário | — | 0,6 s | — | 0,6 s | 2 | — | — | — |
 | X-Scissor | Área no ponto mirado | 80 | 0,6 s | — | 0,6 s | 2 | — | C | 8 |
 | Earth Power | Área no ponto mirado | 90 | 0,5 s | — | 0,5 s | 2 | — | C | 8 |
-| Heat Wave | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | B | 5 |
-| Leaf Storm | Cone | 130 | 0,5 s | — | 0,5 s | 2 | — | D | 4 |
+| Heat Wave | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | B | 6 |
+| Leaf Storm | Cone | 130 | 0,5 s | — | 0,5 s | 2 | — | D | 5 |
 | Overheat | Cone | 140 | 0,5 s | — | 0,5 s | 2 | — | D | — |
 | Aqua Tail | Cone | 90 | 0,4 s | — | 0,4 s | 1 | — | C | 3 |
 | Aurora Beam | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 3 |
@@ -141,7 +141,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Rollout | Investida | 30 | 0,3 s | — | 0,3 s | 1 | — | C | — |
 | Silver Wind | Cone | 60 | 0,3 s | — | 0,3 s | 2 | — | D | 5 |
 | Snore | Cone | 40 | 0,3 s | — | 0,3 s | 1 | — | — | — |
-| Surf | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | A | 38 |
+| Surf | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | A | 39 |
 | Take Down | Investida | 90 | 0,3 s | — | 0,3 s | 1 | — | S | 5 |
 | Thunder | Área no ponto mirado | 120 | 0,3 s | — | 0,3 s | 1 | — | B | 9 |
 | Twister | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | C | 1 |
@@ -160,7 +160,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Mist Ball | Projétil | 70 | 0,2 s | — | 0,2 s | 1 | — | C | — |
 | Moonblast | Projétil | 95 | 0,2 s | — | 0,2 s | 1 | — | S | 6 |
 | Mud Shot | Projétil | 55 | 0,2 s | — | 0,2 s | 1 | — | B | 2 |
-| Mud-Slap | Projétil | 20 | 0,2 s | — | 0,2 s | 1 | — | D | 21 |
+| Mud-Slap | Projétil | 20 | 0,2 s | — | 0,2 s | 1 | — | D | 22 |
 | Natural Gift | Projétil | 60 | 0,2 s | — | 0,2 s | 1 | — | B | 3 |
 | Octazooka | Projétil | 65 | 0,2 s | — | 0,2 s | 1 | — | B | — |
 | Pay Day | Projétil | 40 | 0,2 s | — | 0,2 s | 1 | — | B | — |
@@ -180,6 +180,6 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | ExtremeSpeed | Investida | 80 | 0 s | — | 0 s | 1 | — | C | 1 |
 | Feint | Projétil | 50 | 0 s | — | 0 s | 1 | — | C | 2 |
 | Mach Punch | Investida | 40 | 0 s | — | 0 s | 1 | — | A | 2 |
-| Quick Attack | Investida | 40 | 0 s | — | 0 s | 1 | — | A | 1 |
+| Quick Attack | Investida | 40 | 0 s | — | 0 s | 1 | — | A | 2 |
 | Shadow Sneak | Salto | 40 | 0 s | — | 0 s | 1 | — | A | 3 |
 | Vacuum Wave | Cone | 40 | 0 s | — | 0 s | 1 | — | A | — |

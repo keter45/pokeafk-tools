@@ -18,12 +18,12 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:-:|:-:|---|---|
 | Flamethrower | fire | Especial | 95 | 100% | 4 s | 0,3 s | 4 | 4 | 3 | 225% | — | 23,8 | S | A | nível (23) + TM | 10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
 | Surf | water | Especial | 95 | 100% | 4 s | 0,3 s | 4 | 4 | 3 | 225% | — | 23,8 | S | A | nível (2) + HM |  |
-| Heat Wave | fire | Especial | 100 | 90% | 6 s | 0,5 s | 4 | 4 | 3 | 225% | — | 15,8 | S | B | nível (4) | 10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
+| Heat Wave | fire | Especial | 100 | 90% | 6 s | 0,5 s | 4 | 4 | 3 | 225% | — | 15,8 | S | B | nível (5) | 10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
 | Bug Buzz | bug | Especial | 90 | 100% | 6 s | 0,3 s | 4 | 4 | 3 | 225% | — | 15 | S | C | nível (13) + TM | 10% de chance de baixar a DEF. ESP. do alvo por 10 s. |
 | Hyper Voice | normal | Especial | 90 | 100% | 6 s | 0,3 s | 4 | 4 | 3 | 225% | — | 15 | S | C | nível (9) |  |
 | Overheat | fire | Especial | 140 | 90% | 12 s | 0,5 s | 4 | 4 | 3 | 225% | — | 8,6 | S | D | TM | Baixa muito o AT. ESP. do seu Pokémon por 10 s. |
 | Muddy Water | water | Especial | 95 | 85% | 6 s | 0,3 s | 4 | 4 | 3 | 225% | — | 14,6 | S | C | nível (4) + TM | 30% de chance de baixar a PRECISÃO do alvo por 10 s. |
-| Razor Wind | normal | Especial | 80 | 100% | 6 s | 1,2 s | 4 | 4 | 3 | 225% | 70% | 14,1 | A | D | nível (4) | Mais chance de acerto crítico. Demora 1,2 s para sair. |
+| Razor Wind | normal | Especial | 80 | 100% | 6 s | 1,2 s | 4 | 4 | 3 | 225% | 70% | 14,1 | A | D | nível (6) | Mais chance de acerto crítico. Demora 1,2 s para sair. |
 | Leaf Storm | grass | Especial | 130 | 90% | 12 s | 0,5 s | 6 | 6 | 3 | 225% | — | 8 | A | D | nível (14) | Baixa muito o AT. ESP. do seu Pokémon por 10 s. |
 | Air Cutter | flying | Especial | 55 | 95% | 2,4 s | 0,3 s | 3 | 3 | 3 | 225% | — | 23,7 | A | B | nível (5) | Mais chance de acerto crítico. |
 | Razor Leaf | grass | Físico | 55 | 95% | 2,4 s | 0,3 s | 3 | 3 | 3 | 225% | — | 23,7 | A | B | nível (19) + TM | Mais chance de acerto crítico. |
@@ -56,7 +56,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Whirlwind | normal | Físico | 30 | 100% | 8 s | 0,9 s | 3 | 3 | 3 | 225% | 33% | 3,8 | D | D | nível (15) | Atinge inimigos em um cone de 90° com alcance de 3 casas. Dano físico NORMAL de poder 30. Empurra cada alvo 5 casas para longe (quem está preso fica). Recarga de 8 s. |
 | Cotton Spore | grass | Status | — | 85% | 3 s | 0,3 s | 3 | 3 | — | — | — | — | — | — | nível (8) | Baixa muito a VELOCIDADE do alvo por 10 s. |
 | FeatherDance | flying | Status | — | 100% | 8 s | 0,3 s | 3 | 3 | — | — | — | — | — | — | nível (4) | Baixa muito o ATAQUE do alvo por 10 s. |
-| GrassWhistle | grass | Status | — | 55% | 10 s | 0,3 s | 3 | 3 | — | — | — | — | — | — | nível (4) | Faz o alvo dormir por 2,5 s. |
+| GrassWhistle | grass | Status | — | 55% | 10 s | 0,3 s | 3 | 3 | — | — | — | — | — | — | nível (6) | Faz o alvo dormir por 2,5 s. |
 | Growl | normal | Status | — | 100% | 3 s | 0,3 s | 3 | 3 | — | — | — | — | — | — | nível (96) | Baixa o ATAQUE do alvo por 10 s. |
 | Leer | normal | Status | — | 100% | 4 s | 0,3 s | 3 | 3 | — | — | — | — | — | — | nível (101) | Baixa a DEFESA do alvo por 10 s. |
 | Metal Sound | steel | Status | — | 85% | 3 s | 0,3 s | 3 | 3 | — | — | — | — | — | — | nível (13) | Baixa muito a DEF. ESP. do alvo por 10 s. |
@@ -88,7 +88,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Lava Plume | fire | Especial | 80 | 100% | 10 s | 0,4 s | — | 3 | 3 | 225% | — | 8 | A | D | nível (15) | Explode em 3 anéis, um depois do outro, de dentro para fora. Cada inimigo só leva a explosão uma vez. 30% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
 | Hammer Arm | fighting | Físico | 100 | 90% | 6 s | 0,6 s | — | 2 | 2,83 | 213% | 28% | 13,6 | A | D | nível (11) | Baixa a VELOCIDADE do seu Pokémon por 10 s. |
 | Gyro Ball | steel | Físico | 60 | 100% | 6 s | 0,4 s | — | 1 | 2,17 | 163% | — | 10 | C | C | nível (18) | Gira por 1,5 s: acerta 3 vezes quem fica perto, cada vez com 1/3 do poder. |
-| Rapid Spin | normal | Físico | 20 | 100% | 1,5 s | 0,4 s | — | 1 | 2,17 | 163% | — | 13,3 | D | C | nível (12) |  |
+| Rapid Spin | normal | Físico | 20 | 100% | 1,5 s | 0,4 s | — | 1 | 2,17 | 163% | — | 13,3 | D | C | nível (14) |  |
 | Bide | normal | Físico | 60 | 100% | 15 s | 0,4 s | — | 1 | 2,17 | 163% | — | — | — | — | nível (15) |  |
 | Eruption | fire | Especial | — | 100% | 12 s | 0,6 s | — | 4 | — | — | — | — | — | — | nível (6) | Mais forte com a vida cheia: 150 com a vida toda, menos conforme ela cai. |
 | Explosion | normal | Físico | 250 | 100% | 30 s | 1 s | — | 4 | 3 | 225% | 47% | — | — | — | nível (22) | O seu Pokémon desmaia ao usar; a DEFESA do alvo conta pela metade. Demora 1 s para sair. |
@@ -111,7 +111,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Life Dew | water | Status | — | 100% | 30 s | 0,3 s | — | 3 | — | — | — | — | — | — | nível (5) | Ainda não faz nada neste jogo: usá-lo só gasta a recarga. |
 | Light Screen | psychic | Status | — | 100% | 20 s | 0,3 s | — | 2 | — | — | — | — | — | — | nível (22) | Por 8 s, quem estiver perto do seu Pokémon leva metade do dano especial. |
 | Mist | ice | Status | — | 100% | 20 s | 0,3 s | — | 2 | — | — | — | — | — | — | nível (23) | Por 8 s, os inimigos não baixam os status de quem estiver perto do seu Pokémon. |
-| Mud Sport | ground | Status | — | 100% | 20 s | 0,3 s | — | 2 | — | — | — | — | — | — | nível (16) | Por 15 s, golpes ELÉTRICOS em quem estiver perto do seu Pokémon têm metade do poder. |
+| Mud Sport | ground | Status | — | 100% | 20 s | 0,3 s | — | 2 | — | — | — | — | — | — | nível (18) | Por 15 s, golpes ELÉTRICOS em quem estiver perto do seu Pokémon têm metade do poder. |
 | Rain Dance | water | Status | — | 100% | 30 s | 0,3 s | — | 5 | — | — | — | — | — | — | nível (23) | Faz chover por 15 s em volta: golpes de ÁGUA mais fortes e de FOGO mais fracos. |
 | Reflect | psychic | Status | — | 100% | 20 s | 0,3 s | — | 2 | — | — | — | — | — | — | nível (14) | Por 8 s, quem estiver perto do seu Pokémon leva metade do dano físico. |
 | Safeguard | normal | Status | — | 100% | 20 s | 0,3 s | — | 2 | — | — | — | — | — | — | nível (38) | Por 8 s, os inimigos não causam estados (sono, veneno, confusão...) em quem estiver perto do seu Pokémon. |
@@ -188,7 +188,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Dark Pulse | dark | Especial | 80 | 100% | 4 s | 0,4 s | 7 | — | 2 | 150% | — | 20 | B | B | nível (10) + TM | 20% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
 | Signal Beam | bug | Especial | 75 | 100% | 4 s | 0,4 s | 7 | — | 2 | 150% | — | 18,8 | B | B | nível (2) + TM | 10% de chance de confundir o alvo por 4 s: às vezes ele bate em si mesmo. |
 | Aurora Beam | ice | Especial | 65 | 100% | 3 s | 0,4 s | 7 | — | 2 | 150% | — | 21,7 | B | B | nível (12) | 10% de chance de baixar o ATAQUE do alvo por 10 s. |
-| BubbleBeam | water | Especial | 65 | 100% | 3 s | 0,4 s | 7 | — | 2 | 150% | — | 21,7 | B | B | nível (28) | 10% de chance de baixar a VELOCIDADE do alvo por 10 s. |
+| BubbleBeam | water | Especial | 65 | 100% | 3 s | 0,4 s | 7 | — | 2 | 150% | — | 21,7 | B | B | nível (30) | 10% de chance de baixar a VELOCIDADE do alvo por 10 s. |
 | Psybeam | psychic | Especial | 65 | 100% | 3 s | 0,4 s | 7 | — | 2 | 150% | — | 21,7 | B | B | nível (26) | 10% de chance de confundir o alvo por 4 s: às vezes ele bate em si mesmo. |
 | Stone Edge | rock | Físico | 100 | 80% | 6 s | 0,6 s | 5 | — | 1,67 | 133% | 28% | 15,9 | B | C | nível (15) + TM | Mais chance de acerto crítico. |
 | Brine | water | Especial | 65 | 100% | 6 s | 0,4 s | 9 | — | 2,33 | 175% | — | 10,8 | B | C | nível (19) |  |
@@ -229,13 +229,13 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Bullet Seed | grass | Físico | 10×3 | 100% | 1,3 s | 0,2 s | 5 | — | 1 | 100% | — | 23,1 | D | A | nível (7) | Acerta de 2 a 5 vezes seguidas. |
 | Feint | normal | Físico | 50 | 100% | 4 s | — | 5 | — | 1 | 100% | — | 12,5 | D | C | nível (26) | Quebra o Protect ou o Detect do alvo e acerta mesmo assim. Sai mesmo logo depois de outro golpe (não espera a vez). |
 | Weather Ball | normal | Especial | 50 | 100% | 4 s | 0,2 s | 5 | — | 1 | 100% | — | 12,5 | D | C | nível (2) | No clima, vira ÁGUA, FOGO, PEDRA ou GELO, com poder 100. |
-| AncientPower | rock | Especial | 60 | 100% | 8 s | 0,2 s | 5 | — | 1 | 100% | — | 7,5 | D | D | nível (45) | 10% de chance de subir o ATAQUE, a DEFESA, o AT. ESP., a DEF. ESP. e a VELOCIDADE do seu Pokémon por 10 s. |
+| AncientPower | rock | Especial | 60 | 100% | 8 s | 0,2 s | 5 | — | 1 | 100% | — | 7,5 | D | D | nível (46) | 10% de chance de subir o ATAQUE, a DEFESA, o AT. ESP., a DEF. ESP. e a VELOCIDADE do seu Pokémon por 10 s. |
 | Poison Sting | poison | Físico | 15 | 100% | 1,1 s | 0,2 s | 5 | — | 1 | 100% | — | 12,5 | D | C | nível (27) + TM | 30% de chance de envenenar o alvo por 10 s: perde vida aos poucos. |
 | Mud-Slap | ground | Especial | 20 | 100% | 4 s | 0,2 s | 5 | — | 1 | 100% | — | 5 | D | D | nível (18) + TM | Baixa a PRECISÃO do alvo por 10 s. |
 | Confuse Ray | ghost | Status | — | 100% | 12 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (39) | Confunde o alvo por 4 s: às vezes ele bate em si mesmo. |
 | Hidden Power | normal | Especial | — | 100% | 2,7 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (8) | O tipo e o poder (30 a 70) dependem dos IVs do seu Pokémon. |
 | Hypnosis | psychic | Status | — | 60% | 10 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (25) | Faz o alvo dormir por 2,5 s. |
-| Leech Seed | grass | Status | — | 90% | 12 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (19) | Planta uma semente no alvo por 10 s: ela tira vida dele e cura o seu Pokémon. |
+| Leech Seed | grass | Status | — | 90% | 12 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (21) | Planta uma semente no alvo por 10 s: ela tira vida dele e cura o seu Pokémon. |
 | Night Shade | ghost | Especial | — | 100% | 2,7 s | 0,2 s | 5 | — | — | — | 56% | — | — | — | nível (15) | Lança uma bola fantasma até 5 passos à frente e acerta uma vez cada inimigo no caminho. Dano pelo nível do seu Pokémon, sem contar ATAQUE nem DEFESA. |
 | SonicBoom | normal | Especial | — | 90% | 2 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (9) | Dano fixo: o mesmo em qualquer alvo, sem contar ATAQUE, DEFESA nem tipo. |
 | Spit Up | normal | Especial | 100 | 100% | 6 s | 0,2 s | 7 | — | 1 | 100% | — | — | — | — | nível (13) |  |
@@ -257,12 +257,12 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Hi Jump Kick | fighting | Físico | 85 | 90% | 2,1 s | 0,3 s | 4 | — | 1 | 100% | — | 38,5 | B | S | nível (3) | Se errar, o seu Pokémon perde 1/8 da vida. |
 | Take Down | normal | Físico | 90 | 85% | 2,3 s | 0,3 s | 4 | — | 1 | 100% | — | 36,2 | B | S | nível (67) | O seu Pokémon perde 1/4 do dano que causar. |
 | Jump Kick | fighting | Físico | 70 | 95% | 1,8 s | 0,3 s | 4 | — | 1 | 100% | — | 37,9 | B | S | nível (3) | Se errar, o seu Pokémon perde 1/8 da vida. |
-| Wing Attack | flying | Físico | 60 | 100% | 2,3 s | 0,3 s | 4 | — | 1,5 | 125% | 12% | 26,1 | B | B | nível (22) | Avança num rasante até 4 passos, atingindo os inimigos no caminho e terminando num espaço livre. |
-| Flame Wheel | fire | Físico | 60 | 100% | 1,6 s | 0,3 s | 3 | — | 1 | 100% | — | 37,5 | B | S | nível (7) | 10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
+| Wing Attack | flying | Físico | 60 | 100% | 2,3 s | 0,3 s | 4 | — | 1,5 | 125% | 12% | 26,1 | B | B | nível (23) | Avança num rasante até 4 passos, atingindo os inimigos no caminho e terminando num espaço livre. |
+| Flame Wheel | fire | Físico | 60 | 100% | 1,6 s | 0,3 s | 3 | — | 1 | 100% | — | 37,5 | B | S | nível (9) | 10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
 | Aerial Ace | flying | Físico | 60 | 100% | 2 s | 0,3 s | 3 | — | 1 | 100% | — | 30 | C | A | nível (7) + TM |  |
 | Low Kick | fighting | Físico | 60 | 100% | 3 s | 0,3 s | 3 | — | 1,33 | 117% | 12% | 20 | C | B | nível (10) | Avança com uma bicuda por até 3 passos e acerta os inimigos no caminho; termina num espaço livre. Poder 60 em qualquer alvo (o peso ainda não conta). |
 | Mach Punch | fighting | Físico | 40 | 100% | 1,3 s | — | 2 | — | 1 | 100% | — | 30,8 | C | A | nível (6) | Sai mesmo logo depois de outro golpe (não espera a vez). |
-| Quick Attack | normal | Físico | 40 | 100% | 1,3 s | — | 3 | — | 1 | 100% | — | 30,8 | C | A | nível (65) | Sai mesmo logo depois de outro golpe (não espera a vez). |
+| Quick Attack | normal | Físico | 40 | 100% | 1,3 s | — | 3 | — | 1 | 100% | — | 30,8 | C | A | nível (67) | Sai mesmo logo depois de outro golpe (não espera a vez). |
 | ExtremeSpeed | normal | Físico | 80 | 100% | 8 s | — | 5 | — | 1 | 100% | — | 10 | C | C | nível (6) | Sai mesmo logo depois de outro golpe (não espera a vez). |
 | Ice Ball | ice | Físico | 30 | 90% | 2 s | 0,3 s | 3 | — | 1 | 100% | — | 14,3 | D | C | nível (3) |  |
 | Rollout | rock | Físico | 30 | 90% | 2 s | 0,3 s | 3 | — | 1 | 100% | — | 14,3 | D | C | nível (28) |  |
@@ -279,8 +279,8 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Slash | normal | Físico | 70 | 100% | 2 s | — | 1 | — | 1 | 100% | — | 37,1 | B | S | nível (51) | Mais chance de acerto crítico. |
 | Body Slam | normal | Físico | 85 | 100% | 2,7 s | — | 1 | — | 1 | 100% | — | 31,5 | B | A | nível (24) | 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
 | Facade | normal | Físico | 70 | 100% | 2 s | — | 1 | — | 1 | 100% | — | 35 | B | S | nível (1) |  |
-| Bite | dark | Físico | 60 | 100% | 1,6 s | — | 1 | — | 1 | 100% | — | 37,5 | B | S | nível (67) | 30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
-| Crunch | dark | Físico | 80 | 100% | 2,7 s | — | 1 | — | 1 | 100% | — | 29,6 | B | A | nível (51) | 20% de chance de baixar a DEF. ESP. do alvo por 10 s. |
+| Bite | dark | Físico | 60 | 100% | 1,6 s | — | 1 | — | 1 | 100% | — | 37,5 | B | S | nível (69) | 30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
+| Crunch | dark | Físico | 80 | 100% | 2,7 s | — | 1 | — | 1 | 100% | — | 29,6 | B | A | nível (55) | 20% de chance de baixar a DEF. ESP. do alvo por 10 s. |
 | Dragon Claw | dragon | Físico | 80 | 100% | 2,7 s | — | 1 | — | 1 | 100% | — | 29,6 | B | A | nível (10) + TM |  |
 | Iron Head | steel | Físico | 80 | 100% | 2,7 s | — | 1 | — | 1 | 100% | — | 29,6 | B | A | nível (10) + TM | 30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
 | Payback | dark | Físico | 50 | 100% | 3,5 s | — | 1 | — | 1 | 100% | — | 25,7 | B | B | nível (25) | Poder em dobro se o alvo bateu no seu Pokémon nos últimos 3 s. |
@@ -304,7 +304,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Bug Bite | bug | Físico | 60 | 100% | 2 s | — | 1 | — | 1 | 100% | — | 30 | C | A | nível (16) |  |
 | Pluck | flying | Físico | 60 | 100% | 2 s | — | 1 | — | 1 | 100% | — | 30 | C | A | nível (5) |  |
 | Shadow Punch | ghost | Físico | 60 | 100% | 2 s | — | 1 | — | 1 | 100% | — | 30 | C | A | nível (4) |  |
-| Slam | normal | Físico | 80 | 75% | 2 s | — | 1 | — | 1 | 100% | — | 30 | C | A | nível (24) |  |
+| Slam | normal | Físico | 80 | 75% | 2 s | — | 1 | — | 1 | 100% | — | 30 | C | A | nível (26) |  |
 | Headbutt | normal | Físico | 70 | 100% | 2,7 s | — | 1 | — | 1 | 100% | — | 25,9 | C | B | nível (30) | 30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
 | Superpower | fighting | Físico | 120 | 100% | 8 s | — | 1 | — | 1 | 100% | — | 12,9 | C | C | nível (10) | Baixa o ATAQUE e a DEFESA do seu Pokémon por 10 s. |
 | Blaze Kick | fire | Físico | 85 | 90% | 4 s | — | 1 | — | 1 | 100% | — | 20,3 | C | B | nível (2) | Mais chance de acerto crítico. 10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
@@ -326,7 +326,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Mega Kick | normal | Físico | 120 | 75% | 8 s | — | 1 | — | 1 | 100% | — | 11,3 | C | C | nível (1) |  |
 | Needle Arm | grass | Físico | 60 | 100% | 2,7 s | — | 1 | — | 1 | 100% | — | 22,2 | C | B | nível (2) | 30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
 | Double Hit | normal | Físico | 35×2 | 90% | 3 s | — | 1 | — | 1 | 100% | — | 21 | C | B | nível (9) | Acerta 2 vezes seguidas. |
-| Crush Claw | normal | Físico | 75 | 95% | 4 s | — | 1 | — | 1 | 100% | — | 17,8 | C | B | nível (3) | 50% de chance de baixar a DEFESA do alvo por 10 s. |
+| Crush Claw | normal | Físico | 75 | 95% | 4 s | — | 1 | — | 1 | 100% | — | 17,8 | C | B | nível (4) | 50% de chance de baixar a DEFESA do alvo por 10 s. |
 | Dizzy Punch | normal | Físico | 70 | 100% | 4 s | — | 1 | — | 1 | 100% | — | 17,5 | C | B | nível (5) | 20% de chance de confundir o alvo por 4 s: às vezes ele bate em si mesmo. |
 | Vital Throw | fighting | Físico | 70 | 100% | 4 s | 0,2 s | 1 | — | 1 | 100% | — | 17,5 | C | B | nível (6) |  |
 | Force Palm | fighting | Físico | 60 | 100% | 3 s | — | 1 | — | 1 | 100% | — | 20 | C | B | nível (7) | 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
@@ -361,7 +361,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Wrap | normal | Físico | 15 | 85% | 2 s | — | 1 | — | 1 | 100% | — | 6,4 | D | D | nível (17) | Prende o alvo por 3 s: ele não anda e perde vida. |
 | Bind | normal | Físico | 15 | 75% | 2 s | — | 1 | — | 1 | 100% | — | 5,6 | D | D | nível (9) | Prende o alvo por 3 s: ele não anda e perde vida. |
 | Fury Cutter | bug | Físico | 10 | 95% | 2 s | — | 1 | — | 1 | 100% | — | 4,8 | D | D | nível (16) |  |
-| Endeavor | normal | Físico | — | 100% | 8 s | — | 1 | — | — | — | — | — | — | — | nível (17) | Deixa a vida do alvo igual à do seu Pokémon (de um chefe ou de um treinador, tira no máximo 10%). |
+| Endeavor | normal | Físico | — | 100% | 8 s | — | 1 | — | — | — | — | — | — | — | nível (19) | Deixa a vida do alvo igual à do seu Pokémon (de um chefe ou de um treinador, tira no máximo 10%). |
 | Fake Out | normal | Físico | 40 | 100% | 10 s | — | 1 | — | 1 | 100% | — | — | — | — | nível (10) | Sai mesmo logo depois de outro golpe (não espera a vez). Faz o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
 | Flail | normal | Físico | — | 100% | 2,7 s | — | 1 | — | — | — | — | — | — | — | nível (22) | Mais forte quanto menos vida o seu Pokémon tem (até 200). |
 | Frustration | normal | Físico | — | 100% | 2,6 s | — | 1 | — | — | — | — | — | — | — | nível (1) | Mais forte quanto menos o seu Pokémon gosta de você (até 102). |
@@ -397,13 +397,13 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Mega Drain | grass | Especial | 40 | 100% | 4 s | 0,2 s | 5 | — | 1 | 100% | — | 10 | D | C | nível (22) | Recupera metade do dano que causar. |
 | Absorb | grass | Especial | 20 | 100% | 2 s | 0,2 s | 5 | — | 1 | 100% | — | 10 | D | C | nível (26) + TM | Recupera metade do dano que causar. |
 | Attract | normal | Status | — | 100% | 8 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (10) | Deixa o alvo apaixonado por 5 s: 1 em cada 4 golpes dele falha. |
-| Beat Up | dark | Físico | 10 | 100% | 4 s | 0,2 s | 5 | — | 1 | 100% | — | — | — | — | nível (1) |  |
+| Beat Up | dark | Físico | 10 | 100% | 4 s | 0,2 s | 5 | — | 1 | 100% | — | — | — | — | nível (3) |  |
 | Block | normal | Status | — | 100% | 24 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (8) | Impede o alvo de andar por 4 s. |
 | Charm | fairy | Status | — | 100% | 6 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (23) | Baixa muito o ATAQUE do alvo por 10 s. |
 | Curse | mystery | Status | — | 100% | 12 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (21) | Sobe o ATAQUE e a DEFESA e baixa a VELOCIDADE do seu Pokémon por 10 s. |
 | Disable | normal | Status | — | 55% | 6 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (22) | Trava por 6 s o último golpe que o alvo usou. |
 | Dream Eater | psychic | Especial | 100 | 100% | 2,7 s | 0,4 s | 7 | — | 1 | 100% | — | 37 | — | — | nível (10) | Só acerta um alvo dormindo; recupera metade do dano que causar. |
-| Encore | normal | Status | — | 100% | 24 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (19) | Faz o alvo só repetir o último golpe que usou, por 4 s. |
+| Encore | normal | Status | — | 100% | 24 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (21) | Faz o alvo só repetir o último golpe que usou, por 4 s. |
 | Fake Tears | dark | Status | — | 100% | 6 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (7) | Baixa muito a DEF. ESP. do alvo por 10 s. |
 | Flatter | dark | Status | — | 100% | 8 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (7) | Sobe o AT. ESP. do alvo por 10 s. Confunde o alvo por 4 s: às vezes ele bate em si mesmo. |
 | Foresight | normal | Status | — | 100% | 3 s | 0,2 s | 5 | — | — | — | — | — | — | — | nível (22) | Ainda não faz nada neste jogo: usá-lo só gasta a recarga. |
@@ -437,16 +437,16 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 
 | Golpe | Tipo | Cat. | Poder | Prec. | Recarga | Preparo | Alcance | Raio | Alvos na caça | Dano na caça | Desvio PvP | Poder/s | Caça | PvP | Origem | Descrição do jogo |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:-:|:-:|---|---|
-| Thrash | normal | Físico | 90×3 | 100% | 2,3 s | 2,4 s | 1 | — | 1 | 100% | — | 90,3 | A | S | nível (14) | Depois, o seu Pokémon fica confuso por 4 s. |
+| Thrash | normal | Físico | 90×3 | 100% | 2,3 s | 2,4 s | 1 | — | 1 | 100% | — | 90,3 | A | S | nível (17) | Depois, o seu Pokémon fica confuso por 4 s. |
 | Outrage | dragon | Físico | 90×3 | 100% | 2,7 s | 2,4 s | 1 | — | 1 | 100% | — | 82 | A | S | nível (4) + TM | Depois, o seu Pokémon fica confuso por 4 s. |
-| Petal Dance | grass | Especial | 70×3 | 100% | 2 s | 2,4 s | 1 | — | 1 | 100% | — | 70,2 | A | S | nível (8) | Depois, o seu Pokémon fica confuso por 4 s. |
+| Petal Dance | grass | Especial | 70×3 | 100% | 2 s | 2,4 s | 1 | — | 1 | 100% | — | 70,2 | A | S | nível (9) | Depois, o seu Pokémon fica confuso por 4 s. |
 
 ## No próprio Pokémon (62)
 
 | Golpe | Tipo | Cat. | Poder | Prec. | Recarga | Preparo | Alcance | Raio | Alvos na caça | Dano na caça | Desvio PvP | Poder/s | Caça | PvP | Origem | Descrição do jogo |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:-:|:-:|---|---|
 | Acid Armor | poison | Status | — | 100% | 3 s | — | — | — | — | — | — | — | — | — | nível (5) | Sobe muito a DEFESA do seu Pokémon por 10 s. |
-| Agility | psychic | Status | — | 100% | 4 s | — | — | — | — | — | — | — | — | — | nível (68) | Sobe muito a VELOCIDADE do seu Pokémon por 10 s. |
+| Agility | psychic | Status | — | 100% | 4 s | — | — | — | — | — | — | — | — | — | nível (69) | Sobe muito a VELOCIDADE do seu Pokémon por 10 s. |
 | Amnesia | psychic | Status | — | 100% | 6 s | — | — | — | — | — | — | — | — | — | nível (32) | Sobe muito a DEF. ESP. do seu Pokémon por 10 s. |
 | Aqua Ring | water | Status | — | 100% | 20 s | — | — | — | — | — | — | — | — | — | nível (20) | Recupera 10% da vida na hora e mais 10% a cada 2 s, até somar 50%. O seu Pokémon continua andando e lutando. |
 | Aromatherapy | grass | Status | — | 100% | 20 s | — | — | — | — | — | — | — | — | — | nível (5) | Cura o estado do seu Pokémon (veneno, queimadura, paralisia...). |
@@ -456,7 +456,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Bulk Up | fighting | Status | — | 100% | 6 s | — | — | — | — | — | — | — | — | — | nível (3) | Sobe o ATAQUE e a DEFESA do seu Pokémon por 10 s. |
 | Calm Mind | psychic | Status | — | 100% | 6 s | — | — | — | — | — | — | — | — | — | nível (12) | Sobe o AT. ESP. e a DEF. ESP. do seu Pokémon por 10 s. |
 | Camouflage | normal | Status | — | 100% | 20 s | — | — | — | — | — | — | — | — | — | nível (2) | Ainda não faz nada neste jogo: usá-lo só gasta a recarga. |
-| Charge | electric | Status | — | 100% | 12 s | — | — | — | — | — | — | — | — | — | nível (13) | Ainda não faz nada neste jogo: usá-lo só gasta a recarga. |
+| Charge | electric | Status | — | 100% | 12 s | — | — | — | — | — | — | — | — | — | nível (16) | Ainda não faz nada neste jogo: usá-lo só gasta a recarga. |
 | Conversion | normal | Status | — | 100% | 15 s | — | — | — | — | — | — | — | — | — | nível (3) | Ainda não faz nada neste jogo: usá-lo só gasta a recarga. |
 | Conversion 2 | normal | Status | — | 100% | 20 s | — | — | — | — | — | — | — | — | — | nível (3) | Ainda não faz nada neste jogo: usá-lo só gasta a recarga. |
 | Cosmic Power | psychic | Status | — | 100% | 6 s | — | — | — | — | — | — | — | — | — | nível (8) | Sobe a DEFESA e a DEF. ESP. do seu Pokémon por 10 s. |
@@ -500,7 +500,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Stockpile | normal | Status | — | 100% | 4 s | — | — | — | — | — | — | — | — | — | nível (12) | Sobe a DEFESA e a DEF. ESP. do seu Pokémon por 20 s. |
 | Substitute | normal | Status | — | 100% | 20 s | — | — | — | — | — | — | — | — | — | nível (4) | Gasta 1/4 da vida num boneco que leva os golpes no lugar do seu Pokémon, por até 15 s. |
 | Swallow | normal | Status | — | 100% | 12 s | — | — | — | — | — | — | — | — | — | nível (12) | Ainda não faz nada neste jogo: usá-lo só gasta a recarga. |
-| Swords Dance | normal | Status | — | 100% | 4 s | — | — | — | — | — | — | — | — | — | nível (14) | Sobe muito o ATAQUE do seu Pokémon por 10 s. |
+| Swords Dance | normal | Status | — | 100% | 4 s | — | — | — | — | — | — | — | — | — | nível (15) | Sobe muito o ATAQUE do seu Pokémon por 10 s. |
 | Synthesis | grass | Status | — | 100% | 20 s | — | — | — | — | — | — | — | — | — | nível (18) | Recupera metade da vida do seu Pokémon. |
 | Tail Glow | bug | Status | — | 100% | 6 s | — | — | — | — | — | — | — | — | — | nível (2) | Sobe muito o AT. ESP. do seu Pokémon por 10 s. |
 | Tailwind | flying | Status | — | 100% | 10 s | — | — | — | — | — | — | — | — | — | nível (8) | Sobe muito a VELOCIDADE do seu Pokémon por 10 s. Os aliados a até 3 passos recebem o mesmo. |
