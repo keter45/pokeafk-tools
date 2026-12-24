@@ -6,7 +6,8 @@
 //   node scripts/atualizar-tierlist.mjs --sem-coleta usa o pokepedia-data.json atual (não baixa)
 //
 // The baseline is the last commit (git HEAD): the report shows what changed since then. In GitHub
-// Actions it also writes the outputs changed/review/report and the job summary.
+// Actions it also writes the outputs changed/review/report and the job summary. A part of the catalog that
+// the collector could not read keeps the previous data (dados/.coleta.json) and does not stop the update.
 
 import { execFileSync } from 'node:child_process';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -56,10 +57,13 @@ const versionBefore = versionOf(atHead('src/meta.js'));
 
 if (collect) run('scripts/collect-pokepedia.mjs');
 const after = await readJson('dados/pokepedia-data.json');
-const catalogChanged = before.sha256 !== after.sha256 || [
-  'league', 'huntLoot', 'huntEconomy', 'huntOverrides', 'drops', 'itemSales', 'hunts', 'shiny',
-  'capture', 'hunting', 'bosses', 'invasion', 'gigantamax',
-].some(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+const stale = collect ? Object.entries((await readJson('dados/.coleta.json')).stale) : [];
+const staleLines = stale.length ? ['## Coleta parcial', '',
+  'O coletor não conseguiu ler estas partes do catálogo. Elas ficaram com os dados da coleta anterior.', '',
+  ...stale.map(([part, reason]) => `- ${part}: ${reason}`), ''] : [];
+// The game publishes new files almost every day; only what was read from them counts as a change.
+const content = ({ assets, sha256, ...data }) => JSON.stringify(data);
+const catalogChanged = content(before) !== content(after);
 
 async function output(values) {
   if (!process.env.GITHUB_OUTPUT) return;
@@ -67,8 +71,10 @@ async function output(values) {
 }
 
 if (!catalogChanged && !force) {
-  console.log(`Catálogo igual ao do último commit (${assetName(after)}). Nada a fazer; use --forcar para recalcular.`);
+  const text = `Dados iguais aos do último commit (${assetName(after)}). Nada a fazer; use --forcar para recalcular.`;
+  console.log(text);
   await output({ changed: 'false', review: 'false', report: '' });
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, [text, '', ...staleLines].join('\n'));
   process.exit(0);
 }
 
@@ -99,6 +105,7 @@ const relevant = catalogLines.length > 0 || tiers.count > 0 || tmTiers.count > 0
 
 const summary = [
   warnings.length ? `${warnings.length} itens para revisar` : null,
+  stale.length ? `${stale.length} partes do catálogo sem leitura` : null,
   `${tiers.count} mudanças de tier ou moveset (sem TMs), ${tmTiers.count} (com TMs)`,
   catalogLines.length ? 'diferenças nos dados coletados da Poképédia' : 'nenhuma diferença nos dados coletados da Poképédia',
 ].filter(Boolean).join('; ');
@@ -114,7 +121,7 @@ if (relevant) {
     '',
     `Gerado por \`atualizar-tierlist.mjs\`. Comparado com o último commit.`,
     '',
-    `- Catálogo do jogo: \`${assetName(after)}\`${catalogChanged ? ` (antes \`${assetName(before)}\`)` : ' (igual; recálculo pelo modelo)'}`,
+    `- Catálogo do jogo: \`${assetName(after)}\`${catalogChanged ? ` (antes \`${assetName(before)}\`)` : ' (dados iguais; recálculo pelo modelo)'}`,
     `- Userscript: ${versionBefore ?? '?'}${versionAfter !== versionBefore ? ` → ${versionAfter}` : ' (sem mudança nos dados)'}`,
     `- Resumo: ${summary}.`,
     '',
@@ -124,7 +131,7 @@ if (relevant) {
       'O jogo trouxe algo que o modelo ainda não conhece. A tier list foi recalculada com o que o modelo já sabe; confira `rank-pokemon.mjs` e atualize `KNOWN_SCHEMA` em `patch-diff.mjs` depois de revisar.', '',
       ...warnings.map(text => '- ' + text), '');
   }
-  lines.push('## Dados da Poképédia', '', ...(catalogLines.length ? catalogLines : ['Nada que a tier list usa mudou.', '']), ...collectorNotes);
+  lines.push(...staleLines, '## Dados da Poképédia', '', ...(catalogLines.length ? catalogLines : ['Nada que a tier list usa mudou.', '']), ...collectorNotes);
   lines.push('## Tiers e movesets (lista sem TMs)', '', ...tiers.lines);
   lines.push('## Tiers e movesets (lista com TMs, só na página)', '', ...tmTiers.lines);
   await writeFile(file(report), lines.join('\n'));

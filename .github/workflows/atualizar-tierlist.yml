@@ -2,6 +2,8 @@
 # Roda todo dia e pelo botão "Run workflow" (Actions → Atualizar tier list).
 # Sem nada para revisar, publica na main (GitHub Pages e @updateURL do userscript).
 # Se o jogo trouxe algo que o modelo não conhece, abre um pull request com o relatório.
+# Se o jogo mudou o formato de uma parte do catálogo, a execução continua: essa parte fica com os dados
+# anteriores e uma issue diz o que adaptar (scripts/avisar-coleta.mjs). Só falha por erro do próprio código.
 name: Atualizar tier list
 
 on:
@@ -21,6 +23,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
   pages: write
 
 concurrency:
@@ -30,7 +33,7 @@ concurrency:
 jobs:
   atualizar:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 120 # recalcular leva ~16 min ou mais nos 4 núcleos do GitHub
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +51,12 @@ jobs:
           FORCAR: ${{ inputs.forcar && '--forcar' || '' }}
         run: node scripts/atualizar-tierlist.mjs $FORCAR
 
+      - name: Avisar o que não foi lido
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/avisar-coleta.mjs
+
       - name: Publicar na main
         if: steps.run.outputs.changed == 'true' && steps.run.outputs.review != 'true' && inputs.revisar != true
         env:
@@ -58,7 +67,15 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
           git commit -m "Tier list atualizada com a Poképédia (v$VERSION)"
-          git push
+          # A main pode ter andado durante o cálculo. Se as mudanças não se juntam, a próxima execução refaz.
+          if ! git push; then
+            if ! git pull --rebase origin main; then
+              git rebase --abort || true
+              echo "::warning::A main mudou durante o cálculo e tem conflito com esta atualização. A próxima execução refaz."
+              exit 0
+            fi
+            git push
+          fi
           # Pede um build do GitHub Pages (pushes do GITHUB_TOKEN podem não disparar sozinhos).
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || true
 
@@ -69,13 +86,24 @@ jobs:
           VERSION: ${{ steps.run.outputs.version }}
           REPORT: ${{ steps.run.outputs.report }}
         run: |
-          branch="atualizacao/$(date -u +%Y%m%d-%H%M)"
+          # Um pull request só, atualizado a cada execução, enquanto a revisão não sai. Se alguém já pôs
+          # commits nele, a atualização vai para outro.
+          branch="atualizacao/revisar"
+          if git fetch origin "$branch" && [ "$(git log -1 --format=%an FETCH_HEAD)" != 'github-actions[bot]' ]; then
+            branch="atualizacao/$(date -u +%Y%m%d-%H%M)"
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$branch"
           git add -A
           git commit -m "Tier list: patch do jogo para revisar (v$VERSION)"
-          git push -u origin "$branch"
+          git push --force -u origin "$branch"
           if [ -n "$REPORT" ]; then body="$REPORT"; else body=/dev/null; fi
-          gh pr create --base main --head "$branch" \
-            --title "Tier list: patch do jogo para revisar (v$VERSION)" --body-file "$body"
+          title="Tier list: patch do jogo para revisar (v$VERSION)"
+          # O GitHub aceita até 65.536 caracteres no texto do pull request.
+          head -c 60000 "$body" | iconv -c -f utf-8 -t utf-8 > "$RUNNER_TEMP/pr.md" || true
+          if [ "$(gh pr list --head "$branch" --state open --json number --jq length)" != 0 ]; then
+            gh pr edit "$branch" --title "$title" --body-file "$RUNNER_TEMP/pr.md"
+          else
+            gh pr create --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/pr.md"
+          fi

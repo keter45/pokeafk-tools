@@ -5,6 +5,9 @@ const WIKI = 'https://pokeafk.io/pokepedia/';
 const GAME = 'https://pokeafk.io/';
 const ASSET_PREFIX = new URL('/assets/', WIKI);
 const OUTPUT = new URL('../dados/pokepedia-data.json', import.meta.url);
+// What the last collection could not read (not in git); atualizar-tierlist.mjs and avisar-coleta.mjs read it.
+const STATUS = new URL('../dados/.coleta.json', import.meta.url);
+export const WHOLE = 'Catálogo inteiro';
 const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 const CATEGORIES = ['physical', 'special', 'status'];
 const SELF_EFFECTS = new Set([
@@ -89,6 +92,54 @@ function readTable(source, pattern, label, resolve) {
   } catch (error) {
     throw new Error('Tabela da Poképédia inválida (' + label + '): ' + error.message, { cause: error });
   }
+}
+
+// The value a minified name holds: `name=[…]` or `name={…}`.
+function readBinding(source, name, label, resolve) {
+  return readTable(source, new RegExp('(?:^|[,; ])' + name.replaceAll('$', '\\$') + '\\s*=\\s*(?=[\\[{])'), label, resolve).root;
+}
+
+// The catalog is minified code and every patch may write one of its tables in another way. Each part of the
+// snapshot is read on its own: a part that cannot be read, or that comes back clearly broken, keeps the value
+// of the last collection and is listed in `stale` with the reason (pedido do usuário, 2026-12-24: the
+// workflow stopped at the first unreadable table). Any error counts here, because a changed table also shows
+// up as a TypeError; nothing is hidden, since every reason goes to the report and to the GitHub issue.
+export function createReader() {
+  const stale = {};
+  const read = (label, collect, previous, { fixed = false } = {}) => {
+    try {
+      const value = collect();
+      checkPart(value, previous, fixed);
+      return value;
+    } catch (error) {
+      if (previous === undefined || previous === null) throw error;
+      stale[label] = error.message;
+      return previous;
+    }
+  };
+  return { read, stale };
+}
+
+const sizeOf = value => (value && typeof value === 'object' ? Object.keys(value).length : 0);
+function checkPart(value, previous, fixed) {
+  if (value === null || value === undefined) throw new Error('Tabela não encontrada no catálogo.');
+  const broken = (entry, path) => {
+    if (typeof entry === 'number' && Number.isNaN(entry)) return path || 'valor';
+    if (!entry || typeof entry !== 'object') return null;
+    for (const key of Object.keys(entry)) {
+      const found = broken(entry[key], path ? path + '.' + key : key);
+      if (found) return found;
+    }
+    return null;
+  };
+  const invalid = broken(value, '');
+  if (invalid) throw new Error('Número inválido em ' + invalid + '.');
+  if (sizeOf(previous) >= 10 && sizeOf(value) < 0.7 * sizeOf(previous)) {
+    throw new Error('Tabela encolheu de ' + sizeOf(previous) + ' para ' + sizeOf(value) + ' itens.');
+  }
+  // Parts this file assembles with fixed names: a missing one means that the game renamed it.
+  const lost = fixed ? Object.keys(previous ?? {}).filter(key => value[key] === undefined) : [];
+  if (lost.length) throw new Error('Campos que sumiram: ' + lost.join(', ') + '.');
 }
 
 // The rule lines carry code since Sinnoh (`${ge.gripMax}`), so read only each rule's power label.
@@ -203,91 +254,100 @@ const readNumber = text => {
   return Number.isFinite(value) ? value : undefined;
 };
 
-function collectConfig(config) {
-  if (!config) return {};
-  const { root: capture } = readTable(config, /\bcapture\s*:\s*(?=\{\s*curve\s*:)/, 'captura');
-  const { root: caughtLevel } = readTable(config, /\bcaughtLevel\s*:\s*(?=\[)/, 'nível capturado');
-  const caughtMaxLevel = Number(config.match(/\bcaughtMaxLevel\s*:\s*(\d+)/)?.[1]);
-  // Johto/Hoenn: level by evolution stage ({3: [15, 30, 65], 2: [30, 65]}); other regions: one level.
-  const { root: caughtRegionLevel } = readTable(config, /\bcaughtRegionLevel\s*:\s*(?=\{)/, 'nível capturado por região');
-  const { root: caughtStageLevel } = readTable(config, /\bcaughtStageLevel\s*:\s*(?=\{)/, 'nível capturado por estágio');
-  const maxLevel = Number(config.match(/\bmaxLevel\s*:\s*(\d+)/)?.[1]);
-  const huntsSource = config.match(/JSON\.parse\(`(\[\{"id":"[a-z]+-[^`]*)`\)/)?.[1];
-  if (!huntsSource || !caughtMaxLevel) throw new Error('Hunts ou nível de captura não encontrados na configuração do jogo.');
-  const hunts = JSON.parse(huntsSource).map(hunt => ({
-    id: hunt.id, region: hunt.region, name: hunt.name, main: hunt.main, recLv: hunt.recLv,
-    levels: hunt.levels, badge: hunt.badge ?? 0, ...(hunt.rod ? { rod: hunt.rod } : {}),
-    ...(hunt.mode ? { mode: hunt.mode } : {}), ...(hunt.hand ? { hand: hunt.hand } : {}),
-    // Outland and Nightmare hunts carry their own shiny chance (1 = every wild one is shiny).
-    ...(hunt.shinyOdds !== undefined ? { shinyOdds: hunt.shinyOdds } : {}),
-    ...(hunt.anyShiny !== undefined ? { anyShiny: hunt.anyShiny } : {}),
-    slots: hunt.slots.map(slot => ({ dex: slot.dex, lv: slot.lv, w: slot.w, on: slot.on, ...(slot.fm ? { fm: slot.fm } : {}) })),
-  }));
+function collectConfig(config, previous, read) {
+  const number = name => readNumber(config.match(new RegExp('\\b' + name + '\\s*:\\s*([\\d.e+\\-/]+)'))?.[1]);
+  const table = (name, label) => readTable(config, new RegExp('\\b' + name + '\\s*:\\s*(?=\\{)'), label).root;
+  let outlandTable;
+  const outland = () => (outlandTable ??= table('outland', 'regras de Outland'));
+
+  const hunts = read('Hunts', () => {
+    const source = config.match(/JSON\.parse\(`(\[\{"id":"[a-z]+-[^`]*)`\)/)?.[1];
+    if (!source) throw new Error('Hunts não encontradas na configuração do jogo.');
+    return JSON.parse(source).map(hunt => ({
+      id: hunt.id, region: hunt.region, name: hunt.name, main: hunt.main, recLv: hunt.recLv,
+      levels: hunt.levels, badge: hunt.badge ?? 0, ...(hunt.rod ? { rod: hunt.rod } : {}),
+      ...(hunt.mode ? { mode: hunt.mode } : {}), ...(hunt.hand ? { hand: hunt.hand } : {}),
+      // Outland and Nightmare hunts carry their own shiny chance (1 = every wild one is shiny).
+      ...(hunt.shinyOdds !== undefined ? { shinyOdds: hunt.shinyOdds } : {}),
+      ...(hunt.anyShiny !== undefined ? { anyShiny: hunt.anyShiny } : {}),
+      slots: hunt.slots.map(slot => ({ dex: slot.dex, lv: slot.lv, w: slot.w, on: slot.on, ...(slot.fm ? { fm: slot.fm } : {}) })),
+    }));
+  }, previous.hunts);
+
   // Outland used to boost shinies of its own wild species. The new config gives those slots
   // shinyOdds: 0 and rolls an unrelated random or Soul Totem species instead (guide "Shiny").
-  const shinyOdds = readNumber(config.match(/\bshinyOdds\s*:\s*([\d.e+\-/]+)/)?.[1]);
-  const { root: outland } = readTable(config, /\boutland\s*:\s*(?=\{)/, 'shiny de Outland');
-  const outlandHunts = hunts.filter(hunt => hunt.region === 'outland');
-  const randomOutland = outland.anyShiny > 0 && outlandHunts.length > 0
-    && outlandHunts.every(hunt => hunt.shinyOdds === 0);
-  const outlandMult = outland.shinyMult ?? (randomOutland ? 0 : undefined);
-  const killsPerHour = readNumber(config.match(/\bkillsPerHour\s*:\s*([\d.e+\-/]+)/)?.[1]);
-  if (!(shinyOdds > 0)) throw new Error('Chance de shiny padrão não encontrada na configuração do jogo.');
-  if (!(killsPerHour > 0)) throw new Error('Ritmo da caça do MAPA não encontrado na configuração do jogo.');
-  if (!Number.isFinite(outlandMult) || outlandMult < 0) throw new Error('Regra de shiny de Outland não reconhecida no catálogo.');
-  // What each ball adds to the capture spend ("Sorte acumulada"): {"poke-ball":5,…,"ultra-ball":130}.
-  // The AFK Ball "Vale 2 Ultra Balls nas capturas não lendárias" (item text).
-  const ballTable = config.match(/\{"poke-ball":(\d+),"great-ball":(\d+),"net-ball":(\d+),"ultra-ball":(\d+)/);
-  if (!ballTable) throw new Error('Valores das bolas não encontrados na configuração do jogo.');
+  const shiny = read('Chance de shiny', () => {
+    const odds = number('shinyOdds');
+    const outlandHunts = hunts.filter(hunt => hunt.region === 'outland');
+    const randomOutland = outland().anyShiny > 0 && outlandHunts.length > 0
+      && outlandHunts.every(hunt => hunt.shinyOdds === 0);
+    const outlandMult = outland().shinyMult ?? (randomOutland ? 0 : undefined);
+    const killsPerHour = number('killsPerHour');
+    if (!(odds > 0)) throw new Error('Chance de shiny padrão não encontrada na configuração do jogo.');
+    if (!(killsPerHour > 0)) throw new Error('Ritmo da caça do MAPA não encontrado na configuração do jogo.');
+    if (!Number.isFinite(outlandMult) || outlandMult < 0) throw new Error('Regra de shiny de Outland não reconhecida no catálogo.');
+    return { odds, outlandMult, killsPerHour,
+      ...(randomOutland ? { outlandAnyOdds: outland().anyShiny, outlandSoulOdds: outland().soulShiny } : {}) };
+  }, previous.shiny);
+
   // Hunt suggestion (hunt-sim.mjs): shiny stat multiplier, XP per knockout and the hunt pace numbers.
-  const shinyStats = readNumber(config.match(/\bshinyStats\s*:\s*([\d.e+\-/]+)/)?.[1]);
-  const koExpMult = readNumber(config.match(/\bkoExpMult\s*:\s*([\d.e+\-/]+)/)?.[1]);
-  const { root: koExpCut } = readTable(config, /\bkoExpCut\s*:\s*(?=\{)/, 'corte de XP');
-  const { root: koExpFloor } = readTable(config, /\bkoExpFloor\s*:\s*(?=\{)/, 'piso de XP');
-  const { root: veteran } = readTable(config, /\bveteran\s*:\s*(?=\{)/, 'bônus de treinador');
-  if (!shinyStats || !koExpMult) throw new Error('Atributos do shiny ou XP por abate não encontrados na configuração do jogo.');
-  // Spawns ("Faixas das caças" guide): bands 1–6 by recommended level; each trainer keeps
-  // max(wildsPerPlayer, band + quotaPlus) wild ones standing; from packSpawn.from on they come in groups of
-  // packSpawn.size every packSpawn.everyMs, before that one every wildSpawnEveryMs; dodge[band] of the
-  // moves they see coming.
-  const { root: combat } = readTable(config, /\bcombat\s*:\s*(?=\{\s*dmgScale\s*:)/, 'regras de combate');
-  const packSpawn = combat.packSpawn;
-  const wildDodge = combat.dodge;
-  const wildSpawnEveryMs = readNumber(config.match(/\bwildSpawnEveryMs\s*:\s*([\d.e+\-/]+)/)?.[1]);
-  const wildsPerPlayer = readNumber(config.match(/\binstanceWildsPerPlayer\s*:\s*([\d.e+\-/]+)/)?.[1]);
-  const quotaPlus = combat.quotaPlus;
-  if (!wildSpawnEveryMs || !wildsPerPlayer || !quotaPlus || !packSpawn?.everyMs || !wildDodge) throw new Error('Ritmo de aparição dos selvagens não encontrado na configuração do jogo.');
-  const spawn = { packFrom: packSpawn.from, packSize: packSpawn.size, packEveryMs: packSpawn.everyMs, everyMs: wildSpawnEveryMs, wildsPerPlayer, quotaPlus, dodge: wildDodge };
-  const regenPerSec = readNumber(config.match(/\bregenPerSec\s*:\s*([\d.e+\-/]+)/)?.[1]) ?? 0.01;
-  const cooldownMs = readNumber(config.match(/\bhealCooldownMs\s*:\s*([\d.e+\-/]+)/)?.[1]) ?? 7000;
-  const sacred = outland?.sacred;
-  const heal = {
-    regenPerSec, cooldownMs, potionHp: 200, potionPrice: 1200,
-    ...(sacred?.potion ? {
-      sacred: { hp: sacred.potion.hp ?? 600, price: sacred.potion.price ?? 720, monLv: sacred.monLv ?? 200, regions: ['outland', 'frontier', 'boreal'] },
-    } : {}),
-    ...(sacred?.mist ? {
-      mist: { hp: sacred.mist.hp ?? 1000, price: sacred.mist.price ?? 1500, monLv: sacred.mist.monLv ?? 300, regions: ['outland', 'frontier', 'boreal'] },
-    } : {}),
-  };
-  const [poke, great, net, ultra] = ballTable.slice(1).map(Number);
-  const balls = { poke, great, net, ultra, afk: 2 * ultra };
-  return {
-    outland,
-    shiny: { odds: shinyOdds, outlandMult, killsPerHour,
-      ...(randomOutland ? { outlandAnyOdds: outland.anyShiny, outlandSoulOdds: outland.soulShiny } : {}) },
-    hunting: { shinyStats, koExpMult, koExpCut, koExpFloor, veteran, spawn, heal, wildStarSign: { outland: 1 } },
-    // The ball chance also needs the regional floors (regionFloor), fixed prices (speciesCatch), the
-    // guaranteed multiple (certainAt) and the margin schedule (profitSchedule); see the "Captura" guide.
-    capture: {
-      curve: capture.curve, first: capture.first, groups: capture.groups, caughtLevel, caughtMaxLevel,
+  const hunting = read('Ritmo, XP e cura da caça', () => {
+    const shinyStats = number('shinyStats');
+    const koExpMult = number('koExpMult');
+    const koExpCut = table('koExpCut', 'corte de XP');
+    const koExpFloor = table('koExpFloor', 'piso de XP');
+    const veteran = table('veteran', 'bônus de treinador');
+    if (!shinyStats || !koExpMult) throw new Error('Atributos do shiny ou XP por abate não encontrados na configuração do jogo.');
+    // Spawns ("Faixas das caças" guide): bands 1–6 by recommended level; each trainer keeps
+    // max(wildsPerPlayer, band + quotaPlus) wild ones standing; from packSpawn.from on they come in groups of
+    // packSpawn.size every packSpawn.everyMs, before that one every wildSpawnEveryMs; dodge[band] of the
+    // moves they see coming.
+    const { root: combat } = readTable(config, /\bcombat\s*:\s*(?=\{\s*dmgScale\s*:)/, 'regras de combate');
+    const { packSpawn, dodge, quotaPlus } = combat;
+    const everyMs = number('wildSpawnEveryMs');
+    const wildsPerPlayer = number('instanceWildsPerPlayer');
+    if (!everyMs || !wildsPerPlayer || !quotaPlus || !packSpawn?.everyMs || !dodge) throw new Error('Ritmo de aparição dos selvagens não encontrado na configuração do jogo.');
+    const spawn = { packFrom: packSpawn.from, packSize: packSpawn.size, packEveryMs: packSpawn.everyMs, everyMs, wildsPerPlayer, quotaPlus, dodge };
+    const { sacred } = outland();
+    const regions = ['outland', 'frontier', 'boreal'];
+    const heal = {
+      regenPerSec: number('regenPerSec') ?? 0.01, cooldownMs: number('healCooldownMs') ?? 7000, potionHp: 200, potionPrice: 1200,
+      ...(sacred?.potion ? {
+        sacred: { hp: sacred.potion.hp ?? 600, price: sacred.potion.price ?? 720, monLv: sacred.monLv ?? 200, regions },
+      } : {}),
+      ...(sacred?.mist ? {
+        mist: { hp: sacred.mist.hp ?? 1000, price: sacred.mist.price ?? 1500, monLv: sacred.mist.monLv ?? 300, regions },
+      } : {}),
+    };
+    return { shinyStats, koExpMult, koExpCut, koExpFloor, veteran, spawn, heal, wildStarSign: { outland: 1 } };
+  }, previous.hunting, { fixed: true });
+
+  // The ball chance also needs the regional floors (regionFloor), fixed prices (speciesCatch), the
+  // guaranteed multiple (certainAt) and the margin schedule (profitSchedule); see the "Captura" guide.
+  const capture = read('Captura', () => {
+    const { root: rules } = readTable(config, /\bcapture\s*:\s*(?=\{\s*curve\s*:)/, 'captura');
+    const { root: caughtLevel } = readTable(config, /\bcaughtLevel\s*:\s*(?=\[)/, 'nível capturado');
+    const caughtMaxLevel = number('caughtMaxLevel');
+    // Johto/Hoenn: level by evolution stage ({3: [15, 30, 65], 2: [30, 65]}); other regions: one level.
+    const caughtRegionLevel = table('caughtRegionLevel', 'nível capturado por região');
+    const caughtStageLevel = table('caughtStageLevel', 'nível capturado por estágio');
+    const maxLevel = number('maxLevel');
+    if (!caughtMaxLevel || !maxLevel) throw new Error('Nível de captura não encontrado na configuração do jogo.');
+    // What each ball adds to the capture spend ("Sorte acumulada"): {"poke-ball":5,…,"ultra-ball":130}.
+    // The AFK Ball "Vale 2 Ultra Balls nas capturas não lendárias" (item text).
+    const ballTable = config.match(/\{"poke-ball":(\d+),"great-ball":(\d+),"net-ball":(\d+),"ultra-ball":(\d+)/);
+    if (!ballTable) throw new Error('Valores das bolas não encontrados na configuração do jogo.');
+    const [poke, great, net, ultra] = ballTable.slice(1).map(Number);
+    return {
+      curve: rules.curve, first: rules.first, groups: rules.groups, caughtLevel, caughtMaxLevel,
       caughtRegionLevel, caughtStageLevel, maxLevel,
-      regionFloor: capture.regionFloor, speciesCatch: capture.speciesCatch, certainAt: capture.certainAt,
-      profitSchedule: capture.profitSchedule, shiny: capture.shiny, shinyCatch: capture.shinyCatch, ivCatch: capture.ivCatch,
-      balls,
-    },
-    hunts,
-  };
+      regionFloor: rules.regionFloor, speciesCatch: rules.speciesCatch, certainAt: rules.certainAt,
+      profitSchedule: rules.profitSchedule, shiny: rules.shiny, shinyCatch: rules.shinyCatch, ivCatch: rules.ivCatch,
+      balls: { poke, great, net, ultra, afk: 2 * ultra },
+    };
+  }, previous.capture, { fixed: true });
+
+  return { capture, shiny, hunting, hunts, outland };
 }
 
 function readTrainerXp(config) {
@@ -300,8 +360,8 @@ function readTrainerXp(config) {
 // Per-hunt XP and bulk overrides (shared/huntCombatRules.ts): Hoenn (g/f in socialLinks),
 // Frontier (Go/ev in selectStyle) and Outland (eo + outland.xpRate/xpLadder/bulk/tune).
 // Sinnoh (boreal): the XP ceiling of the band ÷ kills per hour, bulk and the wild ones' own moves.
-function collectHuntOverrides(catalog, config, hunts, species, hunting, outland, main, moves) {
-  const trainerXp = readTrainerXp(config);
+function collectHuntOverrides({ catalog, config, main }, { hunts, species, hunting, outland: readOutland, moves }, previous, read) {
+  const trainerXp = read('Multiplicador de XP do treinador', () => readTrainerXp(config), previous.league?.xp?.trainerXp);
   const speciesById = new Map(species.map(sp => [sp.id, sp]));
   const speciesByKey = new Map(species.map(sp => [sp.key.toLowerCase(), sp]));
   const huntById = new Map(hunts.map(hunt => [hunt.id, hunt]));
@@ -312,9 +372,19 @@ function collectHuntOverrides(catalog, config, hunts, species, hunting, outland,
     return Math.max(1, Math.round(raw * hunting.koExpMult), hunting.koExpFloor?.[region] ?? 0);
   };
   const trainerFromWild = xp => (xp > 0 ? Math.max(xp + 1, Math.round(xp * trainerXp)) : 0);
-  const overrides = {};
+  const all = {};
+  // One part per region, so a region that changed does not hold back the others.
+  const region = (label, id, collect) => {
+    const old = Object.fromEntries(Object.entries(previous.huntOverrides ?? {}).filter(([hunt]) => hunt.startsWith(id + '-')));
+    Object.assign(all, read('XP e vida das hunts de ' + label, () => {
+      const overrides = {};
+      if (hunts.some(hunt => hunt.region === id)) collect(overrides);
+      return overrides;
+    }, old));
+  };
 
   // Hoenn: target trainer XP per KO (ko) and bulk, solving for the main species' XP multiplier.
+  region('Hoenn', 'hoenn', overrides => {
   const { root: hoennTable } = readTable(config, /=\s*(?=\{\s*"hoenn-[a-z0-9-]+"\s*:\s*\{\s*dex\s*:)/, 'regras de XP e bulk de Hoenn');
   for (const [id, entry] of Object.entries(hoennTable)) {
     const hunt = huntById.get(id);
@@ -341,12 +411,13 @@ function collectHuntOverrides(catalog, config, hunts, species, hunting, outland,
     };
     if (Object.keys(rule).length) overrides[id] = rule;
   }
+  });
 
   // Frontier: target XP/h ÷ target kills/h per level band, plus per-hunt bulk.
+  region('Frontier', 'frontier', overrides => {
   const goMatch = catalog.match(/Object\.fromEntries\([\w$]+\.map\(\w+=>\{const\s+(\w+)=\w+\.bandStart,\[(\w+),(\w+)\]=([\w$]+)\[\w+\.id\],(\w+)=([\w$]+)\[\1\];return\[\w+\.id,\{dex:\w+\.dex,levels:\w+\.levels,bulk:\2,ko:Math\.round\(\5\/([\w$]+)\[\1\]\),gold:\3,xpPerHour:\5\}\]\}\)\)/);
-  if (goMatch) {
-    const readByName = (binding, label) => readTable(catalog,
-      new RegExp('(?:^|[,; ])' + binding.replaceAll('$', '\\$') + '\\s*=\\s*(?=\\{)'), label).root;
+  if (!goMatch) throw new Error('XP das caças de Frontier não encontrado no catálogo.');
+    const readByName = (binding, label) => readBinding(catalog, binding, label);
     const pairs = readByName(goMatch[4], 'bulk e ouro de Frontier');
     const xpTargets = readByName(goMatch[6], 'XP/h de Frontier');
     const koTargets = readByName(goMatch[7], 'abates/h de Frontier');
@@ -371,15 +442,15 @@ function collectHuntOverrides(catalog, config, hunts, species, hunting, outland,
         ...(mult !== 1 ? { xp: { [hunt.main]: mult } } : {}),
       };
     }
-  }
+  });
 
   // Outland: normalized XP by tier + level ladder, and bulk = tier bulk × per-hunt tune.
-  const outlandListMatch = catalog.match(/=\s*(?=\[\s*\{\s*id\s*:\s*"outland-)/);
-  if (outlandListMatch && outland?.xpLadder && outland?.xpRate) {
+  region('Outland', 'outland', overrides => {
+    const outland = readOutland();
+    if (!outland.xpLadder || !outland.xpRate) throw new Error('XP das caças de Outland não encontrado no catálogo.');
     const spread = /,\s*\.\.\.([\w$]+)\.flatMap\(\(\[\w+,\w+,\w+,\w+\]\)=>\w+\.map\(\w+=>\(\{id:"outland-"\+\w+,map:\w+,tier:\w+,on:\w+,main:\w+,species:\[\w+\]\}\)\)\)(?=\])/;
     const expanded = catalog.replace(spread, (_, binding) => {
-      const { root: groups } = readTable(catalog,
-        new RegExp('(?:^|[,; ])' + binding.replaceAll('$', '\\$') + '\\s*=\\s*(?=\\[)'), 'grupos de Outland');
+      const groups = readBinding(catalog, binding, 'grupos de Outland');
       const items = groups.flatMap(([map, tier, on, list]) =>
         list.map(sp => ({ id: 'outland-' + sp, map, tier, on, main: sp, species: [sp] })));
       return ',' + items.map(item => JSON.stringify(item)).join(',');
@@ -408,23 +479,29 @@ function collectHuntOverrides(catalog, config, hunts, species, hunting, outland,
         xp,
       };
     }
-  }
+  });
 
-  // Sinnoh (r2, Ey, Oy, Rce and hce in selectStyle-*.js): a ceiling of trainer XP per hour (in millions) by
-  // the mean level, or the last one from the eighth badge on, over the kills per hour gives the XP per KO.
-  const sinnohHunts = hunts.filter(hunt => hunt.region === 'boreal');
-  if (sinnohHunts.length) {
-    const rule = catalog.match(/=(\[\[0,[\d.]+\](?:,\[\d+,[\d.]+\])+\]),[\w$]+=([\d.]+),[\w$]+=(\d+),[\w$]+=[\w$]+\.hunts\.filter\((\w+)=>\4\.region==="boreal"\)/);
-    if (!rule) throw new Error('XP das caças de Sinnoh não encontrado no catálogo.');
-    const steps = JSON.parse(rule[1]);
-    const [top, perHour] = [Number(rule[2]), Number(rule[3])];
+  // Sinnoh (eO, _M and vie in selectStyle-*.js, read on 2026-12-24): a ceiling of trainer XP per hour (in
+  // millions, "teto") over the kills per hour gives the XP per KO. The ceiling comes from the badge the hunt
+  // asks for ([6.5, 6.6, …] for badges 0 to 7) or, past that list, from the mean level ([[0,10],[485,10.5],…]).
+  region('Sinnoh', 'boreal', overrides => {
+    const sinnohHunts = hunts.filter(hunt => hunt.region === 'boreal');
+    const ceilingOf = catalog.match(/\bteto:([\w$]+)\(/)?.[1]?.replaceAll('$', '\\$');
+    const rule = ceilingOf && catalog.match(new RegExp('[,; ]' + ceilingOf + '=\\((\\w+),(\\w+)=0\\)=>([\\w$]+)\\[\\2\\]\\?\\?[\\w$]+\\(([\\w$]+),\\1\\)'));
+    const rate = catalog.match(/\.teto\*1e6\/([\w$]+)/)?.[1]?.replaceAll('$', '\\$');
+    const perHour = rate && readNumber(catalog.match(new RegExp('[,; ]' + rate + '=([\\d.e]+)[,;]'))?.[1]);
+    if (!rule || !perHour) throw new Error('XP das caças de Sinnoh não encontrado no catálogo.');
+    const byBadge = readBinding(catalog, rule[3], 'teto de XP de Sinnoh por insígnia');
+    const steps = readBinding(catalog, rule[4], 'teto de XP de Sinnoh por nível');
     const { root: bulks } = readTable(catalog, /=\s*(?=\{"boreal-[a-z0-9-]+":[\d.]+[,}])/, 'bulk de Sinnoh');
-    const { root: wildMoves } = main ? readTable(main, /=\s*(?=\{"boreal-[a-z0-9-]+":\[\d)/, 'golpes dos selvagens de Sinnoh') : { root: {} };
+    const { root: wildMoves } = readTable(main, /=\s*(?=\{"boreal-[a-z0-9-]+":\[\d)/, 'golpes dos selvagens de Sinnoh');
     for (const hunt of sinnohHunts) {
       const [low, high] = hunt.slots[0].lv;
-      let ceiling = steps[0][1];
-      for (const [from, value] of steps) if ((hunt.levels[0] + hunt.levels[1]) / 2 >= from) ceiling = value;
-      if (hunt.badge >= 8) ceiling = top;
+      let ceiling = byBadge[hunt.badge];
+      if (ceiling === undefined) {
+        ceiling = steps[0][1];
+        for (const [from, value] of steps) if ((hunt.levels[0] + hunt.levels[1]) / 2 >= from) ceiling = value;
+      }
       const ko = ceiling * 1e6 / perHour;
       const avg = mult => {
         let sum = 0;
@@ -441,9 +518,9 @@ function collectHuntOverrides(catalog, config, hunts, species, hunting, outland,
         ...(own ? { moves: { [hunt.main]: own } } : {}),
       };
     }
-  }
+  });
 
-  return overrides;
+  return all;
 }
 
 // The legendary bosses of BOSSES → BOSS (guia "Arena, duelos e chefes", pedido do usuário, 2026-12-05):
@@ -575,11 +652,12 @@ function collectLeague(catalog, config, trainers, species, moves, runtime, power
 // resale-price loop from its local import back to the declaration in the configuration module.
 function readShopPrices(catalog, config) {
   const table = catalog.match(/Object\.entries\(([\w$]+)\)\)\{[^{}]*\{\.\.\.[\w$]+,price:[\w$]+,sell:Math\.min\(/)?.[1];
-  const imports = catalog.match(/\bimport\s*\{([^}]+)\}\s*from\s*"\.\/socialLinks-[\w-]+\.js"/)?.[1];
   const exports = [...config.matchAll(/\bexport\s*\{([^}]+)\}/g)].at(-1)?.[1];
   const sourceOf = (list, alias) => list?.split(',').map(entry => entry.trim().split(/\s+as\s+/))
     .find(([name, target = name]) => target === alias)?.[0];
-  const binding = sourceOf(exports, sourceOf(imports, table));
+  const imported = [...catalog.matchAll(/\bimport\s*\{([^}]+)\}\s*from\s*"\.\/[\w-]+\.js"/g)]
+    .map(match => sourceOf(match[1], table)).find(Boolean);
+  const binding = sourceOf(exports, imported);
   if (!binding) throw new Error('Importação da tabela de preços da loja não encontrada na Poképédia.');
   const pattern = new RegExp('(?:^|[,; ]|\\b(?:const|let|var)\\s+)' + binding.replaceAll('$', '\\$') + '\\s*=\\s*(?=\\{)');
   const declaration = pattern.exec(config);
@@ -730,40 +808,53 @@ function readHuntCut(config) {
 // selectStyle holds the drops, the items and the set of items the vendor won't buy.
 // socialLinks: huntCut is built from literal tables plus map/filter/concat. Rebuild it here from
 // those literals, without evaluating the shipped expression.
-function collectLoot(catalog, config) {
-  const { root: drops } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*1:\s*\[\["leaf-bundle")/, 'drops por espécie');
-  const itemReference = name => readTable(catalog,
-    new RegExp('(?:^|[,; ])' + name.replaceAll('$', '\\$') + '=\\s*(?=\\{)'), 'item ' + name).root;
-  const { root: items } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{"poke-ball":\{name:"Poké Ball",price:)/, 'itens e preços', itemReference);
-  const { root: unsellable } = readTable(catalog, /\b[\w$]+\s*=\s*new Set\((?=\["heart-scale"\]\),[\w$]+=)/, 'itens sem venda');
-  const shop = readShopPrices(catalog, config);
-  const { root: huntEconomy } = readTable(config, /\bhuntEconomy\s*:\s*(?=\{)/, 'escala do loot');
-  const parsedCut = readHuntCut(config);
-  // Both loot caps share the published Outland values through a spread of a literal table.
-  const caps = /((?:baseGoldPerKoCap|huntGoldPerKoCap)\s*:\s*\{[^{}]*),\s*\.\.\.([\w$]+)\s*\}/g;
-  const withoutCut = parsedCut ? config.slice(0, parsedCut.start) + 'huntCut:{}' + config.slice(parsedCut.end) : config;
-  const lootSource = withoutCut.replace(caps, (_, field, name) => {
-    const { root: outlandCaps } = readTable(config,
-      new RegExp('(?:^|[,; ])' + name.replaceAll('$', '\\$') + '\\s*=\\s*(?=\\{)'), 'tetos de loot de Outland');
-    return field + ',' + JSON.stringify(outlandCaps).slice(1);
-  });
-  const { root: huntLoot } = readTable(lootSource, /\bhuntLoot\s*:\s*(?=\{)/, 'regras de loot');
-  if (parsedCut) huntLoot.huntCut = parsedCut.cut;
-  const itemSales = Object.fromEntries(Object.entries(items).map(([id, item]) => [id, {
-    category: item.cat,
-    sell: unsellable.includes(id) ? 0 : Math.min(item.sell, Math.floor((shop[id] ?? Infinity) / 2)),
-  }]));
+function collectLoot(catalog, config, previous, read) {
+  const drops = read('Drops por espécie', () => readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*1:\s*\[\["leaf-bundle")/, 'drops por espécie').root, previous.drops);
+  const itemSales = read('Venda de itens', () => {
+    const itemReference = name => readBinding(catalog, name, 'item ' + name);
+    const { root: items } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{"poke-ball":\{name:"Poké Ball",price:)/, 'itens e preços', itemReference);
+    const { root: unsellable } = readTable(catalog, /\b[\w$]+\s*=\s*new Set\((?=\["heart-scale"\]\),[\w$]+=)/, 'itens sem venda');
+    const shop = readShopPrices(catalog, config);
+    return Object.fromEntries(Object.entries(items).map(([id, item]) => [id, {
+      category: item.cat,
+      sell: unsellable.includes(id) ? 0 : Math.min(item.sell, Math.floor((shop[id] ?? Infinity) / 2)),
+    }]));
+  }, previous.itemSales);
+  const huntEconomy = read('Economia da hunt', () => readTable(config, /\bhuntEconomy\s*:\s*(?=\{)/, 'escala do loot').root, previous.huntEconomy, { fixed: true });
+  const huntLoot = read('Regras de loot', () => {
+    const parsedCut = readHuntCut(config);
+    // Both loot caps share the published Outland values through a spread of a literal table.
+    const caps = /((?:baseGoldPerKoCap|huntGoldPerKoCap)\s*:\s*\{[^{}]*),\s*\.\.\.([\w$]+)\s*\}/g;
+    const withoutCut = parsedCut ? config.slice(0, parsedCut.start) + 'huntCut:{}' + config.slice(parsedCut.end) : config;
+    const lootSource = withoutCut.replace(caps, (_, field, name) => field + ','
+      + JSON.stringify(readBinding(config, name, 'tetos de loot de Outland')).slice(1));
+    const { root } = readTable(lootSource, /\bhuntLoot\s*:\s*(?=\{)/, 'regras de loot');
+    if (parsedCut) root.huntCut = parsedCut.cut;
+    return root;
+  }, previous.huntLoot, { fixed: true });
   return { drops, itemSales, huntLoot, huntEconomy };
 }
 
-export function collectCatalog(catalog, assetUrl, config, trainers, main) {
-  const { root: catchTiers } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*0\s*:\s*\[\s*144\s*,\s*145\s*,)/, 'tiers de captura');
-  const catchTierOf = new Map(Object.entries(catchTiers).flatMap(([tier, dexes]) => dexes.map(dex => [dex, Number(tier)])));
+// The rules of moves with special power, when the table cannot be read: what the last collection recorded.
+function previousPowerRules(previous) {
+  const label = { variable: 'VARIA', fixed: 'FIXO' };
+  const moves = [...(previous.species ?? []).flatMap(entry => entry.moves), ...[...(previous.hms ?? []), ...(previous.tms ?? [])].map(entry => entry.move)];
+  const rules = Object.fromEntries(moves.filter(move => label[move.powerMode]).map(move => [move.key, { power: label[move.powerMode] }]));
+  return Object.keys(rules).length ? rules : null;
+}
+
+// Species, moves and the combat table are the base of everything: without them this throws and the last
+// snapshot stays whole. Every other part falls back on its own to `previous` (see createReader).
+export function collectCatalog({ catalog, assetUrl, config = '', trainers = '', main = '' }, previous = {}) {
+  const { read, stale } = createReader();
+  const catchTierOf = new Map(read('Tiers de captura', () => {
+    const { root } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*0\s*:\s*\[\s*144\s*,\s*145\s*,)/, 'tiers de captura');
+    return Object.entries(root).flatMap(([tier, dexes]) => dexes.map(dex => [dex, Number(tier)]));
+  }, previous.species?.filter(entry => entry.catchTier !== undefined).map(entry => [entry.id, entry.catchTier])));
   const { root: speciesTable } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*1\s*:\s*\{\s*id\s*:\s*1\s*,\s*key\s*:\s*"bulbasaur")/, 'espécies');
   const { root: moves } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*1\s*:\s*\{\s*id\s*:\s*1\s*,\s*key\s*:\s*"POUND")/, 'golpes');
   const { root: runtime } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*1\s*:\s*\{\s*key\s*:\s*"POUND"\s*,\s*shape\s*:)/, 'combate');
-  const { root: megaTable } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*"3-mega"\s*:\s*\{\s*dex\s*:\s*3)/, 'formas Mega');
-  const powerRules = readPowerRules(catalog);
+  const powerRules = read('Golpes de poder especial', () => readPowerRules(catalog), previousPowerRules(previous));
 
   const species = Object.values(speciesTable).map(entry => {
     const levels = new Map();
@@ -790,62 +881,76 @@ export function collectCatalog(catalog, assetUrl, config, trainers, main) {
   });
 
   const ids = new Set(species.map(entry => entry.id));
-  if (species.length < 493 || ids.size !== species.length || species.some(entry => (
+  if (species.length < Math.max(493, previous.species?.length ?? 0) || ids.size !== species.length || species.some(entry => (
     !Number.isInteger(entry.id) || !entry.moves.length || entry.evolutions.some(id => !ids.has(id))
   ))) {
     throw new Error('Catálogo incompleto ou com IDs e evoluções inválidos.');
   }
 
-  const megaForms = Object.entries(megaTable).map(([id, form]) => ({
-    id,
-    baseId: form.dex,
-    form: form.form,
-    name: form.name,
-    types: form.types,
-    stats: normalizeStats(form.base, form.name),
-    stone: form.stone,
-    stoneName: form.stoneName,
-    movesFromBase: true,
-  }));
-
-  if (megaForms.some(form => !ids.has(form.baseId))) {
-    throw new Error('Forma Mega sem espécie base.');
-  }
+  const megaForms = read('Formas Mega', () => {
+    const { root: megaTable } = readTable(catalog, /\b[\w$]+\s*=\s*(?=\{\s*"3-mega"\s*:\s*\{\s*dex\s*:\s*3)/, 'formas Mega');
+    const forms = Object.entries(megaTable).map(([id, form]) => ({
+      id,
+      baseId: form.dex,
+      form: form.form,
+      name: form.name,
+      types: form.types,
+      stats: normalizeStats(form.base, form.name),
+      stone: form.stone,
+      stoneName: form.stoneName,
+      movesFromBase: true,
+    }));
+    if (forms.some(form => !ids.has(form.baseId))) throw new Error('Forma Mega sem espécie base.');
+    return forms;
+  }, previous.megaForms);
 
   // HMs are sold at the Celadon Store; TMs only come from the random TM Box (and quest 34).
   const prices = Object.fromEntries([...catalog.matchAll(/"(hm-[a-z-]+)":(\d+(?:\.\d+)?(?:e\d+)?)(?=[,}])/g)]
     .map(([, item, price]) => [item, Number(price)]));
-  const machines = kind => [...catalog.matchAll(new RegExp(`"(${kind}-[a-z0-9-]+)":\\{move:(\\d+),dex:\\[([\\d,]*)\\]\\}`, 'g'))]
-    .map(([, item, moveId, dex]) => {
-      const move = moves[moveId];
-      if (!move) throw new Error('Golpe #' + moveId + ' ausente em ' + item + '.');
-      return {
+  const machineMove = (moveId, item) => {
+    const move = moves[moveId];
+    if (!move) throw new Error('Golpe #' + moveId + ' ausente em ' + item + '.');
+    return normalizeMove(move, runtime[moveId], powerRules[move.key]);
+  };
+  const machines = kind => {
+    const found = [...catalog.matchAll(new RegExp(`"(${kind}-[a-z0-9-]+)":\\{move:(\\d+),dex:\\[([\\d,]*)\\]\\}`, 'g'))]
+      .map(([, item, moveId, dex]) => ({
         item, ...(prices[item] ? { price: prices[item] } : {}),
-        move: normalizeMove(move, runtime[moveId], powerRules[move.key]),
+        move: machineMove(moveId, item),
         dex: dex.split(',').filter(Boolean).map(Number),
-      };
-    });
-  const hms = machines('hm');
-  const allTms = machines('tm');
-  if (!hms.length || !allTms.length) throw new Error('Tabelas de TM e HM não encontradas no catálogo.');
-  // Mini TM Box (the list right before "mini-tm-box" in selectStyle-*.js): 20 basic-attack TMs, 5% each. The
-  // box drops often (hunts, boxes, quests), so these TMs are cheap, unlike the TM Box ones (mini: true).
-  const miniList = catalog.match(/=(\[(?:\{item:"tm-[^{}]*\},?)+\]),[\w$]+="mini-tm-box"/)?.[1];
-  const miniTms = new Set([...(miniList ?? '').matchAll(/item:"(tm-[a-z0-9-]+)"/g)].map(match => match[1]));
-  if (!miniTms.size) throw new Error('Lista da Mini TM Box não encontrada no catálogo.');
-  // Gen 4 TMs (the list that starts at TM52, 2026-12): only the ones marked box come from the Sinnoh TM Box.
-  // The page of each of the others says "Hoje nenhuma loja, caça, chefe, missão ou prêmio do jogo dá este
-  // item", so they stay out of the ranking and are kept only by name (tmsUnavailable).
-  const sinnohList = catalog.match(/=(\[\{item:"tm-[^{}]*\btm:"TM52"[^{}]*\}(?:,\{item:"tm-[^{}]*\})*\])/)?.[1] ?? '';
-  const sinnohTms = new Map([...sinnohList.matchAll(/\{item:"(tm-[a-z0-9-]+)"([^{}]*)\}/g)]
-    .map(match => [match[1], /\bbox:!0/.test(match[2])]));
-  if (![...sinnohTms.values()].includes(true)) throw new Error('Lista da Sinnoh TM Box não encontrada no catálogo.');
-  const tms = allTms.filter(tm => sinnohTms.get(tm.item) !== false);
-  const tmsUnavailable = allTms.filter(tm => sinnohTms.get(tm.item) === false).map(tm => tm.move.name);
-  for (const tm of tms) {
-    if (miniTms.has(tm.item)) tm.mini = true;
-    if (sinnohTms.get(tm.item)) tm.box = 'sinnoh';
-  }
+      }));
+    if (!found.length) throw new Error('Tabela de ' + kind.toUpperCase() + ' não encontrada no catálogo.');
+    return found;
+  };
+  // Machines kept from the last collection still follow today's moves.
+  const keptMachines = entries => entries?.map(entry => ({ ...entry, move: moves[entry.move.id] ? machineMove(entry.move.id, entry.item) : entry.move }));
+  const hms = read('HMs', () => {
+    const list = machines('hm');
+    if (list.some(entry => !entry.price)) throw new Error('Preço das HMs não encontrado no catálogo.');
+    return list;
+  }, keptMachines(previous.hms));
+  const { tms, tmsUnavailable } = read('TMs', () => {
+    const all = machines('tm');
+    // Mini TM Box (the list right before "mini-tm-box" in selectStyle-*.js): 20 basic-attack TMs, 5% each. The
+    // box drops often (hunts, boxes, quests), so these TMs are cheap, unlike the TM Box ones (mini: true).
+    const miniList = catalog.match(/=(\[(?:\{item:"tm-[^{}]*\},?)+\]),[\w$]+="mini-tm-box"/)?.[1];
+    const miniTms = new Set([...(miniList ?? '').matchAll(/item:"(tm-[a-z0-9-]+)"/g)].map(match => match[1]));
+    if (!miniTms.size) throw new Error('Lista da Mini TM Box não encontrada no catálogo.');
+    // Gen 4 TMs (the list that starts at TM52, 2026-12): only the ones marked box come from the Sinnoh TM Box.
+    // The page of each of the others says "Hoje nenhuma loja, caça, chefe, missão ou prêmio do jogo dá este
+    // item", so they stay out of the ranking and are kept only by name (tmsUnavailable).
+    const sinnohList = catalog.match(/=(\[\{item:"tm-[^{}]*\btm:"TM52"[^{}]*\}(?:,\{item:"tm-[^{}]*\})*\])/)?.[1] ?? '';
+    const sinnohTms = new Map([...sinnohList.matchAll(/\{item:"(tm-[a-z0-9-]+)"([^{}]*)\}/g)]
+      .map(match => [match[1], /\bbox:!0/.test(match[2])]));
+    if (![...sinnohTms.values()].includes(true)) throw new Error('Lista da Sinnoh TM Box não encontrada no catálogo.');
+    const available = all.filter(tm => sinnohTms.get(tm.item) !== false);
+    for (const tm of available) {
+      if (miniTms.has(tm.item)) tm.mini = true;
+      if (sinnohTms.get(tm.item)) tm.box = 'sinnoh';
+    }
+    if (available.length < 0.7 * (previous.tms?.length ?? 0)) throw new Error('Tabela de TMs encolheu de ' + previous.tms.length + ' para ' + available.length + ' itens.');
+    return { tms: available, tmsUnavailable: all.filter(tm => sinnohTms.get(tm.item) === false).map(tm => tm.move.name) };
+  }, previous.tms && { tms: keptMachines(previous.tms), tmsUnavailable: previous.tmsUnavailable });
 
   // Inventory of what the game's combat table uses. atualizar-tierlist.mjs compares it with what the
   // ranking knows, so a patch that adds a field, a shape or an effect kind is flagged for review.
@@ -859,35 +964,28 @@ export function collectCatalog(catalog, assetUrl, config, trainers, main) {
     moveEffects: sorted(Object.values(moves).map(move => move.effect)),
   };
 
-  const { capture, hunts, shiny, hunting, outland } = collectConfig(config);
-  const loot = config ? collectLoot(catalog, config) : {};
-  const huntOverrides = config && hunts ? collectHuntOverrides(catalog, config, hunts, species, hunting, outland, main, moves) : null;
-  for (const key of ['huntLoot', 'huntEconomy']) if (loot[key]) schema[key + 'Fields'] = Object.keys(loot[key]).sort();
-  const bosses = collectBosses(catalog, ids);
-  const invasion = collectInvasion(catalog, ids);
-  const gigantamax = collectGigantamax(catalog, ids);
-  const league = trainers ? collectLeague(catalog, config, trainers, speciesTable, moves, runtime, powerRules) : null;
-  return {
+  const { capture, hunts, shiny, hunting, outland } = collectConfig(config, previous, read);
+  const loot = collectLoot(catalog, config, previous, read);
+  const huntOverrides = collectHuntOverrides({ catalog, config, main }, { hunts, species, hunting, outland, moves }, previous, read);
+  for (const key of ['huntLoot', 'huntEconomy']) schema[key + 'Fields'] = Object.keys(loot[key]).sort();
+  const bosses = read('Chefes (BOSS)', () => collectBosses(catalog, ids), previous.bosses);
+  const invasion = read('Invasão Lendária', () => collectInvasion(catalog, ids), previous.invasion, { fixed: true });
+  const gigantamax = read('Raid Gigantamax', () => collectGigantamax(catalog, ids), previous.gigantamax);
+  const league = read('Guia da Liga', () => collectLeague(catalog, config, trainers, speciesTable, moves, runtime, powerRules), previous.league, { fixed: true });
+  const snapshot = {
     sourceUrl: WIKI,
     assets: [assetUrl],
     sha256: createHash('sha256').update(catalog).digest('hex'),
     schema,
-    ...loot,
-    ...(capture ? { capture } : {}),
-    ...(shiny ? { shiny } : {}),
-    ...(hunting ? { hunting } : {}),
-    ...(huntOverrides ? { huntOverrides } : {}),
-    ...(bosses ? { bosses } : {}),
-    ...(invasion ? { invasion } : {}),
-    ...(gigantamax ? { gigantamax } : {}),
-    ...(league ? { league } : {}),
+    ...loot, capture, shiny, hunting, huntOverrides, bosses, invasion, gigantamax, league,
     species,
     megaForms,
     hms,
     tms,
     tmsUnavailable,
-    ...(hunts ? { hunts } : {}),
+    hunts,
   };
+  return { snapshot, stale };
 }
 
 async function fetchText(url) {
@@ -896,60 +994,69 @@ async function fetchText(url) {
   return response.text();
 }
 
-async function fetchCatalog() {
-  const html = await fetchText(WIKI);
-  const entry = html.match(/src="\/assets\/(pokepedia-[\w-]+\.js)"/)?.[1];
-  if (!entry) throw new Error('Script de entrada da Poképédia não encontrado.');
-  const scripts = await fetchText(new URL(entry, ASSET_PREFIX));
-  const shell = scripts.match(/from"\.\/(shell-[\w-]+\.js)"/)?.[1];
-  if (!shell) throw new Error('Módulo de páginas da Poképédia não encontrado.');
-  const pages = await fetchText(new URL(shell, ASSET_PREFIX));
-  const catalog = pages.match(/from"\.\/(selectStyle-[\w-]+\.js)"/)?.[1];
-  if (!catalog) throw new Error('Módulo do catálogo da Poképédia não encontrado.');
-  const assetUrl = new URL(catalog, ASSET_PREFIX).href;
-  const source = await fetchText(assetUrl);
-  const configModule = source.match(/from"\.\/(socialLinks-[\w-]+\.js)"/)?.[1];
-  if (!configModule) throw new Error('Módulo de configuração do jogo não encontrado.');
-  // Since 2026-12-02 the game splits the catalog: species, moves and the combat table live in a module
-  // the catalog imports (moveshapes-*.js). The tables are searched in the catalog plus every module it
-  // imports (the config apart), so a table that moves between modules is still found.
-  const imported = [...new Set([...source.matchAll(/from"\.\/([\w-]+\.js)"/g)].map(match => match[1]))]
-    .filter(name => name !== configModule);
-  const parts = [source];
-  for (const name of imported) parts.push(await fetchText(new URL(name, ASSET_PREFIX)));
-  const trainersModule = pages.match(/import\("\.\/(trainers-[\w-]+\.js)"\)/)?.[1];
-  if (!trainersModule) throw new Error('Módulo de treinadores da Poképédia não encontrado.');
-  // The moves of Sinnoh's wild Pokémon are only in the game's own module: a small main-*.js that the page
-  // loads imports the big one.
-  const mainEntry = (await fetchText(GAME)).match(/src="\/assets\/(main-[\w-]+\.js)"/)?.[1];
-  if (!mainEntry) throw new Error('Módulo de entrada do jogo não encontrado.');
-  const mainModule = [...(await fetchText(new URL(mainEntry, ASSET_PREFIX))).matchAll(/\.\/(main-[\w-]+\.js)/g)]
-    .map(match => match[1]).find(name => name !== mainEntry) ?? mainEntry;
-  const [config, trainers, main] = await Promise.all([configModule, trainersModule, mainModule]
-    .map(name => fetchText(new URL(name, ASSET_PREFIX))));
-  return { catalog: parts.join('\n;\n'), assetUrl, config, trainers, main };
+// The modules of the Poképédia and of the game, found by following their imports from the two pages. The
+// bundler renames and splits modules between patches (moveshapes-*.js became roster-*.js), so each role is
+// recognized by what the module holds, and the usual name only decides between candidates.
+export async function loadCatalog(readText) {
+  const locale = /^[a-z]{2}(?:-[A-Z]{2})?-[\w-]{8}\.js$/;   // translations, ~4 MB each
+  const importsOf = source => [...new Set([...source.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'`]\.\/([\w-]+\.js)["'`]/g)]
+    .map(match => match[1]))].filter(name => !locale.test(name));
+  const crawl = async (page, known = new Map()) => {
+    const found = new Map();
+    let names = [...(await readText(page)).matchAll(/(?:src|href)="\/assets\/([\w-]+\.js)"/g)].map(match => match[1]);
+    if (!names.length) throw new Error('Nenhum módulo do jogo encontrado em ' + page + '.');
+    while (names.length) {
+      const pending = [...new Set(names)].filter(name => !found.has(name) && !known.has(name) && !locale.test(name));
+      const sources = await Promise.all(pending.map(name => readText(new URL(name, ASSET_PREFIX).href)));
+      pending.forEach((name, index) => found.set(name, sources[index]));
+      names = sources.flatMap(importsOf);
+    }
+    return found;
+  };
+  const wiki = await crawl(WIKI);
+  const game = await crawl(GAME, wiki);
+  const pick = (modules, prefix, holds) => {
+    const named = name => name.startsWith(prefix + '-');
+    const candidates = [...modules].filter(([, source]) => holds.test(source)).map(([name]) => name);
+    return candidates.find(named) ?? candidates[0] ?? [...modules.keys()].find(named);
+  };
+  const catalogName = pick(wiki, 'selectStyle', /=\s*\{\s*1:\s*\[\["leaf-bundle"/);
+  if (!catalogName) throw new Error('Módulo do catálogo da Poképédia não encontrado.');
+  const configName = pick(wiki, 'socialLinks', /\bcapture\s*:\s*\{\s*curve\s*:/);
+  const trainersName = pick(wiki, 'trainers', /\{name:[^{}]*\bparty:/);
+  const mainName = pick(game, 'main', /\{"boreal-[a-z0-9-]+":\[\d/);
+  // The catalog comes first, then the modules it imports, then the rest of the Poképédia: a table that moves
+  // to another module is still found, and a repeated one is read from the catalog.
+  const apart = new Set([configName, trainersName]);
+  const order = [...new Set([catalogName, ...importsOf(wiki.get(catalogName)), ...wiki.keys()])]
+    .filter(name => wiki.has(name) && !apart.has(name));
+  return {
+    catalog: order.map(name => wiki.get(name)).join('\n;\n'),
+    assetUrl: new URL(catalogName, ASSET_PREFIX).href,
+    config: wiki.get(configName), trainers: wiki.get(trainersName), main: game.get(mainName),
+  };
 }
 
-async function collectFromGameCopy(mode) {
-  const snapshot = JSON.parse(await readFile(OUTPUT, 'utf8'));
-  const manifest = JSON.parse(await readFile(new URL('../game-copy/download.json', import.meta.url), 'utf8'));
-  const asset = prefix => manifest.files.find(file => new URL(file.url).pathname.startsWith('/assets/' + prefix + '-'))?.url;
-  const readAsset = url => readFile(new URL('../game-copy/' + new URL(url).pathname.slice(1), import.meta.url), 'utf8');
-  const [catalog, config] = await Promise.all(['selectStyle', 'socialLinks'].map(prefix => readAsset(asset(prefix))));
-  if (mode === '--liga-local') {
-    const [shapes, trainers] = await Promise.all(['roster', 'trainers'].map(prefix => readAsset(asset(prefix))));
-    const { league } = collectCatalog(catalog + '\n;\n' + shapes, asset('selectStyle'), config, trainers);
-    return { ...snapshot, league };
+// A deploy in progress mixes old pages with new modules (404) and the site has short outages: start over.
+async function fetchCatalog(waits = [10, 60]) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await loadCatalog(fetchText);
+    } catch (error) {
+      if (attempt === waits.length) throw error;
+      console.warn(error.message + ' Nova tentativa em ' + waits[attempt] + ' s.');
+      await new Promise(resolve => setTimeout(resolve, waits[attempt] * 1000));
+    }
   }
-  const loot = collectLoot(catalog, config);
-  const { hunts } = collectConfig(config);
-  const flags = new Map(hunts.map(({ id, mode, hand }) => [id, { ...(mode ? { mode } : {}), ...(hand ? { hand } : {}) }]));
-  const schema = { ...snapshot.schema, huntLootFields: Object.keys(loot.huntLoot).sort(),
-    huntEconomyFields: Object.keys(loot.huntEconomy).sort() };
-  return { ...snapshot, ...loot, schema, hunts: snapshot.hunts.map(hunt => ({ ...hunt, ...flags.get(hunt.id) })) };
 }
 
-function serializeDataset({ species, megaForms, hms, tms, hunts, league, drops, itemSales, huntOverrides, ...metadata }) {
+// game-copy/ mirrors the paths of the site (download-game.mjs).
+export const readGameCopy = url => {
+  const path = new URL(url).pathname;
+  return readFile(new URL('../game-copy' + (path.endsWith('/') ? path + 'index.html' : path), import.meta.url), 'utf8');
+};
+
+export function serializeDataset({ species, megaForms, hms, tms, hunts, league, drops, itemSales, huntOverrides, ...metadata }) {
   const rows = entries => entries.map(entry => '    ' + JSON.stringify(entry)).join(',\n');
   const compactTable = (name, table) => table ? ',\n  "' + name + '": {\n'
     + Object.entries(table).map(([key, entry]) => '    ' + JSON.stringify(key) + ': ' + JSON.stringify(entry)).join(',\n')
@@ -972,20 +1079,37 @@ function serializeDataset({ species, megaForms, hms, tms, hunts, league, drops, 
 }
 
 if (/[\\/]collect-pokepedia\.mjs$/.test(process.argv[1] ?? '')) {
-  const [, , mode, localFile, localUrl] = process.argv;
+  // Partial modes update only these fields of the last snapshot, from the local copy.
+  const PARTS = {
+    '--local': null,
+    '--liga-local': ['league'],
+    '--loot-local': ['drops', 'itemSales', 'huntLoot', 'huntEconomy', 'hunts'],
+  };
+  const mode = process.argv[2];
+  if (mode && !(mode in PARTS)) {
+    console.error('Uso: node scripts/collect-pokepedia.mjs [' + Object.keys(PARTS).join(' | ') + ']');
+    process.exit(1);
+  }
+  const previous = JSON.parse(await readFile(OUTPUT, 'utf8'));
+  let stale;
   try {
-    const local = ['--liga-local', '--loot-local'].includes(mode);
-    if (mode && !local && (mode !== '--asset' || !localFile || !localUrl?.startsWith(ASSET_PREFIX.href))) {
-      throw new Error('Uso: node scripts/collect-pokepedia.mjs [--liga-local | --loot-local | --asset arquivo URL-do-catálogo]');
-    }
-    const inputs = mode === '--asset' ? { catalog: await readFile(localFile, 'utf8'), assetUrl: localUrl }
-      : local ? null : await fetchCatalog();
-    const result = inputs ? collectCatalog(inputs.catalog, inputs.assetUrl, inputs.config, inputs.trainers, inputs.main) : await collectFromGameCopy(mode);
+    const inputs = await (mode ? loadCatalog(readGameCopy) : fetchCatalog());
+    const collected = collectCatalog(inputs, previous);
+    stale = collected.stale;
+    const result = mode && PARTS[mode]
+      ? { ...previous, ...Object.fromEntries(PARTS[mode].map(key => [key, collected.snapshot[key]])) }
+      : collected.snapshot;
     await writeFile(OUTPUT, serializeDataset(result));
     console.log(result.species.length + ' espécies, ' + result.megaForms.length + ' formas Mega e '
-      + (result.hunts?.length ?? 0) + ' hunts.');
+      + result.hunts.length + ' hunts.');
   } catch (error) {
-    console.error(error.message);
-    process.exitCode = 1;
+    // Site down, or the base tables changed: the last snapshot stays as it is.
+    stale = { [WHOLE]: error.message };
+  }
+  await writeFile(STATUS, JSON.stringify({ stale }, null, 2) + '\n');
+  const problems = Object.entries(stale);
+  if (problems.length) {
+    console.warn('\nColeta parcial. Estas partes ficaram com os dados da coleta anterior:');
+    for (const [part, reason] of problems) console.warn('- ' + part + ': ' + reason);
   }
 }
