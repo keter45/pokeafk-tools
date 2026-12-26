@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-24",
+  "date": "2026-12-26",
   "catalog": "selectStyle-CDohfKaN.js",
-  "version": "2.14.3",
-  "report": "referencia/patches/2026-12-24-2.md",
+  "version": "2.14.4",
+  "report": "referencia/patches/2026-12-26.md",
   "review": 0,
-  "tierChanges": 88
+  "tierChanges": 420
 }

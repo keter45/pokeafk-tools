@@ -72,16 +72,15 @@ function leagueExportOffer(row) {
 function leagueReadProgress(cache) {
   const gyms = document.querySelector('.modal.open .gy-shell');
   if (gyms) {
-    for (const node of gyms.querySelectorAll('.gy-region[data-gyr]')) {
+    for (const node of gyms.querySelectorAll('.gy-map[data-gyr]')) {
       const region = node.dataset.gyr;
       if (!leagueExportNames.includes(region)) continue;
       const row = cache.progress[region] ??= {};
-      const label = leagueExportText(node, '.gy-region-t small') ?? '';
-      if (/Hall da Fama/i.test(label)) row.won = true;
       // Other regions only show how many badges they have; the gyms are won in order.
-      const count = leagueExportInt(leagueExportText(node, '.gy-region-n'));
+      const count = leagueExportInt(leagueExportText(node, '.gy-map-n'));
       if (count !== undefined && count <= 8 && row.badges?.length !== count) row.badges = Array.from({ length: count }, (_, i) => i + 1);
       if (node.getAttribute('aria-pressed') !== 'true') continue;
+      if (/Hall da Fama/i.test(leagueExportText(gyms, '.gy-head') ?? '')) row.won = true;
       const badges = [...gyms.querySelectorAll('.gy-badges .gy-slot')];
       if (badges.length === 8) row.badges = badges.flatMap((slot, index) => slot.classList.contains('got') ? [index + 1] : []);
     }

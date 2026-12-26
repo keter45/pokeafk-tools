@@ -205,6 +205,11 @@ export function diffCatalog(before, after) {
   if (changedOverrides.length) {
     huntRows.push(`- ${changedOverrides.length} ajustes de XP/bulk por hunt (Hoenn, Frontier, Outland, Sinnoh)${Object.keys(oldOverrides).length ? ' alterados' : ' coletados'}`);
   }
+  const goldIds = new Set([...Object.keys(before.huntGold ?? {}), ...Object.keys(after.huntGold ?? {})]);
+  const changedGold = [...goldIds].filter(id => !same(before.huntGold?.[id], after.huntGold?.[id]));
+  if (changedGold.length) {
+    huntRows.push(`- ${changedGold.length} tetos de ₽ por abate (Outland, Frontier, Sinnoh)${before.huntGold ? ' alterados' : ' coletados'}`);
+  }
   section('Hunts e captura', huntRows);
 
   const lootRows = [];

@@ -112,6 +112,7 @@ function leagueMember(data, pokemon) {
   const moves = names.map(name => {
     const move = LEAGUE_COMBAT.classify(data.moves[name], new Set(species.types), { focusPunchFails: true });
     return move && { ...move, battleCooldown: data.arena.battleCd[name] ?? move.cooldown,
+      counted: data.arena.battleHeals.moves.includes(name),
       sleep: move.effects.some(effect => effect.kind === 'slp' && effect.on === 'foe') };
   }).filter(Boolean);
   return { stats, level: pokemon.level, types: species.types, moves, item: pokemon.item, partial: !raw && !pokemon.stats

@@ -39,12 +39,13 @@ const sim = {
       + '<section class="lab-panel" data-lab-section="golpes">' + ['FLAMETHROWER', 'WING ATTACK', 'SLASH', 'DRAGON RAGE'].map(n => '<span class="mv-name">' + n + '</span>').join('') + '</section>'
       + '<footer><div class="lab-foot-btns"><button data-tobox="' + uid + '">Guardar no PC</button></div></footer></div>';
   },
-  gyms(region = 'kanto', got = [1, 2, 3, 4, 5]) {
+  gyms(region = 'kanto', got = [1, 2, 3, 4, 5], won = false) {
     modal.className = 'modal open';
-    modal.innerHTML = '<div class="gy-shell">' + ['kanto', 'johto', 'hoenn'].map(id => '<button class="gy-region" data-gyr="' + id + '" aria-pressed="' + (id === region)
-      + '"><span class="gy-region-t"><b>' + id + '</b><small>' + (id === 'kanto' ? got.length + ' de 8 insígnias' : 'Em breve') + '</small></span><span class="gy-region-n">'
+    modal.innerHTML = '<div class="mw gy-shell gy-v2"><nav class="gy-nav">' + ['kanto', 'johto', 'hoenn'].map(id => '<button class="gy-map" data-gyr="' + id + '" aria-pressed="' + (id === region)
+      + '"><span class="gy-map-t"><span class="gy-map-name"><b>' + id + '</b></span><small>5–100</small></span><span class="gy-map-n">'
       + (id === 'kanto' ? got.length : 0) + '/8</span></button>').join('')
-      + '<div class="gy-case"><h3>Estojo</h3><div class="gy-badges">' + [1, 2, 3, 4, 5, 6, 7, 8].map(b => '<span class="gy-slot' + (got.includes(b) ? ' got' : ' no') + '"></span>').join('') + '</div></div></div>';
+      + '</nav><div class="gy-main"><header class="gy-head"><span class="gy-chip is-gold"><b>' + got.length + '/8</b> <span>insígnias</span></span>'
+      + (won ? '<span class="gy-chip is-gold"><span>★</span> <span>Hall da Fama ×1</span></span>' : '') + '</header><section class="gy-strip"><div class="gy-badges">' + [1, 2, 3, 4, 5, 6, 7, 8].map(b => '<span class="gy-slot' + (got.includes(b) ? ' got' : ' no') + '"></span>').join('') + '</div></section></div></div>';
   },
   close() { modal.className = 'modal'; modal.innerHTML = ''; },
   account(name) { document.querySelector('.hud-trainer-name [translate]').textContent = name; },

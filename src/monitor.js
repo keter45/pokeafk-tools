@@ -284,7 +284,7 @@ function readHud() {
     const shinyTitle = $('.ha-shiny', haPane)?.getAttribute('title') ?? '';
     const shinySeen = shinyTitle ? parseCompactNum(shinyTitle.match(/Shiny:\s*([^·]+)vistos/i)?.[1]) : null;
     const shinyCaught = shinyTitle ? parseCompactNum(shinyTitle.match(/·\s*([^·]+)capturados/i)?.[1]) : null;
-    const killsRate = text($('.ha-kills-rate b', haPane)) || null;
+    const killsRate = text($('.ha-kills small', haPane)) || null;
     const netH = text($('.ha-profit-rate b', haPane)) || null;
     if (place || netH || shinySeen !== null) {
       analyzer = { place, shinySeen, shinyCaught, killsRate, netH };

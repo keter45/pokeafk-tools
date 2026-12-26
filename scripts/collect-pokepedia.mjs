@@ -357,6 +357,87 @@ function readTrainerXp(config) {
   return trainerXp;
 }
 
+// The Outland hunts with their tier: a literal list plus groups ([map, tier, on, species]) spread at its end.
+function readOutlandHunts(catalog) {
+  const spread = /,\s*\.\.\.([\w$]+)\.flatMap\(\(\[\w+,\w+,\w+,\w+\]\)=>\w+\.map\(\w+=>\(\{id:"outland-"\+\w+,map:\w+,tier:\w+,on:\w+,main:\w+,species:\[\w+\]\}\)\)\)(?=\])/;
+  const expanded = catalog.replace(spread, (_, binding) => {
+    const groups = readBinding(catalog, binding, 'grupos de Outland');
+    const items = groups.flatMap(([map, tier, on, list]) =>
+      list.map(sp => ({ id: 'outland-' + sp, map, tier, on, main: sp, species: [sp] })));
+    return ',' + items.map(item => JSON.stringify(item)).join(',');
+  });
+  return readTable(expanded, /=\s*(?=\[\s*\{\s*id\s*:\s*"outland-)/, 'hunts de Outland').root;
+}
+
+// The Frontier rules: the names of the tables behind {bulk, ko, gold}.
+const FRONTIER_RULES = /Object\.fromEntries\([\w$]+\.map\(\w+=>\{const\s+(\w+)=\w+\.bandStart,\[(\w+),(\w+)\]=([\w$]+)\[\w+\.id\],(\w+)=([\w$]+)\[\1\];return\[\w+\.id,\{dex:\w+\.dex,levels:\w+\.levels,bulk:\2,ko:Math\.round\(\5\/([\w$]+)\[\1\]\),gold:\3,xpPerHour:\5\}\]\}\)\)/;
+function matchFrontierRules(catalog) {
+  const match = catalog.match(FRONTIER_RULES);
+  if (!match) throw new Error('Regras das caças de Frontier não encontradas no catálogo.');
+  return match;
+}
+
+// Gold cap per knockout and loot rate of the hunts that do not follow the caps by region of huntLoot (iu, E8
+// and i8 in selectStyle-*.js, read on 2026-12-25): {huntId: {cap, rate}}. The same cap holds for each wild one
+// and for the mean of the hunt. Sinnoh: millions of ₽ per hour ("ouro", by the mean level, a fixed value from
+// badge 8 on) over the kills per hour. Frontier: a value per hunt. Outland: a line by the hunt's lowest level.
+function collectHuntGold({ catalog }, { hunts, outland: readOutland }, previous, read) {
+  const all = {};
+  const region = (label, id, collect) => {
+    const old = Object.fromEntries(Object.entries(previous.huntGold ?? {}).filter(([hunt]) => hunt.startsWith(id + '-')));
+    const list = hunts.filter(hunt => hunt.region === id);
+    Object.assign(all, read('Teto de ₽ das hunts de ' + label, () => {
+      const rules = list.length ? collect(list) : {};
+      for (const [hunt, rule] of Object.entries(rules)) {
+        if (!(rule.cap > 0) || !((rule.rate ?? 1) > 0)) throw new Error('Teto de ₽ inválido em ' + hunt + '.');
+      }
+      return rules;
+    }, Object.keys(old).length ? old : undefined));
+  };
+  const constant = (name, label) => {
+    const value = Number(catalog.match(new RegExp('[,; ]' + name.replaceAll('$', '\\$') + '=([\\d.e]+)[,;]'))?.[1]);
+    if (!(value > 0)) throw new Error(label + ' não encontrado no catálogo.');
+    return value;
+  };
+
+  region('Sinnoh', 'boreal', list => {
+    const capOf = catalog.match(/\bouro:([\w$]+)\(/)?.[1]?.replaceAll('$', '\\$');
+    const rule = capOf && catalog.match(new RegExp('[,; ]' + capOf + '=\\((\\w+),(\\w+)=0\\)=>\\2>=(\\d+)\\?([\\w$]+):[\\w$]+\\(([\\w$]+),\\1\\)'));
+    const rate = catalog.match(/\.ouro:void 0\)\?\?[\w$]+\[0\]\[1\]\)\*1e6\/([\w$]+)/)?.[1];
+    if (!rule || !rate) throw new Error('Teto de ₽ das caças de Sinnoh não encontrado no catálogo.');
+    const fromBadge = Number(rule[3]);
+    const top = constant(rule[4], 'Teto de ₽ de Sinnoh da oitava insígnia');
+    const steps = readBinding(catalog, rule[5], 'teto de ₽ de Sinnoh por nível');
+    const perHour = constant(rate, 'Abates por hora de Sinnoh');
+    return Object.fromEntries(list.map(hunt => {
+      let millions = steps[0][1];
+      for (const [from, value] of steps) if ((hunt.levels[0] + hunt.levels[1]) / 2 >= from) millions = value;
+      if (hunt.badge >= fromBadge) millions = top;
+      return [hunt.id, { cap: Number((millions * 1e6 / perHour).toFixed(3)) }];
+    }));
+  });
+
+  region('Frontier', 'frontier', list => {
+    const pairs = readBinding(catalog, matchFrontierRules(catalog)[4], 'bulk e ouro de Frontier');
+    const rateName = catalog.match(/\.id&&[\w$]+\[\w+\.id\]\)return ([\w$]+);const \w+=[\w$]+\(\w+==null\?void 0:\w+\.region\)==="outland"/)?.[1];
+    if (!rateName) throw new Error('Taxa de loot de Frontier não encontrada no catálogo.');
+    const rate = constant(rateName, 'Taxa de loot de Frontier');
+    return Object.fromEntries(list.filter(hunt => pairs[hunt.id]).map(hunt => [hunt.id, { cap: pairs[hunt.id][1], rate }]));
+  });
+
+  region('Outland', 'outland', list => {
+    const { levelCap, lootRate, lootRateHunt } = readOutland();
+    if (!(levelCap?.base > 0) || !(levelCap.perLevel >= 0) || !(levelCap.from > 0) || !lootRate) throw new Error('Teto de ₽ da Outland não encontrado no catálogo.');
+    const tiers = new Map(readOutlandHunts(catalog).map(entry => [entry.id, entry.tier]));
+    return Object.fromEntries(list.filter(hunt => tiers.has(hunt.id)).map(hunt => [hunt.id, {
+      cap: Math.round(levelCap.base + levelCap.perLevel * Math.max(0, hunt.levels[0] - levelCap.from)),
+      rate: lootRateHunt?.[hunt.id] ?? lootRate[tiers.get(hunt.id)] ?? 1,
+    }]));
+  });
+
+  return all;
+}
+
 // Per-hunt XP and bulk overrides (shared/huntCombatRules.ts): Hoenn (g/f in socialLinks),
 // Frontier (Go/ev in selectStyle) and Outland (eo + outland.xpRate/xpLadder/bulk/tune).
 // Sinnoh (boreal): the XP ceiling of the band ÷ kills per hour, bulk and the wild ones' own moves.
@@ -415,8 +496,7 @@ function collectHuntOverrides({ catalog, config, main }, { hunts, species, hunti
 
   // Frontier: target XP/h ÷ target kills/h per level band, plus per-hunt bulk.
   region('Frontier', 'frontier', overrides => {
-  const goMatch = catalog.match(/Object\.fromEntries\([\w$]+\.map\(\w+=>\{const\s+(\w+)=\w+\.bandStart,\[(\w+),(\w+)\]=([\w$]+)\[\w+\.id\],(\w+)=([\w$]+)\[\1\];return\[\w+\.id,\{dex:\w+\.dex,levels:\w+\.levels,bulk:\2,ko:Math\.round\(\5\/([\w$]+)\[\1\]\),gold:\3,xpPerHour:\5\}\]\}\)\)/);
-  if (!goMatch) throw new Error('XP das caças de Frontier não encontrado no catálogo.');
+  const goMatch = matchFrontierRules(catalog);
     const readByName = (binding, label) => readBinding(catalog, binding, label);
     const pairs = readByName(goMatch[4], 'bulk e ouro de Frontier');
     const xpTargets = readByName(goMatch[6], 'XP/h de Frontier');
@@ -448,14 +528,7 @@ function collectHuntOverrides({ catalog, config, main }, { hunts, species, hunti
   region('Outland', 'outland', overrides => {
     const outland = readOutland();
     if (!outland.xpLadder || !outland.xpRate) throw new Error('XP das caças de Outland não encontrado no catálogo.');
-    const spread = /,\s*\.\.\.([\w$]+)\.flatMap\(\(\[\w+,\w+,\w+,\w+\]\)=>\w+\.map\(\w+=>\(\{id:"outland-"\+\w+,map:\w+,tier:\w+,on:\w+,main:\w+,species:\[\w+\]\}\)\)\)(?=\])/;
-    const expanded = catalog.replace(spread, (_, binding) => {
-      const groups = readBinding(catalog, binding, 'grupos de Outland');
-      const items = groups.flatMap(([map, tier, on, list]) =>
-        list.map(sp => ({ id: 'outland-' + sp, map, tier, on, main: sp, species: [sp] })));
-      return ',' + items.map(item => JSON.stringify(item)).join(',');
-    });
-    const { root: outlandList } = readTable(expanded, /=\s*(?=\[\s*\{\s*id\s*:\s*"outland-)/, 'hunts de Outland');
+    const outlandList = readOutlandHunts(catalog);
     for (const entry of outlandList) {
       const hunt = huntById.get(entry.id);
       const levels = hunt?.levels ?? outland.levels?.[entry.tier];
@@ -966,6 +1039,7 @@ export function collectCatalog({ catalog, assetUrl, config = '', trainers = '', 
 
   const { capture, hunts, shiny, hunting, outland } = collectConfig(config, previous, read);
   const loot = collectLoot(catalog, config, previous, read);
+  const huntGold = collectHuntGold({ catalog }, { hunts, outland }, previous, read);
   const huntOverrides = collectHuntOverrides({ catalog, config, main }, { hunts, species, hunting, outland, moves }, previous, read);
   for (const key of ['huntLoot', 'huntEconomy']) schema[key + 'Fields'] = Object.keys(loot[key]).sort();
   const bosses = read('Chefes (BOSS)', () => collectBosses(catalog, ids), previous.bosses);
@@ -977,7 +1051,7 @@ export function collectCatalog({ catalog, assetUrl, config = '', trainers = '', 
     assets: [assetUrl],
     sha256: createHash('sha256').update(catalog).digest('hex'),
     schema,
-    ...loot, capture, shiny, hunting, huntOverrides, bosses, invasion, gigantamax, league,
+    ...loot, capture, shiny, hunting, huntOverrides, huntGold, bosses, invasion, gigantamax, league,
     species,
     megaForms,
     hms,
@@ -1056,7 +1130,7 @@ export const readGameCopy = url => {
   return readFile(new URL('../game-copy' + (path.endsWith('/') ? path + 'index.html' : path), import.meta.url), 'utf8');
 };
 
-export function serializeDataset({ species, megaForms, hms, tms, hunts, league, drops, itemSales, huntOverrides, ...metadata }) {
+export function serializeDataset({ species, megaForms, hms, tms, hunts, league, drops, itemSales, huntOverrides, huntGold, ...metadata }) {
   const rows = entries => entries.map(entry => '    ' + JSON.stringify(entry)).join(',\n');
   const compactTable = (name, table) => table ? ',\n  "' + name + '": {\n'
     + Object.entries(table).map(([key, entry]) => '    ' + JSON.stringify(key) + ': ' + JSON.stringify(entry)).join(',\n')
@@ -1070,6 +1144,7 @@ export function serializeDataset({ species, megaForms, hms, tms, hunts, league, 
   });
   return JSON.stringify(metadata, null, 2).slice(0, -2)
     + compactTable('drops', drops) + compactTable('itemSales', itemSales) + compactTable('huntOverrides', huntOverrides)
+    + compactTable('huntGold', huntGold)
     + (leagueRows ? ',\n  "league": {\n' + leagueRows.join(',\n') + '\n  }' : '')
     + ',\n  "species": [\n' + rows(species)
     + '\n  ],\n  "megaForms": [\n' + rows(megaForms)
@@ -1083,7 +1158,7 @@ if (/[\\/]collect-pokepedia\.mjs$/.test(process.argv[1] ?? '')) {
   const PARTS = {
     '--local': null,
     '--liga-local': ['league'],
-    '--loot-local': ['drops', 'itemSales', 'huntLoot', 'huntEconomy', 'hunts'],
+    '--loot-local': ['drops', 'itemSales', 'huntLoot', 'huntEconomy', 'huntGold', 'hunts'],
   };
   const mode = process.argv[2];
   if (mode && !(mode in PARTS)) {

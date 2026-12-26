@@ -27,6 +27,9 @@ export function lootRules(snapshot) {
     return level * curve.at(-1)[1];
   };
   const baseWorth = new Map([...mainHunts].map(([dex, hunt]) => [dex, worth((hunt.levels[0] + hunt.levels[1]) / 2)]));
+  // Sinnoh, Frontier and Outland have a cap and a loot rate per hunt (huntGold); the others, a cap per region.
+  const huntGold = snapshot.huntGold ?? {};
+  const goldCap = (caps, hunt) => huntGold[hunt.id]?.cap ?? caps[hunt.region] ?? Infinity;
   const cache = new Map();
   function slotDrops(hunt, dex, level, rate) {
     // ec / eu: above the base value, put the extra expected value on the most expensive
@@ -56,7 +59,7 @@ export function lootRules(snapshot) {
         total += dropChance * price;
       }
     }
-    const cap = huntLoot.baseGoldPerKoCap[hunt.region] ?? Infinity;
+    const cap = goldCap(huntLoot.baseGoldPerKoCap, hunt);
     const cut = huntLoot.huntCut[hunt.id];
     const baseFactor = total > cap ? cap / total : 1;
     const factor = baseFactor * (cut >= 0 && cut <= 1 ? cut : 1);
@@ -66,7 +69,7 @@ export function lootRules(snapshot) {
   function lootPerKill(hunt, trainerLevel) {
     // To: the starter rate follows the main species, even on other slots. Its trainer cutoff is Kanto only.
     const rate = huntLoot.beginnerSpecies.includes(hunt.main)
-      && (hunt.region !== 'kanto' || trainerLevel < huntLoot.beginnerEndTrainerLv) ? 1 : huntLoot.rate;
+      && (hunt.region !== 'kanto' || trainerLevel < huntLoot.beginnerEndTrainerLv) ? 1 : huntLoot.rate * (huntGold[hunt.id]?.rate ?? 1);
     const key = hunt.id + ':' + rate;
     if (cache.has(key)) return cache.get(key);
     const table = huntTable(hunt);
@@ -89,7 +92,7 @@ export function lootRules(snapshot) {
     // ru / su: the shared cap is computed over the entire hunt, then applies to the main table.
     // Zg / af / ef: regionSellBoost then scales eligible sellable drops (not stones/evo), clamped to 1.
     const mean = allWeight ? allValue / allWeight : 0;
-    const cap = huntLoot.huntGoldPerKoCap[hunt.region] ?? Infinity;
+    const cap = goldCap(huntLoot.huntGoldPerKoCap, hunt);
     const huntFactor = mean > cap ? cap / mean : 1;
     const rawBoost = huntLoot.regionSellBoost?.[hunt.region];
     const boost = Number.isFinite(rawBoost) && rawBoost >= 1 ? rawBoost : 1;

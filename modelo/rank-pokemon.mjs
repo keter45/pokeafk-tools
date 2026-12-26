@@ -120,14 +120,22 @@ const PVP_DUEL_WEIGHT = 0.8;
 // back, and one of them at the base interval (combat.gcd.base, 1.2 s) lets it land 1 − cast/1.2 of
 // the time. Only the TM list models this for now (buildGuide option focusPunchFails).
 const WILD_ATTACK_SECONDS = 1.2;
-const BATTLE_COOLDOWN = {
+// Rules of a battle against trainers (cooldowns, and the heals that share a limit per battle). The values of
+// the collected game (league.arena) replace these in guideSetup: a copy kept here went stale on 2026-12-24,
+// when Wish, Roost and Heal Order joined the limited heals.
+let BATTLE_COOLDOWN = {
   RECOVER: 30, SOFT_BOILED: 30, MILK_DRINK: 30, SLACK_OFF: 30, MOONLIGHT: 30, MORNING_SUN: 30,
-  SYNTHESIS: 30, REST: 45, HYPNOSIS: 20, SLEEP_POWDER: 20, SPORE: 20, SING: 20, LOVELY_KISS: 20, GRASS_WHISTLE: 20, DARK_VOID: 20,
+  SYNTHESIS: 30, WISH: 30, ROOST: 30, HEAL_ORDER: 30, REST: 45,
+  HYPNOSIS: 20, SLEEP_POWDER: 20, SPORE: 20, SING: 20, LOVELY_KISS: 20, GRASS_WHISTLE: 20, DARK_VOID: 20,
 };
-const BATTLE_HEALS = 4;
-// Heals that count toward that limit (arena.battleHeals.moves). The game leaves Roost, Heal Order, Aqua
-// Ring and Wish out of the list: they are only held back by their own cooldown.
-const COUNTED_HEALS = new Set(['RECOVER', 'SOFT_BOILED', 'MILK_DRINK', 'SLACK_OFF', 'MOONLIGHT', 'MORNING_SUN', 'SYNTHESIS', 'REST', 'SWALLOW', 'LIFE_DEW']);
+let BATTLE_HEALS = 4;
+let COUNTED_HEALS = new Set(['RECOVER', 'SOFT_BOILED', 'MILK_DRINK', 'SLACK_OFF', 'MOONLIGHT', 'MORNING_SUN', 'SYNTHESIS',
+  'REST', 'SWALLOW', 'LIFE_DEW', 'WISH', 'ROOST', 'HEAL_ORDER']);
+function useArenaRules(arena) {
+  if (arena?.battleCd) BATTLE_COOLDOWN = arena.battleCd;
+  if (arena?.battleHeals?.moves) COUNTED_HEALS = new Set(arena.battleHeals.moves);
+  if (arena?.battleHeals?.max > 0) BATTLE_HEALS = arena.battleHeals.max;
+}
 const STATUS = {
   par: { gcdMult: 1.5, fail: 0.25 }, brn: { tick: 1 / 16, physMult: 0.5 }, psn: { tick: 1 / 16 },
   tox: { tick: 1 / 32, rampMax: 5 }, conf: { selfHit: 0.33 }, attract: { fail: 0.25 }, immuneSeconds: 8,
@@ -1320,6 +1328,9 @@ function analyzeFillers(mode, shownMoves, pool, rawEval, usesByName = null) {
 
 // Refines a Hunt moveset directly against the real scoreHunt simulation (groupFight), covering both
 // early bands (critical for C/D Pokémon) and late bands (S/A/B), with memoization.
+// Climb limits: rounds per start, and hunts per band shared between the starts.
+const SEARCH_ROUNDS = 6;
+const SEARCH_ANCHORS = 6;
 function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats, types, huntBandsList = null) {
   const fastLevels = new Set([50, 100, 150, 225, 275, 300, 450, 500]);
   const fastPlan = {
@@ -1331,9 +1342,10 @@ function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats
   // winners (XP, ₽, balance) of the current moveset plus the top 2 candidates. The candidates alone are
   // often all out of reach and turned the search away from the best moves (Hariyama without Earthquake).
   const exactPlan = huntBandsList ? { bands: huntBandsList, exact: true } : null;
+  const rowCache = new Map();
   const planAround = list => {
     const keys = list.filter(move => move.kind === 'damage').map(move => move.key);
-    const exact = scoreHunt(data, species, keys, exactPlan);
+    const exact = scoreHunt(data, species, keys, exactPlan, false, rowCache);
     const picked = pickHunts(list, types, neutralStats, huntBandsList);
     return {
       score: exact.score,
@@ -1351,7 +1363,7 @@ function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats
   const evalFast = list => {
     const damage = list.filter(move => move.kind === 'damage');
     const id = damage.map(move => move.key).sort().join('|');
-    if (!cache.has(id)) cache.set(id, scoreHunt(data, species, damage.map(move => move.key), searchPlan).score);
+    if (!cache.has(id)) cache.set(id, scoreHunt(data, species, damage.map(move => move.key), searchPlan, false, rowCache).score);
     return cache.get(id);
   };
   const costOf = list => list.reduce((sum, move) => sum + (move.machineCost ?? 0), 0);
@@ -1361,57 +1373,97 @@ function refineHuntMoveset(data, species, initialMoves, pool, plan, neutralStats
     * neutralStats[move.category === 'physical' ? 'atk' : 'spa'] / Math.max(gcd, move.cast, move.cooldown);
   const sorted = [...allDamage].sort((a, b) => rankScore(b) - rankScore(a));
   const areaBest = allDamage.filter(move => move.targets >= 1.5).sort((a, b) => rankScore(b) - rankScore(a));
-  const damagePool = [...new Set([...sorted.slice(0, 12), ...areaBest.slice(0, 6), ...allDamage.filter(move => move.airborne)])];
+  // The hardest single uses too: a move with a long cooldown ranks low per second, but a pack that falls in one
+  // use less can be what opens a band (Fire Blast on Blissey, 2026-12-26).
+  const useScore = move => rankScore(move) * Math.max(gcd, move.cast, move.cooldown);
+  const hardest = [...allDamage].sort((a, b) => useScore(b) - useScore(a));
+  const damagePool = [...new Set([...sorted.slice(0, 12), ...areaBest.slice(0, 6), ...hardest.slice(0, 6), ...allDamage.filter(move => move.airborne)])];
 
-  let current = initialMoves.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang && !move.needsSleep);
-  if (!current.length) current = damagePool.slice(0, 1);
-  let around = exactPlan ? planAround(current) : null;
-  let best = around ? { list: current, score: around.score, plan: around.plan } : null;
-  if (around) searchPlan = fastOf(around.plan);
-  let bestScore = evalFast(current);
-
-  for (let round = 0; round < 3; round++) {
-    let improved = null;
-    if (current.length > 1) {
-      for (let i = 0; i < current.length; i++) {
-        const trial = current.filter((_, idx) => idx !== i);
-        const score = evalFast(trial);
-        const savedCost = current[i].machineCost ?? 0;
-        const needed = bestScore * (1 - savedCost + 0.002);
-        if (score >= needed && (!improved || score > improved.score)) {
-          improved = { list: trial, score };
+  // One hill climb: swaps, additions and removals of one move, on the hunts of searchPlan, re-anchored on the
+  // winners of each new moveset. Returns the moveset with the best exact score it went through.
+  const netOf = (list, score) => score * (1 - costOf(list));
+  // Hunts that won a band for any moveset tried so far, by level: a moveset is also judged on hunts that only
+  // other movesets had reached.
+  const anchors = new Map();
+  let allBands = false;
+  const anchorOn = full => {
+    for (const band of full.bands) {
+      const known = anchors.get(band.level) ?? new Map();
+      for (const target of band.hunts) if (known.size < SEARCH_ANCHORS) known.set(target.hunt.id, target);
+      anchors.set(band.level, known);
+    }
+    searchPlan = { bands: (allBands ? full : fastOf(full)).bands.map(band => ({
+      ...band, hunts: [...new Map([...band.hunts.map(item => [item.hunt.id, item]), ...anchors.get(band.level)]).values()],
+    })) };
+    cache.clear();
+  };
+  const climb = start => {
+    let current = start;
+    let around = exactPlan ? planAround(current) : null;
+    let best = around ? { list: current, score: around.score, plan: around.plan } : null;
+    if (around) anchorOn(around.plan);
+    let bestScore = evalFast(current);
+    for (let round = 0; round < SEARCH_ROUNDS; round++) {
+      let improved = null;
+      if (current.length > 1) {
+        for (let i = 0; i < current.length; i++) {
+          const trial = current.filter((_, idx) => idx !== i);
+          const score = evalFast(trial);
+          const savedCost = current[i].machineCost ?? 0;
+          const needed = bestScore * (1 - savedCost + 0.002);
+          if (score >= needed && (!improved || score > improved.score)) improved = { list: trial, score };
         }
       }
-    }
-    const slots = current.length < 4 ? [current.length, ...current.map((_, i) => i)] : current.map((_, i) => i);
-    for (const cand of damagePool) {
-      if (current.includes(cand)) continue;
-      for (const slot of slots) {
-        const trial = slot === current.length ? [...current, cand] : current.map((m, i) => (i === slot ? cand : m));
-        const extraCost = Math.max(0, costOf(trial) - costOf(current));
-        const score = evalFast(trial);
-        if (score > bestScore * (1 + extraCost + 0.005) && (!improved || score > improved.score)) {
-          improved = { list: trial, score };
+      const slots = current.length < 4 ? [current.length, ...current.map((_, i) => i)] : current.map((_, i) => i);
+      for (const cand of damagePool) {
+        if (current.includes(cand)) continue;
+        for (const slot of slots) {
+          const trial = slot === current.length ? [...current, cand] : current.map((m, i) => (i === slot ? cand : m));
+          const extraCost = Math.max(0, costOf(trial) - costOf(current));
+          const score = evalFast(trial);
+          if (score > bestScore * (1 + extraCost + 0.005) && (!improved || score > improved.score)) improved = { list: trial, score };
         }
       }
+      if (!improved) break;
+      current = improved.list;
+      bestScore = improved.score;
+      if (exactPlan) {
+        // Re-anchor on the new moveset's winners; keep the moveset with the best exact score.
+        around = planAround(current);
+        if (netOf(current, around.score) > netOf(best.list, best.score)) best = { list: current, score: around.score, plan: around.plan };
+        anchorOn(around.plan);
+        bestScore = evalFast(current);
+      }
     }
-    if (!improved) break;
-    current = improved.list;
-    bestScore = improved.score;
-    if (exactPlan) {
-      // Re-anchor on the new moveset's winners; keep the moveset with the best exact score.
-      around = planAround(current);
-      if (around.score > best.score) best = { list: current, score: around.score, plan: around.plan };
-      searchPlan = fastOf(around.plan);
-      cache.clear();
-      bestScore = evalFast(current);
-    }
+    return best ?? { list: current, score: bestScore, plan: null };
+  };
+
+  const usable = initialMoves.filter(move => move.kind === 'damage' && !move.fixed && !move.superFang && !move.needsSleep);
+  const starts = [usable.length ? usable : damagePool.slice(0, 1)];
+  if (exactPlan) {
+    // A single start stops at the nearest good moveset (2026-12-25: Starmie without Psychic scored 66.7 instead
+    // of 77.1, and any small change of the rules moved tiers at random). The others: the strongest move of each
+    // type, the strongest moves per second and per use, and the widest ones.
+    const byType = [...new Map([...sorted].reverse().map(move => [move.type, move])).values()].sort((x, y) => rankScore(y) - rankScore(x));
+    starts.push(byType.slice(0, 4), sorted.slice(0, 4), areaBest.slice(0, 4), hardest.slice(0, 4));
   }
-  if (best) current = best.list;
+  const tried = new Set();
+  let best = null;
+  const consider = start => {
+    const id = start.map(move => move.key).sort().join('|');
+    if (!start.length || tried.has(id)) return;
+    tried.add(id);
+    const found = climb(start);
+    if (!best || netOf(found.list, found.score) > netOf(best.list, best.score)) best = found;
+  };
+  for (const start of starts) consider(start);
+  // Once more from the winner, now on every band and judged on the hunts every start reached.
+  if (exactPlan) { allBands = true; tried.clear(); consider(best.list); }
+  let current = best.list;
 
   // Verify against the winners plan of the chosen moveset (exact winners + top candidates) before the exact final score.
-  const finalPlan = best ? best.plan : plan;
-  const evalOn = huntPlan => list => scoreHunt(data, species, list.filter(move => move.kind === 'damage').map(move => move.key), huntPlan).score;
+  const finalPlan = best.plan ?? plan;
+  const evalOn = huntPlan => list => scoreHunt(data, species, list.filter(move => move.kind === 'damage').map(move => move.key), huntPlan, false, rowCache).score;
   const fullEval = evalOn(finalPlan);
   // Whether a move (or a machine's 3%) is worth keeping is decided on the exact score when there is one.
   const dropEval = exactPlan ? evalOn(exactPlan) : fullEval;
@@ -1556,12 +1608,23 @@ function huntEfficiency(row) {
   return headroom * (HITS_ZERO - row.hits) / (HITS_ZERO - HITS_FULL);
 }
 
-function scoreHunt(data, species, moves, plan, trackMoves = false) {
+// rowCache: optional Map shared by the calls of one search; the same moveset against the same hunt comes back
+// in many plans. Without trackMoves only.
+function scoreHunt(data, species, moves, plan, trackMoves = false, rowCache = null) {
   const form = { id: species.id, base: species.stats, types: species.types.map(typeKey) };
   let value = 0;
+  const movesKey = rowCache && [...moves].sort().join('|');
   const bands = plan.bands.map(band => {
     const mon = makeMon(data, { dex: form.id, level: band.level, moves, species: form });
     const evalOne = target => {
+      const cacheKey = rowCache && band.level + ':' + target.hunt.id + ':' + movesKey;
+      const known = rowCache?.get(cacheKey);
+      if (known) return known;
+      const result = evalFresh(target);
+      rowCache?.set(cacheKey, result);
+      return result;
+    };
+    const evalFresh = target => {
       const row = estimateHunt(data, mon, target.hunt, { trackMoves });
       const eff = huntEfficiency(row);
       const effXp = row.xpHour * eff;
@@ -1985,6 +2048,7 @@ export function typicalWild(rows, hunts) {
 // damage per second, score and tier against that boss). Only the page uses it (slow: one search per boss).
 // Everything one species profile needs (rules, move pools). Sets huntWild, the wild one of the quick search.
 function guideSetup(rows, { megaForms = [], competitive = null, machines = [], focusPunchFails = false, exclude = null, keepPools = false, snapshot = null, hunts = snapshot?.hunts ?? null, huntData = snapshot ? buildHuntData(snapshot, CHART) : null, bosses = null } = {}) {
+  useArenaRules(snapshot?.league?.arena);
   const rules = { focusPunchFails, keepPools, huntData, huntBands: huntData ? huntBands(huntData) : null,
     huntCombos: hunts ? huntCombos(rows, hunts, megaForms) : null,
     bosses: bosses ? bosses.map(boss => ({ id: boss.id, target: bossTarget(rows.find(row => row.id === boss.dex)) })) : null };
@@ -2102,7 +2166,7 @@ export function buildGuide(rows, options = {}) {
 }
 
 // Simulators for auditar-tierlist.mjs (looks for moves that add far more together than alone).
-export const INTERNALS = { simulatePve, simulatePvp, simulateBoss, scoreHunt, classify, typeKey, CHART };
+export const INTERNALS = { simulatePve, simulatePvp, simulateBoss, scoreHunt, huntBands, classify, typeKey, CHART };
 
 export const LEAGUE_COMBAT = {
   classify, makeFighter, rng, stage, stageMult, accuracyMult, applyEffect, majorActive, isBoost,
