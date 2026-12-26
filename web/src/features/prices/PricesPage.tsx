@@ -11,9 +11,10 @@ import { artUrl } from '@/lib/sprites';
 import { readStorage, writeStorage } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import {
-  DEFAULT_FILTERS, ENOUGH, HAS_SERVER, IV_CLASSES, IV_MAX, buildRows, classRange, priceShort, priceText, speciesName, usePrices,
+  DEFAULT_FILTERS, ENOUGH, HAS_SERVER, IV_CLASSES, IV_MAX, buildRows, classRange, rangeText, speciesName, usePrices,
   type Currency, type PriceFilters, type PriceRow, type SortKey, type Summary, type Variant,
 } from './data';
+import { GemQuoteProvider, PriceValue } from './GemPrice';
 import { PriceDetail, type OpenPrice } from './PriceDetail';
 
 const STORE = 'pafk-precos';
@@ -40,6 +41,10 @@ function readLink(query: string) {
 }
 
 export function PricesPage({ query }: { query: string }) {
+  return <GemQuoteProvider><Prices query={query} /></GemQuoteProvider>;
+}
+
+function Prices({ query }: { query: string }) {
   const { sales, asks, server, connected, loading, reload } = usePrices();
   const [filters, setFilters] = useState(loadFilters);
   const [open, setOpen] = useState<OpenPrice | null>(null);
@@ -124,16 +129,17 @@ function Toolbar({ filters, set }: { filters: PriceFilters; set: (patch: Partial
   );
 }
 
-const range = (item: Summary, currency: Currency) => `${plural(item.count, 'venda', 'vendas')}${item.count > 1 ? `, de ${priceText(item.low, currency)} a ${priceText(item.high, currency)} na faixa comum` : ''}`;
+const range = (item: Summary, currency: Currency) => `${plural(item.count, 'venda', 'vendas')}${item.count > 1 ? `, de ${rangeText(item.low, item.high, currency)} na faixa comum` : ''}`;
 
 /** Typical price of one column. Few sales make it light and italic, so weight says how much to trust it. */
-function Price({ item, currency }: { item: Summary | null; currency: Currency }) {
+function Price({ item, currency, end }: { item: Summary | null; currency: Currency; end?: boolean }) {
   if (!item) return <span className="text-muted-foreground/50" aria-label="Sem vendas">—</span>;
   const few = item.count < ENOUGH;
   return (
-    <span title={range(item, currency)} className={cn('text-[15px] tabular-nums', few ? 'text-muted-foreground italic' : 'font-bold')}>
-      {priceShort(item.median, currency)}{few && <span className="sr-only"> (poucas vendas)</span>}
-    </span>
+    <>
+      <PriceValue value={item.median} currency={currency} few={few} end={end} title={range(item, currency)} className="text-[15px]" />
+      {few && <span className="sr-only"> (poucas vendas)</span>}
+    </>
   );
 }
 
@@ -175,8 +181,8 @@ function PriceTable({ rows, currency, sort, setSort, onOpen }: {
                     <button type="button" className="cursor-pointer rounded text-left text-[15px] font-bold whitespace-normal outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{row.name}</button>
                   </div>
                 </TableCell>
-                {row.classes.map((item, index) => <TableCell key={index} className="text-right"><Price item={item} currency={currency} /></TableCell>)}
-                <TableCell className="border-l text-right" onClick={event => { event.stopPropagation(); show(row.shiny ? 'shiny' : undefined); }}><Price item={row.shiny} currency={currency} /></TableCell>
+                {row.classes.map((item, index) => <TableCell key={index} className="text-right"><Price item={item} currency={currency} end /></TableCell>)}
+                <TableCell className="border-l text-right" onClick={event => { event.stopPropagation(); show(row.shiny ? 'shiny' : undefined); }}><Price item={row.shiny} currency={currency} end /></TableCell>
                 <TableCell className="border-l pr-4 text-right tabular-nums">
                   <div>{integer.format(row.count)}</div>
                   <div className="text-xs text-muted-foreground">{timeAgo(row.latest * 1000)}</div>

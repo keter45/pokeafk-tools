@@ -47,8 +47,12 @@ function short(value: number) {
   }
   return integer.format(Math.round(value));
 }
-export const priceText = (value: number, currency: Currency) => (currency === 'money' ? '₽' + short(value) : short(value) + (value === 1 ? ' gema' : ' gemas'));
+/** Gems are small numbers: written in full up to a million, as in the game (1.900). */
+export const gemsText = (value: number) => (value < 1e6 ? integer.format(Math.round(value)) : short(value));
+export const priceText = (value: number, currency: Currency) => (currency === 'money' ? '₽' + short(value) : gemsText(value) + (Math.round(value) === 1 ? ' gema' : ' gemas'));
 export const priceShort = (value: number, currency: Currency) => (currency === 'money' ? '₽' + short(value) : short(value));
+
+export const rangeText = (low: number, high: number, currency: Currency) => `${currency === 'gems' ? gemsText(low) : priceText(low, currency)} a ${priceText(high, currency)}`;
 
 const formId = (sale: Sale) => (sale.form && HUNT.species[`${sale.dex}-${sale.form}`] ? `${sale.dex}-${sale.form}` : String(sale.dex));
 function nameOf(sale: Sale) {

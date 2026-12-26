@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { IV_CLASSES, IV_MAX, classOf, priceShort, priceText, summarize, valueOf, type Currency, type Sale } from './data';
+import { IV_CLASSES, IV_MAX, classOf, priceShort, summarize, valueOf, type Currency, type Sale } from './data';
+import { PriceValue } from './GemPrice';
 
 const HEIGHT = 240;
 const PAD = { top: 14, right: 14, bottom: 28, left: 62 };
@@ -111,8 +112,8 @@ export function PriceChart({ sales, currency, axis, iv }: { sales: Sale[]; curre
       </p>
       {hit && (
         <div role="status" className="pointer-events-none absolute z-10 grid w-40 gap-0.5 rounded-lg border bg-popover px-3 py-2 text-xs shadow-md"
-          style={{ left: Math.max(0, Math.min(width - 160, x(at(hit)) - 80)), top: y(values[active!]) > 100 ? y(values[active!]) - 82 : y(values[active!]) + 14 }}>
-          <b className="text-sm tabular-nums">{priceText(values[active!], currency)}</b>
+          style={{ left: Math.max(0, Math.min(width - 160, x(at(hit)) - 80)), top: y(values[active!]) > 116 ? y(values[active!]) - (currency === 'gems' ? 98 : 82) : y(values[active!]) + 14 }}>
+          <PriceValue value={values[active!]} currency={currency} className="text-sm" />
           <span className="tabular-nums">IV {hit.iv}{hit.level ? ` · Nv. ${hit.level}` : ''}</span>
           <span className="text-muted-foreground tabular-nums">{full.format(hit.at * 1000)}</span>
         </div>

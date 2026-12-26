@@ -12,9 +12,10 @@ import { artUrl } from '@/lib/sprites';
 import { cn } from '@/lib/utils';
 import { priceEstimate } from '../../../../modelo/precos.mjs';
 import {
-  ENOUGH, IV_CLASSES, IV_MAX, askedOf, classOf, classRange, keyOf, priceText, summarize, summaryOf, valueOf, variantOf,
+  ENOUGH, IV_CLASSES, IV_MAX, askedOf, classOf, classRange, keyOf, priceText, rangeText, summarize, summaryOf, valueOf, variantOf,
   type Currency, type PriceRow, type Sale, type Summary, type Variant,
 } from './data';
+import { PriceValue } from './GemPrice';
 import { PriceChart, type Axis } from './PriceChart';
 
 const FIRST = 8;
@@ -112,7 +113,7 @@ function VariantPrices({ row, variant, list, sales, asks, currency, startIv }: {
             <TableBody>
               {filtered.slice(0, shown).map(sale => (
                 <TableRow key={sale.id}>
-                  <TableCell className="font-semibold tabular-nums">{priceText(valueOf(sale, currency), currency)}</TableCell>
+                  <TableCell><PriceValue value={valueOf(sale, currency)} currency={currency} /></TableCell>
                   <TableCell className="tabular-nums" title={sale.ivs ? `HP, Atq, Def, Atq. Esp., Def. Esp., Vel: ${sale.ivs.join(', ')}` : undefined}>
                     {sale.iv}
                     {refined && sale.shiny && <Badge variant="outline" className="ml-1.5 border-shiny/50 text-shiny">✨ Shiny</Badge>}
@@ -162,13 +163,13 @@ function Classes({ classes, currency, selected, mine, onSelect }: {
               <span className="flex items-center gap-1.5 text-sm font-semibold">{IV_CLASSES[index].name}{mine === index && <Badge className="h-4.5 px-1.5 text-[10px]">Seu</Badge>}</span>
               <span className="text-xs text-muted-foreground tabular-nums">{classRange(index)}</span>
             </span>
-            <span className="relative h-5" aria-hidden title={`Faixa comum: ${priceText(item.low, currency)} a ${priceText(item.high, currency)}`}>
+            <span className="relative h-5" aria-hidden title={`Faixa comum: ${rangeText(item.low, item.high, currency)}`}>
               <span className="absolute inset-x-0 top-1/2 h-px bg-border" />
               <span className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full bg-primary/30" style={{ left: `${at(item.low)}%`, width: `${at(item.high) - at(item.low)}%` }} />
               <span className="absolute top-1/2 size-3 -translate-1/2 rounded-full border-2 border-card bg-primary" style={{ left: `${at(item.median)}%` }} />
             </span>
             <span className="grid min-w-24 justify-items-end">
-              <b className="tabular-nums">{priceText(item.median, currency)}</b>
+              <PriceValue value={item.median} currency={currency} end />
               <span className={cn('text-xs tabular-nums', item.count < ENOUGH ? 'font-medium text-mid' : 'text-muted-foreground')}>{item.count < ENOUGH && 'só '}{plural(item.count, 'venda', 'vendas')}</span>
             </span>
           </button>
@@ -195,8 +196,8 @@ function Estimator({ row, shiny, form, sales, currency, iv, setIv }: {
         </div>
         <p className="grid sm:min-w-44 sm:justify-items-end" aria-live="polite">
           <span className="text-xs font-medium text-muted-foreground">Vendido por cerca de</span>
-          <span className="text-3xl font-extrabold tabular-nums">{result ? priceText(result.median, currency) : 'Sem vendas'}</span>
-          {result && result.count > 1 && <span className="text-sm text-muted-foreground tabular-nums">{priceText(result.low, currency)} a {priceText(result.high, currency)}</span>}
+          {result ? <PriceValue value={result.median} currency={currency} big className="text-3xl sm:justify-items-end" /> : <span className="text-3xl font-extrabold">Sem vendas</span>}
+          {result && result.count > 1 && <span className="text-sm text-muted-foreground tabular-nums">{rangeText(result.low, result.high, currency)}</span>}
         </p>
       </div>
       <p className="text-xs text-muted-foreground tabular-nums">
