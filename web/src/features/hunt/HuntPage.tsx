@@ -11,6 +11,7 @@ import { integer } from '@/lib/format';
 import { iconUrl } from '@/lib/sprites';
 import { FARMS, REGIONS } from '../farms/data';
 import { LIST } from '../tierlist/data';
+import { useShinyPrices } from '../prices/shiny';
 import { HUNT, huntLearnable, huntTargetByDex, huntTargetSpecies } from './data';
 import { FormPanel } from './FormPanel';
 import { HuntTable, Picks } from './HuntResults';
@@ -23,7 +24,7 @@ import { HUNT_IVS, NATURE_NAMES, fromQuery, loadForm, saveForm, speciesOf, withM
 import { TargetCompareCard } from './TargetCompareCard';
 
 const HUNT_REGIONS = Object.keys(REGIONS).filter(region => HUNT.hunts.some(hunt => hunt.region === region));
-const SORTS: [HuntSort, string][] = [['xp', 'Mais XP por hora'], ['gold', 'Mais ₽/h (líquido)'], ['shiny', 'XP + shiny S/A'], ['safe', 'Menos dano'], ['fast', 'Abate mais rápido']];
+const SORTS: [HuntSort, string][] = [['xp', 'Mais XP por hora'], ['gold', 'Mais ₽/h (líquido)'], ['shiny', 'XP + shiny'], ['safe', 'Menos dano'], ['fast', 'Abate mais rápido']];
 const LOSSES = [0.25, 0.5, 1, 1.5, 2];
 
 // Shiny S/A tier per wild dex, to show a subtle hint in the target Pokémon picker.
@@ -120,10 +121,11 @@ export function HuntPage({ query }: { query: string }) {
   const deferred = useDeferredValue(form);
   const deferredQuery = useDeferredValue(searchQuery);
   const { simulation, running, progress } = useHuntSimulation(species, form);
-  const result = useMemo(() => (simulation ? huntResult(simulation.rows, deferred, deferredQuery) : null), [simulation, deferred, deferredQuery]);
+  const prices = useShinyPrices();
+  const result = useMemo(() => (simulation ? huntResult(simulation.rows, deferred, prices, deferredQuery) : null), [simulation, deferred, prices, deferredQuery]);
   const targetRows = useMemo(
-    () => (simulation && deferred.targetDex ? targetHuntRows(simulation.rows, deferred, deferred.targetDex) : []),
-    [simulation, deferred],
+    () => (simulation && deferred.targetDex ? targetHuntRows(simulation.rows, deferred, prices, deferred.targetDex) : []),
+    [simulation, deferred, prices],
   );
   const targetRow = useMemo(
     () => (targetRows.length ? targetRows.find(row => row.hunt.id === deferred.targetHunt) ?? targetRows[0] : null),
@@ -242,6 +244,7 @@ export function HuntPage({ query }: { query: string }) {
                     sortMode={sortMode}
                     maxLoss={deferred.maxLoss}
                     dropBonus={deferred.dropBonus ?? 0}
+                    prices={prices}
                     findingTarget={findingTarget}
                     onPickHunt={huntId => update({ targetHunt: huntId })}
                     onClear={() => update({ targetDex: null, targetHunt: '' })}
@@ -253,7 +256,7 @@ export function HuntPage({ query }: { query: string }) {
                     search={search}
                     form={form}
                     bestXp={result.best?.xpHour ?? 0}
-                    bestGold={(result.bestGold ?? result.best)?.netGoldHour ?? 0}
+                    bestGold={result.maxLoot}
                     targetRow={targetRow}
                     onUse={moves => update({ moves })}
                   />
@@ -264,9 +267,9 @@ export function HuntPage({ query }: { query: string }) {
                   {form.region !== 'all' && ' em ' + REGIONS[form.region]}
                   {form.onlyOk && result.total > result.recommended && ' (ocultando ' + integer.format(result.total - result.recommended) + ' não recomendadas)'}
                 </p>
-                <Picks result={result} maxLoss={deferred.maxLoss} dropBonus={deferred.dropBonus ?? 0} />
+                <Picks result={result} maxLoss={deferred.maxLoss} dropBonus={deferred.dropBonus ?? 0} prices={prices} />
                 {result.rows.length > 0 && (
-                  <HuntTable result={result} shown={deferred.shown} maxLoss={deferred.maxLoss} dropBonus={deferred.dropBonus ?? 0}
+                  <HuntTable result={result} shown={deferred.shown} maxLoss={deferred.maxLoss} dropBonus={deferred.dropBonus ?? 0} prices={prices}
                     sort={form.sort} highlightHuntId={targetRow?.hunt.id} onSort={sort => update({ sort })} onMore={() => update({ shown: form.shown + 30 })} />
                 )}
               </div>

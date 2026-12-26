@@ -84,7 +84,11 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
           <li>Se o mesmo método encontra várias formas válidas, somamos as capturas por hora de cada uma. Dividimos 1 por essa soma para estimar as horas até uma captura.</li>
           <li>No empate, a forma menos evoluída vem primeiro.</li>
           <li>A estimativa exclui boosts de shiny e hunts de Nightmare.</li>
-        </ul>`),
+        </ul>`)
+        + topic('Quanto o shiny vale',
+          formulas(['₽ por hora', 'preço de venda × 0,95 ÷ horas por captura, somando os shinies do mesmo método']),
+          '<p>O preço é a mediana das vendas do <strong>Histórico do mercado</strong>, só de shinies sem Boost nem Star Sign e com IV perto de 139, o normal de um recém-capturado. Vendas em gemas viram ₽ pela última cotação lida. Os 5% são a taxa do mercado, e o custo das AFK Balls não é descontado.</p>',
+          '<p>Com menos de 3 vendas o preço aparece, mas não entra no ₽ por hora.</p>'),
     },
     hunt: {
       lead: 'Simule o seu Pokémon para comparar XP/h, ₽/h, golpes por abate e vida perdida nas hunts.',
@@ -104,9 +108,12 @@ export function helpPages(repo, { shinyPerHour, outlandMult, afkValue }) {
           '<p>Testa a troca de um golpe por vez para aumentar o XP/h (ou ₽/h líquido, quando ordenado por ₽/h) das hunts recomendadas. Um golpe novo de HM ou TM rara precisa render mais de 3% de ganho. Uma Mini TM precisa render mais de 1%.</p>')
         + topic('Caçar um Pokémon alvo',
           '<p>Em <strong>Caçar Pokémon alvo</strong> você escolhe um selvagem específico (ou busca pela evolução dele). A tela compara a melhor hunt onde ele aparece com a melhor hunt sugerida para o seu Pokémon — mostrando o ganho ou a perda em <strong>XP/h</strong>, <strong>₽/h líquido</strong>, golpes por abate e vida perdida — e libera o botão <strong>Achar melhor moveset</strong> focado exatamente nessa hunt.</p>')
-        + topic('Ordenação XP + shiny S/A',
-          formulas(['Pontuação', 'fração do melhor XP/h + 0,4 × fração do melhor ritmo de captura']),
-          '<p>Para calcular o ritmo de captura, cada shiny S vale 1 e cada shiny A vale 0,6.</p>')
+        + topic('Ordenação XP + shiny',
+          formulas(['Pontuação', 'fração do melhor XP/h + 0,4 × nota dos shinies'],
+            ['Nota dos shinies', 'metade pelo ritmo de captura dos shinies S e A, metade pelo ₽/h de vender os shinies da hunt']),
+          '<p>No ritmo de captura, cada shiny S vale 1 e cada shiny A vale 0,6. Quando os shinies S e A da hunt não têm venda gravada, a nota usa só o ritmo.</p>')
+        + topic('Valor dos shinies',
+          '<p>O preço vem das vendas do <strong>Histórico do mercado</strong>. A média de ₽/h com a venda dos shinies entra na coluna ₽/h, na ordenação por ₽/h e no destaque de mais ₽. Supõe AFK Ball e VIP, já com os 5% de taxa e sem descontar o custo das AFK Balls. Não muda quais hunts são recomendadas: o Pokémon continua precisando aguentar a caça.</p>')
         + reference('caca-do-jogo.md', 'Simulação de bandos, fórmulas do jogo e limites do modelo'),
     },
     league: {

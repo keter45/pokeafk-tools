@@ -6,6 +6,7 @@ import { TierBadge } from '@/components/tier-badge';
 import { decimal, hoursText, integer, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { MODE_NAMES } from '../tierlist/data';
+import { goldHourText, salesText, shinyPriceText, shinyValueLines, type ShinyPrices } from '../prices/shiny';
 import { METHODS, REGIONS, entryOf, generalTier, stageText, type FarmFinal, type FarmHunt, type FarmTarget, type Method } from './data';
 
 const METHOD_ICONS: Record<Method, typeof Fish> = { land: Footprints, surf: Waves, old: Fish, good: Fish, super: Fish };
@@ -95,8 +96,10 @@ export function TimeBar({ hours, max, className }: { hours: number | null; max: 
 }
 
 /** The wild forms that count in an option, each with what the old tooltip hid: pace, levels and price. */
-export function TargetFacts({ target, many }: { target: FarmTarget; many: boolean }) {
+export function TargetFacts({ target, many, prices }: { target: FarmTarget; many: boolean; prices: ShinyPrices }) {
   const levels = target.levels[0] === target.levels[1] ? target.levels[0] : target.levels.join('–');
+  const price = prices.priceOf(target.dex);
+  const final = target.final.id !== target.dex ? prices.priceOf(Number(target.final.id)) : null;
   return (
     <div className="grid gap-0.5 text-xs">
       <div className="flex flex-wrap items-baseline gap-x-1.5">
@@ -109,6 +112,12 @@ export function TargetFacts({ target, many }: { target: FarmTarget; many: boolea
         <span>1 shiny a cada ~{decimal.format(target.hours)} h</span>
         {target.shinyPrice && <span>Captura ₽{integer.format(target.shinyPrice)}</span>}
       </div>
+      {(price || final) && (
+        <div className="flex flex-wrap gap-x-2 tabular-nums">
+          {price && <span><span className="text-muted-foreground">Vende por </span><b className={GOLD_TEXT}>{shinyPriceText(price)}</b><span className="text-muted-foreground"> · {salesText(price)}</span></span>}
+          {final && <span><span className="text-muted-foreground">{target.final.name} </span><b className={GOLD_TEXT}>{shinyPriceText(final)}</b><span className="text-muted-foreground"> · {salesText(final)}</span></span>}
+        </div>
+      )}
     </div>
   );
 }
@@ -116,6 +125,24 @@ export function TargetFacts({ target, many }: { target: FarmTarget; many: boolea
 /** The fastest form of an option: its AFK Balls and the form's name. */
 export const mainTarget = (hunt: FarmHunt) =>
   [...hunt.targets].sort((a, b) => (a.catchHours ?? Infinity) - (b.catchHours ?? Infinity))[0];
+
+export const GOLD_TEXT = 'text-[#945600] dark:text-[#f2c14e]';
+
+/** What the shiny sells for and, below, the ₽ per hour of the whole option. Light italic = few sales. */
+export function ShinyWorth({ hunt, prices, gold, className }: { hunt: FarmHunt; prices: ShinyPrices; gold: number; className?: string }) {
+  const target = mainTarget(hunt);
+  const price = prices.priceOf(target.dex);
+  if (!price) return <span className={cn('text-muted-foreground/50', className)} aria-label="Sem vendas gravadas">—</span>;
+  return (
+    <InfoTip content={<TipBody title={'Shiny de ' + target.name} lines={[...shinyValueLines(prices, target.dex, target.catchHours),
+      price.few ? 'Poucas vendas: o preço pode enganar.' : '', 'Vendas de shiny com IV de recém-capturado (133 em diante).']} />}>
+      <button type="button" data-tip className={cn('inline-grid cursor-help rounded-md text-left tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring', className)}>
+        <span className={cn('text-base', price.few ? 'text-muted-foreground italic' : 'font-bold ' + GOLD_TEXT)}>{shinyPriceText(price)}{price.few && <span className="sr-only"> (poucas vendas)</span>}</span>
+        {gold > 0 && <span className="text-xs text-muted-foreground">{goldHourText(gold)}</span>}
+      </button>
+    </InfoTip>
+  );
+}
 
 export function TimeTip({ children }: { children: ReactNode }) {
   return (

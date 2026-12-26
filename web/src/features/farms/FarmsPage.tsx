@@ -17,13 +17,14 @@ import { cn } from '@/lib/utils';
 import { LIST } from '../tierlist/data';
 import {
   DEFAULT_FILTERS, FARM_REGIONS, FARM_TIERS, REGIONS, filterFarms, meta,
-  type FarmFilters, type FarmHunt, type FarmRow, type MethodFilter, type SortKey,
+  type FarmFilters, type FarmHunt, type FarmRow, type FarmWorth, type MethodFilter, type SortKey,
 } from './data';
-import { Finals, HuntMeta, LevelTag, TargetFacts, TimeBar, TimeTip, mainTarget } from './parts';
+import { goldHourText, shinyGold, useShinyPrices, type ShinyPrices } from '../prices/shiny';
+import { Finals, GOLD_TEXT, HuntMeta, LevelTag, ShinyWorth, TargetFacts, TimeBar, TimeTip, mainTarget } from './parts';
 
 const STORE = 'pafk-beta-farms';
 const LEVELS = [50, 100, 150, 200, 300];
-const SORTS: Record<SortKey, string> = { tier: 'Tier e tempo', level: 'Menor nível', levelDesc: 'Maior nível', time: 'Menor tempo', afk: 'Menos AFK Balls', name: 'Nome' };
+const SORTS: Record<SortKey, string> = { tier: 'Tier e tempo', level: 'Menor nível', levelDesc: 'Maior nível', time: 'Menor tempo', afk: 'Menos AFK Balls', name: 'Nome', gold: 'Mais ₽ por hora', value: 'Shiny mais caro' };
 const METHOD_FILTERS: Record<MethodFilter, string> = { all: 'Qualquer método', land: 'Terra', surf: 'Surf', rod: 'Vara (qualquer)' };
 
 function loadFilters(): FarmFilters {
@@ -52,7 +53,13 @@ export function FarmsPage() {
   const [open, setOpen] = useState<Set<number>>(() => new Set());
   useEffect(() => writeStorage(STORE, { ...filters, query: '', general: true }), [filters]);
   const set = <K extends keyof FarmFilters>(key: K, value: FarmFilters[K]) => setFilters(current => ({ ...current, [key]: value }));
-  const rows = useMemo(() => filterFarms(filters), [filters]);
+  const prices = useShinyPrices();
+  const worth = useMemo((): FarmWorth => ({
+    price: hunt => prices.priceOf(mainTarget(hunt).dex)?.median ?? 0,
+    gold: hunt => hunt.targets.reduce((sum, target) => sum + shinyGold(prices, target.dex, target.catchHours), 0),
+  }), [prices]);
+  const market = prices.ready ? { prices, gold: worth.gold } : null;
+  const rows = useMemo(() => filterFarms(filters, worth), [filters, worth]);
   const options = rows.reduce((sum, row) => sum + row.hunts.length, 0);
   const maxHours = Math.max(0, ...rows.map(row => row.best.catchHours ?? 0));
   const fastest = rows.reduce<number | null>((min, row) => (row.best.catchHours && (min === null || row.best.catchHours < min) ? row.best.catchHours : min), null);
@@ -73,26 +80,28 @@ export function FarmsPage() {
         </dl>
       </div>
 
-      <Toolbar filters={filters} set={set} />
+      <Toolbar filters={filters} set={set} priced={prices.ready} />
       <Applied filters={filters} set={set} reset={() => setFilters({ ...DEFAULT_FILTERS })} />
 
       {rows.length === 0 ? (
         <EmptyState message="Nenhuma hunt com esses filtros." onAction={() => setFilters({ ...DEFAULT_FILTERS })} />
       ) : (
         <>
-          <FarmTable rows={rows} sort={filters.sort} setSort={sort => set('sort', sort)} maxHours={maxHours} open={open} toggle={toggle} />
+          <FarmTable rows={rows} sort={filters.sort} setSort={sort => set('sort', sort)} maxHours={maxHours} open={open} toggle={toggle} market={market} />
           <div className="grid gap-3 md:hidden">
             {rows.map((row, index) => (
               <Fragment key={row.line.dex}>
                 {filters.sort === 'tier' && row.tier !== rows[index - 1]?.tier && <TierHeading tier={row.tier} count={rows.filter(other => other.tier === row.tier).length} />}
-                <FarmCard row={row} maxHours={maxHours} open={open.has(row.line.dex)} toggle={() => toggle(row.line.dex)} />
+                <FarmCard row={row} maxHours={maxHours} open={open.has(row.line.dex)} toggle={() => toggle(row.line.dex)} market={market} />
               </Fragment>
             ))}
           </div>
         </>
       )}
       <p className="text-xs text-muted-foreground">
-        Dados recalculados em {meta.generated}. Estimativa com AFK Ball e VIP; sem boosts de shiny e sem Nightmare.
+        Dados recalculados em {meta.generated}. Estimativa com AFK Ball e VIP; sem boosts de shiny e sem Nightmare.{' '}
+        {market ? 'Valor: vendas gravadas do mercado, já sem os 5% de taxa no ₽ por hora.'
+          : <>Grave vendas no <a href="#precos" className="font-medium text-primary hover:underline">Histórico do mercado</a> para ver quanto cada shiny vale.</>}
       </p>
     </div>
   );
@@ -107,7 +116,10 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Toolbar({ filters, set }: { filters: FarmFilters; set: <K extends keyof FarmFilters>(key: K, value: FarmFilters[K]) => void }) {
+/** Market side of the page; null when no sale was recorded in this browser. */
+type Market = { prices: ShinyPrices; gold: (hunt: FarmHunt) => number } | null;
+
+function Toolbar({ filters, set, priced }: { filters: FarmFilters; set: <K extends keyof FarmFilters>(key: K, value: FarmFilters[K]) => void; priced: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2">
       <SearchInput label="Buscar Pokémon ou lugar" value={filters.query} onChange={value => set('query', value)} className="sm:min-w-56" />
@@ -130,7 +142,7 @@ function Toolbar({ filters, set }: { filters: FarmFilters; set: <K extends keyof
         <Select value={filters.sort} onValueChange={value => set('sort', value as SortKey)}>
           <SelectTrigger aria-labelledby="farm-sort" className="flex-1 sm:w-44 sm:flex-none"><SelectValue /></SelectTrigger>
           <SelectContent>
-            {Object.entries(SORTS).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+            {Object.entries(SORTS).filter(([value]) => priced || value === filters.sort || (value !== 'gold' && value !== 'value')).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
@@ -186,7 +198,7 @@ function SortHead({ label, orders, sort, setSort, className, wrap = node => node
   label: string; orders: SortKey[]; sort: SortKey; setSort: (sort: SortKey) => void; className?: string; wrap?: (node: ReactNode) => ReactNode;
 }) {
   const at = orders.indexOf(sort);
-  const descending = sort === 'levelDesc';
+  const descending = sort === 'levelDesc' || sort === 'gold' || sort === 'value';
   const Icon = at < 0 ? ArrowUpDown : descending ? ArrowDown : ArrowUp;
   return (
     <TableHead aria-sort={at < 0 ? 'none' : descending ? 'descending' : 'ascending'} className={className}>
@@ -200,9 +212,10 @@ function SortHead({ label, orders, sort, setSort, className, wrap = node => node
   );
 }
 
-function FarmTable({ rows, sort, setSort, maxHours, open, toggle }: {
-  rows: FarmRow[]; sort: SortKey; setSort: (sort: SortKey) => void; maxHours: number; open: Set<number>; toggle: (dex: number) => void;
+function FarmTable({ rows, sort, setSort, maxHours, open, toggle, market }: {
+  rows: FarmRow[]; sort: SortKey; setSort: (sort: SortKey) => void; maxHours: number; open: Set<number>; toggle: (dex: number) => void; market: Market;
 }) {
+  const columns = market ? 8 : 7;
   const rowClick = useRowClick();
   const grouped = sort === 'tier';
   return (
@@ -214,6 +227,7 @@ function FarmTable({ rows, sort, setSort, maxHours, open, toggle }: {
             <SortHead label="Nível" orders={['level', 'levelDesc']} sort={sort} setSort={setSort} />
             <TableHead>Melhor hunt</TableHead>
             <TableHead className="hidden lg:table-cell">Forma</TableHead>
+            {market && <SortHead label="Valor" orders={['gold', 'value']} sort={sort} setSort={setSort} />}
             <SortHead label="Tempo" orders={['time']} sort={sort} setSort={setSort} className="w-40" wrap={node => <TimeTip>{node}</TimeTip>} />
             <SortHead label="AFK Balls" orders={['afk']} sort={sort} setSort={setSort} className="text-right" />
             <TableHead className="w-32 pr-4 text-right"><span className="sr-only">Opções</span></TableHead>
@@ -227,7 +241,7 @@ function FarmTable({ rows, sort, setSort, maxHours, open, toggle }: {
               <Fragment key={row.line.dex}>
                 {grouped && row.tier !== rows[index - 1]?.tier && (
                   <TableRow className="bg-muted/30 hover:bg-muted/30">
-                    <TableCell colSpan={7} className="pl-4"><TierHeading tier={row.tier} count={rows.filter(other => other.tier === row.tier).length} /></TableCell>
+                    <TableCell colSpan={columns} className="pl-4"><TierHeading tier={row.tier} count={rows.filter(other => other.tier === row.tier).length} /></TableCell>
                   </TableRow>
                 )}
                 <TableRow onClick={rowClick(() => toggle(row.line.dex))} className={cn('cursor-pointer', isOpen && 'border-b-0 bg-muted/20')}>
@@ -244,13 +258,14 @@ function FarmTable({ rows, sort, setSort, maxHours, open, toggle }: {
                     {row.best.targets.length > 1 && <span className="text-muted-foreground"> +{row.best.targets.length - 1}</span>}
                     <div className="text-xs text-muted-foreground tabular-nums">{integer.format(target.share)}% dos encontros</div>
                   </TableCell>
+                  {market && <TableCell><ShinyWorth hunt={row.best} prices={market.prices} gold={market.gold(row.best)} /></TableCell>}
                   <TableCell><TimeBar hours={row.best.catchHours} max={maxHours} /></TableCell>
                   <TableCell className="text-right text-base font-semibold tabular-nums">{target.afk ? '~' + integer.format(target.afk) : '—'}</TableCell>
                   <TableCell className="pr-4 text-right"><OptionsButton count={row.hunts.length} open={isOpen} toggle={() => toggle(row.line.dex)} /></TableCell>
                 </TableRow>
                 {isOpen && (
                   <TableRow className="bg-muted/20 hover:bg-muted/20">
-                    <TableCell colSpan={7} className="px-4 pt-0 pb-4 whitespace-normal"><Options row={row} /></TableCell>
+                    <TableCell colSpan={columns} className="px-4 pt-0 pb-4 whitespace-normal"><Options row={row} market={market} /></TableCell>
                   </TableRow>
                 )}
               </Fragment>
@@ -263,10 +278,10 @@ function FarmTable({ rows, sort, setSort, maxHours, open, toggle }: {
 }
 
 /** Every option of a line, fastest first, with the facts each form adds (visible, not in a tooltip). */
-function Options({ row }: { row: FarmRow }) {
+function Options({ row, market }: { row: FarmRow; market: Market }) {
   return (
     <div className="grid gap-3">
-      <HuntOptions hunts={row.hunts} />
+      <HuntOptions hunts={row.hunts} market={market} />
       <a href={row.line.wiki} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline">
         {row.line.name} na Poképédia<ExternalLink className="size-3.5" aria-hidden />
       </a>
@@ -274,7 +289,10 @@ function Options({ row }: { row: FarmRow }) {
   );
 }
 
-function HuntOptions({ hunts }: { hunts: FarmHunt[] }) {
+const NO_PRICES: ShinyPrices = { ready: false, priceOf: () => null, typical: Infinity };
+function HuntOptions({ hunts, market }: { hunts: FarmHunt[]; market: Market }) {
+  const golds = hunts.map(hunt => market?.gold(hunt) ?? 0);
+  const richest = golds.indexOf(Math.max(...golds));
   return (
     <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
       {hunts.map((hunt, index) => {
@@ -289,17 +307,19 @@ function HuntOptions({ hunts }: { hunts: FarmHunt[] }) {
                     <LevelTag level={hunt.recLv} />
                     {hunt.place}
                     {index === 0 && <Badge className="h-5 px-1.5 text-[10px] uppercase">Mais rápida</Badge>}
+                    {index === richest && golds[index] > 0 && hunts.length > 1 && <Badge className="h-5 bg-amber-500 px-1.5 text-[10px] text-black uppercase">Mais ₽/h</Badge>}
                   </span>
                   <HuntMeta hunt={hunt} />
                 </div>
               </div>
-              <div className="grid justify-items-end gap-0.5 text-right">
+              <div className="grid shrink-0 justify-items-end gap-0.5 text-right">
                 <span className="font-bold tabular-nums">{hoursText(hunt.catchHours)}</span>
                 {target.afk && <span className="text-xs text-muted-foreground tabular-nums">~{integer.format(target.afk)} AFK Balls</span>}
+                {golds[index] > 0 && <span className={cn('text-xs font-semibold tabular-nums', GOLD_TEXT)}>{goldHourText(golds[index])}</span>}
               </div>
             </div>
             <div className="grid gap-2 border-t pt-2">
-              {hunt.targets.map(item => <TargetFacts key={item.dex} target={item} many={hunt.targets.length > 1} />)}
+              {hunt.targets.map(item => <TargetFacts key={item.dex} target={item} many={hunt.targets.length > 1} prices={market?.prices ?? NO_PRICES} />)}
             </div>
           </li>
         );
@@ -309,7 +329,7 @@ function HuntOptions({ hunts }: { hunts: FarmHunt[] }) {
 }
 
 /** Phones: one card per line, the best option inside and the others behind a button. */
-function FarmCard({ row, maxHours, open, toggle }: { row: FarmRow; maxHours: number; open: boolean; toggle: () => void }) {
+function FarmCard({ row, maxHours, open, toggle, market }: { row: FarmRow; maxHours: number; open: boolean; toggle: () => void; market: Market }) {
   const target = mainTarget(row.best);
   const rowClick = useRowClick();
   return (
@@ -325,11 +345,14 @@ function FarmCard({ row, maxHours, open, toggle }: { row: FarmRow; maxHours: num
             {target.afk ? ' · ~' + integer.format(target.afk) + ' AFK Balls' : ''}
           </span>
         </div>
-        <TimeBar hours={row.best.catchHours} max={maxHours} className="w-24 text-right" />
+        <div className="grid justify-items-end gap-2">
+          <TimeBar hours={row.best.catchHours} max={maxHours} className="w-24 text-right" />
+          {market && market.prices.priceOf(target.dex) && <ShinyWorth hunt={row.best} prices={market.prices} gold={market.gold(row.best)} className="justify-items-end text-right" />}
+        </div>
       </div>
       <OptionsButton count={row.hunts.length} open={open} toggle={toggle} className="justify-self-start" />
       </div>
-      {open && <Options row={row} />}
+      {open && <Options row={row} market={market} />}
     </article>
   );
 }

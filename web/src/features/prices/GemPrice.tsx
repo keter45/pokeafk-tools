@@ -10,7 +10,7 @@ const ICON = 'https://pokeafk.io/assets/ui/hud-icons/42-gemas.png';
 const Quote = createContext<MarketSnapshot | null>(null);
 
 /** Last gem price read in the game (Mercado → Gemas), sent by the userscript; the Cotação tab keeps a copy of it. */
-export function GemQuoteProvider({ children }: { children: ReactNode }) {
+export function useGemQuote() {
   const [quote, setQuote] = useState(() => readStorage<Partial<CotacaoConfig>>('pafk-cotacao', {}).market ?? null);
   useEffect(() => {
     const target = location.origin && location.origin !== 'null' ? location.origin : '*';
@@ -27,7 +27,13 @@ export function GemQuoteProvider({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(ask, 1000); // the userscript may start after the page
     return () => { window.removeEventListener('message', onMessage); clearTimeout(timer); };
   }, []);
-  return <Quote.Provider value={quote}>{children}</Quote.Provider>;
+  return quote;
+}
+/** ₽ of one gem, or 0 when no quote was read. */
+export const goldPerGem = (quote: MarketSnapshot | null) => quote?.lowSell || quote?.avg24h || quote?.highBuy || 0;
+
+export function GemQuoteProvider({ children }: { children: ReactNode }) {
+  return <Quote.Provider value={useGemQuote()}>{children}</Quote.Provider>;
 }
 
 const digits = (value: number, max: number, min = 0) => value.toLocaleString('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: max });
@@ -45,7 +51,7 @@ export function PriceValue({ value, currency, few = false, big = false, end = fa
   const quote = useContext(Quote);
   const weight = few ? 'italic' : big ? 'font-extrabold' : 'font-bold';
   if (currency === 'money') return <span title={title} className={cn('tabular-nums', weight, few && 'text-muted-foreground', className)}>{priceText(value, currency)}</span>;
-  const gold = quote?.lowSell || quote?.avg24h || quote?.highBuy || 0;
+  const gold = goldPerGem(quote);
   const note = gold ? `1 gema = ₽${integer.format(gold)}${quote?.at ? `, lido ${timeAgo(quote.at)}` : ''}` : 'Abra Mercado → Gemas no jogo para ver o valor em ₽';
   return (
     <span title={[title, note].filter(Boolean).join('\n')} className={cn('inline-grid gap-0.5 tabular-nums', end && 'justify-items-end', className)}>

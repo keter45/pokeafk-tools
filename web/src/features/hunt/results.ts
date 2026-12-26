@@ -1,6 +1,7 @@
 import { PACK, huntTable, makeMon as simMakeMon, viable } from '../../../../modelo/hunt-sim.mjs';
 import { decimal, integer, percent as pct, searchKey } from '@/lib/format';
 import { FARMS, REGIONS, type FarmTarget, type Method } from '../farms/data';
+import { shinyGold, shinySpots, type ShinyPrices } from '../prices/shiny';
 import { HUNT, huntLearnable, huntMoveByName, huntTargetByDex, type HuntSpecies, type HuntSpot } from './data';
 import type { HuntForm } from './state';
 
@@ -24,7 +25,12 @@ export function moveUseEntries(moveUses?: Map<string, { uses: number; targets: n
   });
 }
 export interface ShinyFarm extends FarmTarget { on: Method; tier: 'S' | 'A' }
-export interface Ranked extends HuntRow { ok: boolean; shiny: { list: ShinyFarm[]; pace: number }; mixed: number }
+export interface Ranked extends HuntRow { ok: boolean; shiny: HuntShinies; mixed: number }
+/** Shiny that is not S or A but sells for more than most of the others. */
+export interface PricedShiny { dex: number; name: string; catchHours: number }
+/** `gold` = ₽ per hour of selling every shiny of the hunt with a known price, S/A or not; `total` of a row adds it to the loot. */
+export interface HuntShinies { list: ShinyFarm[]; others: PricedShiny[]; pace: number; gold: number }
+export const totalGold = (row: Ranked) => row.netGoldHour + row.shiny.gold;
 
 /** The Pokémon the simulation works with (makeMon in modelo/hunt-sim.mjs). */
 export interface Mon { dex: number | string; lv: number; trainerLevel: number; types: string[]; stats: Record<string, number>; moves: string[]; xpBonus: number; dropBonus: number }
@@ -33,7 +39,8 @@ const makeMon = simMakeMon as unknown as (data: unknown, options: Record<string,
 export const MAX_HITS: number = PACK.maxHits;
 export const DEFAULT_LOSS: number = PACK.maxLoss;
 // "XP + shiny" (pedido do usuário, 2026-12-03): share of the best XP per hour + 40% × share of the best
-// pace of S/A shinies (S 1, A 0,6 per hour of catching), among the recommended hunts.
+// pace of S/A shinies (S 1, A 0,6 per hour of catching), among the recommended hunts. With market prices
+// (pedido do usuário, 2026-12-26) half of the shiny part is the pace and half the ₽ per hour of selling them.
 const SHINY_TIER_WEIGHT = { S: 1, A: 0.6 } as const;
 const SHINY_WEIGHT = 0.4;
 // Moves the Pokémon does not know yet must pay for themselves in the moveset search: an HM or a rare TM 3%
@@ -48,12 +55,20 @@ for (const line of FARMS) {
   }
 }
 /** S/A shinies of the table the simulation hunts (land, surf or a rod), fastest to catch first. */
-export function shinyOf(hunt: HuntSpot) {
+export function shinyOf(hunt: HuntSpot, prices: ShinyPrices): HuntShinies {
   const table = huntTable(hunt);
   const list = (huntShinies.get(hunt.id) ?? []).filter(farm => farm.on === table)
     .sort((a, b) => (a.catchHours ?? Infinity) - (b.catchHours ?? Infinity) || a.stage - b.stage || 'SA'.indexOf(a.tier) - 'SA'.indexOf(b.tier));
   const pace = list.reduce((sum, farm) => sum + (farm.catchHours ? SHINY_TIER_WEIGHT[farm.tier] / farm.catchHours : 0), 0);
-  return { list, pace };
+  let gold = 0;
+  const others: PricedShiny[] = [];
+  for (const [dex, catchHours] of shinySpots(hunt.id, table)) {
+    const hour = shinyGold(prices, dex, catchHours);
+    gold += hour;
+    if (hour && !list.some(farm => farm.dex === dex) && prices.priceOf(dex)!.median >= prices.typical) others.push({ dex, name: HUNT.species[dex]?.name ?? '#' + dex, catchHours });
+  }
+  others.sort((a, b) => prices.priceOf(b.dex)!.median - prices.priceOf(a.dex)!.median);
+  return { list, others, pace, gold };
 }
 
 /** The user's Pokémon as the form describes it, with these moves. */
@@ -64,11 +79,11 @@ export function huntMon(species: HuntSpecies, form: HuntForm, moves = form.moves
 }
 
 export interface HuntResult {
-  rows: Ranked[]; total: number; recommended: number; maxXp: number; maxGold: number;
+  rows: Ranked[]; total: number; recommended: number; maxXp: number; maxGold: number; maxLoot: number;
   best?: Ranked; bestGold?: Ranked; mixed?: Ranked; safest?: Ranked; game?: Ranked; picked?: Ranked;
 }
 /** The simulated hunts (useHuntSimulation) that pass the filters, the recommended ones first (by the chosen order), and the highlights. */
-export function huntResult(simulated: HuntRow[], form: HuntForm, query = ''): HuntResult {
+export function huntResult(simulated: HuntRow[], form: HuntForm, prices: ShinyPrices, query = ''): HuntResult {
   let all = simulated.filter(row => row.gap <= form.above);
   if (form.region !== 'all') all = all.filter(row => row.hunt.region === form.region);
   const needle = searchKey(query.trim());
@@ -79,22 +94,28 @@ export function huntResult(simulated: HuntRow[], form: HuntForm, query = ''): Hu
       return row.bySpecies.some(one => searchKey(HUNT.species[one.dex]?.name ?? '').includes(needle));
     });
   }
-  const rows: Ranked[] = all.map(row => ({ ...row, ok: viable(row, form.maxLoss), shiny: shinyOf(row.hunt), mixed: 0 }));
+  const rows: Ranked[] = all.map(row => ({ ...row, ok: viable(row, form.maxLoss), shiny: shinyOf(row.hunt, prices), mixed: 0 }));
   // Hunts that need more than 2 hits per knockout, or cost more HP than the user accepts or the potions
   // heal, go last, apart, and are never highlighted (pedido do usuário, 2026-12-04 e 2026-12-06).
   const few = rows.filter(row => row.ok);
   const topXp = few[0]?.xpHour ?? 0;
   const topPace = Math.max(0, ...few.map(row => row.shiny.pace));
-  for (const row of rows) row.mixed = (topXp > 0 ? row.xpHour / topXp : 0) + (topPace > 0 ? SHINY_WEIGHT * row.shiny.pace / topPace : 0);
+  const topShinyGold = Math.max(0, ...few.map(row => row.shiny.gold));
+  for (const row of rows) {
+    const pace = topPace > 0 ? row.shiny.pace / topPace : 0;
+    // No recorded price for the good shinies of the hunt: missing data must not count against it.
+    const unpriced = topShinyGold <= 0 || (row.shiny.list.length > 0 && !row.shiny.list.some(farm => prices.priceOf(farm.dex)));
+    row.mixed = (topXp > 0 ? row.xpHour / topXp : 0) + SHINY_WEIGHT * (unpriced ? pace : (pace + row.shiny.gold / topShinyGold) / 2);
+  }
   const order = (list: Ranked[]) => {
-    if (form.sort === 'gold') return [...list].sort((a, b) => b.netGoldHour - a.netGoldHour || b.xpHour - a.xpHour);
+    if (form.sort === 'gold') return [...list].sort((a, b) => totalGold(b) - totalGold(a) || b.xpHour - a.xpHour);
     if (form.sort === 'shiny') return [...list].sort((a, b) => b.mixed - a.mixed || b.xpHour - a.xpHour);
     if (form.sort === 'safe') return [...list].sort((a, b) => a.lossMinute - b.lossMinute || b.xpHour - a.xpHour);
     if (form.sort === 'fast') return [...list].sort((a, b) => a.perKill - b.perKill || b.xpHour - a.xpHour);
     return list;
   };
   const best = few[0];
-  const bestGold = [...few].sort((a, b) => b.netGoldHour - a.netGoldHour || b.xpHour - a.xpHour)[0];
+  const bestGold = [...few].sort((a, b) => totalGold(b) - totalGold(a) || b.xpHour - a.xpHour)[0];
   const mixed = [...few].sort((a, b) => b.mixed - a.mixed || b.xpHour - a.xpHour)[0];
   const visible = form.onlyOk ? order(few) : [...order(few), ...order(rows.filter(row => !row.ok))];
   return {
@@ -102,10 +123,11 @@ export function huntResult(simulated: HuntRow[], form: HuntForm, query = ''): Hu
     total: rows.length,
     recommended: few.length,
     maxXp: Math.max(0, ...few.map(row => row.xpHour)),
-    maxGold: Math.max(0, ...few.map(row => row.netGoldHour)),
+    maxGold: Math.max(0, ...few.map(totalGold)),
+    maxLoot: Math.max(0, ...few.map(row => row.netGoldHour)),
     best,
     bestGold: bestGold && bestGold !== best ? bestGold : undefined,
-    mixed: mixed && mixed !== best && mixed.shiny.list.length ? mixed : undefined,
+    mixed: mixed && mixed !== best && (mixed.shiny.list.length || mixed.shiny.gold) ? mixed : undefined,
     // The safest among those with at least half of the best XP.
     safest: best ? few.filter(row => row.xpHour >= best.xpHour * 0.5).sort((a, b) => a.lossMinute - b.lossMinute || b.xpHour - a.xpHour)[0] : undefined,
     game: rows.find(row => row.gameWouldShow),
@@ -152,7 +174,7 @@ export function placeOf(hunt: HuntSpot, regions: Record<string, string>) {
 export interface TargetHuntRow extends Ranked { targetShare: number; targetLevel: number }
 
 /** Every hunt where targetDex spawns (on its active table), sorted with viable + best metric first. */
-export function targetHuntRows(simulated: HuntRow[], form: HuntForm, targetDex: number): TargetHuntRow[] {
+export function targetHuntRows(simulated: HuntRow[], form: HuntForm, prices: ShinyPrices, targetDex: number): TargetHuntRow[] {
   const target = huntTargetByDex.get(targetDex);
   if (!target) return [];
   const rowOf = new Map(simulated.map(row => [row.hunt.id, row]));
@@ -165,7 +187,7 @@ export function targetHuntRows(simulated: HuntRow[], form: HuntForm, targetDex: 
     list.push({
       ...row,
       ok: viable(row, form.maxLoss),
-      shiny: shinyOf(hunt),
+      shiny: shinyOf(hunt, prices),
       mixed: 0,
       targetShare: entry?.share ?? 0,
       targetLevel: entry?.level ?? hunt.recLv,
@@ -173,7 +195,7 @@ export function targetHuntRows(simulated: HuntRow[], form: HuntForm, targetDex: 
   }
   const byMetric = (a: TargetHuntRow, b: TargetHuntRow) => {
     if (a.ok !== b.ok) return a.ok ? -1 : 1;
-    if (form.sort === 'gold') return b.netGoldHour - a.netGoldHour || b.xpHour - a.xpHour;
+    if (form.sort === 'gold') return totalGold(b) - totalGold(a) || b.xpHour - a.xpHour;
     if (form.sort === 'safe') return a.lossMinute - b.lossMinute || b.xpHour - a.xpHour;
     if (form.sort === 'fast') return a.perKill - b.perKill || b.xpHour - a.xpHour;
     return b.xpHour - a.xpHour || b.targetShare - a.targetShare;

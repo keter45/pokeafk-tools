@@ -7,7 +7,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { LAST_OLD_DEX, LEGENDARY_DEX as LEGENDARY, POKEAPI_MEGA, POKEAPI_SPRITES as SPRITES, cheapMachinesOf } from '../modelo/core.mjs';
 import { INTERNALS } from '../modelo/rank-pokemon.mjs';
 import { buildGuides } from './guide-parallel.mjs';
-import { buildFarms, REGION_NAMES, SHINY_PER_HOUR } from '../modelo/farms.mjs';
+import { buildFarms, REGION_NAMES, SHINY_PER_HOUR, shinySpots } from '../modelo/farms.mjs';
 import { describeMove, moveMetrics, moveTiers } from '../modelo/moves-info.mjs';
 import { drawFields } from '../modelo/move-preview.mjs';
 import { buildHuntData } from '../modelo/hunt-data.mjs';
@@ -190,7 +190,7 @@ const listData = {
 // Data of the page (web/, React + shadcn/ui; pedido do usuário, 2026-12-08): one JSON per section, imported by the app.
 const pageMeta = {
   generated: listData.generated, sprites: SPRITES, pokeapiMega: POKEAPI_MEGA, regions: REGION_NAMES,
-  shinyPerHour: SHINY_PER_HOUR, afkValue: snapshot.capture?.balls?.afk ?? 260,
+  shinyPerHour: SHINY_PER_HOUR, afkValue: snapshot.capture?.balls?.afk ?? 260, shinySpots: shinySpots(snapshot),
 };
 await writeFile(new URL('../web/src/data/farms.json', import.meta.url), JSON.stringify({ meta: pageMeta, farms }), 'utf8');
 await writeFile(new URL('../web/src/data/tierlist.json', import.meta.url), JSON.stringify({ ...listData, clans, help: helpPages(REPO, helpOptions), regions: REGION_NAMES, lastUpdate, repo: REPO, assets: snapshot.assets?.[0]?.split('/').pop() ?? '?' }), 'utf8');

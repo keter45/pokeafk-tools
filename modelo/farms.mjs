@@ -26,6 +26,57 @@ export const REGION_NAMES = {
   kanto: 'Kanto', johto: 'Johto', hoenn: 'Hoenn', boreal: 'Sinnoh', outland: 'Outland', frontier: 'Fronteira', orre: 'Orre', nightmare: 'Nightmare', castelo: 'Castelo',
 };
 
+/** Multiplier of the shiny pace in a hunt; 0 where the hunt table gives no shiny to keep. */
+function regionMultOf(hunt, shiny) {
+  if (hunt.region === 'nightmare' || hunt.shinyOdds === 0) return 0;
+  return hunt.region === 'outland' ? shiny.outlandMult ?? 2 : 1;
+}
+
+/** Slots and share of a species among the wild ones of the same kind (land, surf, each rod). */
+function shareOf(hunt, dex, on) {
+  const sameKind = hunt.slots.filter(other => other.on === on);
+  const slots = sameKind.filter(other => other.dex === dex && !other.fm);
+  return { slots, share: slots.reduce((sum, other) => sum + other.w, 0) / sameKind.reduce((sum, other) => sum + other.w, 0) };
+}
+
+/** Capture price of the shiny of a species and the AFK Balls it takes on average with VIP. */
+function shinyCatcher(snapshot) {
+  const { capture } = snapshot;
+  const byId = new Map(snapshot.species.map(species => [species.id, species]));
+  const margin = shinyCaptureMargin(capture.profitSchedule);
+  const afkValue = capture.balls?.afk ?? 260;
+  return {
+    price: dex => {
+      const tier = capture.first.includes(dex) ? 'first' : byId.get(dex)?.catchTier;
+      return tier === undefined ? null : capture.shinyCatch[tier] ?? null;
+    },
+    balls: price => (price ? Math.max(1, meanCaptureBalls(price, afkValue, margin, capture)) : null),
+  };
+}
+
+/**
+ * Hours until catching the shiny of every species, not only the S/A lines: { hunt: { land: [[dex, hours], …] } }.
+ * The page multiplies it by the market price of each shiny (pedido do usuário, 2026-12-26).
+ */
+export function shinySpots(snapshot) {
+  const { capture, hunts = [], shiny } = snapshot;
+  if (!capture || !shiny) return {};
+  const catcher = shinyCatcher(snapshot);
+  const spots = {};
+  for (const hunt of hunts) {
+    const mult = regionMultOf(hunt, shiny);
+    if (!mult) continue;
+    const kinds = {};
+    for (const { dex, on, fm, w } of hunt.slots) {
+      if (fm || w <= 0 || kinds[on]?.some(([known]) => known === dex)) continue;
+      const balls = catcher.balls(catcher.price(dex));
+      if (balls) (kinds[on] ??= []).push([dex, Math.round(balls / (SHINY_PER_HOUR * shareOf(hunt, dex, on).share * mult) * 10) / 10]);
+    }
+    spots[hunt.id] = kinds;
+  }
+  return spots;
+}
+
 export function buildFarms(snapshot, guide) {
   const { capture, hunts = [], shiny } = snapshot;
   if (!capture || !shiny) return [];
@@ -39,13 +90,7 @@ export function buildFarms(snapshot, guide) {
     }
     return { root: dex, path };
   };
-  const margin = shinyCaptureMargin(capture.profitSchedule);
-  const afkValue = capture.balls?.afk ?? 260;
-  const afkPerShiny = price => (price ? Math.max(1, meanCaptureBalls(price, afkValue, margin, capture)) : null);
-  const shinyPrice = dex => {
-    const tier = capture.first.includes(dex) ? 'first' : byId.get(dex)?.catchTier;
-    return tier === undefined ? null : capture.shinyCatch[tier] ?? null;
-  };
+  const catcher = shinyCatcher(snapshot);
   const tierOf = (id, mode) => guide.profiles[id]?.[mode]?.tier;
   const bestTier = tiers => tiers.filter(Boolean).sort((a, b) => TIER_RANK[a] - TIER_RANK[b])[0];
 
@@ -69,8 +114,7 @@ export function buildFarms(snapshot, guide) {
   };
 
   for (const hunt of hunts) {
-    if (hunt.region === 'nightmare' || hunt.shinyOdds === 0) continue;
-    const regionMult = hunt.region === 'outland' ? shiny.outlandMult ?? 2 : 1;
+    const regionMult = regionMultOf(hunt, shiny);
     if (regionMult === 0) continue;
     for (const slot of hunt.slots) {
       if (slot.fm || slot.w <= 0) continue;
@@ -84,15 +128,11 @@ export function buildFarms(snapshot, guide) {
         region: hunt.region, badge: hunt.badge ?? 0, recLv: hunt.recLv, on: slot.on, shinyMult: regionMult, targets: [],
       };
       if (route.targets.some(target => target.dex === slot.dex)) continue;
-      // Share among the wild ones of the same kind (land, surf, each rod).
-      const sameKind = hunt.slots.filter(other => other.on === slot.on);
-      const slots = sameKind.filter(other => other.dex === slot.dex && !other.fm);
-      const weight = slots.reduce((sum, other) => sum + other.w, 0);
-      const share = weight / sameKind.reduce((sum, other) => sum + other.w, 0);
+      const { slots, share } = shareOf(hunt, slot.dex, slot.on);
       const levels = slots.flatMap(other => other.lv);
       const perHour = SHINY_PER_HOUR * share * regionMult;
-      const price = shinyPrice(slot.dex);
-      const afk = afkPerShiny(price);
+      const price = catcher.price(slot.dex);
+      const afk = catcher.balls(price);
       route.targets.push({
         dex: slot.dex, name: byId.get(slot.dex)?.name ?? `#${slot.dex}`, stage: path.size, final,
         levels: [Math.min(...levels), Math.max(...levels)],

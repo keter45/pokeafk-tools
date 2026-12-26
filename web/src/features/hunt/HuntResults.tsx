@@ -14,41 +14,54 @@ import { shortNumber } from '@/lib/pokemon';
 import { artUrl, iconUrl } from '@/lib/sprites';
 import { cn } from '@/lib/utils';
 import { REGIONS } from '../farms/data';
+import { GOLD_TEXT } from '../farms/parts';
+import { goldHourText, shinyPriceText, shinyValueLines, type ShinyPrices } from '../prices/shiny';
 import { HUNT, huntMoveByName } from './data';
 import { MoveUsageList } from './MoveUsageList';
-import { MAX_HITS, hitsLines, hitsText, hurtLines, hurtText, moveUseEntries, placeOf, riskWhy, type HuntResult, type Ranked, type ShinyFarm } from './results';
+import { MAX_HITS, hitsLines, hitsText, hurtLines, hurtText, moveUseEntries, placeOf, riskWhy, totalGold, type HuntResult, type HuntShinies, type PricedShiny, type Ranked, type ShinyFarm } from './results';
 import type { HuntSort } from './state';
 
-function ShinyTip({ farm }: { farm: ShinyFarm }) {
+function ShinyTip({ farm, prices }: { farm: ShinyFarm; prices: ShinyPrices }) {
   const final = farm.final;
   return (
     <TipBody title={'Shiny de ' + farm.name + ' · linha ' + farm.tier} lines={[
       final ? [(String(final.id) !== String(farm.dex) ? 'Evolui para ' : '') + final.name, 'Geral ' + final.general + ' · Hunt ' + final.pve + ' · Comp ' + final.pvp] : '',
       ['Aparece', '1 a cada ~' + decimal.format(farm.hours) + ' h (' + decimal.format(farm.share) + '% dos encontros)'],
       farm.catchHours ? ['Captura', hoursText(farm.catchHours) + ' · ~' + integer.format(farm.afk ?? 0) + ' AFK Balls'] : '',
-      farm.shinyPrice ? ['Preço do shiny', '₽' + integer.format(farm.shinyPrice) + ' · AFK Ball e VIP'] : '',
+      ...shinyValueLines(prices, farm.dex, farm.catchHours),
     ]} />
   );
 }
+const OtherTip = ({ shiny, prices }: { shiny: PricedShiny; prices: ShinyPrices }) => (
+  <TipBody title={'Shiny de ' + shiny.name} lines={[['Captura', hoursText(shiny.catchHours)], ...shinyValueLines(prices, shiny.dex, shiny.catchHours)]} />
+);
 
-/** "✨ S Larvitar ~120 h": the S/A shinies of the hunt, at most "max", the rest as "+N". */
-export function ShinyLine({ list, max }: { list: ShinyFarm[]; max: number }) {
-  if (!list.length) return null;
+/** "✨ S Larvitar ₽45 mi ~120 h": the S/A shinies of the hunt and the ones that sell for more than most; at most "max", the rest as "+N". */
+export function ShinyLine({ shiny, max, prices }: { shiny: HuntShinies; max: number; prices: ShinyPrices }) {
+  const items = [
+    ...shiny.list.map(farm => ({ dex: farm.dex, name: farm.name, tier: farm.tier as 'S' | 'A' | null, hours: farm.catchHours, tip: <ShinyTip key={farm.dex} farm={farm} prices={prices} /> })),
+    ...shiny.others.map(other => ({ dex: other.dex, name: other.name, tier: null, hours: other.catchHours as number | null, tip: <OtherTip key={other.dex} shiny={other} prices={prices} /> })),
+  ];
+  if (!items.length) return null;
   return (
     <span className="flex flex-wrap items-center gap-1">
-      <Sparkles className="size-3.5 shrink-0 text-shiny" aria-label="Shiny S ou A" />
-      {list.slice(0, max).map(farm => (
-        <InfoTip key={farm.dex + farm.on} content={<ShinyTip farm={farm} />}>
-          <button type="button" className="inline-flex items-center gap-1 rounded-full bg-shiny/10 py-0.5 pr-2 pl-0.5 text-xs font-medium ring-1 ring-shiny/30">
-            <TierBadge tier={farm.tier} className="h-4 min-w-4 px-1 text-[10px]" />
-            {farm.name}
-            {farm.catchHours && <span className="text-muted-foreground tabular-nums">{hoursText(farm.catchHours)}</span>}
-          </button>
-        </InfoTip>
-      ))}
-      {list.length > max && (
-        <InfoTip content={<div className="grid gap-3">{list.slice(max).map(farm => <ShinyTip key={farm.dex} farm={farm} />)}</div>}>
-          <button type="button" className="rounded-full px-1.5 text-xs text-muted-foreground ring-1 ring-border">+{list.length - max}</button>
+      <Sparkles className="size-3.5 shrink-0 text-shiny" aria-label="Shinies que valem a pena" />
+      {items.slice(0, max).map(item => {
+        const price = prices.priceOf(item.dex);
+        return (
+          <InfoTip key={item.dex} content={item.tip}>
+            <button type="button" className={cn('inline-flex items-center gap-1 rounded-full bg-shiny/10 py-0.5 pr-2 text-xs font-medium ring-1 ring-shiny/30', item.tier ? 'pl-0.5' : 'pl-2')}>
+              {item.tier && <TierBadge tier={item.tier} className="h-4 min-w-4 px-1 text-[10px]" />}
+              {item.name}
+              {price && <span className={cn('tabular-nums', price.few ? 'text-muted-foreground italic' : 'font-bold ' + GOLD_TEXT)}>{shinyPriceText(price)}</span>}
+              {item.hours && <span className="text-muted-foreground tabular-nums">{hoursText(item.hours)}</span>}
+            </button>
+          </InfoTip>
+        );
+      })}
+      {items.length > max && (
+        <InfoTip content={<div className="grid gap-3">{items.slice(max).map(item => item.tip)}</div>}>
+          <button type="button" className="rounded-full px-1.5 text-xs text-muted-foreground ring-1 ring-border">+{items.length - max}</button>
         </InfoTip>
       )}
     </span>
@@ -73,7 +86,8 @@ export function LossValue({ row, maxLoss }: { row: Ranked; maxLoss: number }) {
   );
 }
 export function GoldValue({ row, dropBonus, bold }: { row: Ranked; dropBonus: number; bold?: boolean }) {
-  const net = Math.round(row.netGoldHour);
+  const loot = Math.round(row.netGoldHour);
+  const net = Math.round(totalGold(row));
   const sign = net < 0 ? '−' : '';
   const potionCost = Math.round(row.potionCostHour);
   const lines: ([string, string] | string)[] = [
@@ -81,13 +95,15 @@ export function GoldValue({ row, dropBonus, bold }: { row: Ranked; dropBonus: nu
     potionCost > 0
       ? [row.potionName || 'Poções', '−₽' + integer.format(potionCost) + '/h (≈ ' + integer.format(Math.round(row.potionsHour)) + '/h)']
       : ['Poções', '₽0/h'],
-    ['Saldo líquido', sign + '₽' + integer.format(Math.abs(net)) + '/h'],
+    ['Saldo líquido', (loot < 0 ? '−' : '') + '₽' + integer.format(Math.abs(loot)) + '/h'],
+    row.shiny.gold ? ['Vendendo os shinies', goldHourText(row.shiny.gold) + ' em média, com AFK Ball e VIP'] : '',
     dropBonus > 0 ? ['Bônus de Drop', '+' + integer.format(dropBonus) + '% no loot'] : 'Sem Bônus de Drop · venda ao balconista com VIP',
   ];
   return (
     <InfoTip content={<TipBody title={sign + '₽' + integer.format(Math.abs(net)) + ' líquidos por hora'} lines={lines} />}>
       <button type="button" className={cn('tabular-nums underline decoration-dotted underline-offset-4', bold && 'font-bold', net < 0 && 'text-destructive')}>
-        {sign}~₽{shortNumber(Math.abs(row.netGoldHour))}
+        {sign}~₽{shortNumber(Math.abs(net))}
+        {row.shiny.gold >= 500 && <span className={cn('block text-[11px] leading-tight font-medium no-underline', GOLD_TEXT)}>✨ ₽{shortNumber(row.shiny.gold)}<span className="sr-only"> por hora vem dos shinies</span></span>}
       </button>
     </InfoTip>
   );
@@ -102,7 +118,7 @@ function MetricBar({ value, max, tone }: { value: number; max: number; tone: 'xp
 const PICK_TONES: Record<string, string> = {
   xp: 'bg-primary text-primary-foreground', gold: 'bg-amber-500 text-black', shiny: 'bg-shiny text-black', safe: 'bg-emerald-600 text-white', game: 'bg-muted text-foreground', league: 'bg-sky-600 text-white',
 };
-function PickCard({ tone, title, row, why, maxLoss, dropBonus }: { tone: string; title: string; row: Ranked; why: string; maxLoss: number; dropBonus: number }) {
+function PickCard({ tone, title, row, why, maxLoss, dropBonus, prices }: { prices: ShinyPrices; tone: string; title: string; row: Ranked; why: string; maxLoss: number; dropBonus: number }) {
   const place = placeOf(row.hunt, REGIONS);
   const moveKey = row.move ? huntMoveByName.get(row.move) : undefined;
   const moveObj = moveKey ? HUNT.moves[moveKey] : undefined;
@@ -135,12 +151,12 @@ function PickCard({ tone, title, row, why, maxLoss, dropBonus }: { tone: string;
         </div>
       )}
       {why && <p className="text-xs text-pretty text-muted-foreground">{why}</p>}
-      <ShinyLine list={row.shiny.list} max={2} />
+      <ShinyLine shiny={row.shiny} max={2} prices={prices} />
     </article>
   );
 }
 
-export function Picks({ result, maxLoss, dropBonus }: { result: HuntResult; maxLoss: number; dropBonus: number }) {
+export function Picks({ result, maxLoss, dropBonus, prices }: { prices: ShinyPrices; result: HuntResult; maxLoss: number; dropBonus: number }) {
   const { best, bestGold, mixed, safest, game, picked, rows } = result;
   if (!best) {
     const fewHits = rows.filter(row => row.fewHits);
@@ -155,14 +171,14 @@ export function Picks({ result, maxLoss, dropBonus }: { result: HuntResult; maxL
   const cards = [
     picked && picked !== best && { tone: 'league', title: 'Guia da Liga', row: picked, why: picked.ok ? 'Rota planejada.' : 'Não recomendada: ' + riskWhy(picked, maxLoss) + '.' },
     { tone: 'xp', title: 'Mais XP', row: best, why: bestWhy },
-    bestGold && { tone: 'gold', title: 'Mais ₽/h', row: bestGold, why: 'Maior saldo líquido (' + (bestGold.potionName || 'poções') + ' descontadas).' },
-    mixed && { tone: 'shiny', title: 'XP + shiny', row: mixed, why: integer.format(Math.round(mixed.xpHour / best.xpHour * 100)) + '% da melhor XP com shiny S/A.' },
+    bestGold && { tone: 'gold', title: 'Mais ₽/h', row: bestGold, why: bestGold.shiny.gold ? 'Loot e capturas, menos as poções, mais a venda dos shinies.' : 'Maior saldo líquido (' + (bestGold.potionName || 'poções') + ' descontadas).' },
+    mixed && { tone: 'shiny', title: 'XP + shiny', row: mixed, why: integer.format(Math.round(mixed.xpHour / best.xpHour * 100)) + '% da melhor XP com ' + (mixed.shiny.list.length ? 'shiny S/A' : 'shiny') + (mixed.shiny.gold ? ' (' + goldHourText(mixed.shiny.gold) + ').' : '.') },
     safest && safest !== best && { tone: 'safe', title: 'Mais segura', row: safest, why: 'Menor dano com pelo menos 50% da melhor XP.' },
     game && game !== best && { tone: 'game', title: 'Jogo sugere', row: game, why: game.ok ? 'Filtro do jogo (selvagens −20 níveis).' : 'Não recomendada: ' + riskWhy(game, maxLoss) + '.' },
   ].filter((card): card is { tone: string; title: string; row: Ranked; why: string } => Boolean(card));
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
-      {cards.map(card => <PickCard key={card.title} {...card} maxLoss={maxLoss} dropBonus={dropBonus} />)}
+      {cards.map(card => <PickCard key={card.title} {...card} maxLoss={maxLoss} dropBonus={dropBonus} prices={prices} />)}
     </div>
   );
 }
@@ -225,6 +241,12 @@ function HuntDetails({ row, dropBonus }: { row: Ranked; dropBonus: number }) {
             <dt className="font-semibold">Saldo líquido</dt>
             <dd className={cn('font-bold', net < 0 ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400')}>{netSign}₽{integer.format(Math.abs(net))}/h</dd>
           </div>
+          {row.shiny.gold > 0 && (
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">Venda dos shinies (média)</dt>
+              <dd className={cn('font-medium', GOLD_TEXT)}>+{goldHourText(row.shiny.gold)}</dd>
+            </div>
+          )}
           <div className="flex justify-between gap-2 pt-1 text-muted-foreground">
             <dt>Vida lutando / esperando</dt>
             <dd>{Number.isFinite(row.hurtMinute) ? pct(row.hurtMinute) + ' / +' + pct(row.regenMinute) + '/min' : '—'}</dd>
@@ -236,7 +258,7 @@ function HuntDetails({ row, dropBonus }: { row: Ranked; dropBonus: number }) {
 }
 
 // ---------- All hunts ----------
-function HuntName({ row, maxLoss, expanded, isTarget, onToggle }: { row: Ranked; maxLoss: number; expanded: boolean; isTarget?: boolean; onToggle: () => void }) {
+function HuntName({ row, maxLoss, expanded, isTarget, prices, onToggle }: { prices: ShinyPrices; row: Ranked; maxLoss: number; expanded: boolean; isTarget?: boolean; onToggle: () => void }) {
   const place = placeOf(row.hunt, REGIONS);
   return (
     <div className="flex min-w-0 items-start gap-2">
@@ -253,7 +275,7 @@ function HuntName({ row, maxLoss, expanded, isTarget, onToggle }: { row: Ranked;
         </p>
         <p className="truncate text-xs text-muted-foreground">{place.sub} · selvagens até Nv. {row.maxWild}</p>
         {!row.ok && <p className="flex items-center gap-1 text-xs text-destructive"><AlertTriangle className="size-3.5 shrink-0" aria-hidden />{riskWhy(row, maxLoss)}</p>}
-        <ShinyLine list={row.shiny.list} max={2} />
+        <ShinyLine shiny={row.shiny} max={2} prices={prices} />
       </div>
     </div>
   );
@@ -275,8 +297,8 @@ function SortHead({ label, sortKey, current, onSort, className }: {
   );
 }
 
-export function HuntTable({ result, shown, maxLoss, dropBonus, sort, highlightHuntId, onSort, onMore }: {
-  result: HuntResult; shown: number; maxLoss: number; dropBonus: number; sort: HuntSort; highlightHuntId?: string; onSort: (sort: HuntSort) => void; onMore: () => void;
+export function HuntTable({ result, shown, maxLoss, dropBonus, prices, sort, highlightHuntId, onSort, onMore }: {
+  result: HuntResult; prices: ShinyPrices; shown: number; maxLoss: number; dropBonus: number; sort: HuntSort; highlightHuntId?: string; onSort: (sort: HuntSort) => void; onMore: () => void;
 }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const toggle = (id: string) => setOpen(current => {
@@ -320,7 +342,7 @@ export function HuntTable({ result, shown, maxLoss, dropBonus, sort, highlightHu
                     <TableRow className="hover:bg-transparent"><TableCell colSpan={6} className="bg-destructive/5 text-xs font-medium whitespace-normal text-destructive">{sepText}</TableCell></TableRow>
                   )}
                   <TableRow className={cn('align-top', !row.ok && 'opacity-75', expanded && 'bg-muted/25', highlightHuntId === row.hunt.id && 'bg-primary/5')}>
-                    <TableCell className="whitespace-normal"><HuntName row={row} maxLoss={maxLoss} expanded={expanded} isTarget={highlightHuntId === row.hunt.id} onToggle={() => toggle(row.hunt.id)} /></TableCell>
+                    <TableCell className="whitespace-normal"><HuntName prices={prices} row={row} maxLoss={maxLoss} expanded={expanded} isTarget={highlightHuntId === row.hunt.id} onToggle={() => toggle(row.hunt.id)} /></TableCell>
                     <TableCell className="text-right tabular-nums text-muted-foreground">{levelText(row)}</TableCell>
                     <TableCell className="text-right tabular-nums">
                       <span className={cn(xpFocus ? 'font-bold text-foreground' : 'font-medium')}>~{shortNumber(row.xpHour)}</span>
@@ -328,7 +350,7 @@ export function HuntTable({ result, shown, maxLoss, dropBonus, sort, highlightHu
                     </TableCell>
                     <TableCell className="text-right">
                       <GoldValue row={row} dropBonus={dropBonus} bold={goldFocus} />
-                      {row.ok && goldFocus && <MetricBar value={row.netGoldHour} max={result.maxGold} tone="gold" />}
+                      {row.ok && goldFocus && <MetricBar value={totalGold(row)} max={result.maxGold} tone="gold" />}
                     </TableCell>
                     <TableCell className="text-right"><HitsValue row={row} /></TableCell>
                     <TableCell className="text-right"><LossValue row={row} maxLoss={maxLoss} /></TableCell>
@@ -354,7 +376,7 @@ export function HuntTable({ result, shown, maxLoss, dropBonus, sort, highlightHu
             <Fragment key={row.hunt.id}>
               {index === firstRisky && <p className="rounded-lg bg-destructive/5 px-3 py-2 text-xs font-medium text-destructive">{sepText}</p>}
               <article className={cn('grid gap-3 rounded-xl border bg-card p-3', !row.ok && 'opacity-80', highlightHuntId === row.hunt.id && 'border-primary/50 bg-primary/5')}>
-                <HuntName row={row} maxLoss={maxLoss} expanded={expanded} isTarget={highlightHuntId === row.hunt.id} onToggle={() => toggle(row.hunt.id)} />
+                <HuntName prices={prices} row={row} maxLoss={maxLoss} expanded={expanded} isTarget={highlightHuntId === row.hunt.id} onToggle={() => toggle(row.hunt.id)} />
                 <dl className="grid grid-cols-3 gap-2 text-sm">
                   <div>
                     <dt className="text-xs text-muted-foreground">XP/h</dt>
@@ -364,7 +386,7 @@ export function HuntTable({ result, shown, maxLoss, dropBonus, sort, highlightHu
                   <div>
                     <dt className="text-xs text-muted-foreground">₽/h líq.</dt>
                     <dd><GoldValue row={row} dropBonus={dropBonus} bold={goldFocus} /></dd>
-                    {row.ok && goldFocus && <MetricBar value={row.netGoldHour} max={result.maxGold} tone="gold" />}
+                    {row.ok && goldFocus && <MetricBar value={totalGold(row)} max={result.maxGold} tone="gold" />}
                   </div>
                   <div><dt className="text-xs text-muted-foreground">Vida/min</dt><dd><LossValue row={row} maxLoss={maxLoss} /></dd></div>
                   <div><dt className="text-xs text-muted-foreground">Nv. rec.</dt><dd className="tabular-nums">{levelText(row)}</dd></div>

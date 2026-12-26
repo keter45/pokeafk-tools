@@ -13,7 +13,7 @@ import type { OpenPrice } from './PriceDetail';
 const HOW = 'No jogo, abra as ofertas de Pokémon no Mercado. Cada anúncio que aparece na tela é conferido, e os baratos ganham um selo verde lá também.';
 
 /** Ads the player saw in the market that cost much less than similar Pokémon were sold for. */
-export function DealsView({ deals, seen, compared, onOpen }: { deals: Deal[]; seen: number; compared: number; onOpen: (open: OpenPrice) => void }) {
+export function DealsView({ deals, hidden, seen, compared, onReset, onOpen }: { deals: Deal[]; hidden: number; seen: number; compared: number; onReset: () => void; onOpen: (open: OpenPrice) => void }) {
   const [all, setAll] = useState(false);
   const best = deals.filter(({ ask }) => ask.shiny || classOf(ask.iv) >= TIER_1);
   const list = all ? deals : best;
@@ -34,6 +34,7 @@ export function DealsView({ deals, seen, compared, onOpen }: { deals: Deal[]; se
       {!list.length ? (
         deals.length
           ? <EmptyState message="Nenhuma oferta barata de Tier 1 ou Shiny." actionLabel={`Ver as outras ${integer.format(deals.length)}`} onAction={() => setAll(true)} />
+          : hidden ? <EmptyState message="Nenhuma oferta barata com esses filtros." onAction={onReset} />
           : <EmptyState message={`Nenhum dos anúncios vistos está bem abaixo do preço. ${HOW}`} />
       ) : (
         <>

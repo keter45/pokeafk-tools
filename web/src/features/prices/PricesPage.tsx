@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, History, LoaderCircle, TrendingDown } from 'lucide-react';
-import { ActiveFilterChips, EmptyState, LabeledSelect, SearchInput, type FilterChip } from '@/components/form-controls';
+import { ActiveFilterChips, EmptyState, LabeledSelect, SearchInput } from '@/components/form-controls';
 import { HelpButton, PageTitle } from '@/components/help-block';
 import { Sprite } from '@/components/sprite';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import {
 } from './data';
 import { GemQuoteProvider, PriceValue } from './GemPrice';
 import { DealsView } from './Deals';
+import { DEFAULT_SPECIES_FILTERS, SpeciesFilterRow, matchesSpecies, speciesChips } from './species-filters';
 import { PriceDetail, type OpenPrice } from './PriceDetail';
 
 const STORE = 'pafk-precos';
@@ -51,7 +52,7 @@ function Prices({ query }: { query: string }) {
   const [open, setOpen] = useState<OpenPrice | null>(null);
   const [shown, setShown] = useState(PAGE);
   const set = (patch: Partial<PriceFilters>) => { setShown(PAGE); setFilters(current => ({ ...current, ...patch })); };
-  const reset = () => set({ query: '', days: 0 });
+  const reset = () => set({ ...DEFAULT_SPECIES_FILTERS, days: 0 });
   useEffect(() => writeStorage(STORE, { currency: filters.currency, sort: filters.sort }), [filters.currency, filters.sort]);
 
   const lastQuery = useRef<string | null>(null);
@@ -60,7 +61,8 @@ function Prices({ query }: { query: string }) {
     lastQuery.current = query;
     const link = readLink(query);
     if (link) {
-      setFilters(current => ({ ...current, query: link.name, days: 0 }));
+      setFilters(current => ({ ...current, ...DEFAULT_SPECIES_FILTERS, query: link.name, days: 0 }));
+      setView('prices');
       setOpen({ key: `${link.dex}|`, variant: link.shiny ? 'shiny' : 'normal', iv: link.iv });
     }
     if (query) history.replaceState(null, '', location.pathname + location.search + '#precos');
@@ -68,21 +70,21 @@ function Prices({ query }: { query: string }) {
 
   const rows = useMemo(() => buildRows(sales, filters), [sales, filters]);
   const found = useMemo(() => findDeals(asks, sales), [asks, sales]);
+  const deals = useMemo(() => found.deals.filter(deal => matchesSpecies({ dex: deal.ask.dex, id: deal.id, name: deal.name }, filters)), [found, filters]);
   // The detail does not depend on the list: a deal may be in the other currency or out of the search.
   const detail = useMemo(() => {
     if (!open) return null;
-    const wanted = { ...filters, query: open.key.split('|')[0], ...(open.currency ? { currency: open.currency, days: 0 } : {}) };
+    const wanted = { ...filters, ...DEFAULT_SPECIES_FILTERS, query: open.key.split('|')[0], ...(open.currency ? { currency: open.currency, days: 0 } : {}) };
     return buildRows(sales, wanted).find(row => row.key === open.key) ?? null;
   }, [open, sales, filters]);
   const visible = rows.slice(0, shown);
   const total = rows.reduce((sum, row) => sum + row.count, 0);
   const period = filters.days ? PERIODS.find(([key]) => key === String(filters.days))![1] : '';
-  const chips: FilterChip[] = [];
-  if (filters.query.trim()) chips.push({ key: 'q', label: 'Busca: ' + filters.query.trim(), remove: () => set({ query: '' }) });
-  if (period) chips.push({ key: 'd', label: period, remove: () => set({ days: 0 }) });
+  const chips = speciesChips(filters, set);
+  if (period && view === 'prices') chips.push({ key: 'd', label: period, remove: () => set({ days: 0 }) });
 
   return (
-    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-4 px-4 py-5">
+    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle help={<Help />}><History className="size-5 text-primary" aria-hidden />Histórico do mercado</PageTitle>
         {sales.length > 0 && (
@@ -105,13 +107,13 @@ function Prices({ query }: { query: string }) {
           <ToggleGroupItem value="deals" className="gap-1.5 px-4"><TrendingDown className="size-4" aria-hidden />Ofertas baratas</ToggleGroupItem>
         </ToggleGroup>
       )}
-      {sales.length > 0 && view === 'prices' && <><Toolbar filters={filters} set={set} /><ActiveFilterChips chips={chips} onClear={reset} /></>}
+      {sales.length > 0 && <><Toolbar filters={filters} set={set} prices={view === 'prices'} /><ActiveFilterChips chips={chips} onClear={reset} /></>}
 
       {loading ? (
         <div role="status" className="flex items-center justify-center gap-2 rounded-xl border border-dashed p-10 text-muted-foreground">
           <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Carregando vendas…
         </div>
-      ) : !sales.length ? <FirstUse connected={connected} /> : view === 'deals' ? <DealsView {...found} onOpen={setOpen} /> : !rows.length ? (
+      ) : !sales.length ? <FirstUse connected={connected} /> : view === 'deals' ? <DealsView {...found} deals={deals} hidden={found.deals.length - deals.length} onReset={reset} onOpen={setOpen} /> : !rows.length ? (
         <EmptyState message="Nenhuma venda de Tier 1 ou Shiny com esses filtros." onAction={reset} />
       ) : (
         <>
@@ -129,16 +131,20 @@ function Prices({ query }: { query: string }) {
   );
 }
 
-function Toolbar({ filters, set }: { filters: PriceFilters; set: (patch: Partial<PriceFilters>) => void }) {
+/** The filters of the Pokémon are the same in both views; currency, period and order only matter in the price list. */
+function Toolbar({ filters, set, prices }: { filters: PriceFilters; set: (patch: Partial<PriceFilters>) => void; prices: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2">
       <SearchInput label="Buscar Pokémon" value={filters.query} onChange={value => set({ query: value })} className="sm:max-w-96" />
+      {prices && <>
       <ToggleGroup type="single" variant="outline" value={filters.currency} aria-label="Moeda" onValueChange={value => value && set({ currency: value as Currency })}>
         <ToggleGroupItem value="money" className="px-3" aria-label="Vendas em ₽">₽</ToggleGroupItem>
         <ToggleGroupItem value="gems" className="px-3">Gemas</ToggleGroupItem>
       </ToggleGroup>
       <LabeledSelect label="Período" value={String(filters.days)} onChange={value => set({ days: Number(value) })} options={PERIODS} triggerClassName="sm:w-40" />
       <LabeledSelect label="Ordenar" value={filters.sort} onChange={value => set({ sort: value as SortKey })} options={SORTS} triggerClassName="sm:ml-auto sm:w-48" />
+      </>}
+      <SpeciesFilterRow filters={filters} set={set} />
     </div>
   );
 }

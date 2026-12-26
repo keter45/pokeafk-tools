@@ -57,7 +57,7 @@ export function TypeMenu({ label, title, hint, value, onChange, max }: {
   );
 }
 
-const REGION_OPTIONS = (): [string, string][] => [['all', 'Todas as regiões'], ...Object.entries(LIST.regions).filter(([id]) => LIST.entries.some(entry => entry.regions.includes(id)))];
+export const REGION_OPTIONS = (): [string, string][] => [['all', 'Todas as regiões'], ...Object.entries(LIST.regions).filter(([id]) => LIST.entries.some(entry => entry.regions.includes(id)))];
 
 export function ListToolbar({ filters, set }: { filters: ListFilters; set: Set }) {
   return (

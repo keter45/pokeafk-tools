@@ -9,10 +9,11 @@ import { shortNumber } from '@/lib/pokemon';
 import { artUrl } from '@/lib/sprites';
 import { cn } from '@/lib/utils';
 import { REGIONS } from '../farms/data';
+import type { ShinyPrices } from '../prices/shiny';
 import { HUNT, type HuntSpot } from './data';
 import { MoveUsageList } from './MoveUsageList';
 import { GoldValue, HitsValue, LossValue, ShinyLine } from './HuntResults';
-import { hitsText, moveUseEntries, placeOf, riskWhy, type Ranked, type TargetHuntRow } from './results';
+import { hitsText, moveUseEntries, placeOf, riskWhy, totalGold, type Ranked, type TargetHuntRow } from './results';
 
 function DeltaBadge({ diff, pctDiff, higherIsBetter, formatAbs }: {
   diff: number; pctDiff: number | null; higherIsBetter: boolean; formatAbs: (value: number) => string;
@@ -37,7 +38,7 @@ function DeltaBadge({ diff, pctDiff, higherIsBetter, formatAbs }: {
   );
 }
 
-export function TargetCompareCard({ targetDex, targetRows, targetRow, refRow, sortMode, maxLoss, dropBonus, findingTarget, onPickHunt, onClear, onOptimize }: {
+export function TargetCompareCard({ targetDex, targetRows, targetRow, refRow, sortMode, maxLoss, dropBonus, prices, findingTarget, onPickHunt, onClear, onOptimize }: {
   targetDex: number;
   targetRows: TargetHuntRow[];
   targetRow: TargetHuntRow;
@@ -45,6 +46,7 @@ export function TargetCompareCard({ targetDex, targetRows, targetRow, refRow, so
   sortMode: 'xp' | 'gold';
   maxLoss: number;
   dropBonus: number;
+  prices: ShinyPrices;
   findingTarget: boolean;
   onPickHunt: (huntId: string) => void;
   onClear: () => void;
@@ -59,8 +61,8 @@ export function TargetCompareCard({ targetDex, targetRows, targetRow, refRow, so
 
   const xpDiff = refRow ? targetRow.xpHour - refRow.xpHour : 0;
   const xpPct = refRow && refRow.xpHour > 0 ? (xpDiff / refRow.xpHour) * 100 : null;
-  const goldDiff = refRow ? targetRow.netGoldHour - refRow.netGoldHour : 0;
-  const goldPct = refRow && Math.abs(refRow.netGoldHour) > 1000 ? (goldDiff / Math.abs(refRow.netGoldHour)) * 100 : null;
+  const goldDiff = refRow ? totalGold(targetRow) - totalGold(refRow) : 0;
+  const goldPct = refRow && Math.abs(totalGold(refRow)) > 1000 ? (goldDiff / Math.abs(totalGold(refRow))) * 100 : null;
   const hitsDiff = refRow && Number.isFinite(targetRow.hits) && Number.isFinite(refRow.hits) ? targetRow.hits - refRow.hits : 0;
   const lossDiff = refRow && Number.isFinite(targetRow.lossMinute) && Number.isFinite(refRow.lossMinute) ? (targetRow.lossMinute - refRow.lossMinute) * 100 : 0;
 
@@ -88,7 +90,7 @@ export function TargetCompareCard({ targetDex, targetRows, targetRow, refRow, so
               <b>{place.title}</b>{' '}
               <span className="text-muted-foreground">· {place.sub} · Nv. rec. {targetLv}</span>
             </p>
-            <ShinyLine list={targetRow.shiny.list} max={2} />
+            <ShinyLine shiny={targetRow.shiny} max={2} prices={prices} />
           </div>
         </div>
         <Button type="button" variant="ghost" size="sm" onClick={onClear} className="h-8 gap-1 text-xs text-muted-foreground active:scale-[0.96] transition-transform">
@@ -183,7 +185,7 @@ export function TargetCompareCard({ targetDex, targetRows, targetRow, refRow, so
             <dd className="grid gap-0.5">
               <DeltaBadge diff={goldDiff} pctDiff={goldPct} higherIsBetter formatAbs={v => '₽' + shortNumber(v) + '/h'} />
               <span className="text-[11px] text-muted-foreground tabular-nums">
-                Melhor: {refRow.netGoldHour < 0 ? '−' : ''}~₽{shortNumber(Math.abs(refRow.netGoldHour))}
+                Melhor: {totalGold(refRow) < 0 ? '−' : ''}~₽{shortNumber(Math.abs(totalGold(refRow)))}
               </span>
             </dd>
           )}

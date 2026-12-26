@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PRICE_ENOUGH, PRICE_IV_MAX, PRICE_SERVER, priceAsked, priceCompare, priceIn, priceMerge, priceSold, priceSummary, priceUnpack } from '../../../../modelo/precos.mjs';
-import { decimal, integer, searchKey } from '@/lib/format';
+import { decimal, integer } from '@/lib/format';
 import { HUNT } from '../hunt/data';
+import { DEFAULT_SPECIES_FILTERS, matchesSpecies, type SpeciesFilters } from './species-filters';
 
 // Market sales of the "Histórico do mercado" tab: the shared base (servidor/precos/) plus what the player's own
 // userscript recorded, sent by its bridge (src/league-bridge.js). Everything is computed here, from the same list.
@@ -13,7 +14,7 @@ export interface Summary { count: number; median: number; low: number; high: num
 export type Currency = 'money' | 'gems';
 export type Variant = 'normal' | 'shiny' | 'refined';
 export type SortKey = 'count' | 'recent' | 'name' | 'tier1' | 'shiny';
-export interface PriceFilters { query: string; currency: Currency; days: number; sort: SortKey }
+export interface PriceFilters extends SpeciesFilters { currency: Currency; days: number; sort: SortKey }
 /**
  * One row per Pokémon. The list shows only Tier 1 and shiny (user's choice, 2026-12-26): `count` and `latest` are of those
  * sales. `sales` has them all, for the detail, and `total` is how many.
@@ -39,7 +40,7 @@ export const classRange = (index: number) => { const { min, max } = IV_CLASSES[i
 export const IV_MAX: number = PRICE_IV_MAX;
 export const ENOUGH: number = PRICE_ENOUGH;
 export const HAS_SERVER = Boolean(PRICE_SERVER);
-export const DEFAULT_FILTERS: PriceFilters = { query: '', currency: 'money', days: 0, sort: 'count' };
+export const DEFAULT_FILTERS: PriceFilters = { ...DEFAULT_SPECIES_FILTERS, currency: 'money', days: 0, sort: 'count' };
 export const summaryOf = priceSummary as (values: number[]) => Summary | null;
 export const valueOf = priceIn as (sale: Sale, currency: Currency) => number;
 export const askedOf = priceAsked as (ask: Sale, currency: Currency) => number;
@@ -71,7 +72,7 @@ export const summarize = (sales: Sale[], currency: Currency) => summaryOf(sales.
 
 export function buildRows(sales: Sale[], filters: PriceFilters): PriceRow[] {
   const since = filters.days ? Date.now() / 1000 - filters.days * 86400 : 0;
-  const query = searchKey(filters.query.trim());
+  const query = filters.query.trim();
   const groups = new Map<string, Sale[]>();
   for (const sale of sales) {
     if (sale.at < since || !valueOf(sale, filters.currency)) continue;
@@ -83,7 +84,7 @@ export function buildRows(sales: Sale[], filters: PriceFilters): PriceRow[] {
   for (const [key, group] of groups) {
     const first = group[0];
     const name = nameOf(first);
-    if (query && !searchKey(name).includes(query) && String(first.dex) !== query.replace(/^#?0*/, '')) continue;
+    if (!matchesSpecies({ dex: first.dex, id: formId(first), name }, filters)) continue;
     group.sort((a, b) => b.at - a.at);
     const variants: Record<Variant, Sale[]> = { normal: [], shiny: [], refined: [] };
     for (const sale of group) variants[variantOf(sale)].push(sale);
