@@ -33,7 +33,7 @@ concurrency:
 jobs:
   atualizar:
     runs-on: ubuntu-latest
-    timeout-minutes: 120 # recalcular leva ~16 min ou mais nos 4 núcleos do GitHub
+    timeout-minutes: 120 # recalcular levou 67 min nos 4 núcleos do GitHub (2026-12-26)
     steps:
       - uses: actions/checkout@v4
 
