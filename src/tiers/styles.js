@@ -631,6 +631,12 @@ function installStyles() {
       content: '✓ Daqui para baixo já está gravado'; display: block; grid-column: 1 / -1;
       padding: 4px 10px; color: #157347; font-size: 12px; font-weight: 700;
     }
+    [data-pafk-deal] { outline: 2px solid #2b9560; outline-offset: -2px; }
+    .pafk-deal {
+      display: block; width: max-content; max-width: 100%; margin-top: 4px; padding: 2px 7px; border-radius: 6px;
+      background: #157347; color: #fff; font-size: 11px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums;
+    }
+    .pafk-deal b { color: inherit; font-size: 12.5px; font-weight: 800; }
     .pafk-price-box {
       position: relative; display: grid; gap: 2px; margin: 0 0 10px; padding: 8px 10px;
       border: 1px solid #c9d8ef; border-radius: 9px;

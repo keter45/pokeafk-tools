@@ -23,8 +23,8 @@ const PAGE = 30;
 const date = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 const VARIANTS: [Variant, string][] = [['normal', 'Normal'], ['shiny', '✨ Shiny'], ['refined', 'Com Boost']];
 
-/** What to open: the Pokémon, the variant clicked in the list and the IV that came in the userscript's link. */
-export interface OpenPrice { key: string; variant?: Variant; iv?: number }
+/** What to open: the Pokémon, the variant clicked in the list, the IV that came in the userscript's link and the currency of a deal. */
+export interface OpenPrice { key: string; variant?: Variant; iv?: number; currency?: Currency }
 
 export function PriceDetail({ open, row, sales, asks, currency, period, onClose }: {
   open: OpenPrice | null; row: PriceRow | null; sales: Sale[]; asks: Sale[]; currency: Currency; period: string; onClose: () => void;

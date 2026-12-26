@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.15.1
+// @version      2.16.0
 // @description  Ferramentas para o pokeAFK só de leitura: filtros no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta, histórico de preços do mercado e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -32,7 +32,7 @@
   'use strict';
 
   // Metadados lidos de src/meta.js no build.
-  const SCRIPT_VERSION = "2.15.1";
+  const SCRIPT_VERSION = "2.16.0";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js";
 
@@ -3788,6 +3788,12 @@
           content: '✓ Daqui para baixo já está gravado'; display: block; grid-column: 1 / -1;
           padding: 4px 10px; color: #157347; font-size: 12px; font-weight: 700;
         }
+        [data-pafk-deal] { outline: 2px solid #2b9560; outline-offset: -2px; }
+        .pafk-deal {
+          display: block; width: max-content; max-width: 100%; margin-top: 4px; padding: 2px 7px; border-radius: 6px;
+          background: #157347; color: #fff; font-size: 11px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums;
+        }
+        .pafk-deal b { color: inherit; font-size: 12.5px; font-weight: 800; }
         .pafk-price-box {
           position: relative; display: grid; gap: 2px; margin: 0 0 10px; padding: 8px 10px;
           border: 1px solid #c9d8ef; border-radius: 9px;
@@ -5118,6 +5124,32 @@
       return best;
     }
 
+    const PRICE_DEAL_OFF = 0.3;
+    const PRICE_DEAL_GAP = 10;
+
+    /**
+     * Compara um anúncio com as vendas parecidas, na moeda em que ele sai mais barato. Devolve null sem vendas suficientes com
+     * IV próximo. `deal` = bem abaixo do normal: 30% ou mais abaixo do preço típico e fora da faixa comum das vendas.
+     * O IV 100% custa muitas vezes mais, então só se compara com outros IV 100%.
+     */
+    function priceCompare(ask, sales, { now = Date.now() / 1000 } = {}) {
+      const perfect = ask.iv === PRICE_IV_MAX;
+      const pool = sales.filter(sale => (sale.iv === PRICE_IV_MAX) === perfect);
+      let best = null;
+      for (const currency of ['money', 'gems']) {
+        const asked = priceAsked(ask, currency);
+        const normal = asked ? priceEstimate(ask, pool, currency, { now }) : null;
+        if (!normal || normal.count < PRICE_ENOUGH || normal.ivGap > PRICE_DEAL_GAP) continue;
+        const off = 1 - asked / normal.median;
+        if (!best || off > best.off) best = { ...normal, currency, asked, off, deal: off >= PRICE_DEAL_OFF && asked < normal.low };
+      }
+      return best;
+    }
+
+    /** O anúncio já aparece entre as vendas gravadas? */
+    const priceSold = (ask, sales) => sales.some(sale => priceSameKind(sale, ask) && sale.iv === ask.iv && sale.level === ask.level
+      && sale.at >= ask.at && (sale.money ? sale.money === ask.money : sale.gems === ask.gems));
+
     // ==== src/market/price-store.js ====
     // ---- Base de preços ----
     // Guarda o que o jogador abre no mercado: vendas do Histórico geral e anúncios das espécies. Só leitura.
@@ -5131,7 +5163,8 @@
     const priceBases = new Map(); // dex -> { sales: Map, asks: Map }, lido do armazenamento
     const pricePending = new Map(); // dex -> { sales: Map, asks: Map }, visto e ainda não gravado
     const priceSeen = new Map(); // id da venda -> { known, exact }: já estava na base antes de aparecer nesta aba?
-    const priceSeenAsks = new Map(); // id do anúncio -> preço lido por último
+    const priceSeenAsks = new Map(); // id do anúncio -> { price, ask }, a última leitura
+    const PRICE_ASK_REFRESH = 600; // segundos: anúncio ainda na tela tem a data de “visto” renovada
     let priceAllLoaded = false;
     let priceAdded = 0;
     let priceTimer = 0;
@@ -5273,11 +5306,12 @@
     function observePriceAsks(main) {
       for (const row of main.querySelectorAll(OFFER_ROW)) {
         const id = row.querySelector('[data-buy]')?.dataset.buy;
-        const price = row.querySelector('.mk-offer-prices, .mk-price-choice')?.textContent;
-        if (!id || priceSeenAsks.get(id) === price) continue;
+        const price = `${priceTextNumber(row.querySelector('.mk-coin-n'))}|${priceTextNumber(row.querySelector('.mk-gem-n'))}`;
+        const seen = priceSeenAsks.get(id);
+        if (!id || (seen?.price === price && priceSeconds() - seen.ask.at < PRICE_ASK_REFRESH)) continue;
         const ask = readPriceAsk(row);
         if (!ask) continue;
-        priceSeenAsks.set(id, price);
+        priceSeenAsks.set(id, { price, ask });
         queuePrice('asks', ask);
       }
     }
@@ -5392,8 +5426,8 @@
 
     // ==== src/market/price-tools.js ====
     // ---- Preços na tela do mercado ----
-    // Três coisas, todas pequenas: a faixa do Histórico (o que já foi gravado), a marca "daqui para baixo já está
-    // gravado" e o preço de vendas parecidas acima do campo de preço do anúncio novo.
+    // Quatro coisas, todas pequenas: a faixa do Histórico (o que já foi gravado), a marca "daqui para baixo já está
+    // gravado", o preço de vendas parecidas acima do campo de preço do anúncio novo e o selo das ofertas bem abaixo do preço.
     const PRICE_KNOWN_ATTR = 'data-pafk-price-known';
     const priceStrip = document.createElement('div');
     priceStrip.className = 'pafk-price-strip';
@@ -5414,7 +5448,10 @@
       ensureStyles();
       if (market.dataset.page === 'history') syncPriceHistory(main);
       else if (market.dataset.page === 'create') syncPriceSuggestion(main);
-      else observePriceAsks(main);
+      else {
+        observePriceAsks(main);
+        markPriceDeals(main);
+      }
     }
 
     function syncPriceHistory(main) {
@@ -5495,6 +5532,46 @@
       if (html === priceBoxKey) return;
       priceBoxKey = html;
       priceBox.innerHTML = html;
+    }
+
+    // Pedido do usuário (2026-12-26): achar ofertas bem abaixo do preço normal. Compara só os anúncios que o jogador abriu
+    // com as vendas gravadas (priceCompare em modelo/precos.mjs) e põe um selo junto do preço. Não percorre páginas nem compra.
+    const PRICE_DEAL_ATTR = 'data-pafk-deal';
+    const priceDeals = new Map(); // id do anúncio -> { key, deal }
+
+    function priceDealOf(ask) {
+      const sales = priceBase(ask.dex).sales;
+      const key = `${ask.money}|${ask.gems}|${sales.size}`;
+      const known = priceDeals.get(ask.id);
+      if (known?.key === key) return known.deal;
+      const result = priceCompare(ask, [...sales.values()]);
+      const deal = result?.deal ? result : null;
+      priceDeals.set(ask.id, { key, deal });
+      return deal;
+    }
+
+    function markPriceDeals(main) {
+      for (const row of main.querySelectorAll(OFFER_ROW)) {
+        const ask = priceSeenAsks.get(row.querySelector('[data-buy]')?.dataset.buy)?.ask;
+        const deal = ask ? priceDealOf(ask) : null;
+        const key = deal ? `${ask.id}|${deal.asked}|${deal.median}` : null;
+        if (row.getAttribute(PRICE_DEAL_ATTR) === key) continue;
+        row.querySelector('.pafk-deal')?.remove();
+        if (!deal) {
+          row.removeAttribute(PRICE_DEAL_ATTR);
+          continue;
+        }
+        const normal = PRICE_FORMAT[deal.currency](deal.median);
+        const badge = document.createElement('span');
+        badge.className = 'pafk-deal';
+        badge.dataset.pafk = '';
+        badge.innerHTML = `<b>−${Math.round(deal.off * 100)}%</b> normal ${normal}`;
+        badge.title = `${Math.round(deal.off * 100)}% abaixo do preço típico de ${pricePlural(deal.count, 'venda parecida', 'vendas parecidas')}`
+          + ` (IV ${Math.max(0, ask.iv - deal.ivGap)} a ${Math.min(PRICE_IV_MAX, ask.iv + deal.ivGap)}, última ${pafkFormatAge(deal.latest * 1000)}).`
+          + ' Não considera natureza nem nível.';
+        row.querySelector('.mk-offer-prices, .mk-price-choice')?.append(badge);
+        row.setAttribute(PRICE_DEAL_ATTR, key);
+      }
     }
 
     // ==== src/tiers/observer.js ====

@@ -10,7 +10,8 @@ const priceStoreReady = typeof GM_getValue === 'function' && typeof GM_setValue 
 const priceBases = new Map(); // dex -> { sales: Map, asks: Map }, lido do armazenamento
 const pricePending = new Map(); // dex -> { sales: Map, asks: Map }, visto e ainda não gravado
 const priceSeen = new Map(); // id da venda -> { known, exact }: já estava na base antes de aparecer nesta aba?
-const priceSeenAsks = new Map(); // id do anúncio -> preço lido por último
+const priceSeenAsks = new Map(); // id do anúncio -> { price, ask }, a última leitura
+const PRICE_ASK_REFRESH = 600; // segundos: anúncio ainda na tela tem a data de “visto” renovada
 let priceAllLoaded = false;
 let priceAdded = 0;
 let priceTimer = 0;
@@ -152,11 +153,12 @@ function observePriceSales(rows) {
 function observePriceAsks(main) {
   for (const row of main.querySelectorAll(OFFER_ROW)) {
     const id = row.querySelector('[data-buy]')?.dataset.buy;
-    const price = row.querySelector('.mk-offer-prices, .mk-price-choice')?.textContent;
-    if (!id || priceSeenAsks.get(id) === price) continue;
+    const price = `${priceTextNumber(row.querySelector('.mk-coin-n'))}|${priceTextNumber(row.querySelector('.mk-gem-n'))}`;
+    const seen = priceSeenAsks.get(id);
+    if (!id || (seen?.price === price && priceSeconds() - seen.ask.at < PRICE_ASK_REFRESH)) continue;
     const ask = readPriceAsk(row);
     if (!ask) continue;
-    priceSeenAsks.set(id, price);
+    priceSeenAsks.set(id, { price, ask });
     queuePrice('asks', ask);
   }
 }

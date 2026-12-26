@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { PRICE_ENOUGH, PRICE_IV_MAX, PRICE_SERVER, priceAsked, priceIn, priceMerge, priceSummary, priceUnpack } from '../../../../modelo/precos.mjs';
+import { PRICE_ENOUGH, PRICE_IV_MAX, PRICE_SERVER, priceAsked, priceCompare, priceIn, priceMerge, priceSold, priceSummary, priceUnpack } from '../../../../modelo/precos.mjs';
 import { decimal, integer, searchKey } from '@/lib/format';
 import { HUNT } from '../hunt/data';
 
@@ -105,6 +105,26 @@ export function buildRows(sales: Sale[], filters: PriceFilters): PriceRow[] {
     return filters.sort === 'name' ? 0 : price(b) - price(a);
   };
   return rows.sort((a, b) => order(a, b) || a.name.localeCompare(b.name));
+}
+
+export interface Deal extends Summary { ask: Sale; id: string; name: string; currency: Currency; asked: number; off: number; ivGap: number; latest: number }
+export const DEAL_HOURS = 48;
+
+/** Ads seen in the last two days and well below the sales of similar Pokémon. `compared` = ads with enough similar sales. */
+export function findDeals(asks: Sale[], sales: Sale[]) {
+  const since = Date.now() / 1000 - DEAL_HOURS * 3600;
+  const byDex = new Map<number, Sale[]>();
+  for (const sale of sales) { const list = byDex.get(sale.dex); if (list) list.push(sale); else byDex.set(sale.dex, [sale]); }
+  const recent = asks.filter(ask => ask.at >= since && !priceSold(ask, byDex.get(ask.dex) ?? []));
+  let compared = 0;
+  const deals: Deal[] = [];
+  for (const ask of recent) {
+    const result = priceCompare(ask, byDex.get(ask.dex) ?? []) as (Omit<Deal, 'ask' | 'id' | 'name'> & { deal: boolean }) | null;
+    if (!result) continue;
+    compared++;
+    if (result.deal) deals.push({ ...result, ask, id: formId(ask), name: nameOf(ask) });
+  }
+  return { deals: deals.sort((a, b) => b.off - a.off), seen: recent.length, compared };
 }
 
 export type ServerState = 'off' | 'loading' | 'ready' | 'error';

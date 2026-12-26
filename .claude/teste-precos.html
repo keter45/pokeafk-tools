@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head><meta charset="utf-8"><title>Teste da base de preços</title>
 <!-- Mercado simulado (classes de main-*.js, 2026-12-26). ?servidor=http://127.0.0.1:8791 usa servidor/precos/local.mjs.
-     sim.history(), sim.more(), sim.detail(i), sim.create({…}), sim.offers(). Cada chamada redesenha a janela inteira, como o jogo. -->
+     sim.history(), sim.more(), sim.detail(i), sim.create({…}), sim.offers(), sim.deals('cards'|'list'). Cada chamada redesenha a janela inteira, como o jogo. -->
 <style>
   body { margin: 0; padding: 12px; background: #dfe9f8; font: 14px system-ui; color: #152964; }
   .mk-main { max-width: 900px; padding: 12px; background: #fff; border-radius: 10px; }
@@ -59,6 +59,16 @@
     offers() {
       draw('species', `<div class="mk-spec"></div>${[0, 1, 2].map(i => `<article class="mk-offer" data-lid="a${i}"><img class="mk-front" src="${sprite(143, false)}" alt=""><span class="mk-lv">Nv. 40</span><span class="mk-tier">Tier 2</span>${ivGrid([25, 26, 20, 20, 25, 20 + i])}
         <div class="mk-offer-prices"><span class="mk-coin-n" title="${money(500000 + i * 1e5)}"><b>₽${5 + i}00K</b></span></div><button type="button" data-buy="a${i}">Comprar</button></article>`).join('')}`);
+    },
+    // Anúncios de Gengar IV 135: 40%, 80%, 100% do preço normal, um em gemas barato e um do próprio jogador (sem data-buy). view: 'cards' ou 'list'.
+    deals(view = 'cards') {
+      const ivs = [23, 23, 22, 22, 22, 23], base = 4e5 * Math.exp(5 / 18);
+      const ads = [[0.4, 0], [0.8, 0], [1, 0], [0.4, 0, 1], [0.4, 0]].map(([k, , gem], i) => ({ i, money: gem ? 0 : Math.round(base * k), gems: gem ? Math.round(base * k / 4000) : 0 }));
+      const price = o => `${o.money ? `<span class="mk-coin-n" title="${money(o.money)}"><b>₽${Math.round(o.money / 1000)}K</b></span>` : ''}${o.gems ? `<span class="mk-gem-n" title="${o.gems}"><b>${o.gems}</b></span>` : ''}`;
+      const buy = o => `<button type="button"${o.i === 4 ? ' disabled' : ` data-buy="d${o.i}"`}>Comprar</button>`;
+      draw('species', `<div class="mk-spec"></div>` + (view === 'cards'
+        ? `<div class="mk-offers" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${ads.map(o => `<article class="mk-offer" data-lid="d${o.i}" style="border:1px solid #d4e0f2;border-radius:10px;padding:10px"><div class="mk-oc-top"><span class="mk-tier">Tier 2</span><span class="mk-lv">Nv. 40</span></div><img class="mk-front" src="${sprite(94, false)}" alt="">${ivGrid(ivs)}<div class="mk-oc-foot"><div class="mk-offer-prices">${price(o)}</div><div>${buy(o)}</div></div></article>`).join('')}</div>`
+        : `<div class="mk-lrs">${ads.map(o => `<article class="mk-lr" style="display:flex;gap:14px;align-items:center;border-top:1px solid #d4e0f2;padding:8px"><div class="mk-lr-art"><img class="mk-front" src="${sprite(94, false)}" alt=""></div><div class="mk-lr-tags"><span class="mk-lv">Nv. 40</span><span class="mk-tier">Tier 2</span></div>${ivGrid(ivs)}<div class="mk-lr-price"><div class="mk-price-choice">${price(o)}</div></div>${buy(o)}</article>`).join('')}</div>`));
     },
     create({ dex = 94, shiny = false, ivs = [25, 25, 25, 25, 25, 25], price = true, gems = false } = {}) {
       draw('create', `<div class="mk-conf"><div class="mk-field"><label>Preço em ₽</label>${price ? '<input data-price>' : ''}</div>${gems ? '<div class="mk-field"><label>Gemas</label><input data-gems></div>' : ''}</div>

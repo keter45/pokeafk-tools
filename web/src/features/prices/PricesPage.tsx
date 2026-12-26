@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, History, LoaderCircle } from 'lucide-react';
+import { ArrowDown, History, LoaderCircle, TrendingDown } from 'lucide-react';
 import { ActiveFilterChips, EmptyState, LabeledSelect, SearchInput, type FilterChip } from '@/components/form-controls';
 import { HelpButton, PageTitle } from '@/components/help-block';
 import { Sprite } from '@/components/sprite';
@@ -11,10 +11,11 @@ import { artUrl } from '@/lib/sprites';
 import { readStorage, writeStorage } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import {
-  DEFAULT_FILTERS, ENOUGH, HAS_SERVER, IV_MAX, TIER_1, buildRows, classRange, rangeText, speciesName, usePrices,
+  DEFAULT_FILTERS, ENOUGH, HAS_SERVER, IV_MAX, TIER_1, buildRows, classRange, findDeals, rangeText, speciesName, usePrices,
   type Currency, type PriceFilters, type PriceRow, type SortKey, type Summary, type Variant,
 } from './data';
 import { GemQuoteProvider, PriceValue } from './GemPrice';
+import { DealsView } from './Deals';
 import { PriceDetail, type OpenPrice } from './PriceDetail';
 
 const STORE = 'pafk-precos';
@@ -44,6 +45,7 @@ export function PricesPage({ query }: { query: string }) {
 }
 
 function Prices({ query }: { query: string }) {
+  const [view, setView] = useState<'prices' | 'deals'>('prices');
   const { sales, asks, server, connected, loading, reload } = usePrices();
   const [filters, setFilters] = useState(loadFilters);
   const [open, setOpen] = useState<OpenPrice | null>(null);
@@ -65,6 +67,13 @@ function Prices({ query }: { query: string }) {
   }, [query]);
 
   const rows = useMemo(() => buildRows(sales, filters), [sales, filters]);
+  const found = useMemo(() => findDeals(asks, sales), [asks, sales]);
+  // The detail does not depend on the list: a deal may be in the other currency or out of the search.
+  const detail = useMemo(() => {
+    if (!open) return null;
+    const wanted = { ...filters, query: open.key.split('|')[0], ...(open.currency ? { currency: open.currency, days: 0 } : {}) };
+    return buildRows(sales, wanted).find(row => row.key === open.key) ?? null;
+  }, [open, sales, filters]);
   const visible = rows.slice(0, shown);
   const total = rows.reduce((sum, row) => sum + row.count, 0);
   const period = filters.days ? PERIODS.find(([key]) => key === String(filters.days))![1] : '';
@@ -90,13 +99,19 @@ function Prices({ query }: { query: string }) {
         </div>
       )}
 
-      {sales.length > 0 && <><Toolbar filters={filters} set={set} /><ActiveFilterChips chips={chips} onClear={reset} /></>}
+      {sales.length > 0 && (
+        <ToggleGroup type="single" variant="outline" value={view} aria-label="O que mostrar" onValueChange={value => value && setView(value as typeof view)}>
+          <ToggleGroupItem value="prices" className="px-4">Preços</ToggleGroupItem>
+          <ToggleGroupItem value="deals" className="gap-1.5 px-4"><TrendingDown className="size-4" aria-hidden />Ofertas baratas</ToggleGroupItem>
+        </ToggleGroup>
+      )}
+      {sales.length > 0 && view === 'prices' && <><Toolbar filters={filters} set={set} /><ActiveFilterChips chips={chips} onClear={reset} /></>}
 
       {loading ? (
         <div role="status" className="flex items-center justify-center gap-2 rounded-xl border border-dashed p-10 text-muted-foreground">
           <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Carregando vendas…
         </div>
-      ) : !sales.length ? <FirstUse connected={connected} /> : !rows.length ? (
+      ) : !sales.length ? <FirstUse connected={connected} /> : view === 'deals' ? <DealsView {...found} onOpen={setOpen} /> : !rows.length ? (
         <EmptyState message="Nenhuma venda de Tier 1 ou Shiny com esses filtros." onAction={reset} />
       ) : (
         <>
@@ -109,7 +124,7 @@ function Prices({ query }: { query: string }) {
           {rows.length > shown && <Button variant="outline" className="justify-self-center" onClick={() => setShown(shown + PAGE)}>Mostrar mais {Math.min(PAGE, rows.length - shown)}</Button>}
         </>
       )}
-      <PriceDetail open={open} row={open && (rows.find(row => row.key === open.key) ?? null)} sales={sales} asks={asks} currency={filters.currency} period={period} onClose={() => setOpen(null)} />
+      <PriceDetail open={open} row={detail} sales={sales} asks={asks} currency={open?.currency ?? filters.currency} period={open?.currency ? '' : period} onClose={() => setOpen(null)} />
     </div>
   );
 }
@@ -251,6 +266,10 @@ function Help() {
             <li>Pokémon com Boost ou Star Sign não entram na lista. Eles ficam em “Com Boost”, dentro do Pokémon.</li>
             <li>Vendas pagas com ₽ e gemas ao mesmo tempo ficam de fora.</li>
           </ul>
+        </section>
+        <section>
+          <h3 className="mb-1 font-semibold">Ofertas baratas</h3>
+          <p>Compara os anúncios que você abriu no mercado nos últimos 2 dias com as vendas parecidas: mesma versão, IV próximo e pelo menos {ENOUGH} vendas. Entra quem está 30% ou mais abaixo do preço típico. A conta não vê natureza nem nível, e o anúncio pode já ter sido vendido.</p>
         </section>
         {HAS_SERVER && (
           <section>

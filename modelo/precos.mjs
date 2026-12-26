@@ -85,3 +85,29 @@ export function priceEstimate(target, sales, currency = 'money', { now = Date.no
   }
   return best;
 }
+
+export const PRICE_DEAL_OFF = 0.3;
+const PRICE_DEAL_GAP = 10;
+
+/**
+ * Compara um anúncio com as vendas parecidas, na moeda em que ele sai mais barato. Devolve null sem vendas suficientes com
+ * IV próximo. `deal` = bem abaixo do normal: 30% ou mais abaixo do preço típico e fora da faixa comum das vendas.
+ * O IV 100% custa muitas vezes mais, então só se compara com outros IV 100%.
+ */
+export function priceCompare(ask, sales, { now = Date.now() / 1000 } = {}) {
+  const perfect = ask.iv === PRICE_IV_MAX;
+  const pool = sales.filter(sale => (sale.iv === PRICE_IV_MAX) === perfect);
+  let best = null;
+  for (const currency of ['money', 'gems']) {
+    const asked = priceAsked(ask, currency);
+    const normal = asked ? priceEstimate(ask, pool, currency, { now }) : null;
+    if (!normal || normal.count < PRICE_ENOUGH || normal.ivGap > PRICE_DEAL_GAP) continue;
+    const off = 1 - asked / normal.median;
+    if (!best || off > best.off) best = { ...normal, currency, asked, off, deal: off >= PRICE_DEAL_OFF && asked < normal.low };
+  }
+  return best;
+}
+
+/** O anúncio já aparece entre as vendas gravadas? */
+export const priceSold = (ask, sales) => sales.some(sale => priceSameKind(sale, ask) && sale.iv === ask.iv && sale.level === ask.level
+  && sale.at >= ask.at && (sale.money ? sale.money === ask.money : sale.gems === ask.gems));

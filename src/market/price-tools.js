@@ -1,6 +1,6 @@
 // ---- Preços na tela do mercado ----
-// Três coisas, todas pequenas: a faixa do Histórico (o que já foi gravado), a marca "daqui para baixo já está
-// gravado" e o preço de vendas parecidas acima do campo de preço do anúncio novo.
+// Quatro coisas, todas pequenas: a faixa do Histórico (o que já foi gravado), a marca "daqui para baixo já está
+// gravado", o preço de vendas parecidas acima do campo de preço do anúncio novo e o selo das ofertas bem abaixo do preço.
 const PRICE_KNOWN_ATTR = 'data-pafk-price-known';
 const priceStrip = document.createElement('div');
 priceStrip.className = 'pafk-price-strip';
@@ -21,7 +21,10 @@ function syncPrices() {
   ensureStyles();
   if (market.dataset.page === 'history') syncPriceHistory(main);
   else if (market.dataset.page === 'create') syncPriceSuggestion(main);
-  else observePriceAsks(main);
+  else {
+    observePriceAsks(main);
+    markPriceDeals(main);
+  }
 }
 
 function syncPriceHistory(main) {
@@ -102,4 +105,44 @@ function syncPriceSuggestion(main) {
   if (html === priceBoxKey) return;
   priceBoxKey = html;
   priceBox.innerHTML = html;
+}
+
+// Pedido do usuário (2026-12-26): achar ofertas bem abaixo do preço normal. Compara só os anúncios que o jogador abriu
+// com as vendas gravadas (priceCompare em modelo/precos.mjs) e põe um selo junto do preço. Não percorre páginas nem compra.
+const PRICE_DEAL_ATTR = 'data-pafk-deal';
+const priceDeals = new Map(); // id do anúncio -> { key, deal }
+
+function priceDealOf(ask) {
+  const sales = priceBase(ask.dex).sales;
+  const key = `${ask.money}|${ask.gems}|${sales.size}`;
+  const known = priceDeals.get(ask.id);
+  if (known?.key === key) return known.deal;
+  const result = priceCompare(ask, [...sales.values()]);
+  const deal = result?.deal ? result : null;
+  priceDeals.set(ask.id, { key, deal });
+  return deal;
+}
+
+function markPriceDeals(main) {
+  for (const row of main.querySelectorAll(OFFER_ROW)) {
+    const ask = priceSeenAsks.get(row.querySelector('[data-buy]')?.dataset.buy)?.ask;
+    const deal = ask ? priceDealOf(ask) : null;
+    const key = deal ? `${ask.id}|${deal.asked}|${deal.median}` : null;
+    if (row.getAttribute(PRICE_DEAL_ATTR) === key) continue;
+    row.querySelector('.pafk-deal')?.remove();
+    if (!deal) {
+      row.removeAttribute(PRICE_DEAL_ATTR);
+      continue;
+    }
+    const normal = PRICE_FORMAT[deal.currency](deal.median);
+    const badge = document.createElement('span');
+    badge.className = 'pafk-deal';
+    badge.dataset.pafk = '';
+    badge.innerHTML = `<b>−${Math.round(deal.off * 100)}%</b> normal ${normal}`;
+    badge.title = `${Math.round(deal.off * 100)}% abaixo do preço típico de ${pricePlural(deal.count, 'venda parecida', 'vendas parecidas')}`
+      + ` (IV ${Math.max(0, ask.iv - deal.ivGap)} a ${Math.min(PRICE_IV_MAX, ask.iv + deal.ivGap)}, última ${pafkFormatAge(deal.latest * 1000)}).`
+      + ' Não considera natureza nem nível.';
+    row.querySelector('.mk-offer-prices, .mk-price-choice')?.append(badge);
+    row.setAttribute(PRICE_DEAL_ATTR, key);
+  }
 }
