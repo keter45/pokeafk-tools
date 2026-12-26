@@ -8,6 +8,7 @@ import { FarmsPage } from '@/features/farms/FarmsPage';
 import { HuntPage } from '@/features/hunt/HuntPage';
 import { LeaguePage } from '@/features/league/LeaguePage';
 import { MovesPage } from '@/features/moves/MovesPage';
+import { PricesPage } from '@/features/prices/PricesPage';
 import { StatusPage } from '@/features/status/StatusPage';
 import { LIST } from '@/features/tierlist/data';
 import { TierListPage } from '@/features/tierlist/TierListPage';
@@ -25,6 +26,7 @@ const NAV: NavItem[] = [
   { label: 'Eventos', href: '#eventos', page: 'eventos' },
 ];
 const MORE: NavItem[] = [
+  { label: 'Histórico do mercado', short: 'Preços', href: '#precos', page: 'precos' },
   { label: 'Farms de shiny', short: 'Farms', href: '#farms', page: 'farms' },
   { label: 'Guia da Liga', short: 'Liga', href: '#liga', page: 'liga' },
   { label: 'Calculadora de status', short: 'Status', href: '#status', page: 'status' },
@@ -123,6 +125,7 @@ export function App() {
         {route.page === 'liga' && <LeaguePage query={route.query} />}
         {route.page === 'status' && <StatusPage query={route.query} />}
         {route.page === 'cotacao' && <CotacaoPage />}
+        {route.page === 'precos' && <PricesPage query={route.query} />}
         {route.page === 'eventos' && <EventsPage />}
       </main>
       <Footer />

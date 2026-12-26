@@ -11,6 +11,7 @@ export type Route =
   | { page: 'liga'; query: string }
   | { page: 'cotacao' }
   | { page: 'eventos' }
+  | { page: 'precos'; query: string }
   | { page: 'status'; query: string };
 const MODES: ListMode[] = ['general', 'pve', 'boss', 'pvp'];
 
@@ -23,6 +24,7 @@ function parseRoute(hash: string): Route {
   if (page === 'liga') return { page: 'liga', query };
   if (page === 'cotacao') return { page: 'cotacao' };
   if (page === 'eventos') return { page: 'eventos' };
+  if (page === 'precos') return { page: 'precos', query };
   if (page === 'status' || page === 'calc') return { page: 'status', query };
   // Also "#sinnoh/<mode>", the forecast tab that existed for a day before the region was released.
   return { page: 'tier', mode: MODES.includes(mode as ListMode) ? (mode as ListMode) : 'general' };

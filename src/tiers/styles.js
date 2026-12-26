@@ -607,6 +607,49 @@ function installStyles() {
     :root[data-theme="dark"] .pafk-gem-eq .pafk-gem-gold.is-missing { color: #9aa4b8; }
     :root[data-theme="dark"] .pafk-gem-eq.is-inline { background: rgba(255, 255, 255, .08); }
     :root[data-theme="dark"] .pafk-gem-eq.is-chip { border-left-color: rgba(255, 255, 255, .18); }
+    /* Base de preços: faixa do Histórico, marca do que já foi gravado e preço no anúncio novo. */
+    .pafk-price-strip {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+      margin: 8px 0; padding: 6px 10px;
+      border: 1px solid #c9d8ef; border-radius: 9px;
+      background: #f6f9ff; color: #50628a; font-size: 12px; font-variant-numeric: tabular-nums;
+    }
+    .pafk-price-strip b { color: #152964; }
+    .pafk-price-strip i { flex: 1 1 auto; }
+    .pafk-price-strip .is-new { color: #157347; font-weight: 700; }
+    .pafk-price-strip .is-shared { color: #157347; }
+    .pafk-price-strip .is-error { color: #b42318; }
+    :is(.pafk-price-strip, .pafk-price-box) a { color: #1958b8; font-weight: 700; text-decoration: none; }
+    :is(.pafk-price-strip, .pafk-price-box) a:hover { text-decoration: underline; }
+    .pafk-price-strip button {
+      padding: 3px 9px; border: 1px solid #aac6ee; border-radius: 7px;
+      background: #fff; color: #1958b8; font: inherit; font-weight: 700; cursor: pointer;
+    }
+    .pafk-price-strip button:hover { background: #e8f0fd; }
+    [data-pafk-price-known] { border-top: 2px solid #2b9560 !important; }
+    [data-pafk-price-known]::before {
+      content: '✓ Daqui para baixo já está gravado'; display: block; grid-column: 1 / -1;
+      padding: 4px 10px; color: #157347; font-size: 12px; font-weight: 700;
+    }
+    .pafk-price-box {
+      position: relative; display: grid; gap: 2px; margin: 0 0 10px; padding: 8px 10px;
+      border: 1px solid #c9d8ef; border-radius: 9px;
+      background: #f6f9ff; color: #50628a; font-size: 12px; font-variant-numeric: tabular-nums;
+    }
+    .pafk-price-box p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; }
+    .pafk-price-box p.pafk-price-note { display: block; }
+    .pafk-price-box p b { color: #152964; font-size: 17px; }
+    .pafk-price-box small { flex-basis: 100%; font-size: 12px; font-weight: 700; }
+    .pafk-price-box em { color: #945600; font-style: normal; font-weight: 700; }
+    .pafk-price-box a { justify-self: start; }
+    :root[data-theme="dark"] :is(.pafk-price-strip, .pafk-price-box) { border-color: #2e3e61; background: #1a243a; color: #9eb0d4; }
+    :root[data-theme="dark"] :is(.pafk-price-strip b, .pafk-price-box p b) { color: #eaf0ff; }
+    :root[data-theme="dark"] :is(.pafk-price-strip, .pafk-price-box) a { color: #8ab6ff; }
+    :root[data-theme="dark"] .pafk-price-strip button { border-color: #2e3e61; background: #1d2f52; color: #8ab6ff; }
+    :root[data-theme="dark"] .pafk-price-strip :is(.is-new, .is-shared) { color: #5cd69a; }
+    :root[data-theme="dark"] [data-pafk-price-known]::before { color: #5cd69a; }
+    :root[data-theme="dark"] .pafk-price-strip .is-error { color: #ff8a80; }
+    :root[data-theme="dark"] .pafk-price-box em { color: #f2c14e; }
   `;
   document.head.append(style);
 }

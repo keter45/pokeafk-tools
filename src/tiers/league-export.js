@@ -363,7 +363,11 @@ function openLeagueGuideTab() {
   pafkOpenTab(leagueExportUrl(leagueObserveVisible()));
 }
 
-registerSettingsHook('tiers', { openLeagueGuide: openLeagueGuideTab });
+registerSettingsHook('tiers', {
+  openLeagueGuide: openLeagueGuideTab,
+  getPrices: () => ({ available: priceShareReady(), sharing: priceSharing(), error: priceShareError }),
+  setSharing: on => setPriceSharing(on),
+});
 
 if (typeof GM_registerMenuCommand === 'function' && typeof GM_openInTab === 'function') {
   GM_registerMenuCommand('Abrir Guia da Liga', openLeagueGuideTab);

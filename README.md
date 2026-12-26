@@ -26,6 +26,7 @@ O menu **Tier list** reúne Geral, Hunt, Boss e Competitivo.
 | **Sugestão de hunt** | Simula o **seu** Pokémon contra todas as hunts (veja abaixo). |
 | **Guia da Liga** | Acompanha o progresso em Kanto, Johto e Hoenn, estima chances de vitória na simulação e sugere treino, capturas e equipe-alvo (com sincronização automática do userscript). |
 | **Cotação** | Converte Gold (₽), Gemas, Diamantes, USDT e Reais com ou sem taxas oficiais, sincronizando a cotação do Mercado de Gemas via userscript. |
+| **Histórico do mercado** | Preço típico de cada Pokémon por shiny e IV, com gráfico e todas as vendas. Usa as vendas que o userscript gravou enquanto você olhava o Histórico geral do mercado. |
 | **Calculadora de status** | Compara dois Pokémon lado a lado para medir o impacto real de IVs, Shiny, natureza, Lab Boost e Star Sign em atributos, DPS efetivo e equivalência de nível. |
 
 Tiers por percentil das espécies normais: S = 8% melhores, A até 25%, B até 50%, C até 80%, D o resto. Lendários e Megas ficam à parte. Como a nota é calculada: [referencia/regras.md](referencia/regras.md).
@@ -55,6 +56,7 @@ A lista se atualiza sozinha todo dia com a Poképédia do jogo: um patch de bala
 
 O que ele acrescenta:
 - **Mercado:** selo de tier Geral, Hunt, Boss e Competitivo em cada espécie; filtros por espécie, tier, potencial, natureza e IV mínimo; destaque dos IVs que contam em cada anúncio (verde atinge o mínimo, vermelho fica abaixo) e da natureza (▲/▼); painel com natureza, IVs, moveset recomendado e contra quais tipos caçar.
+- **Preços do mercado:** grava as vendas que você abre em **Mercado → Histórico → Histórico geral** e, ao criar um anúncio, mostra por quanto Pokémon parecidos foram vendidos. Para gravar rápido, escolha **Tipo: Pokémon** e busque vendas mais antigas. Nas próximas visitas, pare na marca “Daqui para baixo já está gravado”.
 - **PC:** os 3 IVs que contam para a build de cada Pokémon com contorno verde ou vermelho e a tag **POT** em quem passa nos mínimos que você escolhe.
 - **MAPA:** selos Hunt, Boss e Competitivo e média de Ultra Balls para capturar o Pokémon principal de cada hunt, com VIP e sem bônus.
 - **Ficha do Pokémon:** selo de tier, seção **Moveset recomendado** (hunt, boss e competitivo, com avisos como o custo do Belly Drum) e o link **Simular hunts deste Pokémon ↗**.

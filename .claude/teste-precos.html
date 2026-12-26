@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Teste da base de preços</title>
+<!-- Mercado simulado (classes de main-*.js, 2026-12-26). ?servidor=http://127.0.0.1:8791 usa servidor/precos/local.mjs.
+     sim.history(), sim.more(), sim.detail(i), sim.create({…}), sim.offers(). Cada chamada redesenha a janela inteira, como o jogo. -->
+<style>
+  body { margin: 0; padding: 12px; background: #dfe9f8; font: 14px system-ui; color: #152964; }
+  .mk-main { max-width: 900px; padding: 12px; background: #fff; border-radius: 10px; }
+  .mk-history-summary { display: grid; grid-template-columns: 90px 1fr 140px; gap: 10px; width: 100%; padding: 8px; border: 0; background: none; font: inherit; text-align: left; }
+  .mk-history-row { border-top: 1px solid #d4e0f2; }
+  .mk-conf { max-width: 340px; padding: 12px; border: 1px solid #d4e0f2; border-radius: 10px; }
+  img { width: 32px; height: 32px; }
+</style></head>
+<body>
+<div class="hud world-hud"><div class="modal open"><div class="mk"></div></div></div>
+<script src="gm-shim.js"></script>
+<script>
+  window.__errors = [];
+  addEventListener('error', e => __errors.push(String(e.message)));
+  addEventListener('unhandledrejection', e => __errors.push('promise: ' + e.reason));
+  window.GM_xmlhttpRequest = o => fetch(o.url, { method: o.method, headers: o.headers, body: o.data })
+    .then(async r => o.onload({ status: r.status, responseText: await r.text() }), () => o.onerror());
+  const LABELS = ['HP', 'ATQ', 'DEF', 'AT.E', 'DF.E', 'VEL'];
+  const money = n => '₽' + n.toLocaleString('pt-BR');
+  let seed = Number(new URLSearchParams(location.search).get('seed')) || 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const now = Date.now();
+  const all = Array.from({ length: 120 }, (_, i) => {
+    const dex = [94, 149, 246, 1][Math.floor(rnd() * 4)], shiny = rnd() < 0.25;
+    const ivs = LABELS.map(() => 14 + Math.floor(rnd() * 18)), iv = ivs.reduce((a, b) => a + b);
+    const base = Math.round(({ 94: 4e5, 149: 9e5, 246: 7e5, 1: 1e5 })[dex] * Math.exp((iv - 130) / 18) * (shiny ? 6 : 1) * (0.7 + rnd() * 0.6));
+    return { id: 'v' + String(i).padStart(4, '0'), at: now - i * 7 * 3600e3 - 60e3, dex, shiny, ivs, iv, lv: 30 + Math.floor(rnd() * 60),
+      item: i % 9 === 8, money: i % 7 === 3 ? 0 : base, gems: i % 7 === 3 ? Math.round(base / 4000) : 0, boost: i % 13 === 5 ? 3 : 0, star: i % 29 === 6 ? 2 : 0 };
+  });
+  const NAMES = { 94: 'Gengar', 149: 'Dragonite', 246: 'Larvitar', 1: 'Bulbasaur' };
+  const ivGrid = (ivs, c = '') => `<div class="mk-ivs ${c}">${ivs.map((v, i) => `<span><small>${LABELS[i]}</small><b>${v}</b></span>`).join('')}</div>`;
+  const amount = s => [s.money && `<span class="mk-coin-n"><b>${money(s.money)}</b></span>`, s.gems && `<span class="mk-gem-n"><b>${s.gems}</b></span>`].filter(Boolean).join('<span class="mk-history-plus">+</span>');
+  const sprite = (dex, shiny) => `/assets/mon/front/${dex}${shiny ? 's' : ''}.png`;
+  let page = 25, opened = null, kind = 'all';
+  const mk = document.querySelector('.mk');
+  const draw = (name, html) => { mk.dataset.page = name; mk.innerHTML = `<div class="mk-main" data-scroll-key="market-${name}">${html}</div>`; };
+  const row = s => s.item
+    ? `<article class="mk-history-row mk-public-sale" data-history-id="${s.id}"><button type="button" class="mk-history-summary"><time class="mk-history-date" datetime="${new Date(s.at).toISOString()}"></time><span class="mk-history-target"><span class="mk-history-identity"><strong>Ultra Ball</strong><small>x100</small></span></span><span class="mk-history-value">${amount({ money: 13000 })}</span></button></article>`
+    : `<article class="mk-history-row${opened === s.id ? ' open' : ''} mk-public-sale" data-history-id="${s.id}"><button type="button" class="mk-history-summary" data-hist-detail="general:${s.id}">
+      <time class="mk-history-date" datetime="${new Date(s.at).toISOString()}"><b>${new Date(s.at).toLocaleDateString('pt-BR')}</b></time>
+      <span class="mk-history-target"><img class="mk-history-icon" src="${sprite(s.dex, s.shiny)}" alt=""><span class="mk-history-identity"><strong><span class="lab-mon-name"><span>${NAMES[s.dex]}</span>${s.boost ? `<span class="lab-refinement">+${s.boost}</span>` : ''}${s.star ? `<span class="star-sign-mark ss${s.star}" title="Star Sign ${s.star}">★${s.star}</span>` : ''}</span></strong><small><span>Nv. ${s.lv}</span> <span class="mk-history-tier">Tier 2</span> IV ${s.iv}/186</small></span></span>
+      <span class="mk-history-value">${amount(s)}</span></button>${opened === s.id ? `<div class="mk-history-detail">${ivGrid(s.ivs)}</div>` : ''}</article>`;
+  window.sim = {
+    all,
+    history({ scope = 'general' } = {}) {
+      const list = all.slice(0, page).filter(s => kind === 'all' || !s.item);
+      draw('history', `<header class="mk-page-h mk-history-title"><h2>Histórico</h2><button type="button" data-hist-scope="general" aria-pressed="${scope === 'general'}">Histórico geral</button></header>
+        <div class="mk-history-filters"><input data-hist-q placeholder="Buscar"> <select data-hist-kind><option>${kind === 'all' ? 'Todos' : 'Pokémon'}</option></select></div>
+        <div class="mk-history-table"><div class="mk-history-rows">${list.map(row).join('')}</div></div>`);
+    },
+    kind(k) { kind = k; this.history(); },
+    more() { page += 25; this.history(); },
+    detail(i) { opened = all[i].id; this.history(); },
+    offers() {
+      draw('species', `<div class="mk-spec"></div>${[0, 1, 2].map(i => `<article class="mk-offer" data-lid="a${i}"><img class="mk-front" src="${sprite(143, false)}" alt=""><span class="mk-lv">Nv. 40</span><span class="mk-tier">Tier 2</span>${ivGrid([25, 26, 20, 20, 25, 20 + i])}
+        <div class="mk-offer-prices"><span class="mk-coin-n" title="${money(500000 + i * 1e5)}"><b>₽${5 + i}00K</b></span></div><button type="button" data-buy="a${i}">Comprar</button></article>`).join('')}`);
+    },
+    create({ dex = 94, shiny = false, ivs = [25, 25, 25, 25, 25, 25], price = true, gems = false } = {}) {
+      draw('create', `<div class="mk-conf"><div class="mk-field"><label>Preço em ₽</label>${price ? '<input data-price>' : ''}</div>${gems ? '<div class="mk-field"><label>Gemas</label><input data-gems></div>' : ''}</div>
+        <div class="mk-preview"><div class="mk-pv-art mk-pv-mon"><img class="mk-front mk-front-lg" src="${sprite(dex, shiny)}" alt=""></div><h2 class="mk-pv-name">${NAMES[dex] ?? 'Snorlax'}</h2>${ivGrid(ivs, 'mk-ivs-pv')}</div>`);
+    },
+  };
+  sim.history();
+  fetch('/poke-tools.user.js', { cache: 'no-store' }).then(r => r.text()).then(code => {
+    const server = new URLSearchParams(location.search).get('servidor');
+    if (server !== null) code = code.replace(/const PRICE_SERVER = '[^']*'/, `const PRICE_SERVER = ${JSON.stringify(server)}`);
+    const script = document.createElement('script');
+    script.textContent = `(() => { const dispatchEvent = undefined; ${code}\n})()`;
+    document.body.append(script);
+  });
+</script>
+</body>
+</html>

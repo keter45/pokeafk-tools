@@ -474,7 +474,16 @@ function createSettingsDialog() {
             <div class="pafk-set-row">
               <button type="button" class="pafk-set-btn" data-tiers-liga>Abrir Guia da Liga ↗</button>
               <button type="button" class="pafk-set-btn" data-tiers-site>Abrir Tier list ↗</button>
+              <button type="button" class="pafk-set-btn" data-tiers-prices>Histórico de preços ↗</button>
             </div>
+            <div class="pafk-set-card-head" data-price-share-row hidden>
+              <div class="pafk-set-card-title">
+                <strong id="pafk-lbl-price-share"><span>Base de preços compartilhada</span></strong>
+                <p>Envia as vendas que você abre no Histórico geral do mercado (Pokémon, IV, preço e data, sem nomes de jogadores) e usa as que outros enviaram. O servidor guarda um código embaralhado da sua conexão, para contar confirmações.</p>
+              </div>
+              <button type="button" role="switch" class="pafk-set-switch" data-price-share aria-labelledby="pafk-lbl-price-share" aria-checked="false"></button>
+            </div>
+            <small class="pafk-set-msg" role="status" data-price-msg></small>
           </div>
         </section>
 
@@ -715,9 +724,18 @@ function createSettingsDialog() {
     if (document.activeElement !== portInput) portInput.value = String(state.port);
   };
 
+  const renderPrices = () => {
+    const state = settingsHooks.tiers?.getPrices?.();
+    q('[data-price-share-row]').hidden = !state?.available;
+    if (!state?.available) return;
+    q('[data-price-share]').setAttribute('aria-checked', String(state.sharing));
+    setInlineMessage(q('[data-price-msg]'), state.sharing ? state.error : '', state.error ? 'err' : '');
+  };
+
   const renderAll = () => {
     renderUpdate();
     renderModules();
+    renderPrices();
     renderMonitor();
     renderObs();
   };
@@ -755,6 +773,16 @@ function createSettingsDialog() {
   });
   q('[data-tiers-site]').addEventListener('click', () => {
     pafkOpenTab(PAFK_SITE_BASE);
+  });
+
+  q('[data-tiers-prices]').addEventListener('click', () => {
+    pafkOpenTab(`${PAFK_TIERLIST_URL}#precos`);
+  });
+  q('[data-price-share]').addEventListener('click', () => {
+    const hook = settingsHooks.tiers;
+    if (!hook) return;
+    hook.setSharing(!hook.getPrices().sharing);
+    renderPrices();
   });
 
   // Monitor actions

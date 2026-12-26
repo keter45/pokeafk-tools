@@ -8,6 +8,7 @@ function syncAll() {
   decorateHuntGuide();
   decorateCapture();
   syncMarket();
+  syncPrices();
 }
 
 // O jogo redesenha a janela inteira (`modal.innerHTML`) a cada atualização, inclusive a cada

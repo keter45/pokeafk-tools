@@ -8,6 +8,8 @@ const PAFK_BRIDGE_KEYS = {
   LIGA_PING: 'liga-at',
   COTACAO_KEY: 'cotacao',
   COTACAO_PING: 'cotacao-at',
+  PRECO_PREFIX: 'preco:',
+  PRECO_PING: 'preco-at',
 };
 
 function pafkOpenTab(url) {

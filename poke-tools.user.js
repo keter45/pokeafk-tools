@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.14.5
-// @description  Ferramentas para o pokeAFK só de leitura: filtros no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta e widget do OBS para lives. Não clica nem aperta teclas no jogo.
+// @version      2.15.0
+// @description  Ferramentas para o pokeAFK só de leitura: filtros no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta, histórico de preços do mercado e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
 // @updateURL    https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js
@@ -32,7 +32,7 @@
   'use strict';
 
   // Metadados lidos de src/meta.js no build.
-  const SCRIPT_VERSION = "2.14.5";
+  const SCRIPT_VERSION = "2.15.0";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js";
 
@@ -47,6 +47,8 @@
     LIGA_PING: 'liga-at',
     COTACAO_KEY: 'cotacao',
     COTACAO_PING: 'cotacao-at',
+    PRECO_PREFIX: 'preco:',
+    PRECO_PING: 'preco-at',
   };
 
   function pafkOpenTab(url) {
@@ -791,7 +793,16 @@
               <div class="pafk-set-row">
                 <button type="button" class="pafk-set-btn" data-tiers-liga>Abrir Guia da Liga ↗</button>
                 <button type="button" class="pafk-set-btn" data-tiers-site>Abrir Tier list ↗</button>
+                <button type="button" class="pafk-set-btn" data-tiers-prices>Histórico de preços ↗</button>
               </div>
+              <div class="pafk-set-card-head" data-price-share-row hidden>
+                <div class="pafk-set-card-title">
+                  <strong id="pafk-lbl-price-share"><span>Base de preços compartilhada</span></strong>
+                  <p>Envia as vendas que você abre no Histórico geral do mercado (Pokémon, IV, preço e data, sem nomes de jogadores) e usa as que outros enviaram. O servidor guarda um código embaralhado da sua conexão, para contar confirmações.</p>
+                </div>
+                <button type="button" role="switch" class="pafk-set-switch" data-price-share aria-labelledby="pafk-lbl-price-share" aria-checked="false"></button>
+              </div>
+              <small class="pafk-set-msg" role="status" data-price-msg></small>
             </div>
           </section>
 
@@ -1032,9 +1043,18 @@
       if (document.activeElement !== portInput) portInput.value = String(state.port);
     };
 
+    const renderPrices = () => {
+      const state = settingsHooks.tiers?.getPrices?.();
+      q('[data-price-share-row]').hidden = !state?.available;
+      if (!state?.available) return;
+      q('[data-price-share]').setAttribute('aria-checked', String(state.sharing));
+      setInlineMessage(q('[data-price-msg]'), state.sharing ? state.error : '', state.error ? 'err' : '');
+    };
+
     const renderAll = () => {
       renderUpdate();
       renderModules();
+      renderPrices();
       renderMonitor();
       renderObs();
     };
@@ -1072,6 +1092,16 @@
     });
     q('[data-tiers-site]').addEventListener('click', () => {
       pafkOpenTab(PAFK_SITE_BASE);
+    });
+
+    q('[data-tiers-prices]').addEventListener('click', () => {
+      pafkOpenTab(`${PAFK_TIERLIST_URL}#precos`);
+    });
+    q('[data-price-share]').addEventListener('click', () => {
+      const hook = settingsHooks.tiers;
+      if (!hook) return;
+      hook.setSharing(!hook.getPrices().sharing);
+      renderPrices();
     });
 
     // Monitor actions
@@ -3734,6 +3764,49 @@
         :root[data-theme="dark"] .pafk-gem-eq .pafk-gem-gold.is-missing { color: #9aa4b8; }
         :root[data-theme="dark"] .pafk-gem-eq.is-inline { background: rgba(255, 255, 255, .08); }
         :root[data-theme="dark"] .pafk-gem-eq.is-chip { border-left-color: rgba(255, 255, 255, .18); }
+        /* Base de preços: faixa do Histórico, marca do que já foi gravado e preço no anúncio novo. */
+        .pafk-price-strip {
+          display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+          margin: 8px 0; padding: 6px 10px;
+          border: 1px solid #c9d8ef; border-radius: 9px;
+          background: #f6f9ff; color: #50628a; font-size: 12px; font-variant-numeric: tabular-nums;
+        }
+        .pafk-price-strip b { color: #152964; }
+        .pafk-price-strip i { flex: 1 1 auto; }
+        .pafk-price-strip .is-new { color: #157347; font-weight: 700; }
+        .pafk-price-strip .is-shared { color: #157347; }
+        .pafk-price-strip .is-error { color: #b42318; }
+        :is(.pafk-price-strip, .pafk-price-box) a { color: #1958b8; font-weight: 700; text-decoration: none; }
+        :is(.pafk-price-strip, .pafk-price-box) a:hover { text-decoration: underline; }
+        .pafk-price-strip button {
+          padding: 3px 9px; border: 1px solid #aac6ee; border-radius: 7px;
+          background: #fff; color: #1958b8; font: inherit; font-weight: 700; cursor: pointer;
+        }
+        .pafk-price-strip button:hover { background: #e8f0fd; }
+        [data-pafk-price-known] { border-top: 2px solid #2b9560 !important; }
+        [data-pafk-price-known]::before {
+          content: '✓ Daqui para baixo já está gravado'; display: block; grid-column: 1 / -1;
+          padding: 4px 10px; color: #157347; font-size: 12px; font-weight: 700;
+        }
+        .pafk-price-box {
+          position: relative; display: grid; gap: 2px; margin: 0 0 10px; padding: 8px 10px;
+          border: 1px solid #c9d8ef; border-radius: 9px;
+          background: #f6f9ff; color: #50628a; font-size: 12px; font-variant-numeric: tabular-nums;
+        }
+        .pafk-price-box p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; }
+        .pafk-price-box p.pafk-price-note { display: block; }
+        .pafk-price-box p b { color: #152964; font-size: 17px; }
+        .pafk-price-box small { flex-basis: 100%; font-size: 12px; font-weight: 700; }
+        .pafk-price-box em { color: #945600; font-style: normal; font-weight: 700; }
+        .pafk-price-box a { justify-self: start; }
+        :root[data-theme="dark"] :is(.pafk-price-strip, .pafk-price-box) { border-color: #2e3e61; background: #1a243a; color: #9eb0d4; }
+        :root[data-theme="dark"] :is(.pafk-price-strip b, .pafk-price-box p b) { color: #eaf0ff; }
+        :root[data-theme="dark"] :is(.pafk-price-strip, .pafk-price-box) a { color: #8ab6ff; }
+        :root[data-theme="dark"] .pafk-price-strip button { border-color: #2e3e61; background: #1d2f52; color: #8ab6ff; }
+        :root[data-theme="dark"] .pafk-price-strip :is(.is-new, .is-shared) { color: #5cd69a; }
+        :root[data-theme="dark"] [data-pafk-price-known]::before { color: #5cd69a; }
+        :root[data-theme="dark"] .pafk-price-strip .is-error { color: #ff8a80; }
+        :root[data-theme="dark"] .pafk-price-box em { color: #f2c14e; }
       `;
       document.head.append(style);
     }
@@ -4749,7 +4822,11 @@
       pafkOpenTab(leagueExportUrl(leagueObserveVisible()));
     }
 
-    registerSettingsHook('tiers', { openLeagueGuide: openLeagueGuideTab });
+    registerSettingsHook('tiers', {
+      openLeagueGuide: openLeagueGuideTab,
+      getPrices: () => ({ available: priceShareReady(), sharing: priceSharing(), error: priceShareError }),
+      setSharing: on => setPriceSharing(on),
+    });
 
     if (typeof GM_registerMenuCommand === 'function' && typeof GM_openInTab === 'function') {
       GM_registerMenuCommand('Abrir Guia da Liga', openLeagueGuideTab);
@@ -4952,6 +5029,474 @@
       }
     }
 
+    // ==== modelo/precos.mjs ====
+    // Vendas do mercado: formato das linhas, junção das bases e preço de vendas parecidas.
+    // Sem imports nem APIs do Node ou do navegador. Usado por três lugares: a página (web/src/features/prices/), o servidor
+    // da base compartilhada (servidor/precos/worker.mjs) e o userscript (scripts/build-userscript.mjs
+    // põe este arquivo no grupo "tiers" sem a palavra `export`, e por isso os nomes começam com "price").
+
+    /** Endereço da base compartilhada (servidor/precos/). Vazio = tudo fica só no navegador de cada um. */
+    const PRICE_SERVER = '';
+
+    const PRICE_IV_MAX = 186;
+    const PRICE_DAY = 86400; // segundos
+
+    // Uma venda é uma lista, para ocupar pouco no armazenamento e na rede. As datas são em segundos.
+    // [id, dex, forma, shiny, data, ₽, gemas, IV total, nível, Boost, Star Sign, IVs ou 0, confirmações]
+    const PRICE_FIELDS = ['id', 'dex', 'form', 'shiny', 'at', 'money', 'gems', 'iv', 'level', 'boost', 'star', 'ivs', 'votes'];
+
+    function pricePack(sale) {
+      return [sale.id, sale.dex, sale.form || '', sale.shiny ? 1 : 0, sale.at, sale.money || 0, sale.gems || 0, sale.iv,
+        sale.level || 0, sale.boost || 0, sale.star || 0, sale.ivs || 0, sale.votes || 0];
+    }
+
+    const priceInt = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
+
+    /** Lê uma linha e devolve a venda, ou null se algo estiver fora do que o jogo permite. */
+    function priceUnpack(row, now = Date.now() / 1000) {
+      if (!Array.isArray(row)) return null;
+      const [id, dex, form, shiny, at, money, gems, iv, level, boost, star, ivs, votes = 0] = row;
+      if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id)) return null;
+      if (!priceInt(dex, 1, 2000) || typeof form !== 'string' || !/^[a-z0-9-]{0,20}$/.test(form)) return null;
+      if (!priceInt(at, 1735689600, Math.ceil(now) + 600)) return null; // de 2025 até agora
+      if (!priceInt(money, 0, 1e13) || !priceInt(gems, 0, 1e9) || !(money || gems)) return null;
+      if (!priceInt(iv, 0, PRICE_IV_MAX) || !priceInt(level, 0, 1000) || !priceInt(boost, 0, 50) || !priceInt(star, 0, 50)) return null;
+      // Os IVs só entram se baterem com o total mostrado na mesma linha.
+      const exact = Array.isArray(ivs) && ivs.length === 6 && ivs.every(value => priceInt(value, 0, 31))
+        && ivs.reduce((sum, value) => sum + value, 0) === iv;
+      return { id, dex, form, shiny: Boolean(shiny), at, money, gems, iv, level, boost, star, ivs: exact ? ivs : null, votes: priceInt(votes, 0, 1e6) ? votes : 0 };
+    }
+
+    /** Junta listas de vendas pelo id. A cópia com os 6 IVs ou com mais confirmações completa a outra. */
+    function priceMerge(...lists) {
+      const byId = new Map();
+      for (const sale of lists.flat()) {
+        const known = byId.get(sale.id);
+        byId.set(sale.id, known ? { ...known, ivs: known.ivs ?? sale.ivs, votes: Math.max(known.votes, sale.votes) } : sale);
+      }
+      return [...byId.values()].sort((a, b) => b.at - a.at);
+    }
+
+    function priceQuantile(sorted, fraction) {
+      const position = (sorted.length - 1) * fraction;
+      const low = Math.floor(position);
+      return sorted[low] + ((sorted[low + 1] ?? sorted[low]) - sorted[low]) * (position - low);
+    }
+
+    /** Mediana e meio da faixa (do 1º ao 3º quarto): um preço absurdo não muda o resultado. */
+    function priceSummary(values) {
+      if (!values.length) return null;
+      const sorted = [...values].sort((a, b) => a - b);
+      return { count: sorted.length, median: Math.round(priceQuantile(sorted, 0.5)), low: Math.round(priceQuantile(sorted, 0.25)), high: Math.round(priceQuantile(sorted, 0.75)) };
+    }
+
+    /** Valor numa moeda só: vendas pagas em ₽ + gemas ao mesmo tempo não entram em nenhuma das duas. */
+    const priceIn = (sale, currency) => (currency === 'gems' ? (sale.money ? 0 : sale.gems) : (sale.gems ? 0 : sale.money));
+
+    /** Num anúncio, ₽ e gemas são alternativas: valem as duas. */
+    const priceAsked = (ask, currency) => (currency === 'gems' ? ask.gems : ask.money);
+
+    const priceSameKind = (a, b) => a.dex === b.dex && a.form === b.form && a.shiny === b.shiny && a.boost === b.boost && a.star === b.star;
+
+    // Da comparação mais justa para a mais folgada; para na primeira com vendas suficientes.
+    const PRICE_STEPS = [[5, 30], [10, 30], [10, 90], [20, 90], [20, 0]];
+    const PRICE_ENOUGH = 5;
+
+    /**
+     * Preço de vendas parecidas: mesma espécie, forma, shiny, Boost e Star Sign, com IV total próximo.
+     * `ivGap` e `days` dizem quanto a comparação foi afrouxada (days 0 = todo o período).
+     */
+    function priceEstimate(target, sales, currency = 'money', { now = Date.now() / 1000, value = priceIn } = {}) {
+      const pool = sales.filter(sale => priceSameKind(sale, target) && value(sale, currency));
+      let best = null;
+      for (const [ivGap, days] of PRICE_STEPS) {
+        const found = pool.filter(sale => Math.abs(sale.iv - target.iv) <= ivGap && (!days || now - sale.at <= days * PRICE_DAY));
+        if (!found.length || found.length <= (best?.count ?? 0)) continue;
+        best = { ...priceSummary(found.map(sale => value(sale, currency))), ivGap, days, latest: Math.max(...found.map(sale => sale.at)) };
+        if (best.count >= PRICE_ENOUGH) break;
+      }
+      return best;
+    }
+
+    // ==== src/market/price-store.js ====
+    // ---- Base de preços ----
+    // Guarda o que o jogador abre no mercado: vendas do Histórico geral e anúncios das espécies. Só leitura.
+    // Uma chave por espécie no armazenamento do Tampermonkey (`preco:<dex>`), que todas as contas abertas no
+    // navegador dividem. O formato das linhas está em modelo/precos.mjs. Nomes de jogadores não são lidos.
+    const { PRECO_PREFIX: PRICE_PREFIX, PRECO_PING: PRICE_PING } = PAFK_BRIDGE_KEYS;
+    const PRICE_SALES_KEPT = 1500; // por espécie
+    const PRICE_ASKS_KEPT = 200;
+    const PRICE_ASK_DAYS = 14;
+    const priceStoreReady = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
+    const priceBases = new Map(); // dex -> { sales: Map, asks: Map }, lido do armazenamento
+    const pricePending = new Map(); // dex -> { sales: Map, asks: Map }, visto e ainda não gravado
+    const priceSeen = new Map(); // id da venda -> { known, exact }: já estava na base antes de aparecer nesta aba?
+    const priceSeenAsks = new Map(); // id do anúncio -> preço lido por último
+    let priceAllLoaded = false;
+    let priceAdded = 0;
+    let priceTimer = 0;
+
+    const priceSeconds = () => Math.floor(Date.now() / 1000);
+    const priceRows = (rows, now) => new Map((Array.isArray(rows) ? rows : [])
+      .map(row => priceUnpack(row, now)).filter(Boolean).map(sale => [sale.id, sale]));
+
+    function readPriceEntry(dex) {
+      let saved = null;
+      try { saved = priceStoreReady ? GM_getValue(PRICE_PREFIX + dex, null) : null; } catch {}
+      return { sales: priceRows(saved?.sales), asks: priceRows(saved?.asks) };
+    }
+
+    function priceBase(dex) {
+      if (!priceBases.has(dex)) priceBases.set(dex, readPriceEntry(dex));
+      return priceBases.get(dex);
+    }
+
+    /** Vendas e anúncios conhecidos da espécie, incluindo os que ainda não foram gravados. */
+    function pricesOf(dex) {
+      const base = priceBase(dex);
+      const pending = pricePending.get(dex);
+      return {
+        sales: priceMerge([...base.sales.values()], [...pending?.sales.values() ?? []]),
+        asks: [...new Map([...base.asks, ...pending?.asks ?? []]).values()],
+      };
+    }
+
+    function countPrices() {
+      if (!priceAllLoaded && typeof GM_listValues === 'function') {
+        priceAllLoaded = true;
+        for (const key of GM_listValues()) {
+          const dex = key.startsWith(PRICE_PREFIX) ? key.slice(PRICE_PREFIX.length) : '';
+          if (/^\d+$/.test(dex)) priceBase(Number(dex));
+        }
+      }
+      let total = 0;
+      for (const base of priceBases.values()) total += base.sales.size;
+      for (const [dex, pending] of pricePending) for (const id of pending.sales.keys()) total += Number(!priceBase(dex).sales.has(id));
+      return total;
+    }
+
+    function queuePrice(kind, sale) {
+      if (!pricePending.has(sale.dex)) pricePending.set(sale.dex, { sales: new Map(), asks: new Map() });
+      pricePending.get(sale.dex)[kind].set(sale.id, sale);
+      clearTimeout(priceTimer);
+      priceTimer = setTimeout(flushPrices, 1000);
+    }
+
+    // Lê de novo antes de gravar: outra aba pode ter gravado a mesma espécie nesse meio-tempo.
+    function flushPrices() {
+      clearTimeout(priceTimer);
+      if (!pricePending.size || !priceStoreReady) return;
+      const fresh = [];
+      const now = priceSeconds();
+      for (const [dex, pending] of pricePending) {
+        const saved = readPriceEntry(dex);
+        const sales = priceMerge([...saved.sales.values()], [...pending.sales.values()]).slice(0, PRICE_SALES_KEPT);
+        const asks = [...new Map([...saved.asks, ...pending.asks]).values()]
+          .filter(ask => now - ask.at < PRICE_ASK_DAYS * 86400).sort((a, b) => b.at - a.at).slice(0, PRICE_ASKS_KEPT);
+        GM_setValue(PRICE_PREFIX + dex, { sales: sales.map(pricePack), asks: asks.map(pricePack) });
+        priceBases.set(dex, { sales: new Map(sales.map(sale => [sale.id, sale])), asks: new Map(asks.map(ask => [ask.id, ask])) });
+        fresh.push(...pending.sales.values());
+      }
+      pricePending.clear();
+      GM_setValue(PRICE_PING, Date.now());
+      if (fresh.length) sharePrices(fresh);
+    }
+
+    if (typeof GM_addValueChangeListener === 'function') {
+      GM_addValueChangeListener(PRICE_PING, (_key, _old, _next, remote) => {
+        if (!remote) return;
+        priceBases.clear();
+        priceAllLoaded = false;
+      });
+    }
+    addEventListener('pagehide', flushPrices);
+
+    // ---- Leitura da tela ----
+    const priceTextNumber = node => {
+      const digits = (node?.title || node?.textContent || '').replace(/[^\d]/g, '');
+      return digits ? Number(digits) : 0;
+    };
+    const priceMark = (root, selector) => Number(root?.querySelector(selector)?.textContent.match(/\d+/)?.[0] ?? 0);
+    const priceLevel = text => Number(text?.match(/Nv\.\s*([\d.]+)/)?.[1].replace(/\./g, '') ?? 0);
+
+    function priceIvList(grid) {
+      const ivs = readIVs(grid);
+      const list = STATS.map(([stat]) => ivs[stat]);
+      return list.every(validIV) ? list : null;
+    }
+
+    /** Espécie, forma, shiny, Boost e Star Sign de um trecho da tela com o sprite e o nome. */
+    function priceKind(root) {
+      const sprite = pafkSpriteInfo(root?.querySelector('img')?.getAttribute('src'));
+      if (!sprite) return null;
+      return { dex: sprite.dex, form: sprite.form ?? '', shiny: sprite.shiny, boost: priceMark(root, '.lab-refinement'), star: priceMark(root, '.star-sign-mark') };
+    }
+
+    function readPriceSale(row) {
+      const target = row.querySelector('.mk-history-target');
+      const iv = target?.textContent.match(/IV\s+(\d+)\/186/);
+      const kind = iv && priceKind(target);
+      const value = row.querySelector('.mk-history-value');
+      if (!kind || !value || value.querySelector('.mk-dia-n')) return null; // itens, gemas e vendas antigas em diamantes
+      const gems = [...value.children].find(node => node.matches('.mk-gem-n'));
+      return priceUnpack(pricePack({
+        ...kind, id: row.dataset.historyId, at: Math.floor(Date.parse(row.querySelector('time')?.dateTime) / 1000),
+        money: priceTextNumber([...value.children].find(node => node.matches('.mk-coin-n'))), gems: priceTextNumber(gems),
+        iv: Number(iv[1]), level: priceLevel(target.textContent), ivs: priceIvList(row.querySelector('.mk-history-detail .mk-ivs')),
+      }));
+    }
+
+    function readPriceAsk(row) {
+      const id = row.querySelector('[data-buy]')?.dataset.buy;
+      const ivs = priceIvList(row.querySelector('.mk-ivs'));
+      const kind = id && id !== 'preview' && ivs && priceKind(row);
+      if (!kind) return null;
+      return priceUnpack(pricePack({
+        ...kind, id, at: priceSeconds(), money: priceTextNumber(row.querySelector('.mk-coin-n')), gems: priceTextNumber(row.querySelector('.mk-gem-n')),
+        iv: ivs.reduce((sum, value) => sum + value, 0), level: priceLevel(row.querySelector('.mk-lv')?.textContent), ivs,
+      }));
+    }
+
+    function observePriceSales(rows) {
+      for (const row of rows) {
+        const seen = priceSeen.get(row.dataset.historyId);
+        if (seen && (seen.exact || !row.classList.contains('open'))) continue;
+        const sale = readPriceSale(row);
+        if (!sale) continue;
+        const known = priceBase(sale.dex).sales.get(sale.id);
+        if (!seen && !known) priceAdded++;
+        priceSeen.set(sale.id, { known: seen?.known ?? Boolean(known), exact: Boolean(sale.ivs ?? known?.ivs) });
+        if (!known || (sale.ivs && !known.ivs)) queuePrice('sales', sale);
+      }
+    }
+
+    function observePriceAsks(main) {
+      for (const row of main.querySelectorAll(OFFER_ROW)) {
+        const id = row.querySelector('[data-buy]')?.dataset.buy;
+        const price = row.querySelector('.mk-offer-prices, .mk-price-choice')?.textContent;
+        if (!id || priceSeenAsks.get(id) === price) continue;
+        const ask = readPriceAsk(row);
+        if (!ask) continue;
+        priceSeenAsks.set(id, price);
+        queuePrice('asks', ask);
+      }
+    }
+
+    // ==== src/market/price-share.js ====
+    // ---- Base de preços compartilhada ----
+    // Desligada até o jogador ligar em ⚙ Configurações. Fala só com o servidor do projeto (servidor/precos/),
+    // nunca com o do jogo: envia as vendas já lidas da tela e busca as da espécie que está sendo vendida.
+    const PRICE_SHARE_KEY = 'precos:compartilhar';
+    const PRICE_QUEUE_KEY = 'precos:fila';
+    const PRICE_BATCH = 200;
+    const PRICE_REMOTE_TTL = 5 * 60 * 1000;
+    const priceRemote = new Map(); // dex -> { at, sales }
+    let priceShareError = '';
+    let priceShareFailures = 0;
+    let priceSendTimer = 0;
+    let priceSending = false;
+
+    const priceShareReady = () => Boolean(PRICE_SERVER) && priceStoreReady && typeof GM_xmlhttpRequest === 'function';
+    const priceSharing = () => priceShareReady() && GM_getValue(PRICE_SHARE_KEY, false) === true;
+    const readPriceQueue = () => {
+      const saved = GM_getValue(PRICE_QUEUE_KEY, []);
+      return Array.isArray(saved) ? saved : [];
+    };
+
+    function setPriceSharing(on) {
+      if (!priceShareReady()) return;
+      GM_setValue(PRICE_SHARE_KEY, on);
+      priceShareError = '';
+      priceShareFailures = 0;
+      if (on) {
+        countPrices(); // carrega todas as espécies gravadas
+        sharePrices([...priceBases.values()].flatMap(base => [...base.sales.values()]));
+      } else {
+        clearTimeout(priceSendTimer);
+        GM_setValue(PRICE_QUEUE_KEY, []);
+      }
+      syncPrices();
+    }
+
+    function priceRequest(path, body) {
+      return new Promise((resolve, reject) => {
+        const fail = () => reject(new Error('Sem resposta da base compartilhada. As vendas continuam salvas aqui.'));
+        GM_xmlhttpRequest({
+          method: body ? 'POST' : 'GET', url: PRICE_SERVER + path, timeout: 15000, anonymous: true,
+          ...(body ? { headers: { 'Content-Type': 'application/json' }, data: JSON.stringify(body) } : {}),
+          onload: response => {
+            if (response.status !== 200) return fail();
+            try { resolve(JSON.parse(response.responseText)); } catch { fail(); }
+          },
+          onerror: fail, ontimeout: fail,
+        });
+      });
+    }
+
+    function sharePrices(sales) {
+      if (!priceSharing()) return;
+      const queue = new Map(readPriceQueue().map(row => [row[0], row]));
+      for (const sale of sales) queue.set(sale.id, pricePack({ ...sale, votes: 0 }));
+      GM_setValue(PRICE_QUEUE_KEY, [...queue.values()]);
+      schedulePriceSend(2000);
+    }
+
+    function schedulePriceSend(delay) {
+      clearTimeout(priceSendTimer);
+      priceSendTimer = setTimeout(sendPrices, delay);
+    }
+
+    async function sendPrices() {
+      if (priceSending || !priceSharing()) return;
+      const batch = readPriceQueue().slice(0, PRICE_BATCH);
+      if (!batch.length) return;
+      priceSending = true;
+      let delay = 7000; // o servidor aceita 10 envios por minuto
+      try {
+        const reply = await priceRequest('/v1/vendas', { v: 1, vendas: batch });
+        const sent = new Set(batch.map(row => JSON.stringify(row)));
+        GM_setValue(PRICE_QUEUE_KEY, readPriceQueue().filter(row => !sent.has(JSON.stringify(row))));
+        // O que alguém já tinha enviado conta como gravado no aviso "daqui para baixo".
+        for (const id of Array.isArray(reply.conhecidas) ? reply.conhecidas : []) {
+          const seen = priceSeen.get(id);
+          if (seen) seen.known = true;
+        }
+        priceShareFailures = 0;
+        priceShareError = '';
+      } catch (error) {
+        priceShareFailures++;
+        priceShareError = error.message;
+        delay = Math.min(30, 2 ** priceShareFailures) * 60 * 1000;
+      } finally {
+        priceSending = false;
+      }
+      syncPrices();
+      if (readPriceQueue().length) schedulePriceSend(delay);
+    }
+
+    /** Vendas enviadas por outros para a espécie; chama `done` quando chegarem. */
+    function remotePrices(dex, done) {
+      if (!priceSharing()) return [];
+      const saved = priceRemote.get(dex);
+      if (saved && Date.now() - saved.at < PRICE_REMOTE_TTL) return saved.sales;
+      const entry = { at: Date.now(), sales: saved?.sales ?? [] };
+      priceRemote.set(dex, entry);
+      priceRequest(`/v1/vendas?dex=${dex}`).then(reply => {
+        entry.sales = [...priceRows(reply.vendas).values()];
+        done();
+      }, error => { priceShareError = error.message; });
+      return entry.sales;
+    }
+
+    if (priceSharing() && readPriceQueue().length) schedulePriceSend(5000);
+
+    // ==== src/market/price-tools.js ====
+    // ---- Preços na tela do mercado ----
+    // Três coisas, todas pequenas: a faixa do Histórico (o que já foi gravado), a marca "daqui para baixo já está
+    // gravado" e o preço de vendas parecidas acima do campo de preço do anúncio novo.
+    const PRICE_KNOWN_ATTR = 'data-pafk-price-known';
+    const priceStrip = document.createElement('div');
+    priceStrip.className = 'pafk-price-strip';
+    priceStrip.dataset.pafk = '';
+    const priceBox = document.createElement('div');
+    priceBox.className = 'pafk-price-box';
+    priceBox.dataset.pafk = '';
+    let priceStripKey = '';
+    let priceBoxKey = '';
+
+    const pricePlural = (count, one, many) => `${count.toLocaleString('pt-BR')} ${count === 1 ? one : many}`;
+    const pricePageLink = (query = '') => `${PAFK_TIERLIST_URL}#precos${query}`;
+
+    function syncPrices() {
+      const market = document.querySelector('.mk');
+      const main = market?.querySelector(':scope > .mk-main');
+      if (!main) return;
+      ensureStyles();
+      if (market.dataset.page === 'history') syncPriceHistory(main);
+      else if (market.dataset.page === 'create') syncPriceSuggestion(main);
+      else observePriceAsks(main);
+    }
+
+    function syncPriceHistory(main) {
+      const filters = main.querySelector('.mk-history-filters');
+      if (!filters || !main.querySelector('[data-hist-scope="general"][aria-pressed="true"]')) {
+        priceStrip.remove();
+        return;
+      }
+      const all = [...main.querySelectorAll('.mk-history-rows > .mk-public-sale')];
+      observePriceSales(all);
+      const rows = all.filter(row => priceSeen.has(row.dataset.historyId));
+
+      // Do fim da lista para cima: a partir de onde não há mais nada novo.
+      let first = rows.length;
+      while (first > 0 && priceSeen.get(rows[first - 1].dataset.historyId).known) first--;
+      for (const [index, row] of rows.entries()) row.toggleAttribute(PRICE_KNOWN_ATTR, index === first);
+
+      if (filters.nextElementSibling !== priceStrip) filters.after(priceStrip);
+      const saved = countPrices();
+      const state = !priceShareReady() ? 'local' : !priceSharing() ? 'off' : priceShareError ? 'error' : 'on';
+      const mixed = all.length > rows.length;
+      const key = [saved, priceAdded, state, mixed].join('|');
+      if (key === priceStripKey) return;
+      priceStripKey = key;
+      priceStrip.innerHTML = `
+        <b>${pricePlural(saved, 'venda gravada', 'vendas gravadas')}</b>
+        ${priceAdded ? `<span class="is-new">+${priceAdded.toLocaleString('pt-BR')} agora</span>` : ''}
+        ${mixed ? '<span>Escolha Tipo: Pokémon para gravar mais rápido</span>' : ''}
+        <i></i>
+        ${state === 'off' ? '<button type="button" data-price-settings title="Junta as suas vendas com as de outros jogadores">Compartilhar</button>' : ''}
+        ${state === 'on' ? '<span class="is-shared">✓ Compartilhando</span>' : ''}
+        ${state === 'error' ? `<span class="is-error" title="${priceShareError}">Envio falhou, nova tentativa em breve</span>` : ''}
+        <a href="${pricePageLink()}" target="_blank" rel="noopener">Ver preços ↗</a>`;
+    }
+    priceStrip.addEventListener('click', event => {
+      if (event.target.closest('[data-price-settings]')) openSettingsDialog();
+    });
+
+    function readPriceTarget(main) {
+      const grid = main.querySelector('.mk-ivs-pv, .mk-pv-as .mk-ivs');
+      const ivs = priceIvList(grid);
+      const kind = ivs && priceKind(grid.closest('.mk-pv-as') ?? grid.parentElement);
+      return kind ? { ...kind, iv: ivs.reduce((sum, value) => sum + value, 0) } : null;
+    }
+
+    const PRICE_FORMAT = { money: value => formatGoldCompact(value), gems: value => pricePlural(value, 'gema', 'gemas') };
+
+    function priceSuggestionLine(target, currency, sales, asks) {
+      const format = PRICE_FORMAT[currency];
+      const sold = priceEstimate(target, sales, currency);
+      if (sold) {
+        const range = sold.count > 1 ? `${format(sold.low)} a ${format(sold.high)}` : '';
+        const ivs = `IV ${Math.max(0, target.iv - sold.ivGap)} a ${Math.min(PRICE_IV_MAX, target.iv + sold.ivGap)}`;
+        return `<p><small>Vendas parecidas</small><b>${format(sold.median)}</b><span>${range}</span></p>
+          <p class="pafk-price-note">${sold.count < PRICE_ENOUGH ? '<em>Poucas vendas</em> · ' : ''}${pricePlural(sold.count, 'venda', 'vendas')} · ${ivs} · última ${pafkFormatAge(sold.latest * 1000)}</p>`;
+      }
+      const asked = priceEstimate(target, asks, currency, { value: priceAsked });
+      if (!asked) return '';
+      return `<p><small>Anúncios parecidos</small><b>${format(asked.median)}</b></p>
+        <p class="pafk-price-note"><em>Preço pedido, não vendido</em> · ${pricePlural(asked.count, 'anúncio', 'anúncios')} · visto ${pafkFormatAge(asked.latest * 1000)}</p>`;
+    }
+
+    function syncPriceSuggestion(main) {
+      const field = main.querySelector('.mk-conf :is([data-price], [data-gems])')?.closest('.mk-field');
+      const target = field && readPriceTarget(main);
+      if (!target) {
+        priceBox.remove();
+        return;
+      }
+      const local = pricesOf(target.dex);
+      const sales = priceMerge(local.sales, remotePrices(target.dex, syncPrices));
+      const currencies = ['money', 'gems'].filter((_, index) => main.querySelector(['.mk-conf [data-price]', '.mk-conf [data-gems]'][index]));
+      const lines = currencies.map(currency => priceSuggestionLine(target, currency, sales, local.asks)).filter(Boolean);
+      const name = pafkSpeciesName(target.dex) ?? 'este Pokémon';
+      const html = `${lines.join('') || `<p class="pafk-price-note">Nenhuma venda parecida gravada. Busque ${name} no Histórico geral do mercado para gravar.</p>`}
+        <a href="${pricePageLink(`?dex=${target.dex}&shiny=${Number(target.shiny)}`)}" target="_blank" rel="noopener">Ver todas ↗</a>`;
+      if (field.previousElementSibling !== priceBox) field.before(priceBox);
+      if (html === priceBoxKey) return;
+      priceBoxKey = html;
+      priceBox.innerHTML = html;
+    }
+
     // ==== src/tiers/observer.js ====
     // Sincronização com a tela do jogo: um único MutationObserver para mercado, MAPA, ficha e PC.
     function syncAll() {
@@ -4963,6 +5508,7 @@
       decorateHuntGuide();
       decorateCapture();
       syncMarket();
+      syncPrices();
     }
 
     // O jogo redesenha a janela inteira (`modal.innerHTML`) a cada atualização, inclusive a cada
@@ -8006,7 +8552,7 @@
     // src/tiers/league-export.js guardou por conta no armazenamento do Tampermonkey e manda de novo
     // quando uma aba do jogo grava. O armazenamento é o mesmo em todas as abas e contêineres, então o
     // guia recebe todas as contas abertas neste navegador.
-    const { LIGA_PREFIX, LIGA_PING, COTACAO_KEY, COTACAO_PING } = PAFK_BRIDGE_KEYS;
+    const { LIGA_PREFIX, LIGA_PING, COTACAO_KEY, COTACAO_PING, PRECO_PREFIX, PRECO_PING } = PAFK_BRIDGE_KEYS;
 
     function ligaAccounts() {
       if (typeof GM_listValues !== 'function' || typeof GM_getValue !== 'function') return [];
@@ -8026,16 +8572,31 @@
       window.postMessage({ source: 'pokeafk-tools', type: 'cotacao-sync', v: 1, quote: JSON.stringify(quote) }, location.origin);
     }
 
+    // Vendas e anúncios vistos (src/market/price-store.js), só quando a página pede: é a parte maior.
+    let precosWanted = false;
+    function precosSend() {
+      if (typeof GM_listValues !== 'function' || typeof GM_getValue !== 'function') return;
+      const saved = GM_listValues().filter(key => /^\d+$/.test(key.slice(PRECO_PREFIX.length)) && key.startsWith(PRECO_PREFIX))
+        .map(key => GM_getValue(key, null)).filter(entry => entry && typeof entry === 'object');
+      const base = { sales: saved.flatMap(entry => entry.sales ?? []), asks: saved.flatMap(entry => entry.asks ?? []) };
+      window.postMessage({ source: 'pokeafk-tools', type: 'precos-sync', v: 1, base: JSON.stringify(base) }, location.origin);
+    }
+
     window.addEventListener('message', event => {
       if (event.origin !== location.origin) return;
       const data = event.data;
       if (!data || data.source !== 'pokeafk-guide') return;
       if (data.type === 'liga-request') ligaSend();
       else if (data.type === 'cotacao-request') cotacaoSend();
+      else if (data.type === 'precos-request') {
+        precosWanted = true;
+        precosSend();
+      }
     });
     if (typeof GM_addValueChangeListener === 'function') {
       GM_addValueChangeListener(LIGA_PING, () => ligaSend());
       GM_addValueChangeListener(COTACAO_PING, () => cotacaoSend());
+      GM_addValueChangeListener(PRECO_PING, () => { if (precosWanted) precosSend(); });
     }
     ligaSend();
     cotacaoSend();

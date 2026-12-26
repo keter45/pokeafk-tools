@@ -4,6 +4,7 @@
 // runs only if it is turned on in the userscript manager's menu (src/settings.js), and only outside the
 // Liga guide page, where the bridge (src/league-bridge.js) runs instead.
 import { readFile } from 'node:fs/promises';
+import { PRICE_SERVER } from '../modelo/precos.mjs';
 import { writeAtomic } from './io.mjs';
 
 const OUTPUT = 'poke-tools.user.js';
@@ -12,7 +13,8 @@ const GROUPS = [
     'data/capture.js', 'tiers/common.js', 'tiers/badges.js', 'market/filters.js', 'tiers/dialog.js', 'market/panel.js',
     'tiers/styles.js', 'market/state.js',
     'tiers/pc-potential.js', 'market/offer-potential.js',
-    'market/search.js', 'tiers/league-export.js', 'market/gem-value.js', 'tiers/observer.js',
+    'market/search.js', 'tiers/league-export.js', 'market/gem-value.js',
+    '../modelo/precos.mjs', 'market/price-store.js', 'market/price-share.js', 'market/price-tools.js', 'tiers/observer.js',
   ] },
   { id: 'monitor', files: ['monitor.js'] },
   { id: 'obs', files: ['obs.js'] },
@@ -21,9 +23,12 @@ const GROUPS = [
 const read = file => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
 const indent = (text, by) => text.replace(/\s+$/, '').split('\n')
   .map(line => (line ? ' '.repeat(by) + line : line)).join('\n');
-const section = async file => `// ==== src/${file} ====\n${(await read(file)).replace(/\s+$/, '')}`;
+// Files from modelo/ are ES modules shared with the page: inside the userscript's scope they lose `export`.
+const section = async file => `// ==== ${file.startsWith('../') ? file.slice(3) : `src/${file}`} ====\n${(await read(file))
+  .replace(/^export (?=const|function)/gm, '').replace(/\s+$/, '')}`;
 
-const meta = (await read('meta.js')).trim();
+const serverLine = PRICE_SERVER ? `// @connect      ${new URL(PRICE_SERVER).hostname}\n` : '';
+const meta = (await read('meta.js')).trim().replace(/^\/\/ @connect\s+\{PRICE_SERVER\}\r?\n/m, serverLine);
 if (!meta.startsWith('// ==UserScript==') || !meta.endsWith('// ==/UserScript==')) {
   throw new Error('src/meta.js precisa ser só o cabeçalho do userscript.');
 }
