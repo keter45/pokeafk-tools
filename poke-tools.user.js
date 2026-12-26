@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PokeAFK Tools
 // @namespace    pokeafk-tools
-// @version      2.15.0
+// @version      2.15.1
 // @description  Ferramentas para o pokeAFK só de leitura: filtros no mercado, tiers no mapa e na ficha, recomendações de builds, potencial no PC, monitor de contas, Guia da Liga com os dados da conta, histórico de preços do mercado e widget do OBS para lives. Não clica nem aperta teclas no jogo.
 // @homepageURL  https://github.com/keter45/pokeafk-tools
 // @supportURL   https://github.com/keter45/pokeafk-tools/issues
@@ -32,7 +32,7 @@
   'use strict';
 
   // Metadados lidos de src/meta.js no build.
-  const SCRIPT_VERSION = "2.15.0";
+  const SCRIPT_VERSION = "2.15.1";
   const SCRIPT_UPDATE_URL = "https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js";
   const SCRIPT_DOWNLOAD_URL = "https://raw.githubusercontent.com/keter45/pokeafk-tools/main/poke-tools.user.js";
 
@@ -5490,7 +5490,7 @@
       const lines = currencies.map(currency => priceSuggestionLine(target, currency, sales, local.asks)).filter(Boolean);
       const name = pafkSpeciesName(target.dex) ?? 'este Pokémon';
       const html = `${lines.join('') || `<p class="pafk-price-note">Nenhuma venda parecida gravada. Busque ${name} no Histórico geral do mercado para gravar.</p>`}
-        <a href="${pricePageLink(`?dex=${target.dex}&shiny=${Number(target.shiny)}`)}" target="_blank" rel="noopener">Ver todas ↗</a>`;
+        <a href="${pricePageLink(`?dex=${target.dex}&shiny=${Number(target.shiny)}&iv=${target.iv}`)}" target="_blank" rel="noopener">Ver todas ↗</a>`;
       if (field.previousElementSibling !== priceBox) field.before(priceBox);
       if (html === priceBoxKey) return;
       priceBoxKey = html;

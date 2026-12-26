@@ -1,48 +1,51 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { History, LoaderCircle } from 'lucide-react';
+import { ArrowDown, History, LoaderCircle } from 'lucide-react';
 import { ActiveFilterChips, EmptyState, LabeledSelect, SearchInput, type FilterChip } from '@/components/form-controls';
 import { HelpButton, PageTitle } from '@/components/help-block';
 import { Sprite } from '@/components/sprite';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { clampInt, integer, plural, timeAgo } from '@/lib/format';
+import { integer, plural, timeAgo } from '@/lib/format';
 import { artUrl } from '@/lib/sprites';
 import { readStorage, writeStorage } from '@/lib/storage';
+import { cn } from '@/lib/utils';
 import {
-  DEFAULT_FILTERS, ENOUGH, HAS_SERVER, IV_MAX, buildRows, priceText, speciesName, usePrices,
-  type Currency, type PriceFilters, type PriceRow, type ShinyFilter, type SortKey,
+  DEFAULT_FILTERS, ENOUGH, HAS_SERVER, IV_CLASSES, IV_MAX, buildRows, classRange, priceShort, priceText, speciesName, usePrices,
+  type Currency, type PriceFilters, type PriceRow, type SortKey, type Summary, type Variant,
 } from './data';
-import { Marks, PriceDetail } from './PriceDetail';
+import { PriceDetail, type OpenPrice } from './PriceDetail';
 
 const STORE = 'pafk-precos';
 const PAGE = 50;
 const PERIODS: [string, string][] = [['0', 'Todo o período'], ['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['90', 'Últimos 90 dias']];
-const SORTS: [SortKey, string][] = [['count', 'Mais vendidos'], ['recent', 'Venda mais recente'], ['high', 'Maior preço'], ['low', 'Menor preço'], ['name', 'Nome']];
+const SORTS: [SortKey, string][] = [
+  ['count', 'Mais vendidos'], ['recent', 'Venda mais recente'], ['name', 'Nome'], ['shiny', 'Shiny mais caro'],
+  ...IV_CLASSES.map((item, index): [SortKey, string] => [`class${index}` as SortKey, item.name + ' mais caro']).reverse(),
+];
 
-// Only the choices that are a preference are kept; a search or an IV range from another day would hide results.
+// Only the choices that are a preference are kept; a search from another day would hide results.
 function loadFilters(): PriceFilters {
   const { currency, sort } = readStorage<Partial<PriceFilters>>(STORE, {});
   return { ...DEFAULT_FILTERS, ...(currency === 'gems' ? { currency } : {}), ...(SORTS.some(([key]) => key === sort) ? { sort } : {}) };
 }
 
-/** Link of the userscript: #precos?dex=94&shiny=1 */
+/** Link of the userscript: #precos?dex=94&shiny=1&iv=150 */
 function readLink(query: string) {
   const params = new URLSearchParams(query);
   const dex = Number(params.get('dex'));
   const name = speciesName(dex);
-  return name ? { dex, name, shiny: params.get('shiny') === '1' } : null;
+  const iv = Number(params.get('iv') ?? NaN);
+  return name ? { dex, name, shiny: params.get('shiny') === '1', iv: Number.isInteger(iv) && iv >= 0 && iv <= IV_MAX ? iv : undefined } : null;
 }
 
 export function PricesPage({ query }: { query: string }) {
   const { sales, asks, server, connected, loading, reload } = usePrices();
   const [filters, setFilters] = useState(loadFilters);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<OpenPrice | null>(null);
   const [shown, setShown] = useState(PAGE);
   const set = (patch: Partial<PriceFilters>) => { setShown(PAGE); setFilters(current => ({ ...current, ...patch })); };
-  const reset = () => set({ ...DEFAULT_FILTERS, currency: filters.currency, sort: filters.sort });
+  const reset = () => set({ query: '', days: 0 });
   useEffect(() => writeStorage(STORE, { currency: filters.currency, sort: filters.sort }), [filters.currency, filters.sort]);
 
   const lastQuery = useRef<string | null>(null);
@@ -51,25 +54,22 @@ export function PricesPage({ query }: { query: string }) {
     lastQuery.current = query;
     const link = readLink(query);
     if (link) {
-      setFilters(current => ({ ...current, query: link.name, shiny: link.shiny ? 'shiny' : 'normal', ivMin: 0, ivMax: IV_MAX, days: 0 }));
-      setOpen([link.dex, '', Number(link.shiny), 0].join('|'));
+      setFilters(current => ({ ...current, query: link.name, days: 0 }));
+      setOpen({ key: `${link.dex}|`, variant: link.shiny ? 'shiny' : 'normal', iv: link.iv });
     }
     if (query) history.replaceState(null, '', location.pathname + location.search + '#precos');
   }, [query]);
 
   const rows = useMemo(() => buildRows(sales, filters), [sales, filters]);
+  const visible = rows.slice(0, shown);
   const total = rows.reduce((sum, row) => sum + row.count, 0);
-
+  const period = filters.days ? PERIODS.find(([key]) => key === String(filters.days))![1] : '';
   const chips: FilterChip[] = [];
   if (filters.query.trim()) chips.push({ key: 'q', label: 'Busca: ' + filters.query.trim(), remove: () => set({ query: '' }) });
-  if (filters.shiny !== 'all') chips.push({ key: 's', label: filters.shiny === 'shiny' ? 'Shiny' : 'Normal', remove: () => set({ shiny: 'all' }) });
-  const ivLabel = filters.ivMin > 0 || filters.ivMax < IV_MAX ? `IV ${filters.ivMin} a ${filters.ivMax}` : '';
-  if (ivLabel) chips.push({ key: 'iv', label: ivLabel, remove: () => set({ ivMin: 0, ivMax: IV_MAX }) });
-  const dayLabel = filters.days ? PERIODS.find(([key]) => key === String(filters.days))![1] : '';
-  if (dayLabel) chips.push({ key: 'd', label: dayLabel, remove: () => set({ days: 0 }) });
+  if (period) chips.push({ key: 'd', label: period, remove: () => set({ days: 0 }) });
 
   return (
-    <div className="mx-auto grid max-w-[1400px] gap-4 px-4 py-5">
+    <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-4 px-4 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle help={<Help />}><History className="size-5 text-primary" aria-hidden />Histórico do mercado</PageTitle>
         {sales.length > 0 && (
@@ -96,14 +96,16 @@ export function PricesPage({ query }: { query: string }) {
         <EmptyState message="Nenhuma venda gravada com esses filtros." onAction={reset} />
       ) : (
         <>
-          <p className="-mb-1 text-sm text-muted-foreground tabular-nums" role="status">{plural(rows.length, 'Pokémon', 'Pokémon')} · {plural(total, 'venda', 'vendas')} em {filters.currency === 'money' ? '₽' : 'gemas'}</p>
-          <PriceTable rows={rows.slice(0, shown)} currency={filters.currency} onOpen={setOpen} />
-          <ul className="grid gap-2 md:hidden">{rows.slice(0, shown).map(row => <li key={row.key}><PriceCard row={row} currency={filters.currency} onOpen={setOpen} /></li>)}</ul>
+          <div className="-mb-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <p className="tabular-nums" role="status">{plural(rows.length, 'Pokémon', 'Pokémon')} · {plural(total, 'venda', 'vendas')} em {filters.currency === 'money' ? '₽' : 'gemas'}</p>
+            <p className="text-xs"><b className="text-foreground">Negrito</b>: preço típico · <i>Itálico</i>: menos de {ENOUGH} vendas</p>
+          </div>
+          <PriceTable rows={visible} currency={filters.currency} sort={filters.sort} setSort={sort => set({ sort })} onOpen={setOpen} />
+          <ul className="grid gap-2 md:hidden">{visible.map(row => <li key={row.key}><PriceCard row={row} currency={filters.currency} onOpen={setOpen} /></li>)}</ul>
           {rows.length > shown && <Button variant="outline" className="justify-self-center" onClick={() => setShown(shown + PAGE)}>Mostrar mais {Math.min(PAGE, rows.length - shown)}</Button>}
         </>
       )}
-      <PriceDetail row={rows.find(row => row.key === open) ?? null} sales={sales} asks={asks} currency={filters.currency}
-        filterNote={[ivLabel, dayLabel].filter(Boolean).join(' · ')} onClose={() => setOpen(null)} />
+      <PriceDetail open={open} row={open && (rows.find(row => row.key === open.key) ?? null)} sales={sales} asks={asks} currency={filters.currency} period={period} onClose={() => setOpen(null)} />
     </div>
   );
 }
@@ -111,13 +113,7 @@ export function PricesPage({ query }: { query: string }) {
 function Toolbar({ filters, set }: { filters: PriceFilters; set: (patch: Partial<PriceFilters>) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2">
-      <SearchInput label="Buscar Pokémon" value={filters.query} onChange={value => set({ query: value })} />
-      <ToggleGroup type="single" variant="outline" value={filters.shiny} aria-label="Shiny" onValueChange={value => value && set({ shiny: value as ShinyFilter })}>
-        <ToggleGroupItem value="all" className="px-3">Todos</ToggleGroupItem>
-        <ToggleGroupItem value="normal" className="px-3">Normal</ToggleGroupItem>
-        <ToggleGroupItem value="shiny" className="px-3">Shiny</ToggleGroupItem>
-      </ToggleGroup>
-      <IvRange min={filters.ivMin} max={filters.ivMax} onChange={(ivMin, ivMax) => set({ ivMin, ivMax })} />
+      <SearchInput label="Buscar Pokémon" value={filters.query} onChange={value => set({ query: value })} className="sm:max-w-96" />
       <ToggleGroup type="single" variant="outline" value={filters.currency} aria-label="Moeda" onValueChange={value => value && set({ currency: value as Currency })}>
         <ToggleGroupItem value="money" className="px-3" aria-label="Vendas em ₽">₽</ToggleGroupItem>
         <ToggleGroupItem value="gems" className="px-3">Gemas</ToggleGroupItem>
@@ -128,80 +124,89 @@ function Toolbar({ filters, set }: { filters: PriceFilters; set: (patch: Partial
   );
 }
 
-/** Typed limits, applied on Enter or on leaving the field, so a half-typed number does not empty the list. */
-function IvRange({ min, max, onChange }: { min: number; max: number; onChange: (min: number, max: number) => void }) {
-  const [draft, setDraft] = useState<[string, string]>(['', '']);
-  useEffect(() => setDraft([min > 0 ? String(min) : '', max < IV_MAX ? String(max) : '']), [min, max]);
-  const apply = () => {
-    const from = draft[0] === '' ? 0 : clampInt(Number(draft[0]), 0, IV_MAX);
-    const to = draft[1] === '' ? IV_MAX : clampInt(Number(draft[1]), 0, IV_MAX);
-    onChange(Math.min(from, to), Math.max(from, to));
-  };
-  const field = (index: 0 | 1, label: string, placeholder: string) => (
-    <Input type="number" inputMode="numeric" min={0} max={IV_MAX} aria-label={label} placeholder={placeholder} value={draft[index]} className="w-18 tabular-nums"
-      onChange={event => setDraft(index ? [draft[0], event.target.value] : [event.target.value, draft[1]])}
-      onBlur={apply} onKeyDown={event => { if (event.key === 'Enter') apply(); }} />
-  );
+const range = (item: Summary, currency: Currency) => `${plural(item.count, 'venda', 'vendas')}${item.count > 1 ? `, de ${priceText(item.low, currency)} a ${priceText(item.high, currency)} na faixa comum` : ''}`;
+
+/** Typical price of one column. Few sales make it light and italic, so weight says how much to trust it. */
+function Price({ item, currency }: { item: Summary | null; currency: Currency }) {
+  if (!item) return <span className="text-muted-foreground/50" aria-label="Sem vendas">—</span>;
+  const few = item.count < ENOUGH;
   return (
-    <div role="group" aria-label="IV total" className="flex items-center gap-1.5 text-sm">
-      <span className="text-muted-foreground">IV</span>{field(0, 'IV total mínimo', '0')}<span className="text-muted-foreground">a</span>{field(1, 'IV total máximo', String(IV_MAX))}
-    </div>
+    <span title={range(item, currency)} className={cn('text-[15px] tabular-nums', few ? 'text-muted-foreground italic' : 'font-bold')}>
+      {priceShort(item.median, currency)}{few && <span className="sr-only"> (poucas vendas)</span>}
+    </span>
   );
 }
 
-const range = (row: PriceRow, currency: Currency) => (row.count > 1 ? `${priceText(row.low, currency)} a ${priceText(row.high, currency)}` : '—');
-function ivRange(row: PriceRow) {
-  const ivs = row.sales.map(sale => sale.iv);
-  const [low, high] = [Math.min(...ivs), Math.max(...ivs)];
-  return low === high ? String(low) : `${low} a ${high}`;
+/** A click sorts by the highest price of the column; another one goes back to the best sellers. */
+function SortHead({ label, note, by, sort, setSort, className }: { label: string; note?: string; by: SortKey; sort: SortKey; setSort: (sort: SortKey) => void; className?: string }) {
+  const on = sort === by;
+  return (
+    <TableHead aria-sort={on ? 'descending' : 'none'} className={cn('h-auto py-2 text-right', className)}>
+      <button type="button" onClick={() => setSort(on ? 'count' : by)} className={cn('inline-grid cursor-pointer justify-items-end rounded-md outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring', on && 'text-primary')}>
+        <span className="inline-flex items-center gap-1">{on && <ArrowDown className="size-3.5" aria-hidden />}{label}</span>
+        {note && <span className="text-[11px] font-normal text-muted-foreground tabular-nums">{note}</span>}
+      </button>
+    </TableHead>
+  );
 }
-const Few = () => <Badge variant="outline" className="text-muted-foreground">Poucas vendas</Badge>;
 
-function PriceTable({ rows, currency, onOpen }: { rows: PriceRow[]; currency: Currency; onOpen: (key: string) => void }) {
+function PriceTable({ rows, currency, sort, setSort, onOpen }: {
+  rows: PriceRow[]; currency: Currency; sort: SortKey; setSort: (sort: SortKey) => void; onOpen: (open: OpenPrice) => void;
+}) {
   return (
     <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
       <Table>
         <TableHeader className="bg-muted/50">
           <TableRow>
-            <TableHead className="pl-4">Pokémon</TableHead><TableHead className="text-right">Preço típico</TableHead><TableHead className="text-right">Faixa comum</TableHead>
-            <TableHead className="text-right">IV vendido</TableHead><TableHead className="text-right">Vendas</TableHead><TableHead className="pr-4 text-right">Última</TableHead>
+            <TableHead className="pl-4">Pokémon</TableHead>
+            {IV_CLASSES.map((item, index) => <SortHead key={item.name} label={item.name} note={classRange(index)} by={`class${index}` as SortKey} sort={sort} setSort={setSort} />)}
+            <SortHead label="✨ Shiny" note="qualquer IV" by="shiny" sort={sort} setSort={setSort} className="border-l" />
+            <SortHead label="Vendas" note="última" by="count" sort={sort} setSort={setSort} className="border-l pr-4" />
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map(row => (
-            <TableRow key={row.key} className="cursor-pointer" onClick={() => onOpen(row.key)}>
-              <TableCell className="pl-4">
-                <div className="flex items-center gap-3">
-                  <Sprite src={artUrl(row.id, row.shiny)} size={44} className="rounded-lg bg-muted/60" />
-                  <button type="button" className="cursor-pointer rounded text-[15px] font-bold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{row.name}</button>
-                  <Marks row={row} />
-                </div>
-              </TableCell>
-              <TableCell className="text-right text-base font-bold tabular-nums">{priceText(row.median, currency)}</TableCell>
-              <TableCell className="text-right text-muted-foreground tabular-nums">{range(row, currency)}</TableCell>
-              <TableCell className="text-right tabular-nums">{ivRange(row)}</TableCell>
-              <TableCell className="text-right tabular-nums">{row.count < ENOUGH && <Few />} <span className="ml-1">{integer.format(row.count)}</span></TableCell>
-              <TableCell className="pr-4 text-right text-muted-foreground tabular-nums">{timeAgo(row.latest * 1000)}</TableCell>
-            </TableRow>
-          ))}
+          {rows.map(row => {
+            const show = (variant?: Variant) => onOpen({ key: row.key, variant });
+            return (
+              <TableRow key={row.key} className="cursor-pointer" onClick={() => show()}>
+                <TableCell className="pl-4">
+                  <div className="flex items-center gap-3">
+                    <Sprite src={artUrl(row.id)} size={44} className="rounded-lg bg-muted/60" />
+                    <button type="button" className="cursor-pointer rounded text-left text-[15px] font-bold whitespace-normal outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{row.name}</button>
+                  </div>
+                </TableCell>
+                {row.classes.map((item, index) => <TableCell key={index} className="text-right"><Price item={item} currency={currency} /></TableCell>)}
+                <TableCell className="border-l text-right" onClick={event => { event.stopPropagation(); show(row.shiny ? 'shiny' : undefined); }}><Price item={row.shiny} currency={currency} /></TableCell>
+                <TableCell className="border-l pr-4 text-right tabular-nums">
+                  <div>{integer.format(row.count)}</div>
+                  <div className="text-xs text-muted-foreground">{timeAgo(row.latest * 1000)}</div>
+                </TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
     </div>
   );
 }
 
-function PriceCard({ row, currency, onOpen }: { row: PriceRow; currency: Currency; onOpen: (key: string) => void }) {
+/** Phones: the same prices, each one under its class; classes without sales are left out. */
+function PriceCard({ row, currency, onOpen }: { row: PriceRow; currency: Currency; onOpen: (open: OpenPrice) => void }) {
+  const prices = [...row.classes.map((item, index) => ({ label: IV_CLASSES[index].name, item })), { label: '✨ Shiny', item: row.shiny }].filter(price => price.item);
   return (
-    <button type="button" onClick={() => onOpen(row.key)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border bg-card p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <Sprite src={artUrl(row.id, row.shiny)} size={48} className="rounded-lg bg-muted/60" />
-      <span className="grid gap-1">
-        <span className="flex flex-wrap items-center gap-1.5 font-bold">{row.name} <Marks row={row} /></span>
-        <span className="text-xs text-muted-foreground tabular-nums">IV {ivRange(row)}<br />{plural(row.count, 'venda', 'vendas')} · {timeAgo(row.latest * 1000)}</span>
+    <button type="button" onClick={() => onOpen({ key: row.key })} className="grid w-full grid-cols-1 gap-2.5 rounded-xl border bg-card p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="flex items-center gap-3">
+        <Sprite src={artUrl(row.id)} size={44} className="rounded-lg bg-muted/60" />
+        <span className="min-w-0 flex-1 font-bold">{row.name}</span>
+        <span className="text-right text-xs text-muted-foreground tabular-nums">{plural(row.count, 'venda', 'vendas')}<br />{timeAgo(row.latest * 1000)}</span>
       </span>
-      <span className="grid justify-items-end">
-        <span className="text-base font-bold tabular-nums">{priceText(row.median, currency)}</span>
-        {row.count > 1 && <span className="text-xs text-muted-foreground tabular-nums">{range(row, currency)}</span>}
-      </span>
+      {prices.length > 0 ? (
+        <span className="grid grid-cols-3 gap-x-3 gap-y-2 border-t pt-2.5">
+          {prices.map(price => (
+            <span key={price.label} className="grid"><span className="text-xs text-muted-foreground">{price.label}</span><Price item={price.item} currency={currency} /></span>
+          ))}
+        </span>
+      ) : <span className="border-t pt-2.5 text-xs text-muted-foreground">Só vendas com Boost ou Star Sign</span>}
     </button>
   );
 }
@@ -235,9 +240,10 @@ function Help() {
           <h3 className="mb-1 font-semibold">Como ler os preços</h3>
           <ul className="grid list-disc gap-1 pl-5">
             <li><b>Preço típico</b> é o do meio: metade das vendas foi mais cara e metade mais barata.</li>
-            <li><b>Faixa comum</b> vai do primeiro ao terceiro quarto das vendas, sem os extremos.</li>
-            <li>Com menos de {ENOUGH} vendas, o valor pode enganar.</li>
-            <li>Pokémon com Boost ou Star Sign ficam numa linha separada.</li>
+            <li>As colunas são as <b>Classes de IV</b> do jogo, pelo IV total. Os Tiers 4 e 5 estão juntos, e os seis IVs em 31 ficam à parte.</li>
+            <li>Com menos de {ENOUGH} vendas, o preço aparece claro, em itálico: pode enganar.</li>
+            <li>Ao abrir um Pokémon, informe o IV total para ver por quanto os parecidos foram vendidos.</li>
+            <li>Pokémon com Boost ou Star Sign não entram nas colunas. Eles ficam em “Com Boost”, dentro do Pokémon.</li>
             <li>Vendas pagas com ₽ e gemas ao mesmo tempo ficam de fora.</li>
           </ul>
         </section>

@@ -26,7 +26,7 @@ O menu **Tier list** reúne Geral, Hunt, Boss e Competitivo.
 | **Sugestão de hunt** | Simula o **seu** Pokémon contra todas as hunts (veja abaixo). |
 | **Guia da Liga** | Acompanha o progresso em Kanto, Johto e Hoenn, estima chances de vitória na simulação e sugere treino, capturas e equipe-alvo (com sincronização automática do userscript). |
 | **Cotação** | Converte Gold (₽), Gemas, Diamantes, USDT e Reais com ou sem taxas oficiais, sincronizando a cotação do Mercado de Gemas via userscript. |
-| **Histórico do mercado** | Preço típico de cada Pokémon por shiny e IV, com gráfico e todas as vendas. Usa as vendas que o userscript gravou enquanto você olhava o Histórico geral do mercado. |
+| **Histórico do mercado** | Preço típico de cada Pokémon por Classe de IV e shiny, com “Quanto vale o seu?”, gráfico e todas as vendas. Usa as vendas que o userscript gravou enquanto você olhava o Histórico geral do mercado. |
 | **Calculadora de status** | Compara dois Pokémon lado a lado para medir o impacto real de IVs, Shiny, natureza, Lab Boost e Star Sign em atributos, DPS efetivo e equivalência de nível. |
 
 Tiers por percentil das espécies normais: S = 8% melhores, A até 25%, B até 50%, C até 80%, D o resto. Lendários e Megas ficam à parte. Como a nota é calculada: [referencia/regras.md](referencia/regras.md).

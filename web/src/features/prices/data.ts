@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PRICE_ENOUGH, PRICE_IV_MAX, PRICE_SERVER, priceAsked, priceIn, priceMerge, priceSummary, priceUnpack } from '../../../../modelo/precos.mjs';
-import { searchKey } from '@/lib/format';
-import { shortNumber } from '@/lib/pokemon';
+import { decimal, integer, searchKey } from '@/lib/format';
 import { HUNT } from '../hunt/data';
 
 // Market sales of the "Histórico do mercado" tab: the shared base (servidor/precos/) plus what the player's own
@@ -12,19 +11,44 @@ export interface Sale {
 }
 export interface Summary { count: number; median: number; low: number; high: number }
 export type Currency = 'money' | 'gems';
-export type ShinyFilter = 'all' | 'normal' | 'shiny';
-export type SortKey = 'count' | 'recent' | 'high' | 'low' | 'name';
-export interface PriceFilters { query: string; shiny: ShinyFilter; ivMin: number; ivMax: number; currency: Currency; days: number; sort: SortKey }
-export interface PriceRow extends Summary { key: string; dex: number; id: string; name: string; types: string[]; shiny: boolean; refined: boolean; latest: number; sales: Sale[] }
+export type Variant = 'normal' | 'shiny' | 'refined';
+export type SortKey = 'count' | 'recent' | 'name' | 'shiny' | `class${0 | 1 | 2 | 3 | 4}`;
+export interface PriceFilters { query: string; currency: Currency; days: number; sort: SortKey }
+/** One row per Pokémon: normal ones by IV class, and shiny and Boost/Star Sign ones apart, because they are other products. */
+export interface PriceRow {
+  key: string; dex: number; id: string; name: string; types: string[]; count: number; latest: number;
+  sales: Record<Variant, Sale[]>; classes: (Summary | null)[]; shiny: Summary | null;
+}
+
+// IV classes of the game ("Classe de IV", by the average of the 6 IVs; function oN of selectStyle-*.js, 2026-12-26).
+// Tiers 4 and 5 are together and the six IVs at 31 apart, because that is how prices split.
+export const IV_CLASSES = [
+  { name: 'Tier 4 e 5', min: 0, max: 96 },
+  { name: 'Tier 3', min: 97, max: 132 },
+  { name: 'Tier 2', min: 133, max: 162 },
+  { name: 'Tier 1', min: 163, max: 185 },
+  { name: 'IV 100%', min: 186, max: 186 },
+];
+export const classOf = (iv: number) => IV_CLASSES.findIndex(item => iv <= item.max);
+export const classRange = (index: number) => { const { min, max } = IV_CLASSES[index]; return min === max ? `IV ${max}` : `IV ${min} a ${max}`; };
 
 export const IV_MAX: number = PRICE_IV_MAX;
 export const ENOUGH: number = PRICE_ENOUGH;
 export const HAS_SERVER = Boolean(PRICE_SERVER);
-export const DEFAULT_FILTERS: PriceFilters = { query: '', shiny: 'all', ivMin: 0, ivMax: IV_MAX, currency: 'money', days: 0, sort: 'count' };
+export const DEFAULT_FILTERS: PriceFilters = { query: '', currency: 'money', days: 0, sort: 'count' };
 export const summaryOf = priceSummary as (values: number[]) => Summary | null;
 export const valueOf = priceIn as (sale: Sale, currency: Currency) => number;
 export const askedOf = priceAsked as (ask: Sale, currency: Currency) => number;
-export const priceText = (value: number, currency: Currency) => (currency === 'money' ? '₽' + shortNumber(value) : shortNumber(value) + (value === 1 ? ' gema' : ' gemas'));
+/** At most three digits, so prices of very different sizes are easy to compare: 704 mil, 1,2 mi, 16,6 mi. */
+function short(value: number) {
+  for (const [size, unit] of [[1e9, ' bi'], [1e6, ' mi'], [1e3, ' mil']] as const) {
+    // 999.950 becomes 1 mi, not 1.000 mil.
+    if (value >= size * 0.9995) return (value / size >= 99.95 ? integer : decimal).format(value / size >= 99.95 ? Math.round(value / size) : value / size) + unit;
+  }
+  return integer.format(Math.round(value));
+}
+export const priceText = (value: number, currency: Currency) => (currency === 'money' ? '₽' + short(value) : short(value) + (value === 1 ? ' gema' : ' gemas'));
+export const priceShort = (value: number, currency: Currency) => (currency === 'money' ? '₽' + short(value) : short(value));
 
 const formId = (sale: Sale) => (sale.form && HUNT.species[`${sale.dex}-${sale.form}`] ? `${sale.dex}-${sale.form}` : String(sale.dex));
 function nameOf(sale: Sale) {
@@ -33,17 +57,16 @@ function nameOf(sale: Sale) {
   return sale.form && formId(sale) === String(sale.dex) ? `${base} (${sale.form})` : base;
 }
 export const speciesName = (dex: number) => HUNT.species[dex]?.name ?? '';
-/** Pokémon with Boost or Star Sign are another product: they get their own row. */
-export const isRefined = (sale: Sale) => sale.boost > 0 || sale.star > 0;
-export const keyOf = (sale: Sale) => [sale.dex, sale.form, Number(sale.shiny), Number(isRefined(sale))].join('|');
+export const variantOf = (sale: Sale): Variant => (sale.boost > 0 || sale.star > 0 ? 'refined' : sale.shiny ? 'shiny' : 'normal');
+export const keyOf = (sale: { dex: number; form: string }) => `${sale.dex}|${sale.form}`;
+export const summarize = (sales: Sale[], currency: Currency) => summaryOf(sales.map(sale => valueOf(sale, currency)));
 
 export function buildRows(sales: Sale[], filters: PriceFilters): PriceRow[] {
   const since = filters.days ? Date.now() / 1000 - filters.days * 86400 : 0;
   const query = searchKey(filters.query.trim());
   const groups = new Map<string, Sale[]>();
   for (const sale of sales) {
-    if (sale.at < since || sale.iv < filters.ivMin || sale.iv > filters.ivMax || !valueOf(sale, filters.currency)) continue;
-    if (filters.shiny !== 'all' && sale.shiny !== (filters.shiny === 'shiny')) continue;
+    if (sale.at < since || !valueOf(sale, filters.currency)) continue;
     const key = keyOf(sale);
     const group = groups.get(key);
     if (group) group.push(sale); else groups.set(key, [sale]);
@@ -53,18 +76,22 @@ export function buildRows(sales: Sale[], filters: PriceFilters): PriceRow[] {
     const first = group[0];
     const name = nameOf(first);
     if (query && !searchKey(name).includes(query) && String(first.dex) !== query.replace(/^#?0*/, '')) continue;
+    group.sort((a, b) => b.at - a.at);
+    const variants: Record<Variant, Sale[]> = { normal: [], shiny: [], refined: [] };
+    for (const sale of group) variants[variantOf(sale)].push(sale);
     rows.push({
-      ...summaryOf(group.map(sale => valueOf(sale, filters.currency)))!, key, dex: first.dex, id: formId(first), name,
-      types: HUNT.species[formId(first)]?.types ?? [], shiny: first.shiny, refined: isRefined(first),
-      latest: Math.max(...group.map(sale => sale.at)), sales: group.sort((a, b) => b.at - a.at),
+      key, dex: first.dex, id: formId(first), name, types: HUNT.species[formId(first)]?.types ?? [], count: group.length, latest: group[0].at, sales: variants,
+      classes: IV_CLASSES.map((_, index) => summarize(variants.normal.filter(sale => classOf(sale.iv) === index), filters.currency)),
+      shiny: summarize(variants.shiny, filters.currency),
     });
   }
-  const byName = (a: PriceRow, b: PriceRow) => a.name.localeCompare(b.name) || Number(a.shiny) - Number(b.shiny) || Number(a.refined) - Number(b.refined);
-  const orders: Record<SortKey, (a: PriceRow, b: PriceRow) => number> = {
-    count: (a, b) => b.count - a.count, recent: (a, b) => b.latest - a.latest,
-    high: (a, b) => b.median - a.median, low: (a, b) => a.median - b.median, name: () => 0,
+  const price = (row: PriceRow) => (filters.sort === 'shiny' ? row.shiny : row.classes[Number(filters.sort.slice(5))])?.median ?? -1;
+  const order = (a: PriceRow, b: PriceRow) => {
+    if (filters.sort === 'count') return b.count - a.count;
+    if (filters.sort === 'recent') return b.latest - a.latest;
+    return filters.sort === 'name' ? 0 : price(b) - price(a);
   };
-  return rows.sort((a, b) => orders[filters.sort](a, b) || byName(a, b));
+  return rows.sort((a, b) => order(a, b) || a.name.localeCompare(b.name));
 }
 
 export type ServerState = 'off' | 'loading' | 'ready' | 'error';

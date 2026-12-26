@@ -97,7 +97,7 @@ function syncPriceSuggestion(main) {
   const lines = currencies.map(currency => priceSuggestionLine(target, currency, sales, local.asks)).filter(Boolean);
   const name = pafkSpeciesName(target.dex) ?? 'este Pokémon';
   const html = `${lines.join('') || `<p class="pafk-price-note">Nenhuma venda parecida gravada. Busque ${name} no Histórico geral do mercado para gravar.</p>`}
-    <a href="${pricePageLink(`?dex=${target.dex}&shiny=${Number(target.shiny)}`)}" target="_blank" rel="noopener">Ver todas ↗</a>`;
+    <a href="${pricePageLink(`?dex=${target.dex}&shiny=${Number(target.shiny)}&iv=${target.iv}`)}" target="_blank" rel="noopener">Ver todas ↗</a>`;
   if (field.previousElementSibling !== priceBox) field.before(priceBox);
   if (html === priceBoxKey) return;
   priceBoxKey = html;
