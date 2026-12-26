@@ -12,12 +12,15 @@ export interface Sale {
 export interface Summary { count: number; median: number; low: number; high: number }
 export type Currency = 'money' | 'gems';
 export type Variant = 'normal' | 'shiny' | 'refined';
-export type SortKey = 'count' | 'recent' | 'name' | 'shiny' | `class${0 | 1 | 2 | 3 | 4}`;
+export type SortKey = 'count' | 'recent' | 'name' | 'tier1' | 'shiny';
 export interface PriceFilters { query: string; currency: Currency; days: number; sort: SortKey }
-/** One row per Pokémon: normal ones by IV class, and shiny and Boost/Star Sign ones apart, because they are other products. */
+/**
+ * One row per Pokémon. The list shows only Tier 1 and shiny (user's choice, 2026-12-26): `count` and `latest` are of those
+ * sales. `sales` has them all, for the detail, and `total` is how many.
+ */
 export interface PriceRow {
-  key: string; dex: number; id: string; name: string; types: string[]; count: number; latest: number;
-  sales: Record<Variant, Sale[]>; classes: (Summary | null)[]; shiny: Summary | null;
+  key: string; dex: number; id: string; name: string; types: string[]; count: number; total: number; latest: number;
+  sales: Record<Variant, Sale[]>; tier1: Summary | null; shiny: Summary | null;
 }
 
 // IV classes of the game ("Classe de IV", by the average of the 6 IVs; function oN of selectStyle-*.js, 2026-12-26).
@@ -29,6 +32,7 @@ export const IV_CLASSES = [
   { name: 'Tier 1', min: 163, max: 185 },
   { name: 'IV 100%', min: 186, max: 186 },
 ];
+export const TIER_1 = 3;
 export const classOf = (iv: number) => IV_CLASSES.findIndex(item => iv <= item.max);
 export const classRange = (index: number) => { const { min, max } = IV_CLASSES[index]; return min === max ? `IV ${max}` : `IV ${min} a ${max}`; };
 
@@ -83,13 +87,18 @@ export function buildRows(sales: Sale[], filters: PriceFilters): PriceRow[] {
     group.sort((a, b) => b.at - a.at);
     const variants: Record<Variant, Sale[]> = { normal: [], shiny: [], refined: [] };
     for (const sale of group) variants[variantOf(sale)].push(sale);
+    const tier1 = variants.normal.filter(sale => classOf(sale.iv) === TIER_1);
+    const count = tier1.length + variants.shiny.length;
+    // Who searches a name still finds a Pokémon that was only sold in other classes.
+    if (!count && !query) continue;
+    const latest = Math.max(tier1[0]?.at ?? 0, variants.shiny[0]?.at ?? 0) || group[0].at;
     rows.push({
-      key, dex: first.dex, id: formId(first), name, types: HUNT.species[formId(first)]?.types ?? [], count: group.length, latest: group[0].at, sales: variants,
-      classes: IV_CLASSES.map((_, index) => summarize(variants.normal.filter(sale => classOf(sale.iv) === index), filters.currency)),
+      key, dex: first.dex, id: formId(first), name, types: HUNT.species[formId(first)]?.types ?? [], count, total: group.length, latest, sales: variants,
+      tier1: summarize(tier1, filters.currency),
       shiny: summarize(variants.shiny, filters.currency),
     });
   }
-  const price = (row: PriceRow) => (filters.sort === 'shiny' ? row.shiny : row.classes[Number(filters.sort.slice(5))])?.median ?? -1;
+  const price = (row: PriceRow) => (filters.sort === 'shiny' ? row.shiny : row.tier1)?.median ?? -1;
   const order = (a: PriceRow, b: PriceRow) => {
     if (filters.sort === 'count') return b.count - a.count;
     if (filters.sort === 'recent') return b.latest - a.latest;

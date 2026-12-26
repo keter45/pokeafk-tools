@@ -12,7 +12,7 @@ import { artUrl } from '@/lib/sprites';
 import { cn } from '@/lib/utils';
 import { priceEstimate } from '../../../../modelo/precos.mjs';
 import {
-  ENOUGH, IV_CLASSES, IV_MAX, askedOf, classOf, classRange, keyOf, priceText, rangeText, summarize, summaryOf, valueOf, variantOf,
+  ENOUGH, IV_CLASSES, IV_MAX, TIER_1, askedOf, classOf, classRange, keyOf, priceText, rangeText, summarize, summaryOf, valueOf, variantOf,
   type Currency, type PriceRow, type Sale, type Summary, type Variant,
 } from './data';
 import { PriceValue } from './GemPrice';
@@ -72,7 +72,12 @@ function VariantPrices({ row, variant, list, sales, asks, currency, startIv }: {
   row: PriceRow; variant: Variant; list: Sale[]; sales: Sale[]; asks: Sale[]; currency: Currency; startIv?: number;
 }) {
   const refined = variant === 'refined';
-  const [iv, setIv] = useState(() => startIv ?? [...list].sort((a, b) => a.iv - b.iv)[Math.floor(list.length / 2)].iv);
+  const [iv, setIv] = useState(() => {
+    if (startIv !== undefined) return startIv;
+    const tier1 = list.filter(sale => classOf(sale.iv) === TIER_1); // the same price the list shows
+    const from = [...(tier1.length ? tier1 : list)].sort((a, b) => a.iv - b.iv);
+    return from[Math.floor(from.length / 2)].iv;
+  });
   const [group, setGroup] = useState<number | null>(null);
   const [axis, setAxis] = useState<Axis>('iv');
   const [shown, setShown] = useState(FIRST);

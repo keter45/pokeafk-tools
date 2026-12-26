@@ -11,7 +11,7 @@ import { artUrl } from '@/lib/sprites';
 import { readStorage, writeStorage } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import {
-  DEFAULT_FILTERS, ENOUGH, HAS_SERVER, IV_CLASSES, IV_MAX, buildRows, classRange, rangeText, speciesName, usePrices,
+  DEFAULT_FILTERS, ENOUGH, HAS_SERVER, IV_MAX, TIER_1, buildRows, classRange, rangeText, speciesName, usePrices,
   type Currency, type PriceFilters, type PriceRow, type SortKey, type Summary, type Variant,
 } from './data';
 import { GemQuoteProvider, PriceValue } from './GemPrice';
@@ -21,8 +21,7 @@ const STORE = 'pafk-precos';
 const PAGE = 50;
 const PERIODS: [string, string][] = [['0', 'Todo o período'], ['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['90', 'Últimos 90 dias']];
 const SORTS: [SortKey, string][] = [
-  ['count', 'Mais vendidos'], ['recent', 'Venda mais recente'], ['name', 'Nome'], ['shiny', 'Shiny mais caro'],
-  ...IV_CLASSES.map((item, index): [SortKey, string] => [`class${index}` as SortKey, item.name + ' mais caro']).reverse(),
+  ['count', 'Mais vendidos'], ['recent', 'Venda mais recente'], ['tier1', 'Tier 1 mais caro'], ['shiny', 'Shiny mais caro'], ['name', 'Nome'],
 ];
 
 // Only the choices that are a preference are kept; a search from another day would hide results.
@@ -74,7 +73,7 @@ function Prices({ query }: { query: string }) {
   if (period) chips.push({ key: 'd', label: period, remove: () => set({ days: 0 }) });
 
   return (
-    <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-4 px-4 py-5">
+    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-4 px-4 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle help={<Help />}><History className="size-5 text-primary" aria-hidden />Histórico do mercado</PageTitle>
         {sales.length > 0 && (
@@ -98,7 +97,7 @@ function Prices({ query }: { query: string }) {
           <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Carregando vendas…
         </div>
       ) : !sales.length ? <FirstUse connected={connected} /> : !rows.length ? (
-        <EmptyState message="Nenhuma venda gravada com esses filtros." onAction={reset} />
+        <EmptyState message="Nenhuma venda de Tier 1 ou Shiny com esses filtros." onAction={reset} />
       ) : (
         <>
           <div className="-mb-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -165,9 +164,9 @@ function PriceTable({ rows, currency, sort, setSort, onOpen }: {
         <TableHeader className="bg-muted/50">
           <TableRow>
             <TableHead className="pl-4">Pokémon</TableHead>
-            {IV_CLASSES.map((item, index) => <SortHead key={item.name} label={item.name} note={classRange(index)} by={`class${index}` as SortKey} sort={sort} setSort={setSort} />)}
-            <SortHead label="✨ Shiny" note="qualquer IV" by="shiny" sort={sort} setSort={setSort} className="border-l" />
-            <SortHead label="Vendas" note="última" by="count" sort={sort} setSort={setSort} className="border-l pr-4" />
+            <SortHead label="Tier 1" note={classRange(TIER_1)} by="tier1" sort={sort} setSort={setSort} />
+            <SortHead label="✨ Shiny" note="qualquer IV" by="shiny" sort={sort} setSort={setSort} />
+            <SortHead label="Vendas" note="última" by="count" sort={sort} setSort={setSort} className="pr-4" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -181,10 +180,10 @@ function PriceTable({ rows, currency, sort, setSort, onOpen }: {
                     <button type="button" className="cursor-pointer rounded text-left text-[15px] font-bold whitespace-normal outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{row.name}</button>
                   </div>
                 </TableCell>
-                {row.classes.map((item, index) => <TableCell key={index} className="text-right"><Price item={item} currency={currency} end /></TableCell>)}
-                <TableCell className="border-l text-right" onClick={event => { event.stopPropagation(); show(row.shiny ? 'shiny' : undefined); }}><Price item={row.shiny} currency={currency} end /></TableCell>
-                <TableCell className="border-l pr-4 text-right tabular-nums">
-                  <div>{integer.format(row.count)}</div>
+                <TableCell className="text-right"><Price item={row.tier1} currency={currency} end /></TableCell>
+                <TableCell className="text-right" onClick={event => { event.stopPropagation(); show(row.shiny ? 'shiny' : undefined); }}><Price item={row.shiny} currency={currency} end /></TableCell>
+                <TableCell className="pr-4 text-right tabular-nums">
+                  <div>{row.count ? integer.format(row.count) : `Outras: ${integer.format(row.total)}`}</div>
                   <div className="text-xs text-muted-foreground">{timeAgo(row.latest * 1000)}</div>
                 </TableCell>
               </TableRow>
@@ -198,21 +197,21 @@ function PriceTable({ rows, currency, sort, setSort, onOpen }: {
 
 /** Phones: the same prices, each one under its class; classes without sales are left out. */
 function PriceCard({ row, currency, onOpen }: { row: PriceRow; currency: Currency; onOpen: (open: OpenPrice) => void }) {
-  const prices = [...row.classes.map((item, index) => ({ label: IV_CLASSES[index].name, item })), { label: '✨ Shiny', item: row.shiny }].filter(price => price.item);
+  const prices = [{ label: 'Tier 1', item: row.tier1 }, { label: '✨ Shiny', item: row.shiny }];
   return (
     <button type="button" onClick={() => onOpen({ key: row.key })} className="grid w-full grid-cols-1 gap-2.5 rounded-xl border bg-card p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <span className="flex items-center gap-3">
         <Sprite src={artUrl(row.id)} size={44} className="rounded-lg bg-muted/60" />
         <span className="min-w-0 flex-1 font-bold">{row.name}</span>
-        <span className="text-right text-xs text-muted-foreground tabular-nums">{plural(row.count, 'venda', 'vendas')}<br />{timeAgo(row.latest * 1000)}</span>
+        <span className="text-right text-xs text-muted-foreground tabular-nums">{plural(row.count || row.total, 'venda', 'vendas')}<br />{timeAgo(row.latest * 1000)}</span>
       </span>
-      {prices.length > 0 ? (
-        <span className="grid grid-cols-3 gap-x-3 gap-y-2 border-t pt-2.5">
+      {row.count > 0 ? (
+        <span className="grid grid-cols-2 gap-x-3 border-t pt-2.5">
           {prices.map(price => (
             <span key={price.label} className="grid"><span className="text-xs text-muted-foreground">{price.label}</span><Price item={price.item} currency={currency} /></span>
           ))}
         </span>
-      ) : <span className="border-t pt-2.5 text-xs text-muted-foreground">Só vendas com Boost ou Star Sign</span>}
+      ) : <span className="border-t pt-2.5 text-xs text-muted-foreground">Nenhuma venda de Tier 1 ou Shiny. Toque para ver as outras.</span>}
     </button>
   );
 }
@@ -246,10 +245,10 @@ function Help() {
           <h3 className="mb-1 font-semibold">Como ler os preços</h3>
           <ul className="grid list-disc gap-1 pl-5">
             <li><b>Preço típico</b> é o do meio: metade das vendas foi mais cara e metade mais barata.</li>
-            <li>As colunas são as <b>Classes de IV</b> do jogo, pelo IV total. Os Tiers 4 e 5 estão juntos, e os seis IVs em 31 ficam à parte.</li>
+            <li>A lista mostra só <b>Tier 1</b> (IV total de 163 a 185) e <b>Shiny</b>. Abra um Pokémon para ver as outras Classes de IV e o IV 100%.</li>
             <li>Com menos de {ENOUGH} vendas, o preço aparece claro, em itálico: pode enganar.</li>
             <li>Ao abrir um Pokémon, informe o IV total para ver por quanto os parecidos foram vendidos.</li>
-            <li>Pokémon com Boost ou Star Sign não entram nas colunas. Eles ficam em “Com Boost”, dentro do Pokémon.</li>
+            <li>Pokémon com Boost ou Star Sign não entram na lista. Eles ficam em “Com Boost”, dentro do Pokémon.</li>
             <li>Vendas pagas com ₽ e gemas ao mesmo tempo ficam de fora.</li>
           </ul>
         </section>
