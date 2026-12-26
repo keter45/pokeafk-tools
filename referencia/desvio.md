@@ -54,7 +54,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Blast Burn | Área no ponto mirado | 150 | 0,8 s | — | 0,8 s | 2 | 19% | C | — |
 | Blizzard | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | 4 |
 | Judgment | Área no ponto mirado | 100 | 0,8 s | — | 0,8 s | 2 | 19% | C | — |
-| Magma Storm | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | — |
+| Magma Storm | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | 1 |
 | Psycho Boost | Área no ponto mirado | 140 | 0,8 s | — | 0,8 s | 2 | 19% | D | — |
 | Brave Bird | Salto | 120 | 0,5 s | — | 0,5 s | 1 | 14% | C | 1 |
 | Cross Chop | Cone | 100 | 0,5 s | — | 0,5 s | 1 | 14% | D | 1 |
@@ -77,7 +77,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Water Spout | Círculo em volta do usuário | — | 0,6 s | — | 0,6 s | 2 | — | — | — |
 | X-Scissor | Área no ponto mirado | 80 | 0,6 s | — | 0,6 s | 2 | — | C | 8 |
 | Earth Power | Área no ponto mirado | 90 | 0,5 s | — | 0,5 s | 2 | — | C | 8 |
-| Heat Wave | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | B | 6 |
+| Heat Wave | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | B | 5 |
 | Leaf Storm | Cone | 130 | 0,5 s | — | 0,5 s | 2 | — | D | 5 |
 | Overheat | Cone | 140 | 0,5 s | — | 0,5 s | 2 | — | D | — |
 | Aqua Tail | Cone | 90 | 0,4 s | — | 0,4 s | 1 | — | C | 3 |
@@ -94,7 +94,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Flash Cannon | Feixe | 80 | 0,4 s | — | 0,4 s | 1 | — | C | 1 |
 | Gyro Ball | Círculo em volta do usuário | 60 | 0,4 s | — | 0,4 s | 1 | — | C | 1 |
 | Ice Beam | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | B | 8 |
-| Lava Plume | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | D | 7 |
+| Lava Plume | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 7 |
 | Magnitude | Círculo em volta do usuário | — | 0,4 s | — | 0,4 s | 2 | — | — | — |
 | Metal Burst | Círculo em volta do usuário | 60 | 0,4 s | — | 0,4 s | 1 | — | C | 4 |
 | Mirror Shot | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 2 |

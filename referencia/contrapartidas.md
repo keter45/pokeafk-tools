@@ -34,27 +34,27 @@ Dá 3 golpes em 2,4 s (cada um num inimigo colado, ao acaso, na caça) e fica pr
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Venusaur | Hunt | 71,7 | 59,3 | 17% | Energy Ball, Seed Bomb, Leaf Storm |
+| Venusaur | Hunt | 71,8 | 59,3 | 17% | Energy Ball |
 | Venusaur | PvP | 87,4 | 72,2 | 15,2 pts | Energy Ball, Power Whip, Sludge Bomb |
 | Venusaur | Boss | 168,7 | 148,5 | 12% | Double-Edge |
-| Vileplume | Hunt | 71,7 | 54,6 | 24% | Razor Leaf |
+| Vileplume | Hunt | 71,8 | 54,7 | 24% | Razor Leaf |
 | Vileplume | PvP | 80 | 77,5 | 2,5 pts | Moonblast, Energy Ball |
 | Vileplume | Boss | 129,5 | 93,1 | 28% | Razor Leaf |
-| Meganium | Hunt | 61,4 | 57,6 | 6% | Razor Leaf, Vine Whip |
+| Meganium | Hunt | 61,5 | 57,6 | 6% | Razor Leaf, Vine Whip |
 | Meganium | Boss | 116,5 | 104,9 | 10% | Razor Leaf, Magical Leaf |
-| Bellossom | Hunt | 64,8 | 55,7 | 14% | Razor Leaf, Mega Drain |
+| Bellossom | Hunt | 65 | 55,8 | 14% | Razor Leaf, Mega Drain |
 | Bellossom | PvP | 78,9 | 69,1 | 9,8 pts | Moonblast, Energy Ball |
 | Bellossom | Boss | 122,4 | 103,9 | 15% | Moonblast |
 | Sunflora | Hunt | 60,9 | 50,1 | 18% | Razor Leaf, Giga Drain |
 | Sunflora | PvP | 63,9 | 40,9 | 23 pts | Energy Ball, Giga Drain, Leech Seed |
 | Sunflora | Boss | 165,4 | 136,9 | 17% | Giga Drain |
-| Roserade | Hunt | 65,1 | 63,1 | 3% | Energy Ball |
+| Roserade | Hunt | 65,2 | 63,1 | 3% | Energy Ball |
 | Roserade | PvP | 100 | 79,9 | 20,1 pts | Stun Spore, Giga Drain, Swift, Leech Seed |
 | Roserade | Boss | 207,7 | 158,8 | 24% | Magical Leaf |
 | Cherrim | Hunt | 53,7 | 36,7 | 32% | SolarBeam, Growth, Sunny Day |
 | Cherrim | PvP | 49,2 | 28,9 | 20,3 pts | Growth, Sunny Day |
 | Cherrim | Boss | 150,3 | 114,9 | 24% | Take Down |
-| Mega Venusaur | Hunt | 72,1 | 64,5 | 11% | Seed Bomb, Leaf Storm |
+| Mega Venusaur | Hunt | 72,4 | 64,5 | 11% | Seed Bomb, Leaf Storm |
 | Mega Venusaur | PvP | 90,7 | 85,6 | 5,1 pts | Energy Ball, Power Whip, Sludge Bomb |
 | Mega Venusaur | Boss | 199,9 | 175,7 | 12% | Double-Edge |
 
@@ -63,12 +63,12 @@ Dá 3 golpes em 2,4 s (cada um num inimigo colado, ao acaso, na caça) e fica pr
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
 | Nidoking | Boss | 108,2 | 104,2 | 4% | Surf |
-| Primeape | Hunt | 52 | 50,6 | 3% | Karate Chop, Close Combat |
+| Primeape | Hunt | 52 | 50,7 | 2% | Karate Chop, Close Combat |
 | Primeape | PvP | 79,6 | 63,7 | 15,9 pts | Close Combat |
 | Primeape | Boss | 127 | 118,5 | 7% | Karate Chop |
 | Marowak | Hunt | 50,3 | 44,2 | 12% | Fling |
 | Marowak | Boss | 93,7 | 91,4 | 2% | Fling |
-| Pinsir | Hunt | 59,1 | 58,2 | 2% | Vital Throw, Strength |
+| Pinsir | Hunt | 59,1 | 58,3 | 1% | Vital Throw, Strength |
 | Pinsir | PvP | 89 | 74,4 | 14,6 pts | Brick Break |
 | Pinsir | Boss | 231,3 | 197,1 | 15% | Brick Break, Strength |
 | Tauros | PvP | 76 | 58,4 | 17,6 pts | Payback, Strength, Zen Headbutt |
@@ -76,11 +76,11 @@ Dá 3 golpes em 2,4 s (cada um num inimigo colado, ao acaso, na caça) e fica pr
 | Gyarados | PvP | 75,5 | 73,5 | 2 pts | Aqua Tail, Leer, Dragon Dance |
 | Gyarados | Boss | 180,5 | 166 | 8% | Bite |
 | Feraligatr | Boss | 120 | 120 | 0% | Slash, Waterfall, Surf |
-| Ursaring | Hunt | 68,2 | 60,1 | 12% | Strength, Play Rough |
+| Ursaring | Hunt | 68,3 | 60 | 12% | Strength, Play Rough |
 | Ursaring | PvP | 90,7 | 73 | 17,7 pts | Strength, Metal Claw, Rest |
 | Ursaring | Boss | 199,7 | 126,6 | 37% | Slash, Strength, Play Rough |
 | Tyranitar | PvP | 88,7 | 80,2 | 8,5 pts | Bite, Rock Slide |
-| Spinda | Hunt | 51,5 | 26,1 | 49% | Strength, Psybeam |
+| Spinda | Hunt | 51,4 | 26,1 | 49% | Strength, Psybeam |
 | Spinda | PvP | 42,4 | 27,2 | 15,2 pts | Double-Edge, Strength |
 | Spinda | Boss | 108,3 | 88,6 | 18% | Strength, Swift |
 | Mega Pinsir | PvP | 89,6 | 75,8 | 13,8 pts | Superpower |
@@ -107,24 +107,25 @@ Depois de acertar, fica 1,5 s sem agir (no PvP, parado e sem desviar). Se errar 
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Tauros | Hunt | 73 | 59 | 19% | Thrash, Take Down |
-| Aerodactyl | Hunt | 69 | 67,7 | 2% | Iron Head, Fire Fang |
-| Snorlax | Hunt | 72 | 42,8 | 41% | Strength |
-| Donphan | Hunt | 86,6 | 78 | 10% | Horn Attack |
-| Electivire | Hunt | 77,5 | 76,3 | 2% | ThunderPunch |
-| Regigigas | Hunt | 82,8 | 65,3 | 21% | Fire Punch, ThunderPunch |
+| Tauros | Hunt | 73,1 | 58,9 | 19% | Thrash, Take Down |
+| Aerodactyl | Hunt | 69 | 67,8 | 2% | Iron Head, Fire Fang |
+| Snorlax | Hunt | 72 | 42,7 | 41% | Strength, Covet |
+| Donphan | Hunt | 86,6 | 78,1 | 10% | Horn Attack |
+| Electivire | Hunt | 84,8 | 79,3 | 6% | ThunderShock, Thunder |
+| Regigigas | Hunt | 82,7 | 65,4 | 21% | ThunderPunch |
 | Regigigas | PvP | 81,9 | 81,6 | 0,3 pts | Ice Punch, ThunderPunch |
-| Mega Aerodactyl | Hunt | 71,7 | 72,8 | -2% | Fly, Ice Fang, Fire Fang |
+| Mega Aerodactyl | Hunt | 71,8 | 72,8 | -1% | Fly, Iron Head, Ice Fang |
 
 ### Hyper Beam
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
 | Gyarados | PvP | 75,5 | 75,5 | 0 pts | Twister |
+| Snorlax | Hunt | 72 | 72,1 | -0% | Crunch |
 | Dragonite | PvP | 91,6 | 91,6 | 0 pts | Aqua Tail |
 | Rayquaza | PvP | 100 | 100 | 0 pts | Dragon Claw |
 
-Aprendem e não usam (18): Aerodactyl, Arceus, Claydol, Exploud, Flygon, Magmortar, Mega Aerodactyl, Mega Gyarados, Mega Metagross, Mega Tyranitar, Metagross, Octillery, Porygon-Z, Regice, Regirock, Registeel, Snorlax, Tyranitar.
+Aprendem e não usam (17): Aerodactyl, Arceus, Claydol, Exploud, Flygon, Magmortar, Mega Aerodactyl, Mega Gyarados, Mega Metagross, Mega Tyranitar, Metagross, Octillery, Porygon-Z, Regice, Regirock, Registeel, Tyranitar.
 
 ### Roar of Time
 
@@ -169,7 +170,7 @@ Aprendem e não usam (3): Blaziken, Mega Blaziken, Staraptor.
 | Golem | Boss | 122,2 | 108,1 | 12% | Rock Throw |
 | Marowak | PvP | 49,3 | 48,8 | 0,5 pts | Bone Club |
 | Marowak | Boss | 93,7 | 93,1 | 1% | Fling |
-| Typhlosion | Boss | 124 | 121,6 | 2% | Ember |
+| Typhlosion | Boss | 131,7 | 125,4 | 5% | Ember |
 | Ledian | Boss | 55,8 | 43,9 | 21% | Mach Punch, Agility |
 | Sudowoodo | PvP | 33,3 | 29,4 | 3,9 pts | Low Kick, Rock Slide |
 | Sudowoodo | Boss | 91,9 | 75 | 18% | Strength, Rock Throw |
@@ -182,7 +183,6 @@ Aprendem e não usam (3): Blaziken, Mega Blaziken, Staraptor.
 | Aggron | Boss | 122,9 | 119,1 | 3% | Take Down, Iron Tail |
 | Volbeat | Boss | 90 | 82,8 | 8% | Swift |
 | Camerupt | Hunt | 80,1 | 80,1 | 0% | Take Down |
-| Camerupt | Boss | 119,6 | 110,4 | 8% | Lava Plume |
 | Spinda | Boss | 108,3 | 103,6 | 4% | Psybeam |
 | Chimecho | Boss | 104,1 | 101,7 | 2% | Swift |
 | Relicanth | Boss | 117 | 108,9 | 7% | Take Down |
@@ -238,7 +238,7 @@ Aprendem e não usam (2): Mega Pinsir, Poliwrath.
 | Flareon | Boss | 125,7 | 119,7 | 5% | Trump Card |
 | Aerodactyl | Boss | 124,5 | 119,6 | 4% | Iron Head, Thunder Fang |
 | Noctowl | Boss | 80,8 | 78,9 | 2% | Extrasensory |
-| Espeon | Hunt | 80,1 | 80,1 | 0% | Trump Card, Bite |
+| Espeon | Hunt | 80,2 | 80,2 | 0% | Bite |
 | Espeon | Boss | 132,8 | 131,2 | 1% | Trump Card, Confusion |
 | Dunsparce | Boss | 84 | 55,8 | 34% | Pursuit, Dig |
 | Granbull | Boss | 102,6 | 101,5 | 1% | Headbutt |
@@ -246,6 +246,7 @@ Aprendem e não usam (2): Mega Pinsir, Poliwrath.
 | Heracross | Boss | 163 | 155,3 | 5% | Horn Attack |
 | Donphan | Boss | 124,2 | 120,7 | 3% | Assurance |
 | Stantler | Boss | 113,8 | 97,9 | 14% | Zen Headbutt |
+| Swampert | Hunt | 85,2 | 85,2 | 0% | Mud Bomb |
 | Altaria | Boss | 119,2 | 110,1 | 8% | Peck |
 | Luvdisc | PvP | 23,2 | 22,1 | 1,1 pts | Aqua Ring, Dive |
 | Luvdisc | Boss | 56,6 | 55,4 | 2% | Swift |
@@ -261,12 +262,12 @@ Aprendem e não usam (2): Mega Pinsir, Poliwrath.
 | Rhyperior | Boss | 136,3 | 135,4 | 1% | Poison Jab |
 | Leafeon | Boss | 241,4 | 240,4 | 0% | Last Resort |
 | Mamoswine | Boss | 143,1 | 141,8 | 1% | Ice Fang |
-| Mega Aerodactyl | Hunt | 71,7 | 71,4 | 0% | Crunch |
+| Mega Aerodactyl | Hunt | 71,8 | 71,5 | 0% | Crunch |
 | Mega Aerodactyl | Boss | 160,6 | 155,5 | 3% | Iron Head |
 | Mega Heracross | Boss | 222,7 | 212,5 | 5% | Horn Attack |
 | Mega Altaria | Boss | 158,5 | 142,6 | 10% | Natural Gift |
 
-Aprendem e não usam (25): Aggron, Arcanine, Camerupt, Chimecho, Dewgong, Forretress, Glaceon, Hippowdon, Jolteon, Lanturn, Mantine, Mega Aggron, Mega Camerupt, Mega Metagross, Mega Sharpedo, Mega Swampert, Mega Venusaur, Metagross, Mightyena, Relicanth, Sharpedo, Swampert, Umbreon, Vaporeon, Venusaur.
+Aprendem e não usam (24): Aggron, Arcanine, Camerupt, Chimecho, Dewgong, Forretress, Glaceon, Hippowdon, Jolteon, Lanturn, Mantine, Mega Aggron, Mega Camerupt, Mega Metagross, Mega Sharpedo, Mega Swampert, Mega Venusaur, Metagross, Mightyena, Relicanth, Sharpedo, Umbreon, Vaporeon, Venusaur.
 
 ### Wood Hammer
 
@@ -297,7 +298,7 @@ Se errar (precisão ou desvio no PvP), perde 12,5% da vida máxima.
 | Medicham | Hunt | 29,3 | 24,7 | 16% | Fire Punch, Ice Punch |
 | Medicham | PvP | 46 | 43,1 | 2,9 pts | Fire Punch, Ice Punch |
 | Medicham | Boss | 100,4 | 76,9 | 23% | Strength |
-| Mega Medicham | Hunt | 46,1 | 41,5 | 10% | Confusion |
+| Mega Medicham | Hunt | 46,2 | 41,6 | 10% | Confusion |
 | Mega Medicham | PvP | 67,5 | 62,1 | 5,4 pts | Fire Punch, ThunderPunch |
 | Mega Medicham | Boss | 155 | 122,4 | 21% | Strength, Ice Punch |
 
@@ -330,7 +331,7 @@ Overheat, Leaf Storm e Psycho Boost baixam o Atq. Esp. do próprio Pokémon em 2
 | Hitmonlee | Boss | 222,2 | 209,7 | 6% | Brick Break |
 | Hitmonchan | Hunt | 41,6 | 39,9 | 4% | ThunderPunch, Ice Punch |
 | Hitmonchan | Boss | 117,4 | 112,6 | 4% | Strength |
-| Heracross | Hunt | 54,6 | 54,6 | 0% | Night Slash |
+| Heracross | Hunt | 54,6 | 54,5 | 0% | Night Slash |
 | Heracross | PvP | 73,2 | 64,7 | 8,5 pts | Horn Attack, Night Slash, Strength |
 | Heracross | Boss | 163 | 145,5 | 11% | Night Slash |
 | Hitmontop | Boss | 82 | 69,8 | 15% | Quick Attack, Agility |
@@ -342,7 +343,7 @@ Overheat, Leaf Storm e Psycho Boost baixam o Atq. Esp. do próprio Pokémon em 2
 | Lucario | Boss | 246,3 | 213,2 | 13% | Strength |
 | Gallade | PvP | 100 | 78,2 | 21,8 pts | False Swipe, Leaf Blade, Swords Dance |
 | Gallade | Boss | 217,8 | 202 | 7% | Slash, Psycho Cut |
-| Mega Heracross | Hunt | 62,7 | 62,4 | 0% | Night Slash |
+| Mega Heracross | Hunt | 62,8 | 62,5 | 0% | Night Slash |
 | Mega Heracross | PvP | 91,3 | 82 | 9,3 pts | Horn Attack, Night Slash |
 | Mega Heracross | Boss | 222,7 | 196,4 | 12% | Leer |
 
@@ -352,20 +353,20 @@ Aprendem e não usam (1): Staraptor.
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Sudowoodo | Hunt | 59,9 | 52 | 13% | Strength, Sucker Punch |
+| Sudowoodo | Hunt | 59,9 | 51,9 | 13% | Strength, Sucker Punch |
 | Sudowoodo | Boss | 91,9 | 91,9 | 0% | Sucker Punch |
-| Ursaring | Hunt | 68,2 | 68,2 | 0% | Play Rough, Faint Attack |
+| Ursaring | Hunt | 68,3 | 68,3 | 0% | Play Rough |
 | Ursaring | PvP | 90,7 | 90,7 | 0 pts | Play Rough |
-| Swampert | Hunt | 85,1 | 85,5 | -0% | Dive |
-| Slaking | Hunt | 66,3 | 52,5 | 21% | Strength |
-| Metagross | Hunt | 80,4 | 72,6 | 10% | Zen Headbutt |
+| Swampert | Hunt | 85,2 | 85,7 | -1% | Dive, Mud Bomb |
+| Slaking | Hunt | 66,4 | 52,5 | 21% | Strength |
+| Metagross | Hunt | 80,6 | 72,8 | 10% | Zen Headbutt |
 | Regirock | Hunt | 59,7 | 45,6 | 24% | Curse |
-| Regice | Hunt | 40,6 | 38,9 | 4% | Hyper Beam |
-| Registeel | Hunt | 54,8 | 42,5 | 22% | AncientPower |
-| Groudon | Hunt | 91,5 | 91 | 1% | Fire Blast, Mud Shot |
+| Regice | Hunt | 40,6 | 38,8 | 4% | Hyper Beam |
+| Registeel | Hunt | 55 | 42,5 | 23% | Metal Claw, AncientPower |
+| Groudon | Hunt | 91,6 | 91,1 | 1% | Mud Shot |
 | Groudon | PvP | 86,3 | 86,3 | 0 pts | SolarBeam |
-| Mega Swampert | Hunt | 90,6 | 89,7 | 1% | Tackle |
-| Mega Metagross | Hunt | 85 | 79,9 | 6% | Bullet Punch |
+| Mega Swampert | Hunt | 90,6 | 89,8 | 1% | Tackle |
+| Mega Metagross | Hunt | 85,2 | 80 | 6% | Bullet Punch |
 
 Aprendem e não usam (1): Rhyperior.
 
@@ -373,17 +374,18 @@ Aprendem e não usam (1): Rhyperior.
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
+| Venusaur | Hunt | 71,8 | 72,2 | -1% | Vine Whip |
 | Venusaur | PvP | 87,4 | 87,4 | 0 pts | SolarBeam |
-| Victreebel | Hunt | 59,4 | 54,9 | 8% | Energy Ball, Growth |
+| Victreebel | Hunt | 59,5 | 55 | 8% | Energy Ball, Growth |
 | Victreebel | PvP | 64,1 | 60,4 | 3,7 pts | Leaf Blade, Energy Ball, Stun Spore |
-| Exeggutor | Hunt | 57,6 | 53,4 | 7% | SolarBeam, Energy Ball |
+| Exeggutor | Hunt | 57,6 | 53,5 | 7% | SolarBeam, Energy Ball |
 | Exeggutor | PvP | 60,4 | 59,9 | 0,5 pts | Energy Ball, Stomp |
-| Meganium | Hunt | 61,4 | 61,9 | -1% | Magical Leaf |
+| Meganium | Hunt | 61,5 | 62 | -1% | Magical Leaf |
 | Sunflora | Hunt | 60,9 | 60,9 | 0% | Razor Leaf |
 | Sunflora | PvP | 63,9 | 63,9 | 0 pts | Energy Ball |
-| Celebi | Hunt | 51,7 | 49 | 5% | Natural Gift |
-| Sceptile | Hunt | 65,1 | 62,6 | 4% | X-Scissor |
-| Torterra | Hunt | 82,1 | 80,1 | 2% | Crunch, Mega Drain |
+| Celebi | Hunt | 51,7 | 49,1 | 5% | Natural Gift |
+| Sceptile | Hunt | 65,2 | 62,6 | 4% | X-Scissor |
+| Torterra | Hunt | 82,3 | 80,2 | 3% | Crunch, Mega Drain |
 | Wormadam | Hunt | 47,4 | 45,7 | 4% | Psybeam |
 | Wormadam | PvP | 31,6 | 20,2 | 11,4 pts | Psybeam |
 | Wormadam | Boss | 68,9 | 66,1 | 4% | Psychic |
@@ -398,12 +400,11 @@ Aprendem e não usam (1): Deoxys.
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Nidoqueen | Hunt | 57,5 | 57,2 | 1% | Crunch |
 | Pinsir | Hunt | 59,1 | 59,2 | -0% | Harden, Swords Dance |
 | Pinsir | PvP | 89 | 89 | 0 pts | Brick Break |
 | Feraligatr | PvP | 77 | 74,2 | 2,8 pts | Aqua Tail |
 
-Aprendem e não usam (5): Bibarel, Mega Pinsir, Regice, Regirock, Registeel.
+Aprendem e não usam (6): Bibarel, Mega Pinsir, Nidoqueen, Regice, Regirock, Registeel.
 
 ## Preparo longo (1 s ou mais)
 
@@ -433,7 +434,7 @@ Aprendem e não usam (6): Absol, Floatzel, Mega Absol, Mega Scizor, Scizor, Shif
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Blastoise | Hunt | 64,3 | 65,5 | -2% | Dive |
+| Blastoise | Hunt | 64,3 | 65,6 | -2% | Dive |
 | Blastoise | Boss | 114,9 | 113,2 | 1% | Aqua Tail |
 
 Aprendem e não usam (3): Mega Blastoise, Mega Sharpedo, Sharpedo.
@@ -453,23 +454,22 @@ Aprendem e não usam (1): Mega Altaria.
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Venusaur | Hunt | 71,7 | 71,8 | -0% | Seed Bomb |
 | Venusaur | Boss | 168,7 | 168,2 | 0% | Power Whip |
 | Exeggutor | Boss | 137,1 | 130,1 | 5% | Seed Bomb |
-| Meganium | Hunt | 61,4 | 62 | -1% | Magical Leaf, Razor Leaf |
+| Meganium | Hunt | 61,5 | 62,1 | -1% | Magical Leaf, Razor Leaf |
 | Meganium | Boss | 116,5 | 113,3 | 3% | Magical Leaf |
-| Bellossom | Hunt | 64,8 | 68,7 | -6% | Mega Drain, Absorb |
+| Bellossom | Hunt | 65 | 68,9 | -6% | Mega Drain, Absorb |
 | Bellossom | Boss | 122,4 | 118,7 | 3% | Moonblast |
 | Sunflora | Hunt | 60,9 | 60,9 | 0% | Energy Ball |
 | Sunflora | PvP | 63,9 | 63,9 | 0 pts | Energy Ball |
 | Sunflora | Boss | 165,4 | 162,8 | 2% | Giga Drain |
-| Solrock | Hunt | 47 | 46,6 | 1% | Confusion |
+| Solrock | Hunt | 46,9 | 46,6 | 1% | Confusion |
 | Solrock | Boss | 70,5 | 66 | 6% | Tackle, Rock Polish |
-| Tropius | Hunt | 48,6 | 50,6 | -4% | Leaf Storm, Fly |
+| Tropius | Hunt | 48,6 | 50,7 | -4% | Leaf Storm, Fly |
 | Tropius | Boss | 105 | 97,6 | 7% | Magical Leaf |
 | Cherrim | PvP | 49,2 | 49,2 | 0 pts | Sunny Day |
 | Cherrim | Boss | 150,3 | 147,1 | 2% | Take Down |
-| Mega Venusaur | Hunt | 72,1 | 72,2 | -0% | Seed Bomb |
+| Mega Venusaur | Hunt | 72,4 | 72,5 | -0% | Seed Bomb |
 | Mega Venusaur | Boss | 199,9 | 199,2 | 0% | Power Whip |
 
 Aprendem e não usam (2): Groudon, Moltres.
@@ -494,17 +494,16 @@ Demora 1 s, mas "no meio do salto, quase nenhum golpe acerta o seu Pokémon". No
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Rapidash | Hunt | 70,8 | 69 | 3% | Fire Spin |
+| Rapidash | Hunt | 70,7 | 69 | 2% | Fire Spin |
 | Jumpluff | Hunt | 41 | 38,4 | 6% | U-turn |
 | Jumpluff | Boss | 66,2 | 59,9 | 10% | U-turn |
 | Mantine | Hunt | 54,1 | 53,7 | 1% | BubbleBeam |
 | Mantine | Boss | 89,2 | 88 | 1% | Aqua Ring |
-| Wailord | Hunt | 58,6 | 60,5 | -3% | Dive |
-| Grumpig | Hunt | 72,2 | 71,9 | 0% | Zen Headbutt |
+| Grumpig | Hunt | 72,3 | 72 | 0% | Zen Headbutt |
 | Lopunny | Hunt | 42,4 | 39,1 | 8% | Defense Curl |
-| Lumineon | Hunt | 54 | 51,4 | 5% | Water Gun, Dive |
+| Lumineon | Hunt | 54 | 51,3 | 5% | Water Gun, Dive |
 
-Aprendem e não usam (1): Politoed.
+Aprendem e não usam (2): Politoed, Wailord.
 
 ### Brave Bird
 
@@ -523,7 +522,7 @@ Aprendem e não usam (3): Blaziken, Mega Blaziken, Staraptor.
 | Hitmonlee | Boss | 222,2 | 209,7 | 6% | Brick Break |
 | Hitmonchan | Hunt | 41,6 | 39,9 | 4% | ThunderPunch, Ice Punch |
 | Hitmonchan | Boss | 117,4 | 112,6 | 4% | Strength |
-| Heracross | Hunt | 54,6 | 54,6 | 0% | Night Slash |
+| Heracross | Hunt | 54,6 | 54,5 | 0% | Night Slash |
 | Heracross | PvP | 73,2 | 64,7 | 8,5 pts | Horn Attack, Night Slash, Strength |
 | Heracross | Boss | 163 | 145,5 | 11% | Night Slash |
 | Hitmontop | Boss | 82 | 69,8 | 15% | Quick Attack, Agility |
@@ -535,7 +534,7 @@ Aprendem e não usam (3): Blaziken, Mega Blaziken, Staraptor.
 | Lucario | Boss | 246,3 | 213,2 | 13% | Strength |
 | Gallade | PvP | 100 | 78,2 | 21,8 pts | False Swipe, Leaf Blade, Swords Dance |
 | Gallade | Boss | 217,8 | 202 | 7% | Slash, Psycho Cut |
-| Mega Heracross | Hunt | 62,7 | 62,4 | 0% | Night Slash |
+| Mega Heracross | Hunt | 62,8 | 62,5 | 0% | Night Slash |
 | Mega Heracross | PvP | 91,3 | 82 | 9,3 pts | Horn Attack, Night Slash |
 | Mega Heracross | Boss | 222,7 | 196,4 | 12% | Leer |
 
@@ -545,16 +544,16 @@ Aprendem e não usam (1): Staraptor.
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Dugtrio | Hunt | 72 | 72,1 | -0% | Slash |
+| Dugtrio | Hunt | 72 | 72,1 | -0% | Scratch |
 | Dugtrio | PvP | 31,6 | 29,5 | 2,1 pts | Pursuit, Earth Power, Sucker Punch |
 | Dugtrio | Boss | 91 | 85,5 | 6% | Scratch, Earth Power |
 | Dunsparce | Hunt | 26,2 | 24,7 | 6% | Pursuit |
 | Shedinja | Hunt | 17,2 | 19 | -10% | Leech Life |
 | Shedinja | PvP | 9,7 | 9,7 | 0 pts | Shadow Ball |
-| Flygon | Hunt | 65,4 | 59,3 | 9% | Strength, Crunch |
+| Flygon | Hunt | 65,3 | 59,2 | 9% | Crunch, Strength |
 | Flygon | PvP | 56,7 | 54,4 | 2,3 pts | Faint Attack |
 | Garchomp | Hunt | 62,9 | 56,5 | 10% | Dragon Rush, Crunch |
-| Hippowdon | Hunt | 77,1 | 76,3 | 1% | Crunch |
+| Hippowdon | Hunt | 77,3 | 76,4 | 1% | Crunch |
 | Hippowdon | PvP | 66,4 | 59,8 | 6,6 pts | Thunder Fang, Fire Fang |
 | Hippowdon | Boss | 112,4 | 108,4 | 4% | Take Down |
 
@@ -565,82 +564,83 @@ Aprendem e não usam (1): Ninjask.
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
 | Blastoise | PvP | 73,6 | 67,7 | 5,9 pts | Waterfall, Water Gun |
-| Golduck | Hunt | 58,9 | 57,9 | 2% | Waterfall |
-| Poliwrath | Hunt | 53,2 | 54,5 | -2% | Hydro Pump, Waterfall |
-| Kingler | Hunt | 58,5 | 52,5 | 10% | Harden, Protect |
+| Golduck | Hunt | 58,9 | 57,8 | 2% | Waterfall |
+| Poliwrath | Hunt | 53,2 | 54,4 | -2% | Waterfall, Hydro Pump |
+| Kingler | Hunt | 58,3 | 52,4 | 10% | Harden, Protect |
 | Kingler | PvP | 59,9 | 52,6 | 7,3 pts | Metal Claw, Leer |
 | Kingler | Boss | 139,1 | 119 | 14% | Stomp, Harden |
-| Seaking | Hunt | 48,8 | 43,4 | 11% | Poison Jab |
+| Seaking | Hunt | 48,7 | 43,3 | 11% | Poison Jab |
 | Seaking | PvP | 64,4 | 57,8 | 6,6 pts | Surf |
-| Gyarados | Hunt | 70,4 | 62,6 | 11% | Thrash, Dragon Dance, Leer |
+| Gyarados | Hunt | 70,5 | 62,6 | 11% | Thrash, Dragon Dance, Leer |
 | Omastar | PvP | 58,5 | 55,8 | 2,7 pts | Withdraw |
-| Kabutops | Hunt | 57,8 | 50,4 | 13% | Slash |
+| Kabutops | Hunt | 57,7 | 50,4 | 13% | Slash |
 | Kabutops | PvP | 54 | 49,9 | 4,1 pts | Aqua Jet, Harden |
 | Kabutops | Boss | 115,6 | 106,3 | 8% | Aqua Jet, Night Slash |
 | Feraligatr | Hunt | 68,6 | 66,4 | 3% | Waterfall |
 | Qwilfish | Hunt | 61,3 | 61,1 | 0% | Waterfall |
 | Qwilfish | PvP | 57,6 | 55,7 | 1,9 pts | Surf |
-| Octillery | Hunt | 57,2 | 54,8 | 4% | Gunk Shot, Octazooka |
+| Octillery | Hunt | 57,2 | 54,7 | 4% | Gunk Shot, Octazooka |
 | Octillery | PvP | 56,7 | 59,1 | -2,4 pts | Octazooka, Aurora Beam, Ice Beam |
 | Kingdra | PvP | 74,6 | 68,3 | 6,3 pts | Hydro Pump |
-| Sharpedo | Hunt | 56 | 60,3 | -8% | Crunch, Assurance |
-| Crawdaunt | Hunt | 56,6 | 51,2 | 10% | Harden |
+| Sharpedo | Hunt | 56 | 60,2 | -8% | Bite, Crunch, Assurance |
+| Wailord | Hunt | 60,5 | 58,6 | 3% | Bounce |
+| Crawdaunt | Hunt | 56,5 | 51,1 | 10% | Harden |
 | Walrein | PvP | 69,9 | 66,7 | 3,2 pts | Body Slam, Waterfall, Rest |
-| Gorebyss | Hunt | 70,3 | 69 | 2% | Surf |
-| Relicanth | Hunt | 50,9 | 46,3 | 9% | Waterfall |
+| Relicanth | Hunt | 50,9 | 46,2 | 9% | Waterfall |
 | Luvdisc | Hunt | 31,2 | 31,2 | 0% | Waterfall |
-| Bibarel | Hunt | 49,3 | 43,2 | 12% | Waterfall, Water Gun, Rollout |
-| Floatzel | Hunt | 56,7 | 53,8 | 5% | Ice Fang, Waterfall |
+| Bibarel | Hunt | 47,4 | 43,1 | 9% | Water Gun |
+| Floatzel | Hunt | 56,6 | 53,7 | 5% | Ice Fang, Waterfall |
 | Floatzel | PvP | 60,1 | 57,3 | 2,8 pts | Agility, Mud-Slap |
-| Phione | Hunt | 47,4 | 43,5 | 8% | Aqua Ring, Acid Armor |
+| Phione | Hunt | 47,3 | 43,4 | 8% | Aqua Ring, Acid Armor |
 | Phione | Boss | 90,6 | 84,5 | 7% | Bubble |
 | Manaphy | Hunt | 61,8 | 55,2 | 11% | Tail Glow |
-| Mega Gyarados | Hunt | 75,9 | 71,9 | 5% | Ice Fang |
+| Mega Gyarados | Hunt | 76 | 72 | 5% | Ice Fang |
 
-Aprendem e não usam (34): Azumarill, Cloyster, Dewgong, Dragonite, Empoleon, Gastrodon, Huntail, Kyogre, Lanturn, Lapras, Latias, Latios, Ludicolo, Lugia, Lumineon, Mantine, Mega Blastoise, Mega Sharpedo, Mega Slowbro, Mega Swampert, Mew, Milotic, Politoed, Quagsire, Rayquaza, Slowbro, Slowking, Starmie, Suicune, Swampert, Tentacruel, Vaporeon, Wailord, Whiscash.
+Aprendem e não usam (34): Azumarill, Cloyster, Dewgong, Dragonite, Empoleon, Gastrodon, Gorebyss, Huntail, Kyogre, Lanturn, Lapras, Latias, Latios, Ludicolo, Lugia, Lumineon, Mantine, Mega Blastoise, Mega Sharpedo, Mega Slowbro, Mega Swampert, Mew, Milotic, Politoed, Quagsire, Rayquaza, Slowbro, Slowking, Starmie, Suicune, Swampert, Tentacruel, Vaporeon, Whiscash.
 
 ### Fly
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Pidgeot | Hunt | 58,7 | 46,6 | 21% | Roost, Agility |
-| Fearow | Hunt | 66 | 57,7 | 13% | Drill Peck |
+| Pidgeot | Hunt | 58,9 | 46,6 | 21% | Roost |
+| Fearow | Hunt | 66 | 57,8 | 12% | Drill Peck |
 | Farfetch'd | Hunt | 41,5 | 36,5 | 12% | Night Slash |
-| Dodrio | Hunt | 67,1 | 61,5 | 8% | Tri Attack |
-| Aerodactyl | Hunt | 69 | 66,2 | 4% | Iron Head, Ice Fang |
-| Dragonite | Hunt | 71,7 | 66,1 | 8% | Surf, Dive |
+| Dodrio | Hunt | 67,1 | 61,7 | 8% | Tri Attack |
+| Aerodactyl | Hunt | 69 | 65,9 | 4% | Thunder Fang |
+| Dragonite | Hunt | 71,8 | 64,1 | 11% | Dive |
 | Noctowl | Hunt | 44,1 | 35,4 | 20% | Uproar, Moonblast, Roost |
-| Crobat | Hunt | 69,9 | 65,5 | 6% | Air Cutter |
-| Xatu | Hunt | 73 | 71,5 | 2% | Swift |
+| Crobat | Hunt | 69,9 | 65,6 | 6% | Air Cutter |
+| Xatu | Hunt | 73,2 | 70,7 | 3% | Swift, Wish |
 | Delibird | Hunt | 7,9 | 0,4 | 95% | — |
 | Delibird | PvP | 6,8 | 6 | 0,8 pts | — |
 | Delibird | Boss | 29,1 | 18,9 | 35% | — |
-| Skarmory | Hunt | 52,3 | 44,6 | 15% | Steel Wing, Slash |
-| Lugia | Hunt | 62,6 | 59,1 | 6% | Gust |
-| Ho-Oh | Hunt | 78,5 | 71,8 | 9% | AncientPower, Sacred Fire |
+| Skarmory | Hunt | 52,4 | 44,7 | 15% | Steel Wing, Slash |
+| Lugia | Hunt | 62,7 | 59,1 | 6% | Gust |
+| Ho-Oh | Hunt | 78,5 | 71,9 | 8% | AncientPower, Sacred Fire |
 | Swellow | Hunt | 52,2 | 49,7 | 5% | Air Slash |
+| Pelipper | Hunt | 57,7 | 56,2 | 3% | Gust |
 | Flygon | PvP | 56,7 | 54,5 | 2,2 pts | Faint Attack |
-| Altaria | Hunt | 54,6 | 48 | 12% | Peck |
-| Salamence | Hunt | 71,4 | 62,4 | 13% | Bite |
+| Altaria | Hunt | 54,6 | 48,1 | 12% | Peck |
+| Salamence | Hunt | 71,5 | 62,4 | 13% | Bite |
 | Salamence | Boss | 173,2 | 169,1 | 2% | Zen Headbutt |
-| Rayquaza | Hunt | 79,8 | 74,9 | 6% | Surf, AncientPower |
-| Staraptor | Hunt | 69,7 | 60,6 | 13% | Double Team, Agility |
-| Drifblim | Hunt | 53,8 | 45,2 | 16% | Cut, Payback |
-| Honchkrow | Hunt | 70,4 | 63,3 | 10% | Dark Pulse |
+| Rayquaza | Hunt | 80 | 75,2 | 6% | Surf, AncientPower |
+| Staraptor | Hunt | 69,8 | 60,6 | 13% | Double Team, Agility |
+| Drifblim | Hunt | 53,9 | 45,3 | 16% | Cut, Payback |
+| Honchkrow | Hunt | 70,6 | 63,8 | 10% | Assurance |
 | Chatot | Hunt | 45,5 | 43,7 | 4% | Swift |
-| Togekiss | Hunt | 60,6 | 58,4 | 4% | Twister |
-| Mega Pidgeot | Hunt | 69,8 | 66,6 | 5% | Quick Attack |
-| Mega Salamence | Hunt | 73,8 | 65,5 | 11% | DragonBreath, Headbutt |
+| Togekiss | Hunt | 60,7 | 58,5 | 4% | Twister |
+| Mega Pidgeot | Hunt | 70 | 66,7 | 5% | Quick Attack |
+| Mega Salamence | Hunt | 73,7 | 66,2 | 10% | Crunch, Bite |
 | Mega Salamence | PvP | 78,2 | 78,2 | 0 pts | Zen Headbutt |
 | Mega Salamence | Boss | 191,8 | 187,7 | 2% | Protect |
 
-Aprendem e não usam (13): Articuno, Charizard, Latias, Latios, Mega Aerodactyl, Mega Altaria, Mega Charizard X, Mega Charizard Y, Mew, Moltres, Pelipper, Tropius, Zapdos.
+Aprendem e não usam (12): Articuno, Charizard, Latias, Latios, Mega Aerodactyl, Mega Altaria, Mega Charizard X, Mega Charizard Y, Mew, Moltres, Tropius, Zapdos.
 
 ### Shadow Force
 
 | Pokémon | Lista | Com | Sem | Vale | Substituto |
 |---|---|---:|---:|---:|---|
-| Giratina | Hunt | 73,9 | 59,5 | 19% | DragonBreath, Aura Sphere, Dragon Claw |
+| Giratina | Hunt | 74 | 59,5 | 20% | DragonBreath, Aura Sphere, Dragon Claw |
 | Giratina | Boss | 136,7 | 133,4 | 2% | Slash, Ominous Wind |
 
 ### Shadow Sneak

@@ -85,7 +85,7 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Stomp | normal | Físico | 65 | 100% | 3 s | 0,4 s | — | 2 | 3 | 225% | — | 21,7 | A | B | nível (18) | Um pisão atinge os inimigos até 2 passos ao redor do seu Pokémon. 30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
 | Dazzling Gleam | fairy | Especial | 80 | 100% | 6 s | 0,4 s | — | 3 | 3 | 225% | — | 13,3 | A | C | nível (5) |  |
 | Discharge | electric | Especial | 80 | 100% | 6 s | 0,4 s | — | 3 | 3 | 225% | — | 13,3 | A | C | nível (32) | 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
-| Lava Plume | fire | Especial | 80 | 100% | 10 s | 0,4 s | — | 3 | 3 | 225% | — | 8 | A | D | nível (15) | Explode em 3 anéis, um depois do outro, de dentro para fora. Cada inimigo só leva a explosão uma vez. 30% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
+| Lava Plume | fire | Especial | 80 | 100% | 6 s | 0,4 s | — | 3 | 3 | 225% | — | 13,3 | A | C | nível (15) | Explode em 3 anéis, um depois do outro, de dentro para fora. Cada inimigo só leva a explosão uma vez. 30% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
 | Hammer Arm | fighting | Físico | 100 | 90% | 6 s | 0,6 s | — | 2 | 2,83 | 213% | 28% | 13,6 | A | D | nível (11) | Baixa a VELOCIDADE do seu Pokémon por 10 s. |
 | Gyro Ball | steel | Físico | 60 | 100% | 6 s | 0,4 s | — | 1 | 2,17 | 163% | — | 10 | C | C | nível (18) | Gira por 1,5 s: acerta 3 vezes quem fica perto, cada vez com 1/3 do poder. |
 | Rapid Spin | normal | Físico | 20 | 100% | 1,5 s | 0,4 s | — | 1 | 2,17 | 163% | — | 13,3 | D | C | nível (14) |  |
