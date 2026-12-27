@@ -127,16 +127,16 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Focus Blast | fighting | Especial | 120 | 70% | 8 s | 0,8 s | 6 | 2 | 3 | 225% | 70% | 12,8 | S | D | TM | 10% de chance de baixar a DEF. ESP. do alvo por 10 s. |
 | Fire Blast | fire | Especial | 120 | 85% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 70% | 9,3 | S | D | nível (8) + TM | 10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
 | Judgment | normal | Especial | 100 | 100% | 6 s | 0,8 s | 6 | 3 | 3 | 225% | 19% | 16,7 | S | C | nível (1) |  |
-| Earth Power | ground | Especial | 90 | 100% | 6 s | 0,5 s | 6 | 2 | 3 | 225% | — | 15 | S | C | nível (20) + TM | 10% de chance de baixar a DEF. ESP. do alvo por 10 s. |
 | Psycho Boost | psychic | Especial | 140 | 90% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 19% | 8,6 | S | D | nível (1) | Baixa muito o AT. ESP. do seu Pokémon por 10 s. |
 | Blizzard | ice | Especial | 120 | 70% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 19% | 8,5 | S | D | nível (15) + TM | 10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela). |
 | Magma Storm | fire | Especial | 120 | 70% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 19% | 8,5 | S | D | nível (1) | Prende o alvo por 3 s: ele não anda e perde vida. |
 | Spacial Rend | dragon | Especial | 100 | 95% | 8 s | 0,6 s | 6 | 3 | 3 | 225% | — | 12,9 | A | C | nível (1) | Mais chance de acerto crítico. |
 | X-Scissor | bug | Físico | 80 | 100% | 5 s | 0,6 s | 3 | 2 | 3 | 225% | — | 16 | A | C | nível (13) |  |
-| Seed Bomb | grass | Físico | 80 | 100% | 6 s | 0,6 s | 6 | 2 | 3 | 225% | — | 13,3 | A | C | nível (7) + TM |  |
 | Thunder | electric | Especial | 120 | 70% | 6 s | 0,3 s | 6 | 1 | 2,33 | 175% | — | 17 | A | B | nível (14) + TM | Na chuva, nunca erra e sai em 0,3 s. Acerta até quem está no meio de um salto. 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
 | Cross Poison | poison | Físico | 70 | 100% | 6 s | 0,3 s | 3 | 2 | 3 | 225% | — | 12,4 | A | C | nível (4) + TM | Mais chance de acerto crítico. 10% de chance de envenenar o alvo por 10 s: perde vida aos poucos. |
 | Gunk Shot | poison | Físico | 120 | 70% | 8 s | 0,8 s | 6 | 1 | 2,33 | 175% | 56% | 12,8 | A | D | nível (7) + TM | 30% de chance de envenenar o alvo por 10 s: perde vida aos poucos. |
+| Seed Bomb | grass | Físico | 80 | 100% | 4 s | 0,6 s | 6 | 1 | 2,33 | 175% | 28% | 20 | A | C | nível (7) + TM |  |
+| Earth Power | ground | Especial | 90 | 100% | 6 s | 0,5 s | 6 | 1 | 2,33 | 175% | 14% | 15 | A | C | nível (20) + TM | 10% de chance de baixar a DEF. ESP. do alvo por 10 s. |
 | Sludge Bomb | poison | Especial | 90 | 100% | 6 s | 0,6 s | 6 | 1 | 2,33 | 175% | 28% | 15 | A | C | nível (10) + TM | 30% de chance de envenenar o alvo por 10 s: perde vida aos poucos. |
 | Egg Bomb | normal | Físico | 100 | 75% | 6 s | 0,8 s | 6 | 1 | 2,33 | 175% | 56% | 14,6 | A | D | nível (3) |  |
 | Sludge | poison | Especial | 65 | 100% | 3 s | 0,6 s | 6 | 1 | 2,33 | 175% | 70% | 21,7 | A | D | nível (6) | Lança uma bola de lodo até 6 passos, que explode a 1 passo ao redor do impacto; paredes bloqueiam a bola e a explosão. 30% de chance de envenenar o alvo por 10 s: perde vida aos poucos. |
@@ -173,11 +173,11 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Golpe | Tipo | Cat. | Poder | Prec. | Recarga | Preparo | Alcance | Raio | Alvos na caça | Dano na caça | Desvio PvP | Poder/s | Caça | PvP | Origem | Descrição do jogo |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:-:|:-:|---|---|
 | Roar of Time | dragon | Especial | 150 | 90% | 12 s | 0,6 s | 8 | — | 3 | 225% | 28% | 11,9 | S | D | nível (1) | Depois de acertar, o seu Pokémon fica 1,5 s sem agir. |
+| SolarBeam | grass | Especial | 120 | 100% | 6 s | 1,5 s | 8 | — | 3 | 225% | 70% | 20 | S | D | nível (15) + TM | Demora 1,5 s para sair; no sol, sai na hora. |
 | Rock Wrecker | rock | Físico | 150 | 90% | 8 s | 0,6 s | 5 | — | 3 | 225% | 28% | 17,8 | S | C | nível (1) + TM | Depois de acertar, o seu Pokémon fica 1,5 s sem agir. |
 | Hyper Beam | normal | Especial | 150 | 90% | 10 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 14,3 | A | C | nível (25) + TM | Depois de acertar, o seu Pokémon fica 1,5 s sem agir. |
 | Frenzy Plant | grass | Especial | 150 | 90% | 12 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 11,9 | A | D | TM | Depois de acertar, o seu Pokémon fica 1,5 s sem agir. |
 | Hydro Cannon | water | Especial | 150 | 90% | 12 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 11,9 | A | D | TM | Depois de acertar, o seu Pokémon fica 1,5 s sem agir. |
-| SolarBeam | grass | Especial | 120 | 100% | 6 s | 1,5 s | 8 | — | 2,17 | 163% | 70% | 20 | A | D | nível (15) + TM | Demora 1,5 s para sair; no sol, sai na hora. |
 | Thunderbolt | electric | Especial | 95 | 100% | 4 s | 0,4 s | 8 | — | 2,17 | 163% | — | 23,8 | A | A | nível (5) + TM | 10% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
 | Tri Attack | normal | Especial | 80 | 100% | 6 s | 0,4 s | 4 | — | 2,83 | 213% | — | 13,3 | A | C | nível (7) + TM | Dispara três faixas paralelas até 4 passos à frente; cada inimigo é atingido uma vez. 20% de chance de queimar, congelar ou paralisar o alvo. |
 | Psycho Cut | psychic | Físico | 70 | 100% | 6 s | 0,4 s | 4 | — | 2,83 | 213% | — | 12,4 | A | C | nível (6) + TM | Mais chance de acerto crítico. |

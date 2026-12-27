@@ -46,6 +46,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Rock Tomb | Área no ponto mirado | 50 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
 | Rock Wrecker | Feixe | 150 | 0,6 s | — | 0,6 s | 1 | 28% | C | 1 |
 | Sand Tomb | Área no ponto mirado | 15 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
+| Seed Bomb | Área no ponto mirado | 80 | 0,6 s | — | 0,6 s | 1 | 28% | C | 2 |
 | Sludge Bomb | Área no ponto mirado | 90 | 0,6 s | — | 0,6 s | 1 | 28% | C | 1 |
 | Stone Edge | Feixe | 100 | 0,6 s | — | 0,6 s | 1 | 28% | C | 5 |
 | Water Pulse | Área no ponto mirado | 60 | 0,6 s | — | 0,6 s | 1 | 28% | C | 4 |
@@ -54,15 +55,16 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Blast Burn | Área no ponto mirado | 150 | 0,8 s | — | 0,8 s | 2 | 19% | C | — |
 | Blizzard | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | 4 |
 | Judgment | Área no ponto mirado | 100 | 0,8 s | — | 0,8 s | 2 | 19% | C | — |
-| Magma Storm | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | 1 |
+| Magma Storm | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | — |
 | Psycho Boost | Área no ponto mirado | 140 | 0,8 s | — | 0,8 s | 2 | 19% | D | — |
 | Brave Bird | Salto | 120 | 0,5 s | — | 0,5 s | 1 | 14% | C | 1 |
 | Cross Chop | Cone | 100 | 0,5 s | — | 0,5 s | 1 | 14% | D | 1 |
 | Double-Edge | Investida | 120 | 0,5 s | — | 0,5 s | 1 | 14% | S | 5 |
 | Dragon Rush | Cone | 100 | 0,5 s | — | 0,5 s | 1 | 14% | C | 1 |
+| Earth Power | Área no ponto mirado | 90 | 0,5 s | — | 0,5 s | 1 | 14% | C | 7 |
 | Flare Blitz | Investida | 120 | 0,5 s | — | 0,5 s | 1 | 14% | A | 1 |
 | Head Smash | Investida | 150 | 0,5 s | — | 0,5 s | 1 | 14% | B | 1 |
-| Wood Hammer | Cone | 120 | 0,5 s | — | 0,5 s | 1 | 14% | C | 3 |
+| Wood Hammer | Cone | 120 | 0,5 s | — | 0,5 s | 1 | 14% | C | 2 |
 | Low Kick | Investida | 60 | 0,3 s | 0,19 s | 0,49 s | 1 | 12% | B | 1 |
 | Wing Attack | Investida | 60 | 0,3 s | 0,19 s | 0,49 s | 1 | 12% | B | 8 |
 | Attack Order | Área no ponto mirado | 35 | 0,6 s | — | 0,6 s | 3 | — | D | — |
@@ -71,14 +73,12 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Giga Impact | Círculo em volta do usuário | 150 | 0,6 s | — | 0,6 s | 2 | — | C | 1 |
 | Mud Bomb | Área no ponto mirado | 65 | 0,6 s | — | 0,6 s | 2 | — | C | 3 |
 | Psychic | Círculo em volta do usuário | 90 | 0,6 s | — | 0,6 s | 2 | — | C | 19 |
-| Seed Bomb | Área no ponto mirado | 80 | 0,6 s | — | 0,6 s | 2 | — | C | 1 |
 | Seed Flare | Círculo em volta do usuário | 120 | 0,6 s | — | 0,6 s | 2 | — | D | 1 |
 | Spacial Rend | Área no ponto mirado | 100 | 0,6 s | — | 0,6 s | 2 | — | C | 1 |
 | Water Spout | Círculo em volta do usuário | — | 0,6 s | — | 0,6 s | 2 | — | — | — |
 | X-Scissor | Área no ponto mirado | 80 | 0,6 s | — | 0,6 s | 2 | — | C | 8 |
-| Earth Power | Área no ponto mirado | 90 | 0,5 s | — | 0,5 s | 2 | — | C | 8 |
-| Heat Wave | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | B | 5 |
-| Leaf Storm | Cone | 130 | 0,5 s | — | 0,5 s | 2 | — | D | 5 |
+| Heat Wave | Cone | 100 | 0,5 s | — | 0,5 s | 2 | — | B | 6 |
+| Leaf Storm | Cone | 130 | 0,5 s | — | 0,5 s | 2 | — | D | 4 |
 | Overheat | Cone | 140 | 0,5 s | — | 0,5 s | 2 | — | D | — |
 | Aqua Tail | Cone | 90 | 0,4 s | — | 0,4 s | 1 | — | C | 3 |
 | Aurora Beam | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 3 |
@@ -89,12 +89,12 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Comet Punch | Feixe | 18×3 | 0,4 s | — | 0,4 s | 1 | — | C | — |
 | Dark Pulse | Feixe | 80 | 0,4 s | — | 0,4 s | 1 | — | B | 7 |
 | Dazzling Gleam | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 2 |
-| Discharge | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 10 |
+| Discharge | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 11 |
 | Dragon Rage | Feixe | — | 0,4 s | — | 0,4 s | 1 | — | — | — |
 | Flash Cannon | Feixe | 80 | 0,4 s | — | 0,4 s | 1 | — | C | 1 |
 | Gyro Ball | Círculo em volta do usuário | 60 | 0,4 s | — | 0,4 s | 1 | — | C | 1 |
 | Ice Beam | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | B | 8 |
-| Lava Plume | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 7 |
+| Lava Plume | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 6 |
 | Magnitude | Círculo em volta do usuário | — | 0,4 s | — | 0,4 s | 2 | — | — | — |
 | Metal Burst | Círculo em volta do usuário | 60 | 0,4 s | — | 0,4 s | 1 | — | C | 4 |
 | Mirror Shot | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 2 |
@@ -141,26 +141,26 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Rollout | Investida | 30 | 0,3 s | — | 0,3 s | 1 | — | C | — |
 | Silver Wind | Cone | 60 | 0,3 s | — | 0,3 s | 2 | — | D | 5 |
 | Snore | Cone | 40 | 0,3 s | — | 0,3 s | 1 | — | — | — |
-| Surf | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | A | 39 |
+| Surf | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | A | 38 |
 | Take Down | Investida | 90 | 0,3 s | — | 0,3 s | 1 | — | S | 5 |
 | Thunder | Área no ponto mirado | 120 | 0,3 s | — | 0,3 s | 1 | — | B | 9 |
 | Twister | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | C | 1 |
 | Uproar | Cone | 50 | 0,3 s | — | 0,3 s | 2 | — | D | 1 |
 | ViceGrip | Cone | 55 | 0,3 s | — | 0,3 s | 1 | — | A | — |
-| AncientPower | Projétil | 60 | 0,2 s | — | 0,2 s | 1 | — | D | 1 |
+| AncientPower | Projétil | 60 | 0,2 s | — | 0,2 s | 1 | — | D | 2 |
 | Barrage | Projétil | 15×3 | 0,2 s | — | 0,2 s | 1 | — | B | — |
 | Bone Club | Projétil | 65 | 0,2 s | — | 0,2 s | 1 | — | S | — |
 | Bone Rush | Projétil | 25×3 | 0,2 s | — | 0,2 s | 1 | — | B | 1 |
 | Bonemerang | Projétil | 50×2 | 0,2 s | — | 0,2 s | 1 | — | A | 1 |
 | Bullet Seed | Projétil | 10×3 | 0,2 s | — | 0,2 s | 1 | — | A | — |
-| Ember | Projétil | 40 | 0,2 s | — | 0,2 s | 1 | — | A | 8 |
+| Ember | Projétil | 40 | 0,2 s | — | 0,2 s | 1 | — | A | 9 |
 | Fling | Projétil | — | 0,2 s | — | 0,2 s | 1 | — | C | 2 |
 | Hidden Power | Projétil | — | 0,2 s | — | 0,2 s | 1 | — | — | 1 |
 | Luster Purge | Projétil | 70 | 0,2 s | — | 0,2 s | 1 | — | C | 1 |
 | Mist Ball | Projétil | 70 | 0,2 s | — | 0,2 s | 1 | — | C | — |
 | Moonblast | Projétil | 95 | 0,2 s | — | 0,2 s | 1 | — | S | 6 |
 | Mud Shot | Projétil | 55 | 0,2 s | — | 0,2 s | 1 | — | B | 2 |
-| Mud-Slap | Projétil | 20 | 0,2 s | — | 0,2 s | 1 | — | D | 22 |
+| Mud-Slap | Projétil | 20 | 0,2 s | — | 0,2 s | 1 | — | D | 23 |
 | Natural Gift | Projétil | 60 | 0,2 s | — | 0,2 s | 1 | — | B | 3 |
 | Octazooka | Projétil | 65 | 0,2 s | — | 0,2 s | 1 | — | B | — |
 | Pay Day | Projétil | 40 | 0,2 s | — | 0,2 s | 1 | — | B | — |
