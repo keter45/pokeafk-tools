@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-27",
+  "date": "2026-12-28",
   "catalog": "selectStyle-B55uljcE.js",
-  "version": "2.16.1",
-  "report": "referencia/patches/2026-12-27.md",
+  "version": "2.16.2",
+  "report": "referencia/patches/2026-12-28.md",
   "review": 0,
-  "tierChanges": 130
+  "tierChanges": 90
 }

@@ -229,7 +229,8 @@ const DUEL_SEEDS = [11, 23, 37, 41, 53, 67, 79, 97];
 
 const TYPES = ['normal', 'fire', 'water', 'electric', 'grass', 'ice', 'fighting', 'poison', 'ground', 'flying',
   'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'];
-// Same chart as the game client (Gen 3 plus Fairy, patch of 2026-11-29).
+// Same chart as the game client (Gen 3 plus Fairy, patch of 2026-11-29). Ghost and Dark deal normal
+// damage to Steel: the client sets both to 1 on top of the Gen 3 table (server switch `acoOff`).
 const CHART = {
   normal: { half: ['rock', 'steel'], zero: ['ghost'] },
   fire: { double: ['grass', 'ice', 'bug', 'steel'], half: ['fire', 'water', 'rock', 'dragon'] },
@@ -244,9 +245,9 @@ const CHART = {
   psychic: { double: ['fighting', 'poison'], half: ['psychic', 'steel'], zero: ['dark'] },
   bug: { double: ['grass', 'psychic', 'dark'], half: ['fire', 'fighting', 'poison', 'flying', 'ghost', 'steel', 'fairy'] },
   rock: { double: ['fire', 'ice', 'flying', 'bug'], half: ['fighting', 'ground', 'steel'] },
-  ghost: { double: ['psychic', 'ghost'], half: ['dark', 'steel'], zero: ['normal'] },
+  ghost: { double: ['psychic', 'ghost'], half: ['dark'], zero: ['normal'] },
   dragon: { double: ['dragon'], half: ['steel'], zero: ['fairy'] },
-  dark: { double: ['psychic', 'ghost'], half: ['fighting', 'dark', 'steel', 'fairy'] },
+  dark: { double: ['psychic', 'ghost'], half: ['fighting', 'dark', 'fairy'] },
   steel: { double: ['ice', 'rock', 'fairy'], half: ['fire', 'water', 'electric', 'steel'] },
   fairy: { double: ['fighting', 'dragon', 'dark'], half: ['fire', 'poison', 'steel'] },
 };

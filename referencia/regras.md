@@ -26,7 +26,7 @@ Nada é digitado à mão: um patch do jogo muda o catálogo e `atualizar-tierlis
 
 ## 3. Atributos usados
 
-Nível 100, IV 31 em tudo, sem EV, natureza neutra para escolher o moveset (a natureza é escolhida depois). Dano pela fórmula da Gen 3 × 0,6 (`combat.dmgScale` do jogo), com mesmo tipo (×1,5), tabela de tipos do jogo (com Fada) e estágios de −6 a +6 que duram 10 s.
+Nível 100, IV 31 em tudo, sem EV, natureza neutra para escolher o moveset (a natureza é escolhida depois). Dano pela fórmula da Gen 3 × 0,6 (`combat.dmgScale` do jogo), com mesmo tipo (×1,5), tabela de tipos do jogo (com Fada; Fantasma e Sombrio dão dano normal em Aço) e estágios de −6 a +6 que duram 10 s.
 
 ## 4. Tempo de cada golpe
 
