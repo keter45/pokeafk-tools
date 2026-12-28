@@ -746,11 +746,10 @@ function defenseFactor(types) {
 
 // One duel against a reference opponent. Returns 0–100: 50 + half the HP left on a win,
 // half of the damage dealt on a loss, and the HP balance on a timeout.
-function duel(stats, moves, types, opponent, seed) {
+function duel(stats, moves, types, opponent, seed, coverage = coverageFactor(moves, stats)) {
   const random = rng(seed);
   const user = makeFighter(stats, moves, types);
   const foe = makeFighter(battleStats(opponent.stats), [], []);
-  const coverage = coverageFactor(moves, stats);
   const incoming = defenseFactor(types);
   let userNext = 0;
   let userGcdUntil = 0;
@@ -988,20 +987,27 @@ function duel(stats, moves, types, opponent, seed) {
   return { score, dealt, uses };
 }
 
-function simulatePvp(stats, moves, types) {
+// floor (search only): stops as soon as the average cannot pass it, even winning every duel left at full
+// HP. The result then carries pruned and, in value, the highest average it could still reach.
+function simulatePvp(stats, moves, types, _target = [], floor = -Infinity) {
+  const coverage = coverageFactor(moves, stats);
+  const duels = OPPONENTS.length * DUEL_SEEDS.length;
+  let left = duels;
   let total = 0;
   const dealt = { physical: 0, special: 0 };
   const uses = moves.map(() => 0);
   for (const opponent of OPPONENTS) {
     for (const seed of DUEL_SEEDS) {
-      const result = duel(stats, moves, types, opponent, seed);
+      const result = duel(stats, moves, types, opponent, seed, coverage);
       total += result.score;
+      left--;
+      if (left && (total + 100 * left) / duels <= floor) return { value: (total + 100 * left) / duels, pruned: true };
       dealt.physical += result.dealt.physical;
       dealt.special += result.dealt.special;
       result.uses.forEach((count, index) => { uses[index] += count; });
     }
   }
-  return { value: total / (OPPONENTS.length * DUEL_SEEDS.length), byCategory: dealt, uses };
+  return { value: total / duels, byCategory: dealt, uses };
 }
 
 const SIMULATORS = { pve: simulatePve, pvp: simulatePvp, boss: simulateBoss };
@@ -1018,7 +1024,10 @@ function hasDrawback(move) {
 // Picks up to four moves: best damage sets first, then swaps in status moves while they help.
 // Then, for each move with a drawback in the result, searches again without it: a weaker move that
 // does not stop the Pokémon from acting may win (pedido do usuário, 2026-12-02).
-function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
+// The duel search (2026-12-28) also starts from the best set with each candidate attack and from single
+// attacks, and tries every attack: from three starts it stopped at worse sets (Roserade with TMs: 78.5, not 100).
+function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = [], memo = new Map()) {
+  const wide = mode === 'pvp';
   const simulate = SIMULATORS[mode];
   const damage = pool.filter(move => move.kind === 'damage' && (mode === 'pvp' || (!move.fixed && !move.superFang && !move.needsSleep)));
   const gcd = gcdFor(stats.spe);
@@ -1067,17 +1076,40 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
     ...[...accurateGroups.values()].map(entry => entry.move),
   ])];
 
+  // memo: duels already fought, shared with the searches without a move (same Pokémon, smaller pool).
   const cache = new Map();
-  const evaluate = moves => {
+  const evaluate = (moves, floor = -Infinity) => {
     const id = moves.map(move => move.key).sort().join('|');
-    if (!cache.has(id)) cache.set(id, { moves, ...simulate(stats, moves, types, target) });
-    return cache.get(id);
+    let result = cache.get(id) ?? (wide ? memo.get(id) : undefined);
+    if (!result || (result.pruned && result.value > floor)) {
+      result = { moves, ...simulate(stats, moves, types, target, floor) };
+      if (wide) memo.set(id, result);
+    }
+    cache.set(id, result);
+    return result;
   };
 
   const size = Math.min(4, damageCandidates.length);
   const bases = [];
+  // Duels: a set only matters among the 3 best or as the best one with some attack, so it may stop early below both.
+  const bestWith = new Map();
+  const top = [];
+  const evaluateBase = moves => {
+    if (!wide) return evaluate(moves);
+    const floor = top.length < 3 ? -Infinity : Math.min(top[2], ...moves.map(move => bestWith.get(move) ?? -Infinity));
+    const result = evaluate(moves, floor);
+    if (result.pruned) return result;
+    for (const move of moves) bestWith.set(move, Math.max(bestWith.get(move) ?? -Infinity, result.value));
+    top.push(result.value);
+    top.sort((a, b) => b - a).splice(3);
+    return result;
+  };
   const choose = (start, chosen) => {
-    if (chosen.length === size) { bases.push(evaluate(chosen)); return; }
+    if (chosen.length === size) {
+      const result = evaluateBase(chosen);
+      if (!result.pruned) bases.push(result);
+      return;
+    }
     for (let i = start; i <= damageCandidates.length - (size - chosen.length); i++) choose(i + 1, [...chosen, damageCandidates[i]]);
   };
   if (size) choose(0, []);
@@ -1086,11 +1118,22 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
 
   // Hill climb from the best damage sets, swapping any slot for any candidate (attacks included),
   // so a better attack is not missed once a status move has taken a slot.
-  const swapCandidates = [...new Set([...statusCandidates, ...damageCandidates])];
+  const swapCandidates = [...new Set([...statusCandidates, ...damageCandidates, ...(wide ? damage : [])])];
+  const starts = bases.slice(0, 3);
+  if (wide && damageCandidates.length) {
+    for (const move of damageCandidates) starts.push(bases.find(entry => entry.moves.includes(move)));
+    for (const move of damageCandidates.slice(0, 6)) starts.push(evaluate([move]));
+    for (const move of statusCandidates) starts.push(evaluate([move, damageCandidates[0]]));
+  }
   let best = bases[0];
-  for (const start of bases.slice(0, 3)) {
+  const ends = [];
+  const visited = new Set();
+  for (const start of new Set(starts.filter(Boolean))) {
     let current = start;
-    for (let round = 0; round < 4; round++) {
+    for (let round = 0; round < (wide ? 8 : 4); round++) {
+      // Another climb already went through here: it ends in the same place.
+      if (wide && visited.has(current)) break;
+      visited.add(current);
       let improved = null;
       for (const candidate of swapCandidates) {
         if (current.moves.includes(candidate)) continue;
@@ -1099,8 +1142,9 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
           const moves = [...current.moves];
           moves[slot] = candidate;
           if (!moves.some(move => move.kind === 'damage')) continue;
-          const result = evaluate(moves);
-          if (result.value > (improved?.value ?? current.value * 1.005)) improved = result;
+          const bar = improved?.value ?? current.value * 1.005;
+          const result = evaluate(moves, bar);
+          if (!result.pruned && result.value > bar) improved = result;
         }
       }
       // Leaving a slot empty: the AUTO greedily uses any ready move, so a weaker one can delay the best
@@ -1109,42 +1153,52 @@ function bestLoadout(mode, stats, pool, types, tryWithout = 2, target = []) {
         for (let slot = 0; slot < current.moves.length; slot++) {
           const moves = current.moves.filter((_, index) => index !== slot);
           if (!moves.some(move => move.kind === 'damage')) continue;
-          const result = evaluate(moves);
-          if (result.value > (improved?.value ?? current.value * 1.005)) improved = result;
+          const bar = improved?.value ?? current.value * 1.005;
+          const result = evaluate(moves, bar);
+          if (!result.pruned && result.value > bar) improved = result;
         }
       }
       if (!improved) break;
       current = improved;
     }
     if (current.value > best.value) best = current;
+    ends.push(current);
   }
 
   // HMs and rare TMs cost HM_MIN_GAIN (3%); cheap Mini TMs (Mini TM Box) cost MINI_TM_MIN_GAIN (1%).
   // Keep a machine only when a cheaper or free move in its slot, or an empty slot, would lose more than its cost.
-  for (let index = 0; index < best.moves.length; index++) {
-    const currentMove = best.moves[index];
-    if (!currentMove.machine) continue;
-    const cost = currentMove.machineCost ?? HM_MIN_GAIN;
-    const options = [null, ...pool.filter(move => (move.machineCost ?? 0) < cost && !best.moves.includes(move)
-      && (mode === 'pvp' || (!move.fixed && !move.superFang && !move.needsSleep)))];
-    let replacement = null;
-    for (const option of options) {
-      const moves = option ? best.moves.map((move, at) => (at === index ? option : move))
-        : best.moves.filter((_, at) => at !== index);
-      if (!moves.some(move => move.kind === 'damage')) continue;
-      const extraCost = option ? (option.machineCost ?? 0) : 0;
-      const result = evaluate(moves);
-      if (result.value >= best.value * (1 - (cost - extraCost)) && (!replacement || result.value > replacement.value)) replacement = result;
+  const dropMachines = best => {
+    for (let index = 0; index < best.moves.length; index++) {
+      const currentMove = best.moves[index];
+      if (!currentMove.machine) continue;
+      const cost = currentMove.machineCost ?? HM_MIN_GAIN;
+      const options = [null, ...pool.filter(move => (move.machineCost ?? 0) < cost && !best.moves.includes(move)
+        && (mode === 'pvp' || (!move.fixed && !move.superFang && !move.needsSleep)))];
+      let replacement = null;
+      for (const option of options) {
+        const moves = option ? best.moves.map((move, at) => (at === index ? option : move))
+          : best.moves.filter((_, at) => at !== index);
+        if (!moves.some(move => move.kind === 'damage')) continue;
+        const extraCost = option ? (option.machineCost ?? 0) : 0;
+        // Just under the lowest value accepted below.
+        const bar = Math.max(best.value * (1 - (cost - extraCost)) - 1e-9, replacement?.value ?? -Infinity);
+        const result = evaluate(moves, bar);
+        if (!result.pruned && result.value >= best.value * (1 - (cost - extraCost)) && (!replacement || result.value > replacement.value)) replacement = result;
+      }
+      if (replacement) {
+        best = replacement;
+        index = -1;
+      }
     }
-    if (replacement) {
-      best = replacement;
-      index = -1;
-    }
-  }
-  let alternatives = [...cache.values()].sort((a, b) => b.value - a.value).slice(0, 3);
+    return best;
+  };
+  // Duels: a set full of TMs may lose more to this than the next one, so the best few ends are compared after it.
+  best = wide ? [...new Set([best, ...ends.sort((a, b) => b.value - a.value)])].slice(0, 5).map(dropMachines)
+    .reduce((a, b) => (b.value > a.value ? b : a)) : dropMachines(best);
+  let alternatives = [...cache.values()].filter(entry => !entry.pruned).sort((a, b) => b.value - a.value).slice(0, 3);
   if (tryWithout > 0) {
     for (const move of best.moves.filter(hasDrawback)) {
-      const other = bestLoadout(mode, stats, pool.filter(entry => entry !== move), types, tryWithout - 1, target);
+      const other = bestLoadout(mode, stats, pool.filter(entry => entry !== move), types, tryWithout - 1, target, memo);
       if (other.best.value > best.value) {
         best = other.best;
         alternatives = [...new Set([...other.alternatives, ...alternatives])].sort((a, b) => b.value - a.value).slice(0, 3);

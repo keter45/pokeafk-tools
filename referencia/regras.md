@@ -120,8 +120,8 @@ Para cada espécie e cada lista (PvE e PvP), separadamente:
 
 1. **Candidatos de dano:** os 6 melhores pelo dano por segundo isolado (no PvP já multiplicado por 1 − desvio), os 2 de maior poder e, no PvP, o melhor de cada um dos 3 primeiros tipos (cobertura).
 2. **Combinações:** todas as combinações de 4 (ou menos) candidatos de dano são simuladas.
-3. **Hill climb:** a partir das 3 melhores, troca qualquer vaga por qualquer candidato (dano ou status: o melhor reforço próprio, a melhor redução no oponente, cura, sono, clima…) enquanto melhorar mais de 0,5%. No PvE só entram reforços de Atq, Atq. Esp. e Velocidade e clima de sol ou chuva.
-4. **HM só se valer a compra:** uma HM sai se um golpe por nível ou a vaga vazia perder no máximo 3% (`HM_MIN_GAIN`).
+3. **Hill climb:** a partir das 3 melhores, troca qualquer vaga por qualquer candidato (dano ou status: o melhor reforço próprio, a melhor redução no oponente, cura, sono, clima…) enquanto melhorar mais de 0,5%. No PvE só entram reforços de Atq, Atq. Esp. e Velocidade e clima de sol ou chuva. **No PvP a busca é mais larga (2026-12-28):** parte também do melhor conjunto com cada candidato, dos 6 melhores golpes sozinhos e de cada golpe de status com o melhor golpe, e testa todos os golpes de dano.
+4. **HM só se valer a compra:** uma HM sai se um golpe por nível ou a vaga vazia perder no máximo 3% (`HM_MIN_GAIN`). No PvP a regra vale para os 5 melhores resultados, e só então fica o melhor.
 5. **Contrapartida:** se o resultado tem um golpe com contrapartida (seção 6b), a busca é refeita sem ele (até 2 golpes) e fica o melhor dos dois. Assim um golpe mais fraco, mas sem custo, entra quando rende mais.
 6. **Vagas de reserva:** golpes que a simulação nunca usou (o AUTO preferiu outro) e vagas sobrando são preenchidos com golpes livres (sem HM/TM), na ordem do dano real com o atributo do próprio Pokémon (bônus de 25% para tipo ainda não coberto). Cada troca é **simulada** (`fillSlots`), escolhendo o golpe livre que menos derruba o resultado (todo moveset sai com 4 golpes, salvo espécies que não possuem 4 golpes aprendíveis). A nota é a do moveset mostrado.
 
