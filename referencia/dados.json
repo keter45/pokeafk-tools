@@ -1,6 +1,6 @@
 {
  "source": "https://pokeafk.io/pokepedia/",
- "catalogSha256": "7eb9701cd90fa8dcb2b475486463227a0fb8dfd5b61068b5db2696912502b655",
+ "catalogSha256": "e3af62e0cd2e54cee97de8b4c0b90fe2c5afe5352205af156c1a6408e57f057d",
  "model": {
   "GCD": {
    "base": 1.2,
@@ -3410,7 +3410,7 @@
    "power": 90,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 4,
+   "cooldown": 3.8,
    "cast": 0.2,
    "range": 6,
    "radius": null,
@@ -3419,16 +3419,16 @@
    "huntDamage": 1,
    "escapeTiles": 1,
    "pvpDodge": 0,
-   "powerPerSecond": 22.5,
-   "hunt": 25.59375,
-   "pvp": 25.874999999999996,
+   "powerPerSecond": 23.7,
+   "hunt": 26.12664473684211,
+   "pvp": 27.236842105263158,
    "kind": "damage",
    "effect": "EFFECT_SPECIAL_DEFENSE_DOWN_HIT",
    "levelUp": 26,
    "machine": null,
    "description": "10% de chance de baixar a DEF. ESP. do alvo por 10 s.",
-   "huntTier": "C",
-   "pvpTier": "B"
+   "huntTier": "B",
+   "pvpTier": "A"
   },
   {
    "key": "ERUPTION",
@@ -4008,7 +4008,7 @@
    "machine": "TM",
    "description": "10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco.",
    "huntTier": "S",
-   "pvpTier": "A"
+   "pvpTier": "B"
   },
   {
    "key": "FLARE_BLITZ",
@@ -6007,7 +6007,7 @@
    "effect": "EFFECT_OVERHEAT",
    "levelUp": 14,
    "machine": null,
-   "description": "Baixa muito o AT. ESP. do seu Pokémon por 10 s.",
+   "description": "Baixa muito o AT. ESP. do seu Pokémon por 6 s.",
    "huntTier": "A",
    "pvpTier": "D"
   },
@@ -7052,8 +7052,8 @@
    "levelUp": 4,
    "machine": null,
    "description": "30% de chance de baixar a PRECISÃO do alvo por 10 s.",
-   "huntTier": "B",
-   "pvpTier": "B"
+   "huntTier": "C",
+   "pvpTier": "C"
   },
   {
    "key": "MIST",
@@ -7575,7 +7575,7 @@
    "machine": null,
    "description": "50% de chance de baixar a PRECISÃO do alvo por 10 s.",
    "huntTier": "D",
-   "pvpTier": "B"
+   "pvpTier": "C"
   },
   {
    "key": "ODOR_SLEUTH",
@@ -11229,7 +11229,7 @@
    "machine": "HM",
    "description": "",
    "huntTier": "S",
-   "pvpTier": "A"
+   "pvpTier": "B"
   },
   {
    "key": "SWAGGER",
@@ -11460,7 +11460,7 @@
    "levelUp": 141,
    "machine": null,
    "description": "",
-   "huntTier": "C",
+   "huntTier": "D",
    "pvpTier": "A"
   },
   {
@@ -12313,7 +12313,7 @@
    "power": 45,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 3,
+   "cooldown": 1.6,
    "cast": 0,
    "range": 1,
    "radius": null,
@@ -12322,16 +12322,16 @@
    "huntDamage": 1,
    "escapeTiles": 1,
    "pvpDodge": 0,
-   "powerPerSecond": 15,
-   "hunt": 14.484375,
-   "pvp": 15,
+   "powerPerSecond": 28.1,
+   "hunt": 20.390625,
+   "pvp": 28.125,
    "kind": "damage",
    "effect": "EFFECT_HIT",
    "levelUp": 9,
    "machine": "TM",
    "description": "",
-   "huntTier": "D",
-   "pvpTier": "C"
+   "huntTier": "C",
+   "pvpTier": "A"
   },
   {
    "key": "VITAL_THROW",
