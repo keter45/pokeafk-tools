@@ -30,16 +30,16 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | DragonBreath | dragon | Especial | 60 | 100% | 3 s | 0,3 s | 3 | 3 | 3 | 225% | — | 20 | A | B | nível (13) | 30% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
 | Dragon Pulse | dragon | Especial | 90 | 100% | 6 s | 0,3 s | 5 | 5 | 2,67 | 200% | — | 15 | A | C | nível (9) + TM |  |
 | Gust | flying | Especial | 40 | 100% | 1,7 s | 0,3 s | 3 | 3 | 3 | 225% | — | 23,5 | A | B | nível (20) + TM | Acerta até quem está no meio de um salto. |
+| Avalanche | ice | Físico | 60 | 100% | 5 s | 0,1 s | 4 | 4 | 3 | 225% | — | 12 | A | C | nível (2) + TM | A neve desce em 4 fileiras, uma depois da outra. Cada inimigo só leva a avalanche uma vez. |
 | Power Gem | rock | Especial | 70 | 100% | 6 s | 0,3 s | 6 | 6 | 3 | 225% | — | 11,7 | A | C | nível (16) |  |
 | Wood Hammer | grass | Físico | 120 | 100% | 6 s | 0,5 s | 3 | 3 | 2 | 150% | 14% | 20 | A | C | nível (5) + TM | O seu Pokémon perde 1/3 do dano que causar. |
 | Fairy Wind | fairy | Especial | 40 | 100% | 2 s | 0,3 s | 3 | 3 | 3 | 225% | — | 20 | A | B | nível (5) |  |
-| Avalanche | ice | Físico | 60 | 100% | 6 s | 0,9 s | 4 | 4 | 3 | 225% | 70% | 10 | A | D | nível (2) + TM | A neve desce em 4 fileiras, uma depois da outra. Cada inimigo só leva a avalanche uma vez. |
 | Icy Wind | ice | Especial | 55 | 95% | 4 s | 0,3 s | 3 | 3 | 3 | 225% | — | 13,4 | A | C | nível (13) | Baixa a VELOCIDADE do alvo por 10 s. |
 | Pin Missile | bug | Físico | 14×3 | 85% | 3 s | 0,3 s | 5 | 5 | 3 | 225% | — | 13 | A | C | nível (10) | Espalha agulhas num leque de até 5 passos à frente. Acerta de 2 a 5 vezes seguidas. |
 | Chatter | flying | Especial | 60 | 100% | 6 s | 0,3 s | 3 | 3 | 3 | 225% | — | 10 | A | C | nível (1) | 30% de chance de confundir o alvo por 4 s: às vezes ele bate em si mesmo. |
 | Dragon Rush | dragon | Físico | 100 | 75% | 6 s | 0,5 s | 7 | 7 | 3 | 225% | 14% | 10,9 | B | C | nível (7) + TM | Corre pelo cabo do martelo e para antes da cabeça: quem está no cabo toma metade do dano; a cabeça, no fim, dá o dano todo. 20% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
 | Powder Snow | ice | Especial | 40 | 100% | 2,4 s | 0,3 s | 3 | 3 | 3 | 225% | — | 16,7 | B | B | nível (15) + TM | 10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela). |
-| ViceGrip | normal | Físico | 55 | 100% | 2,1 s | 0,3 s | 2 | 2 | 2,17 | 163% | — | 26,2 | B | A | nível (6) | As pinças se fecham sobre os inimigos num cone de 2 passos à frente. |
+| ViceGrip | normal | Físico | 55 | 100% | 2,1 s | 0,3 s | 2 | 2 | 2,17 | 163% | — | 26,2 | B | B | nível (6) | As pinças se fecham sobre os inimigos num cone de 2 passos à frente. |
 | Aqua Tail | water | Físico | 90 | 90% | 6 s | 0,4 s | 2 | 2 | 2,17 | 163% | — | 14,3 | B | C | nível (22) |  |
 | Ominous Wind | ghost | Especial | 60 | 100% | 8 s | 0,3 s | 3 | 3 | 3 | 225% | — | 7,5 | B | D | nível (10) + TM | 10% de chance de subir o ATAQUE, a DEFESA, o AT. ESP., a DEF. ESP. e a VELOCIDADE do seu Pokémon por 10 s. |
 | Rolling Kick | fighting | Físico | 60 | 85% | 4 s | 0,3 s | 2 | 2 | 2,83 | 213% | — | 13,9 | B | C | nível (2) | Um chute em meia-lua atinge os inimigos no semicírculo de 2 passos à frente. 30% de chance de fazer o alvo recuar: o próximo golpe dele atrasa, e o que ele preparava se perde. |
@@ -124,11 +124,11 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Golpe | Tipo | Cat. | Poder | Prec. | Recarga | Preparo | Alcance | Raio | Alvos na caça | Dano na caça | Desvio PvP | Poder/s | Caça | PvP | Origem | Descrição do jogo |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:-:|:-:|---|---|
 | Blast Burn | fire | Especial | 150 | 90% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 19% | 11,9 | S | C | TM | Depois de acertar, o seu Pokémon fica 1,5 s sem agir. |
+| Blizzard | ice | Especial | 120 | 70% | 8 s | 0,8 s | 6 | 2 | 3 | 225% | 19% | 12,8 | S | C | nível (15) + TM | 10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela). |
 | Focus Blast | fighting | Especial | 120 | 70% | 8 s | 0,8 s | 6 | 2 | 3 | 225% | 70% | 12,8 | S | D | TM | 10% de chance de baixar a DEF. ESP. do alvo por 10 s. |
 | Fire Blast | fire | Especial | 120 | 85% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 70% | 9,3 | S | D | nível (8) + TM | 10% de chance de queimar o alvo por 8 s: perde vida aos poucos e bate mais fraco. |
 | Judgment | normal | Especial | 100 | 100% | 6 s | 0,8 s | 6 | 3 | 3 | 225% | 19% | 16,7 | S | C | nível (1) |  |
 | Psycho Boost | psychic | Especial | 140 | 90% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 19% | 8,6 | S | D | nível (1) | Baixa muito o AT. ESP. do seu Pokémon por 10 s. |
-| Blizzard | ice | Especial | 120 | 70% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 19% | 8,5 | S | D | nível (15) + TM | 10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela). |
 | Magma Storm | fire | Especial | 120 | 70% | 12 s | 0,8 s | 6 | 2 | 3 | 225% | 19% | 8,5 | S | D | nível (1) | Prende o alvo por 3 s: ele não anda e perde vida. |
 | Spacial Rend | dragon | Especial | 100 | 95% | 8 s | 0,6 s | 6 | 3 | 3 | 225% | — | 12,9 | A | C | nível (1) | Mais chance de acerto crítico. |
 | X-Scissor | bug | Físico | 80 | 100% | 5 s | 0,6 s | 3 | 2 | 3 | 225% | — | 16 | A | C | nível (13) |  |
@@ -178,10 +178,10 @@ Gerado por `build-reference.mjs` a partir de `pokepedia-data.json` (442 golpes d
 | Hyper Beam | normal | Especial | 150 | 90% | 10 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 14,3 | A | C | nível (25) + TM | Depois de acertar, o seu Pokémon fica 1,5 s sem agir. |
 | Frenzy Plant | grass | Especial | 150 | 90% | 12 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 11,9 | A | D | TM | Depois de acertar, o seu Pokémon fica 1,5 s sem agir. |
 | Hydro Cannon | water | Especial | 150 | 90% | 12 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 11,9 | A | D | TM | Depois de acertar, o seu Pokémon fica 1,5 s sem agir. |
+| Ice Beam | ice | Especial | 95 | 100% | 4 s | 0,4 s | 8 | — | 2,17 | 163% | — | 23,8 | A | A | nível (10) + TM | 10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela). |
 | Thunderbolt | electric | Especial | 95 | 100% | 4 s | 0,4 s | 8 | — | 2,17 | 163% | — | 23,8 | A | A | nível (5) + TM | 10% de chance de paralisar o alvo por 6 s: mais lento, e 1 em cada 4 golpes dele falha. |
 | Tri Attack | normal | Especial | 80 | 100% | 6 s | 0,4 s | 4 | — | 2,83 | 213% | — | 13,3 | A | C | nível (7) + TM | Dispara três faixas paralelas até 4 passos à frente; cada inimigo é atingido uma vez. 20% de chance de queimar, congelar ou paralisar o alvo. |
 | Psycho Cut | psychic | Físico | 70 | 100% | 6 s | 0,4 s | 4 | — | 2,83 | 213% | — | 12,4 | A | C | nível (6) + TM | Mais chance de acerto crítico. |
-| Ice Beam | ice | Especial | 95 | 100% | 6 s | 0,4 s | 8 | — | 2,17 | 163% | — | 15,8 | A | B | nível (10) + TM | 10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela). |
 | Flash Cannon | steel | Especial | 80 | 100% | 6 s | 0,4 s | 10 | — | 2,5 | 188% | — | 13,3 | A | C | nível (3) + TM | 10% de chance de baixar a DEF. ESP. do alvo por 10 s. |
 | Hydro Pump | water | Especial | 120 | 80% | 12 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 9 | A | D | nível (43) |  |
 | Aeroblast | flying | Especial | 100 | 95% | 12 s | 0,6 s | 8 | — | 2,17 | 163% | 28% | 8,6 | B | D | nível (1) | Mais chance de acerto crítico. |

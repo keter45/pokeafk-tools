@@ -1,6 +1,6 @@
 {
  "source": "https://pokeafk.io/pokepedia/",
- "catalogSha256": "e3af62e0cd2e54cee97de8b4c0b90fe2c5afe5352205af156c1a6408e57f057d",
+ "catalogSha256": "27620ef192ebde684ea3227e61a127b859f41bb96a615c0ddbc90ad6bef2cb01",
  "model": {
   "GCD": {
    "base": 1.2,
@@ -771,25 +771,25 @@
    "power": 60,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 6,
-   "cast": 0.9,
+   "cooldown": 5,
+   "cast": 0.1,
    "range": 4,
    "radius": 4,
    "reach": 4,
    "huntTargets": 3,
    "huntDamage": 2.25,
    "escapeTiles": 1,
-   "pvpDodge": 0.7,
-   "powerPerSecond": 10,
-   "hunt": 38.8828125,
-   "pvp": 3.3000000000000007,
+   "pvpDodge": 0,
+   "powerPerSecond": 12,
+   "hunt": 41.245312500000004,
+   "pvp": 13.200000000000001,
    "kind": "damage",
    "effect": "EFFECT_HIT",
    "levelUp": 2,
    "machine": "TM",
    "description": "A neve desce em 4 fileiras, uma depois da outra. Cada inimigo só leva a avalanche uma vez.",
    "huntTier": "A",
-   "pvpTier": "D"
+   "pvpTier": "C"
   },
   {
    "key": "BARRAGE",
@@ -1090,7 +1090,7 @@
    "power": 120,
    "hits": 1,
    "accuracy": 70,
-   "cooldown": 12,
+   "cooldown": 8,
    "cast": 0.8,
    "range": 6,
    "radius": 2,
@@ -1099,16 +1099,16 @@
    "huntDamage": 2.25,
    "escapeTiles": 2,
    "pvpDodge": 0.19,
-   "powerPerSecond": 8.5,
-   "hunt": 64.06875000000001,
-   "pvp": 7.954895,
+   "powerPerSecond": 12.8,
+   "hunt": 69.80625,
+   "pvp": 11.932342499999999,
    "kind": "damage",
    "effect": "EFFECT_FREEZE_HIT",
    "levelUp": 15,
    "machine": "TM",
    "description": "10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela).",
    "huntTier": "S",
-   "pvpTier": "D"
+   "pvpTier": "C"
   },
   {
    "key": "BLOCK",
@@ -5469,7 +5469,7 @@
    "power": 95,
    "hits": 1,
    "accuracy": 100,
-   "cooldown": 6,
+   "cooldown": 4,
    "cast": 0.4,
    "range": 8,
    "radius": null,
@@ -5478,16 +5478,16 @@
    "huntDamage": 1.63,
    "escapeTiles": 1,
    "pvpDodge": 0,
-   "powerPerSecond": 15.8,
-   "hunt": 38.11132812500001,
-   "pvp": 18.208333333333332,
+   "powerPerSecond": 23.8,
+   "hunt": 43.900390625000014,
+   "pvp": 27.312499999999996,
    "kind": "damage",
    "effect": "EFFECT_FREEZE_HIT",
    "levelUp": 10,
    "machine": "TM",
    "description": "10% de chance de congelar o alvo por 2 s (um golpe de FOGO descongela).",
    "huntTier": "A",
-   "pvpTier": "B"
+   "pvpTier": "A"
   },
   {
    "key": "ICE_FANG",
@@ -12302,7 +12302,7 @@
    "machine": null,
    "description": "As pinças se fecham sobre os inimigos num cone de 2 passos à frente.",
    "huntTier": "B",
-   "pvpTier": "A"
+   "pvpTier": "B"
   },
   {
    "key": "VINE_WHIP",

@@ -21,10 +21,9 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Sludge | Área no ponto mirado | 65 | 0,6 s | 0,6 s | 1,2 s | 1 | 70% | D | — |
 | Bounce | Salto | 85 | 1 s | — | 1 s | 1 | 70% | D | 1 |
 | Dig | Salto | 60 | 1 s | — | 1 s | 1 | 70% | D | 3 |
-| Dive | Salto | 60 | 1 s | — | 1 s | 1 | 70% | D | 11 |
+| Dive | Salto | 60 | 1 s | — | 1 s | 1 | 70% | D | 12 |
 | Fly | Salto | 70 | 1 s | — | 1 s | 1 | 70% | D | 4 |
 | Skull Bash | Investida | 100 | 1 s | — | 1 s | 1 | 70% | C | — |
-| Avalanche | Cone | 60 | 0,9 s | — | 0,9 s | 1 | 70% | D | — |
 | Egg Bomb | Área no ponto mirado | 100 | 0,8 s | — | 0,8 s | 1 | 56% | D | — |
 | Fissure | Feixe | — | 0,8 s | — | 0,8 s | 1 | 56% | — | — |
 | Gunk Shot | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 1 | 56% | D | — |
@@ -38,7 +37,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Frenzy Plant | Feixe | 150 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
 | Hammer Arm | Círculo em volta do usuário | 100 | 0,6 s | — | 0,6 s | 1 | 28% | D | 3 |
 | Hydro Cannon | Feixe | 150 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
-| Hydro Pump | Feixe | 120 | 0,6 s | — | 0,6 s | 1 | 28% | D | 6 |
+| Hydro Pump | Feixe | 120 | 0,6 s | — | 0,6 s | 1 | 28% | D | 7 |
 | Hyper Beam | Feixe | 150 | 0,6 s | — | 0,6 s | 1 | 28% | C | 2 |
 | Present | Área no ponto mirado | — | 0,6 s | — | 0,6 s | 1 | 28% | — | — |
 | Roar of Time | Feixe | 150 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
@@ -51,9 +50,9 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Stone Edge | Feixe | 100 | 0,6 s | — | 0,6 s | 1 | 28% | C | 4 |
 | Water Pulse | Área no ponto mirado | 60 | 0,6 s | — | 0,6 s | 1 | 28% | C | 4 |
 | Whirlpool | Área no ponto mirado | 15 | 0,6 s | — | 0,6 s | 1 | 28% | D | — |
-| Ice Shard | Projétil | 20×6 | 0 s | — | 0 s | 1 | 25% | C | 6 |
+| Ice Shard | Projétil | 20×6 | 0 s | — | 0 s | 1 | 25% | C | 5 |
 | Blast Burn | Área no ponto mirado | 150 | 0,8 s | — | 0,8 s | 2 | 19% | C | — |
-| Blizzard | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | 3 |
+| Blizzard | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | C | 2 |
 | Judgment | Área no ponto mirado | 100 | 0,8 s | — | 0,8 s | 2 | 19% | C | — |
 | Magma Storm | Área no ponto mirado | 120 | 0,8 s | — | 0,8 s | 2 | 19% | D | 1 |
 | Psycho Boost | Área no ponto mirado | 140 | 0,8 s | — | 0,8 s | 2 | 19% | D | 1 |
@@ -81,7 +80,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Leaf Storm | Cone | 130 | 0,5 s | — | 0,5 s | 2 | — | D | 5 |
 | Overheat | Cone | 140 | 0,5 s | — | 0,5 s | 2 | — | D | — |
 | Aqua Tail | Cone | 90 | 0,4 s | — | 0,4 s | 1 | — | C | 4 |
-| Aurora Beam | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 3 |
+| Aurora Beam | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 2 |
 | Bide | Círculo em volta do usuário | 60 | 0,4 s | — | 0,4 s | 1 | — | — | — |
 | Brine | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | C | — |
 | BubbleBeam | Feixe | 65 | 0,4 s | — | 0,4 s | 1 | — | B | 9 |
@@ -93,7 +92,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Dragon Rage | Feixe | — | 0,4 s | — | 0,4 s | 1 | — | — | — |
 | Flash Cannon | Feixe | 80 | 0,4 s | — | 0,4 s | 1 | — | C | 1 |
 | Gyro Ball | Círculo em volta do usuário | 60 | 0,4 s | — | 0,4 s | 1 | — | C | 1 |
-| Ice Beam | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | B | 9 |
+| Ice Beam | Feixe | 95 | 0,4 s | — | 0,4 s | 1 | — | A | 9 |
 | Lava Plume | Círculo em volta do usuário | 80 | 0,4 s | — | 0,4 s | 2 | — | C | 7 |
 | Magnitude | Círculo em volta do usuário | — | 0,4 s | — | 0,4 s | 2 | — | — | — |
 | Metal Burst | Círculo em volta do usuário | 60 | 0,4 s | — | 0,4 s | 1 | — | C | 4 |
@@ -128,7 +127,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Hi Jump Kick | Investida | 85 | 0,3 s | — | 0,3 s | 1 | — | S | 2 |
 | Hyper Voice | Cone | 90 | 0,3 s | — | 0,3 s | 2 | — | C | 1 |
 | Ice Ball | Investida | 30 | 0,3 s | — | 0,3 s | 1 | — | C | — |
-| Icy Wind | Cone | 55 | 0,3 s | — | 0,3 s | 2 | — | C | 4 |
+| Icy Wind | Cone | 55 | 0,3 s | — | 0,3 s | 2 | — | C | 5 |
 | Jump Kick | Investida | 70 | 0,3 s | — | 0,3 s | 1 | — | S | 2 |
 | Muddy Water | Cone | 95 | 0,3 s | — | 0,3 s | 2 | — | C | 3 |
 | Night Slash | Cone | 70 | 0,3 s | — | 0,3 s | 1 | — | C | 7 |
@@ -146,7 +145,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | Thunder | Área no ponto mirado | 120 | 0,3 s | — | 0,3 s | 1 | — | B | 9 |
 | Twister | Cone | 40 | 0,3 s | — | 0,3 s | 2 | — | C | — |
 | Uproar | Cone | 50 | 0,3 s | — | 0,3 s | 2 | — | D | 2 |
-| ViceGrip | Cone | 55 | 0,3 s | — | 0,3 s | 1 | — | A | — |
+| ViceGrip | Cone | 55 | 0,3 s | — | 0,3 s | 1 | — | B | — |
 | AncientPower | Projétil | 60 | 0,2 s | — | 0,2 s | 1 | — | D | 5 |
 | Barrage | Projétil | 15×3 | 0,2 s | — | 0,2 s | 1 | — | B | — |
 | Bone Club | Projétil | 65 | 0,2 s | — | 0,2 s | 1 | — | S | — |
@@ -176,6 +175,7 @@ Gerado por `build-reference.mjs`. Não edite à mão. A regra está em `regras.m
 | U-turn | Salto | 70 | 0,2 s | — | 0,2 s | 1 | — | C | — |
 | Weather Ball | Projétil | 50 | 0,2 s | — | 0,2 s | 1 | — | C | 1 |
 | Zap Cannon | Projétil | 100 | 0,2 s | — | 0,2 s | 1 | — | C | 3 |
+| Avalanche | Cone | 60 | 0,1 s | — | 0,1 s | 1 | — | C | — |
 | Aqua Jet | Feixe | 40 | 0 s | — | 0 s | 1 | — | A | — |
 | ExtremeSpeed | Investida | 80 | 0 s | — | 0 s | 1 | — | C | — |
 | Feint | Projétil | 50 | 0 s | — | 0 s | 1 | — | C | 2 |
